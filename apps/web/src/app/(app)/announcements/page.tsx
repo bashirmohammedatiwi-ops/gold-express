@@ -15,7 +15,6 @@ export default function AnnouncementsPage() {
     <Page
       narrow
       title="إعلانات للتجار"
-      description="يصل تنبيهات تطبيقهم وبوابتهم بعد موافقة زميل"
       download={{ name: "announcements" }}
       actions={
         <ButtonLink variant="primary" href="/announcements/new">

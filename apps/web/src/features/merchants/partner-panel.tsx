@@ -19,8 +19,6 @@ import {
   More,
   Panel,
   PanelTitle,
-  Row,
-  Rows,
   Table,
   type Tone,
 } from "@/components/ui";
@@ -37,33 +35,18 @@ const TONES: Record<PartnerLinkStatus, Tone> = {
   ended: "neutral",
 };
 
-/** حساب منصة يعمل نظامها باسم تجارها. أغلب التجار ليسوا كذلك، فلا يظهر إلا لمن يفتحه */
+/** ليس شريكاً بعد، ومن يقرأ يستطيع أن يجعله */
+export function useMayMakePartner(merchant: MerchantFile): boolean {
+  const manages = can(useMe(), "partners.write");
+  return useQuery(partnerQuery(merchant.id)).data?.partner === null && manages;
+}
+
+/** حساب منصة يعمل نظامها باسم تجارها. أغلب التجار ليسوا كذلك، فلا يظهر إلا لمن هو شريك */
 export function PartnerPanel({ merchant }: { merchant: MerchantFile }) {
   const manages = can(useMe(), "partners.write");
   const partner = useQuery(partnerQuery(merchant.id)).data?.partner;
   const [editing, setEditing] = useState(false);
-  if (partner === undefined || (partner === null && !manages)) return null;
-  const dialog = editing && (
-    <PartnerDialog merchant={merchant} partner={partner} onClose={() => setEditing(false)} />
-  );
-  if (partner === null) {
-    return (
-      <Panel>
-        <Rows>
-          <Row
-            title="منصة فيها تجار كثيرون؟"
-            detail="اجعل حسابها شريكاً، فيفتح نظامها حسابات تجارها ويرسل شحناتهم بمفتاح واحد"
-            aside={
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                اجعله شريكاً
-              </Button>
-            }
-          />
-        </Rows>
-        {dialog}
-      </Panel>
-    );
-  }
+  if (!partner) return null;
   return (
     <>
       <Panel>
@@ -97,7 +80,9 @@ export function PartnerPanel({ merchant }: { merchant: MerchantFile }) {
             <PartnerMerchants partnerId={merchant.id} />
           </More>
         </div>
-        {dialog}
+        {editing && (
+          <PartnerDialog merchant={merchant} partner={partner} onClose={() => setEditing(false)} />
+        )}
       </Panel>
       <PartnerCommissionPanel partnerId={merchant.id} />
     </>

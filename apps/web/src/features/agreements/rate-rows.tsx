@@ -54,10 +54,12 @@ export function RateRows({
     onChange(rates.map((rate) => (rate.key === key ? { ...rate, ...next } : rate)));
   return (
     <div className="flex flex-col gap-5 p-5">
-      <p className="text-muted">
-        الأدق يفوز: المنطقة، ثم المركز أو الأطراف، ثم المحافظة كلها، ثم كل المحافظات. وما لا يشمله
-        الاتفاق يبقى على قائمة التاجر أو السعر العام.
-      </p>
+      {/* لا يُسأل أيهما يسري قبل أن يكون هناك سعران */}
+      {rates.length > 1 && (
+        <p className="text-muted">
+          الأدق يفوز: المنطقة، ثم المركز أو الأطراف، ثم المحافظة كلها، ثم كل المحافظات.
+        </p>
+      )}
       {rates.map((rate, index) => (
         <RateRow
           key={rate.key}
@@ -96,7 +98,7 @@ function RateRow({
     (area) => area.governorate === rate.governorate && area.isActive,
   );
   return (
-    <fieldset className="grid items-end gap-4 border-t border-line pt-5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+    <fieldset className="grid items-end gap-4 border-line not-first:border-t not-first:pt-5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
       <legend className="sr-only">السعر {number}</legend>
       <BranchField
         label="من فرع"
