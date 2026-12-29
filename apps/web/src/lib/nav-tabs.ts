@@ -15,6 +15,7 @@ import {
   History,
   type LucideIcon,
   MapPin,
+  PackageCheck,
   ShieldCheck,
   Table2,
   TicketPercent,
@@ -178,6 +179,7 @@ export const MERCHANT_TABS: readonly Tab[] = [
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   stages: Table2,
+  outcomes: PackageCheck,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
 export interface ReportTab extends Tab {

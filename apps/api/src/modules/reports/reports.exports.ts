@@ -1,5 +1,15 @@
 /** ملف لكل تقرير باسمه، بأعمدة شاشته وأيامها ومكانها */
 import {
+  ARRIVED_SHARE_LABEL,
+  arrivedShare,
+  DATE_BASES,
+  formatShare,
+  OUTCOMES,
+  OUTCOMES_BY,
+  type OutcomesReportQuery,
+  type OutcomesRow,
+  outcomesOn,
+  outcomesReportQuery,
   periodSaid,
   REPORTS,
   type ReportName,
@@ -13,6 +23,7 @@ import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import type { Filter } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
+import { outcomesReport } from "./outcomes.ts";
 import { placeFilters } from "./report-places.ts";
 import { stagesReport } from "./stages.ts";
 
@@ -44,6 +55,22 @@ const STAGES: Column<StagesRow>[] = [
   { label: STATUS_LABELS.returned, kind: "number", value: (r) => r.returned, total: true },
 ];
 
+/** كل صفوف التقرير في الملف، لا صفحة الشاشة وحدها */
+const EVERY_ROW = 1_000_000;
+
+const outcomeColumns = ({ by, basis }: OutcomesReportQuery): Column<OutcomesRow>[] => [
+  { label: OUTCOMES_BY[by], width: 24, value: (r) => r.name },
+  ...(by === "store" ? [{ label: "التاجر", width: 24, value: (r: OutcomesRow) => r.note }] : []),
+  { label: "كل الشحنات", kind: "number", value: (r) => r.total, total: true },
+  ...outcomesOn(basis).map(
+    (code): Column<OutcomesRow> => ({
+      ...{ label: OUTCOMES[code], kind: "number", total: true },
+      value: (r) => r[code],
+    }),
+  ),
+  { label: ARRIVED_SHARE_LABEL, value: (r) => formatShare(arrivedShare(r)) },
+];
+
 export function reportExports(app: App, exporter: Exporter, db: Db): void {
   exporter.route(app, {
     ...reportFile("stages"),
@@ -52,6 +79,25 @@ export function reportExports(app: App, exporter: Exporter, db: Db): void {
     read: async (actor, query) => ({
       title: REPORTS.stages.label,
       sheets: [sheet("الفروع", STAGES, (await stagesReport(db, actor, query)).items)],
+    }),
+  });
+  exporter.route(app, {
+    ...reportFile("outcomes"),
+    query: outcomesReportQuery,
+    filters: (query) => [
+      ...periodFilters(query),
+      ["تُعدّ", DATE_BASES[query.basis].said],
+      ["حسب", OUTCOMES_BY[query.by]],
+    ],
+    read: async (actor, query) => ({
+      title: REPORTS.outcomes.label,
+      sheets: [
+        sheet(
+          OUTCOMES_BY[query.by],
+          outcomeColumns(query),
+          (await outcomesReport(db, actor, { ...query, page: 1 }, EVERY_ROW)).items,
+        ),
+      ],
     }),
   });
 }

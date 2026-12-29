@@ -2,6 +2,7 @@
 import type { Permission } from "./access.ts";
 import { dayOfText } from "./day-text.ts";
 import { formatDate } from "./format.ts";
+import { OUTCOME_CODES, type Outcome } from "./shipment-outcomes.ts";
 
 /** أسئلة القسم بترتيبها، وتحت كل سؤال تقاريره */
 export const REPORT_GROUPS = {
@@ -28,6 +29,12 @@ const ALL = {
     group: "now",
     permissions: ["branches.read"],
   },
+  outcomes: {
+    label: "الواصلة والراجعة",
+    about: "ما وصل من الشحنات وما رجع، حسب المحافظة والتاجر والمندوب والفرع",
+    group: "happened",
+    permissions: ["branches.read"],
+  },
 } satisfies Record<string, Report>;
 export type ReportName = keyof typeof ALL;
 export const REPORTS: Record<ReportName, Report> = ALL;
@@ -40,6 +47,9 @@ export const DATE_BASES = {
   ended: { label: "يوم التسليم أو الرجوع", said: "بيوم تسليمها أو رجوعها إلى تاجرها" },
 } as const;
 export type DateBasis = keyof typeof DATE_BASES;
+/** ما يُعدّ بيوم انتهائه انتهى كله، فلا معنى لأعمدة ما لم ينته */
+export const outcomesOn = (basis: DateBasis): readonly Outcome[] =>
+  basis === "ended" ? ["delivered", "partial", "returned"] : OUTCOME_CODES;
 export const DATE_BASIS_CODES = Object.keys(DATE_BASES) as [DateBasis, ...DateBasis[]];
 
 /** أطول مدة لتقرير واحد: ربع سنة. أطول منها يُقرأ شهراً شهراً */

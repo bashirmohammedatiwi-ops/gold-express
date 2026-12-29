@@ -1,4 +1,4 @@
-import { FIRST_PERIOD, periodSaid } from "@dahab/shared";
+import { FIRST_PERIOD, periodSaid, regionNamed } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFilters } from "@/lib/filters";
 import { branchesQuery, regionsQuery, useMe } from "@/lib/queries";
@@ -9,18 +9,21 @@ export function useReport<Own extends string = never>(...own: Own[]) {
   const [chosen, set] = useFilters<ReportKey | Own>(...keys, ...own);
   const [from, to] = [chosen.from || FIRST_PERIOD.from, chosen.to || FIRST_PERIOD.to];
   const filters: Record<ReportKey | Own, string> = { ...chosen, from, to };
+  const me = useMe();
   return {
     filters,
     set,
+    /** المكان الذي يُعدّ فعلاً، ولو لم يُختر: إقليم من يسأل أو فرعه. لشروط القوائم */
+    place: {
+      regionId: chosen.branchId ? "" : chosen.regionId || String(me.regionId ?? ""),
+      branchId: chosen.branchId || String(me.branchId ?? ""),
+    },
     /** «من 1 كانون الثاني 2026 إلى 7 كانون الثاني 2026» */
     period: periodSaid(from, to),
   };
 }
 type ReportKey = "from" | "to" | "regionId" | "branchId";
 export type Placed = { regionId: string; branchId: string };
-
-/** أسماء بعض الأقاليم تبدأ بالكلمة نفسها */
-export const regionNamed = (name = "") => (name.startsWith("إقليم") ? name : `إقليم ${name}`);
 
 /** اسم المكان الذي تعدّه الشاشة الآن */
 export function usePlaceName({ regionId, branchId }: Placed): string {

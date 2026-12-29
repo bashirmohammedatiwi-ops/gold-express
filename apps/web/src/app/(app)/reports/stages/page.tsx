@@ -24,7 +24,7 @@ const OPEN = [
 type Row = Omit<StagesRow, "id"> & { id: number | null };
 
 export default function StagesReportPage() {
-  const { filters, set, period } = useReport();
+  const { filters, set, place, period } = useReport();
   const query = useQuery({ ...stagesReportQuery(filters), placeholderData: keepPreviousData });
   const { data } = query;
 
@@ -32,9 +32,7 @@ export default function StagesReportPage() {
   const at = ({ id }: Row): FilterValues =>
     id !== null
       ? { atBranchId: String(id) }
-      : filters.branchId
-        ? { atBranchId: filters.branchId }
-        : { regionId: filters.regionId };
+      : { atBranchId: place.branchId, regionId: place.regionId };
   const days = { movedFrom: filters.from, movedTo: filters.to };
   const count = (value: number, row: Row, wanted: FilterValues, isAlert = false) => (
     <Count value={value} href={listHref({ ...at(row), ...wanted })} isAlert={isAlert} />

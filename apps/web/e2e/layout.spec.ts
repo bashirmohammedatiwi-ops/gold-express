@@ -29,6 +29,7 @@ const COMPANY_PAGES = {
   "scans-live": "/scans/live?branchId=7",
   reports: "/reports",
   "report-stages": "/reports/stages",
+  "report-outcomes": "/reports/outcomes",
   cases: "/cases",
   compensations: "/compensations",
   "company-goods": "/company-goods",

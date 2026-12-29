@@ -7,6 +7,7 @@ import {
   dayOfText,
   daysAgo,
   REPORT_DAYS,
+  regionNamed,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { NamedOptions } from "@/components/choices";
 import { FilterDate, FilterSelect } from "@/components/ui";
 import { isoDate } from "@/lib/format";
 import { branchesQuery, regionsQuery, useMe } from "@/lib/queries";
-import { type Placed, regionNamed } from "./use-report";
+import type { Placed } from "./use-report";
 
 const CUSTOM = "custom";
 /** «today-6» تبقى آخر سبعة أيام في رابط محفوظ، والشهر تاريخه ثابت */

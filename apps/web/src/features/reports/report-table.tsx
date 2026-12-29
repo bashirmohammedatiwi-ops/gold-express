@@ -2,7 +2,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Table, textLink } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatShare } from "@/lib/format";
 
 /** رقم يفتح ما يعدّه. الصفر لا قائمة وراءه */
 export function Count({
@@ -24,6 +24,19 @@ export function Count({
     </Link>
   );
 }
+
+/** نسبة ومعها طولها، فتُقارن الصفوف بنظرة. الشرطة لما لم ينته فيه شيء بعد */
+export const ShareBar = ({ value }: { value: number | null }) => (
+  <span className="inline-grid min-w-20 gap-1 tabular-nums">
+    {formatShare(value)}
+    <span aria-hidden className="h-1 rounded-pill bg-sand">
+      <span
+        className="block h-full rounded-pill bg-brand"
+        style={{ width: `${(value ?? 0) * 100}%` }}
+      />
+    </span>
+  </span>
+);
 
 export interface ReportColumn<Row> {
   label: string;

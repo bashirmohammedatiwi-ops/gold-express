@@ -1,7 +1,8 @@
 /** التقارير: ما يُختار لها، وما ترجعه */
 import { z } from "zod";
 import { daysAgo } from "../day-text.ts";
-import { REPORT_DAYS } from "../reports.ts";
+import { DATE_BASIS_CODES, REPORT_DAYS } from "../reports.ts";
+import { OUTCOME_CODES, type Outcome } from "../shipment-outcomes.ts";
 import { dayText, id, idText } from "./fields.ts";
 
 /** المكان الذي يُعدّ فيه، داخل نطاق من يسأل. بلا اختيار: نطاقه كله */
@@ -48,3 +49,57 @@ export const stagesReportSchema = z.object({
 });
 export type StagesReport = z.infer<typeof stagesReportSchema>;
 export type StagesRow = StagesReport["items"][number];
+
+/** صفحة من تقرير طويل. المجموع لكل صفوفه لا لصفحتها */
+export const REPORT_ROWS = 50;
+const page = z.coerce.number().int().min(1).max(1000).default(1);
+
+export const OUTCOMES_BY = {
+  governorate: "المحافظة",
+  merchant: "التاجر",
+  store: "المتجر",
+  courier: "المندوب",
+  toBranch: "فرع التوصيل",
+  fromBranch: "فرع المصدر",
+} as const;
+export type OutcomesBy = keyof typeof OUTCOMES_BY;
+export const OUTCOMES_SORTS = {
+  total: "الأكثر شحنات",
+  returned: "الأكثر رجوعاً",
+  failed: "الأكثر تعذّراً",
+  share: "الأقل وصولاً",
+} as const;
+export const outcomesReportQuery = reportQuery.and(
+  z.object({
+    basis: z.enum(DATE_BASIS_CODES).default("created"),
+    by: z.enum(Object.keys(OUTCOMES_BY) as [OutcomesBy, ...OutcomesBy[]]).default("governorate"),
+    sort: z.enum(Object.keys(OUTCOMES_SORTS) as [keyof typeof OUTCOMES_SORTS]).default("total"),
+    page,
+  }),
+);
+export type OutcomesReportQuery = z.output<typeof outcomesReportQuery>;
+
+const outcomeCounts = z.object({
+  total: count,
+  ...(Object.fromEntries(OUTCOME_CODES.map((code) => [code, count])) as Record<
+    Outcome,
+    typeof count
+  >),
+});
+export type OutcomeCounts = z.infer<typeof outcomeCounts>;
+export const outcomesReportSchema = z.object({
+  items: z.array(
+    outcomeCounts.extend({
+      /** رقم التاجر أو الفرع، أو رمز المحافظة. null لما ليس له متجر أو مندوب أو منطقة */
+      key: z.string().nullable(),
+      name: z.string(),
+      /** تاجر المتجر */
+      note: z.string().nullable(),
+    }),
+  ),
+  total: outcomeCounts,
+  /** عدد الصفوف كلها */
+  rows: count,
+});
+export type OutcomesReport = z.infer<typeof outcomesReportSchema>;
+export type OutcomesRow = OutcomesReport["items"][number];

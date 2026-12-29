@@ -1,0 +1,33 @@
+/** كل تقرير للشركة كلها ولإقليم ولفرع، في شهر كامل. الهدف ثانية: يُفتح ولا يُنتظر */
+import { OUTCOMES_BY } from "@dahab/shared";
+import { closeAll, measure, results, signIn } from "./harness.ts";
+
+const REPORT = 1000;
+const MONTH = process.env.BENCH_MONTH ?? "from=2026-11-01&to=2026-11-30";
+const WHO = {
+  الشركة: "role = 'hq_admin' and is_active",
+  إقليم: "role = 'region_manager' and is_active",
+  فرع: "role = 'branch_manager' and is_active",
+};
+
+const urls: Record<string, string> = {
+  stages: `stages?${MONTH}`,
+  ...Object.fromEntries(
+    ["created", "stored", "out", "ended"].map((basis) => [
+      `outcomes ${basis}`,
+      `outcomes?${MONTH}&basis=${basis}`,
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.keys(OUTCOMES_BY).map((by) => [`outcomes by ${by}`, `outcomes?${MONTH}&by=${by}`]),
+  ),
+};
+
+for (const [who, where] of Object.entries(WHO)) {
+  const cookie = await signIn(where);
+  for (const [name, url] of Object.entries(urls)) {
+    await measure(`${who}: ${name}`, REPORT, cookie, [`/api/reports/${url}`]);
+  }
+}
+console.table(results);
+await closeAll();
