@@ -21,7 +21,7 @@ import {
 import { DayClose } from "@/features/cash/day-close";
 import { PaperList } from "@/features/cash/paper-list";
 import { useFilters } from "@/lib/filters";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { dayText, formatMoment, formatNumber } from "@/lib/format";
 import { branchDaysQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
 
@@ -67,10 +67,7 @@ function BranchDays({ branchId }: { branchId: number }) {
       <PanelTitle>أيام انتهت</PanelTitle>
       <div className="divide-y divide-line px-5 pb-2">
         {days.map((day) => (
-          <More
-            key={day.id}
-            label={`${formatDate(day.day)}: بقي ${formatNumber(day.sums.closing)}`}
-          >
+          <More key={day.id} label={`${dayText(day.day)}: بقي ${formatNumber(day.sums.closing)}`}>
             <DaySheet day={day} />
           </More>
         ))}
@@ -94,7 +91,7 @@ function CompanyDays() {
       </Panel>
     );
   }
-  const nameOf = (day: BranchDay) => `${day.branchName}، ${formatDate(day.day)}`;
+  const nameOf = (day: BranchDay) => `${day.branchName}، ${dayText(day.day)}`;
   return (
     <WorkColumns
       current={nameOf(chosen)}
@@ -106,7 +103,7 @@ function CompanyDays() {
                 key={day.id}
                 tone={day.absent > 0 ? "warn" : "good"}
                 title={day.branchName}
-                detail={formatDate(day.day)}
+                detail={dayText(day.day)}
                 aside={formatNumber(day.sums.closing)}
                 chosen={day === chosen}
                 onPick={() => setPicked(day.id)}
