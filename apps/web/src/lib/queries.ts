@@ -224,6 +224,12 @@ export const usersQuery = (filters: Filters) =>
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
+export const staffNameQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["staff-name", id],
+    queryFn: async () => (await api<UserList>(`/users${queryString({ id })}`)).items[0]?.fullName,
+    staleTime: RARELY,
+  });
 export const shipmentsQuery = (filters: Filters) =>
   infiniteQueryOptions({
     queryKey: ["shipments", filters],

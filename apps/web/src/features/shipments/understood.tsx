@@ -11,7 +11,7 @@ import { countText } from "./list-totals";
 /** ما فهمناه من الجملة وكم شحنة فيه، قبل أن يفتح القائمة */
 export function Understood({ filters }: { filters: FilterValues }) {
   const { data } = useQuery(shipmentTotalsQuery(filters));
-  const said = saidConditions(filters, useNameOf());
+  const said = saidConditions(filters, useNameOf(filters));
   return (
     <Link
       href={listHref(filters)}

@@ -7,6 +7,7 @@ import {
   type ListedShipment,
   moneyText,
   type NamedThing,
+  NO_ONE,
   SHIPMENT_COLUMN_CODES,
   SHIPMENT_COLUMNS,
   SHIPMENT_CONDITIONS,
@@ -102,14 +103,15 @@ export const chosenColumns = (codes: readonly ShipmentColumn[]): Column<ListedSh
 
 const REFERENCES: Record<NamedThing, Parameters<typeof named>[0]> = {
   ...{ branch: "branch", region: "region", station: "station", merchant: "merchant" },
-  courier: "user",
+  ...{ store: "store", courier: "user", lastCourier: "user", staff: "user" },
 };
 export const describeConditions = (filters: ShipmentFilters): Filter[] =>
   SHIPMENT_FILTER_KEYS.flatMap((key): Filter[] => {
     const value = filters[key];
     // false في الرابط لا تضيّق شيئاً
     if (value === undefined || value === false) return [];
-    const { label, names, text } = SHIPMENT_CONDITIONS[key];
+    const { label, names, text, none } = SHIPMENT_CONDITIONS[key];
+    if (none && value === NO_ONE) return [[label, none]];
     if (names) return [[label, named(REFERENCES[names], String(value))]];
     return [[label, key === "q" ? searched(String(value)) : text(String(value))]];
   });

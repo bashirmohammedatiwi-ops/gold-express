@@ -1,4 +1,11 @@
-import type { ApiBatch, ApiErrorBody, ApiShipment, ApiShipmentPage, Shipment } from "@dahab/shared";
+import type {
+  ApiBatch,
+  ApiErrorBody,
+  ApiShipment,
+  ApiShipmentPage,
+  Shipment,
+  ShipmentList,
+} from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
 import type { BranchWork } from "../../../test/branch-work.ts";
@@ -42,6 +49,9 @@ describe("الإنشاء", () => {
     expect(made.tracking_url).toMatch(/\/t\/[\w-]{24}$/);
     const ours = await b.must<Shipment>(b.cookies.admin, "GET", `/api/shipments/${made.number}`);
     expect(ours.events[0]?.actorName).toBe("مفتاح المتجر");
+    const linked = `/api/shipments?source=link&sameAs=${made.number}`;
+    const { items } = await b.must<ShipmentList>(b.cookies.admin, "GET", linked);
+    expect(items.map(({ number }) => number)).toEqual([made.number]);
   });
 
   test("إرسال الطلب مرتين يعيد الأولى، ولو معاً", async () => {

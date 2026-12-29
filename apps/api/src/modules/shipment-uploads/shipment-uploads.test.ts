@@ -1,4 +1,4 @@
-import type { OwnShipmentList, Upload, UploadSummary } from "@dahab/shared";
+import type { OwnShipmentList, ShipmentTotals, Upload, UploadSummary } from "@dahab/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
@@ -92,6 +92,8 @@ test("الصحيح يُنشأ، والمرفوض يبقى بسببه ورقم س
   expect(read.refusedRows.map((row) => row.line)).toEqual([3, 4]);
   expect(read.refusedRows[1]?.text).toContain("المبلغ فارغ");
   expect(await create(entry, read.id)).toEqual({ created: 1, left: 0 });
+  const uploaded = "/api/shipments/totals?source=excel";
+  expect((await b.must<ShipmentTotals>(b.cookies.admin, "GET", uploaded)).count).toBe(1);
 
   const [made] = await shipmentsOf("A-1");
   expect(made).toMatchObject({
