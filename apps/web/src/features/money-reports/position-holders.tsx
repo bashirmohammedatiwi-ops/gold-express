@@ -64,7 +64,8 @@ export function PositionHolders({
   return (
     <>
       <Trail steps={[["المركز المالي", back]]}>{POSITION_ITEMS[item].label}</Trail>
-      <Panel>
+      {/* عمودان على شاشة واسعة يبتعد فيها الاسم عن رقمه */}
+      <Panel className={hasBranch || kinds.size > 1 ? undefined : "max-w-2xl"}>
         {data && data.items.length > 0 && (
           <Table
             head={[

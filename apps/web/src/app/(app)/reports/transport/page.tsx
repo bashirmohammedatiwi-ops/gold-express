@@ -57,7 +57,7 @@ export default function TransportReportPage() {
       <Panel>
         {data && data.items.length > 0 && (
           <ReportTable
-            columns={columnsOf(level, filters)}
+            columns={columnsOf(level, filters, data.total)}
             rows={data.items as Row[]}
             keyOf={({ fromBranchId, toBranchId }) => `${fromBranchId}-${toBranchId}`}
             total={total}
@@ -80,6 +80,7 @@ const perShipment = ({ cost, shipments }: Pick<Row, "cost" | "shipments">) =>
 function columnsOf(
   level: TransportLevel,
   filters: Record<"from" | "to" | "regionId" | "branchId", string>,
+  all: Pick<Row, "changed" | "uncosted">,
 ): ReportColumn<Row>[] {
   /** رحلات الصف. المجموع لا يُفتح: قد يجمع إقليماً كاملاً */
   const tripsOf = (row: Row, cost = "") =>
@@ -120,14 +121,23 @@ function columnsOf(
       label: "للشحنة (د.ع)",
       cell: (row) => <span className="tabular-nums">{perShipment(row)}</span>,
     },
-    {
-      label: "غُيّرت كلفتها",
-      cell: (row) => <Count value={row.changed} href={tripsOf(row, "changed")} />,
-    },
-    {
-      label: "بلا كلفة",
-      cell: (row) => <Count value={row.uncosted} href={tripsOf(row, "none")} isAlert />,
-    },
+    // ما لم يحدث في هذه الأيام لا عمود له
+    ...(all.changed > 0
+      ? [
+          {
+            label: "غُيّرت كلفتها",
+            cell: (row: Row) => <Count value={row.changed} href={tripsOf(row, "changed")} />,
+          },
+        ]
+      : []),
+    ...(all.uncosted > 0
+      ? [
+          {
+            label: "بلا كلفة",
+            cell: (row: Row) => <Count value={row.uncosted} href={tripsOf(row, "none")} isAlert />,
+          },
+        ]
+      : []),
     ...(level === "branch"
       ? [
           {
