@@ -5,9 +5,9 @@ import { ArrowDown, ArrowUp, CornerDownLeft, FileText, Search, Star, X } from "l
 import Link from "next/link";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { formatNumber } from "@/lib/format";
-import { useMe } from "@/lib/queries";
 import { findScreens, type Screen, useScreens } from "@/lib/screens";
 import { useShortcut } from "@/lib/shortcuts";
+import { favoritesOf, useFavorites } from "./staff-favorites";
 import { Dialog, StateNote } from "./ui";
 
 /** «اذهب إلى شاشة»: تكتب كلمة فتفتحها. من القائمة، ومن صفحة «كل الأقسام»، وبـ Ctrl+K من أي مكان */
@@ -60,56 +60,52 @@ export function ScreenFinder({
 
 function Finder({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
-  const [at, setAt] = useState(0);
+  const [selected, select] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
   const screens = useScreens();
-  const storage = `staff-favorites:${useMe().id}`;
-  const [saved, setSaved] = useState<string[]>(() => {
-    try {
-      const data: unknown = JSON.parse(localStorage.getItem(storage) ?? "[]");
-      return Array.isArray(data) ? data.filter((item) => typeof item === "string") : [];
-    } catch {
-      return [];
-    }
-  });
-  // لا تُفتح روابط من التخزين. ما سُحب من الدور يختفي من المفضلة أيضاً.
-  const favorites = screens.filter(({ href }) => saved.includes(href));
+  const { saved, save } = useFavorites();
+  const favorites = favoritesOf(screens, saved);
   const found = text.trim()
     ? findScreens(screens, text)
     : [...favorites, ...screens.filter(({ href }) => !saved.includes(href))];
+  const at = Math.max(
+    0,
+    found.findIndex((screen) => screen.href === selected),
+  );
   const [warning, setWarning] = useState(false);
   const toggle = (active: Screen) => {
     const pinned = saved.includes(active.href);
     const next = pinned ? saved.filter((href) => href !== active.href) : [...saved, active.href];
-    setSaved(next);
-    if (!text.trim()) {
-      const ordered = [true, false].flatMap((yes) =>
-        screens.filter(({ href }) => next.includes(href) === yes),
-      );
-      const index = ordered.indexOf(active);
-      setAt(index);
-      requestAnimationFrame(() =>
-        list.current?.children[index]?.scrollIntoView({ block: "nearest" }),
-      );
-    }
     try {
-      localStorage.setItem(storage, JSON.stringify(next));
+      save(next);
       setWarning(false);
     } catch {
       setWarning(true);
+      return;
+    }
+    select(active.href);
+    if (!text.trim()) {
+      const ordered = [
+        ...favoritesOf(screens, next),
+        ...screens.filter((s) => !next.includes(s.href)),
+      ];
+      const index = ordered.indexOf(active);
+      requestAnimationFrame(() =>
+        list.current?.children[index]?.scrollIntoView({ block: "nearest" }),
+      );
     }
     field.current?.focus();
   };
   const search = (value: string) => {
     setText(value);
-    setAt(0);
+    select(undefined);
     list.current?.scrollTo(0, 0);
   };
   const move = (to: number) => {
     const next = (to + found.length) % found.length;
-    setAt(next);
+    select(found[next]?.href);
     list.current?.children[next]?.scrollIntoView({ block: "nearest" });
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -189,7 +185,7 @@ function Finder({ onClose }: { onClose: () => void }) {
                 role="option"
                 aria-selected={index === at}
                 tabIndex={-1}
-                onMouseMove={() => setAt(index)}
+                onMouseMove={() => select(screen.href)}
                 onClick={onClose}
                 className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2.5"
               >

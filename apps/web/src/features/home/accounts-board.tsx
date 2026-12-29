@@ -26,6 +26,8 @@ import { officialFeesQuery, remitBranchesQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
 import { positionQuery, profitsQuery, settlementsQuery } from "@/lib/report-queries";
 
+import { HomeShortcuts } from "./home-shortcuts";
+
 /** رئيسية المحاسب العام: ما وصله ليعدّه أولاً، ثم أرقام الشركة، وكل رقم يفتح شاشته */
 export function AccountsBoard() {
   const me = useMe();
@@ -48,6 +50,7 @@ export function AccountsBoard() {
         )
       }
     >
+      <HomeShortcuts />
       <div className="grid items-start gap-4.5 xl:grid-cols-2">
         <TransferList
           title="توريد لم يصل بعد"

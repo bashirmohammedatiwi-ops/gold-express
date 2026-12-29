@@ -22,6 +22,7 @@ import { CashPanel } from "./cash-panel";
 import { DayTable } from "./day-table";
 import { DecisionWork } from "./decision-work";
 import { useDecisions } from "./decisions";
+import { HomeShortcuts } from "./home-shortcuts";
 import { NeedyBranches } from "./needy-branches";
 import { RegionFigures } from "./region-figures";
 import { SectionBoards } from "./section-boards";
@@ -116,7 +117,8 @@ function Board({
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      {decides && <Decisions data={data} filters={filters} />}
+      {isNow && !filters.branchId && <HomeShortcuts />}
+      {decides && <Decisions key={JSON.stringify(filters)} data={data} filters={filters} />}
       <div className={clsx("grid gap-4.5", seesCash && "xl:grid-cols-2")}>
         {seesCash && <CashPanel branchId={filters.branchId} />}
         <DayTable data={data} isToday={isToday} />

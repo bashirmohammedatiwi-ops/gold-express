@@ -35,6 +35,7 @@ interface Board {
 /** لوحة كل قسم على مستوى الشركة: كم فيه الآن، وهل تأخر منه شيء. وتُفتح من هنا */
 export function SectionBoards({ data, branchId }: { data: Overview; branchId: string }) {
   const boards = useBoards(data, branchId);
+  if (!boards.length) return null;
   return (
     <section aria-labelledby="boards" className="grid gap-3">
       <h2 id="boards" className="text-lg">
@@ -84,33 +85,40 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
   const me = useMe();
   const isWhole = branchId === "" && me.scope === "company";
   const at = branchId && `?branchId=${branchId}`;
+  const mayFollow = can(me, "shipments.follow_up");
+  const mayRead = can(me, "shipments.read");
+  const maySupport = can(me, "tickets.work") || can(me, "audit.read");
+  const mayAudit = isWhole && can(me, "money.read");
   const tasks = useQuery({
     ...followUpBoardQuery(branchId),
-    enabled: can(me, "shipments.follow_up"),
+    enabled: mayFollow,
   }).data;
-  const cases = useQuery(caseCountsQuery(branchId)).data;
+  const cases = useQuery({ ...caseCountsQuery(branchId), enabled: mayRead }).data;
   const tickets = useQuery({
     ...ticketCountsQuery(branchId),
-    enabled: can(me, "tickets.work") || can(me, "audit.read"),
+    enabled: maySupport,
   }).data;
-  const nights = useQuery({ ...ledgerChecksQuery, enabled: isWhole && can(me, "money.read") }).data;
+  const nights = useQuery({ ...ledgerChecksQuery, enabled: mayAudit }).data;
   const boards: (Board | false | undefined)[] = [
-    tasks && {
-      ...{ name: "المتابعة", icon: Headset, href: `/follow-ups${at}` },
-      ...counting(tasks.waiting, "task", "في الانتظار"),
-      ...lateness(tasks.untaken, "لم يأخذها أحد", "كلها بيد موظف"),
-    },
-    cases && {
-      ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
-      ...counting(openCases(cases.views), "case", "قيد الحل"),
-      ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
-    },
-    tickets && {
-      ...{ name: "دعم التجار والزبائن", icon: LifeBuoy, href: `/tickets${at}` },
-      ...counting(tickets.views.open, "request", "في انتظار ردنا"),
-      ...lateness(tickets.late, "تجاوزت موعدها", "كلها في موعدها"),
-    },
-    {
+    mayFollow &&
+      tasks && {
+        ...{ name: "المتابعة", icon: Headset, href: `/follow-ups${at}` },
+        ...counting(tasks.waiting, "task", "في الانتظار"),
+        ...lateness(tasks.untaken, "لم يأخذها أحد", "كلها بيد موظف"),
+      },
+    mayRead &&
+      cases && {
+        ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
+        ...counting(openCases(cases.views), "case", "قيد الحل"),
+        ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
+      },
+    maySupport &&
+      tickets && {
+        ...{ name: "دعم التجار والزبائن", icon: LifeBuoy, href: `/tickets${at}` },
+        ...counting(tickets.views.open, "request", "في انتظار ردنا"),
+        ...lateness(tickets.late, "تجاوزت موعدها", "كلها في موعدها"),
+      },
+    mayRead && {
       ...{
         name: "المخزن",
         icon: Warehouse,
@@ -119,16 +127,17 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
       ...counting(now.atWarehouse, "shipment", "في المخازن"),
       ...lateness(now.late, "بلا حركة منذ يوم", "لا شحنة متأخرة"),
     },
-    {
+    can(me, "couriers.supervise") && {
       ...{ name: "التوزيع", icon: Route, href: `/dispatch${at}` },
       ...counting(now.outForDelivery, "shipment", "مع المندوبين"),
       ...{ tone: "brand", note: "افتح توزيع كل فرع" },
     },
-    nights?.[0] && {
-      ...{ name: "التدقيق", icon: Eye, href: "/ledger-checks" },
-      value: nights[0].failures === 0 ? "القيود متوازنة" : "خلل في القيود",
-      ...lateness(nights[0].failures, "فحوص لم تنجح", "في فحص الليلة الماضية"),
-    },
+    mayAudit &&
+      nights?.[0] && {
+        ...{ name: "التدقيق", icon: Eye, href: "/ledger-checks" },
+        value: nights[0].failures === 0 ? "القيود متوازنة" : "خلل في القيود",
+        ...lateness(nights[0].failures, "فحوص لم تنجح", "في فحص الليلة الماضية"),
+      },
   ];
   return boards.filter((board) => !!board);
 }

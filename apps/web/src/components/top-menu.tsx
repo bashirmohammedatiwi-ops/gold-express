@@ -15,6 +15,7 @@ import { AccountBar, Workplace } from "./account-bar";
 import { Brand } from "./brand";
 import { ScreenFinder } from "./screen-finder";
 import { SectionStrip } from "./section-strip";
+import { StaffFavorites } from "./staff-favorites";
 
 export function TopMenu({ switcher }: { switcher: ReactNode }) {
   const sections = useSections();
@@ -59,6 +60,7 @@ export function TopMenu({ switcher }: { switcher: ReactNode }) {
           />
         ))}
       </SectionStrip>
+      <StaffFavorites horizontal />
     </div>
   );
 }

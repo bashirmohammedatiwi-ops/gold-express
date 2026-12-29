@@ -7,10 +7,15 @@ import { modulesQuery, useMe } from "./queries";
 export function useSections(): Section[] {
   const modules = useQuery(modulesQuery).data ?? [];
   const isOff = (module: string) => !modules.some(({ name, isOn }) => name === module && isOn);
-  return sectionsOf(useMe()).map((section) => ({
-    ...section,
-    screens: section.screens.filter(({ module }) => !module || !isOff(module)),
-  }));
+  return sectionsOf(useMe()).flatMap((section) => {
+    const screens = section.screens.filter(({ module }) => !module || !isOff(module));
+    const hiddenTarget = section.screens.some(
+      ({ href, module }) => href === section.href && module && isOff(module),
+    );
+    if (!hiddenTarget) return [{ ...section, screens }];
+    const first = screens[0];
+    return first ? [{ ...section, screens, href: first.href }] : [];
+  });
 }
 
 /** القسم المفتوح، والشاشة المفتوحة من شاشاته */

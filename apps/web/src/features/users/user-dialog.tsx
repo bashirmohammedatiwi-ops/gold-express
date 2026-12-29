@@ -2,7 +2,14 @@
 
 import type { User, UserWithPassword } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/components/ui";
+import {
+  Dialog,
+  FormActions,
+  fieldErrors,
+  ListState,
+  SelectField,
+  TextField,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { rolesQuery, useSave } from "@/lib/queries";
@@ -20,7 +27,8 @@ export function UserDialog({
   /** كلمة سر من أُضيف الآن */
   onIssued?: (issued: UserWithPassword) => void;
 }) {
-  const roles = useQuery(rolesQuery).data?.filter((role) => role.grantable);
+  const roleQuery = useQuery(rolesQuery);
+  const roles = roleQuery.data;
   const create = useSave((body: object) =>
     api<UserWithPassword>("/users", { method: "POST", body }),
   );
@@ -31,7 +39,13 @@ export function UserDialog({
   const raw = fieldErrors(save.error);
   // عند التعديل تصل أخطاء الدور والنطاق تحت placement
   const errorOf = (name: string) => raw[name] ?? raw[`placement.${name}`];
-  if (!roles) return null;
+  if (!roles?.some((role) => role.grantable)) {
+    return (
+      <Dialog title={user ? user.fullName : "موظف جديد"} onClose={onClose}>
+        <ListState query={roleQuery} empty emptyText="لا توجد أدوار يمكنك منحها." />
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog title={user ? user.fullName : "موظف جديد"} onClose={onClose}>
@@ -40,7 +54,21 @@ export function UserDialog({
           const { fullName, phone, isActive, ...fields } = formObject(event);
           const placement = placementOf(fields);
           if (user) {
-            const body = { fullName, phone, isActive: isActive === "true", placement };
+            // تغيير بيانات صاحب إقليم متوقف أو إيقافه لا يعيد تعيينه فيه.
+            const keepStopped =
+              fields.stoppedRegion &&
+              user.scope === "region" &&
+              placement.scope === "region" &&
+              user.role === placement.role &&
+              user.regionId === placement.regionId &&
+              String(user.regionId) === fields.stoppedRegion &&
+              (user.isActive || isActive === "false");
+            const body = {
+              fullName,
+              phone,
+              isActive: isActive === "true",
+              ...(keepStopped ? {} : { placement }),
+            };
             update.mutate(body, { onSuccess: onClose });
           } else {
             create.mutate(

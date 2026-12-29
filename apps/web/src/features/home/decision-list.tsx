@@ -1,8 +1,11 @@
 import { CircleCheck } from "lucide-react";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ButtonLink, Dot, IconTile, More, Row, Rows } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { DecisionFocus } from "./decision-focus";
 import type { Decision } from "./decisions";
+import { HomeShortcuts } from "./home-shortcuts";
 
 /** ما يسعه النظر أول ما تُفتح الرئيسية. الباقي خلفه بضغطة */
 const NOW = 3;
@@ -14,6 +17,18 @@ export const byWeight = (items: Decision[]): Decision[] =>
 
 /** ما ينتظر قراره: ثلاثة، وبقيتها مطوية وعددها مكتوب */
 export function DecisionList({ items }: { items: Decision[] }) {
+  if (usePathname() !== "/") return <CompactDecisions items={items} />;
+  return (
+    <>
+      <HomeShortcuts branchOnly />
+      <DecisionFocus items={items}>
+        {(visible) => <CompactDecisions items={visible} />}
+      </DecisionFocus>
+    </>
+  );
+}
+
+export function CompactDecisions({ items }: { items: Decision[] }) {
   if (items.length === 0) {
     return (
       <p className="flex items-center gap-2 px-5 py-10 text-good">

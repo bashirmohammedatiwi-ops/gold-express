@@ -4,12 +4,12 @@ import { type BoxCheck, type CountInput, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
-import { Button, Dialog, FormActions, fieldErrors, Notice, WorkPanel } from "@/components/ui";
+import { Button, Dialog, fieldErrors, Notice, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { boxWitnessQuery } from "@/lib/money-queries";
 import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
-import { useCount } from "./note-counter";
+import { CountActions, useCount } from "./note-counter";
 
 /** المدير يعدّ صندوق الغائب. لا يُقفل حتى يشهد غيره من حسابه */
 export function AbsentBoxDialog({
@@ -44,7 +44,7 @@ export function AbsentBoxDialog({
       >
         {fields}
         {error && <Notice tone="bad">{error}</Notice>}
-        <FormActions save={save} label="ثبّت العدّ" onCancel={onClose} />
+        <CountActions save={save} invalid={!input} onCancel={onClose} />
       </form>
     </Dialog>
   );

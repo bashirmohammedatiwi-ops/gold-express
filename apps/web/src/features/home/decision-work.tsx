@@ -7,7 +7,8 @@ import { useState } from "react";
 import { ButtonLink, Lines, Pick, Picks, textLink } from "@/components/ui";
 import { branchBoardQuery, shipmentsQuery } from "@/lib/queries";
 import { useIsWide } from "@/lib/use-is-wide";
-import { byWeight, DecisionList, RestOf } from "./decision-list";
+import { DecisionFocus } from "./decision-focus";
+import { byWeight, CompactDecisions, RestOf } from "./decision-list";
 import type { Decision } from "./decisions";
 
 /** ما يظهر من القائمة بطول التفاصيل بجانبها. لا قائمة تُسحب داخل الشاشة */
@@ -22,11 +23,17 @@ const hasItems = ({ first, shipments, branches }: Decision): boolean =>
 
 /** ما ينتظر القرار، وبجانبه أول ما في المختار منه. على الهاتف السطر يفتح شاشته مباشرة */
 export function DecisionWork({ items }: { items: Decision[] }) {
+  return (
+    <DecisionFocus items={items}>{(visible) => <DecisionDesk items={visible} />}</DecisionFocus>
+  );
+}
+
+function DecisionDesk({ items }: { items: Decision[] }) {
   const isWide = useIsWide();
   const [key, setKey] = useState<string>();
   const sorted = byWeight(items);
   const chosen = sorted.find((item) => item.key === key) ?? sorted.find(hasItems);
-  if (!isWide || !chosen) return <DecisionList items={items} />;
+  if (!isWide || !chosen) return <CompactDecisions items={items} />;
   // لا نطوي الخطر أو الفرع الذي بلا مدير ولو كثرت التنبيهات.
   const visible = sorted.filter(
     (item, index) => index < NOW || item.tone === "bad" || item.key === "manager",

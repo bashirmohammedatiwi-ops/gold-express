@@ -13,6 +13,7 @@ import { useOpenSection, useSections } from "@/lib/use-sections";
 import { AccountBar, Workplace } from "./account-bar";
 import { Brand } from "./brand";
 import { ScreenFinder } from "./screen-finder";
+import { StaffFavorites } from "./staff-favorites";
 
 /** قائمة الحاسوب. تُطوى إلى أيقونات لمن يريد جدولاً أعرض. على الهاتف مكانها PhoneTabs */
 export function SideMenu({ switcher }: { switcher: ReactNode }) {
@@ -36,6 +37,7 @@ export function SideMenu({ switcher }: { switcher: ReactNode }) {
           className="border-white/15 bg-side/70 text-on-brand-muted hover:bg-white/10 folded:justify-center"
         />
       </div>
+      <StaffFavorites />
       <nav
         aria-label="الأقسام"
         className="flex min-h-12 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain px-3 pt-1 pb-3 [scrollbar-width:thin] [scrollbar-color:var(--color-control-line)_transparent]"
