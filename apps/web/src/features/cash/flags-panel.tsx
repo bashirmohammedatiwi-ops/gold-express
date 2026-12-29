@@ -31,8 +31,9 @@ export function FlagsPanel({ branchId }: { branchId: number }) {
                 ? `${flag.explainedByName}: ${flag.explanation}`
                 : `أشّر عليها ${flag.flaggedByName}`
             }
+            asideBelow
             aside={
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2">
                 {flag.canExplain && (
                   <Button variant="secondary" onClick={() => setExplaining(flag)}>
                     وضّحها

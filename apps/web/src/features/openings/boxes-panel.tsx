@@ -49,8 +49,9 @@ export function BoxesPanel({ opening }: { opening: Opening }) {
             mark={<Dot tone={box.isCounted && box.isBooked ? "good" : "warn"} />}
             title={box.userName}
             detail={stateOf(box)}
+            asideBelow
             aside={
-              <>
+              <span className="flex flex-wrap items-center gap-2.5">
                 <Gap box={box} />
                 {mayWitness && box.isWritten && box.witnessName === null && (
                   <Button onClick={() => setAsked({ is: "witness", box })}>أشهد</Button>
@@ -60,7 +61,7 @@ export function BoxesPanel({ opening }: { opening: Opening }) {
                     رقم الدفتر
                   </Button>
                 )}
-              </>
+              </span>
             }
           />
         ))}

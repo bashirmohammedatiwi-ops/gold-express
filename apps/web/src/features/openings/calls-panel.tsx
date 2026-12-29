@@ -56,8 +56,9 @@ export function CallsPanel({ opening: { id, calls } }: { opening: Opening }) {
             ]
               .filter(Boolean)
               .join("، ")}
+            asideBelow
             aside={
-              <>
+              <span className="flex flex-wrap items-center gap-2.5">
                 <b className="tabular-nums">{formatNumber(call.amount)}</b>
                 {call.result && (
                   <Badge tone={TONES[call.result]}>{OPENING_CALL_LABELS[call.result]}</Badge>
@@ -67,7 +68,7 @@ export function CallsPanel({ opening: { id, calls } }: { opening: Opening }) {
                     {call.result ? "عدّل" : "ماذا قال؟"}
                   </Button>
                 )}
-              </>
+              </span>
             }
           />
         ))}

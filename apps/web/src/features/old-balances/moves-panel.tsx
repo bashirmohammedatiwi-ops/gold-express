@@ -86,8 +86,10 @@ export function MovesPanel({ branchId, isMoved }: { branchId: number | null; isM
             key={move.id}
             title={titleOf(move)}
             detail={<Story move={move} />}
+            // أربعة أزرار بجانب النص على الهاتف تضيّقه إلى كلمة في السطر
+            asideBelow
             aside={
-              <span className="flex flex-wrap items-center justify-end gap-2">
+              <span className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {move.amount !== null && (
                   <b dir="ltr" className="tabular-nums">
                     {move.amount > 0 && "+"}
