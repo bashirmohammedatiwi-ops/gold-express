@@ -10,8 +10,15 @@ import { AskChangeDialog } from "./ask-change-dialog";
 import { ChangeCard, ChangeCards, isOpenChange } from "./change-card";
 
 /** ما طُلب تغييره في شحنة واحدة، وما ينتظر التأكيد منه أولاً */
-export function ShipmentChangesPanel({ number }: { number: string }) {
-  const asks = can(useMe(), "shipments.follow_up");
+export function ShipmentChangesPanel({
+  number,
+  withAsk = false,
+}: {
+  number: string;
+  /** زر الطلب فيها. وصفحة الشحنة زرها «ماذا حدث؟» */
+  withAsk?: boolean;
+}) {
+  const asks = can(useMe(), "shipments.follow_up") && withAsk;
   const [asking, setAsking] = useState(false);
   const { data } = useQuery(shipmentChangesQuery(number));
   if (!data || (data.items.length === 0 && !asks)) return null;

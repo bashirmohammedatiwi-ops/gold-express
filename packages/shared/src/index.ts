@@ -84,6 +84,7 @@ export * from "./contracts/roles.ts";
 export * from "./contracts/saved-searches.ts";
 export * from "./contracts/scans.ts";
 export * from "./contracts/setup-files.ts";
+export * from "./contracts/shipment-money.ts";
 export * from "./contracts/shipment-uploads.ts";
 export * from "./contracts/shipments.ts";
 export * from "./contracts/store-work.ts";

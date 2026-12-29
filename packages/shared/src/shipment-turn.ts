@@ -1,4 +1,5 @@
-import type { ShipmentMoney, ShipmentSummary } from "./contracts/shipments.ts";
+import type { ShipmentMoney } from "./contracts/shipment-money.ts";
+import type { ShipmentSummary } from "./contracts/shipments.ts";
 import { FINAL_STATUSES } from "./shipment.ts";
 import { shipmentHolder } from "./shipment-text.ts";
 
@@ -36,12 +37,16 @@ function nextInBranch(s: ShipmentSummary): string {
   return s.currentBranchName === last ? act : `يرسلها إلى ${last}`;
 }
 
-/** وبعد أن تُسلَّم: على من الدور في مالها. null لما دُفع أو لا مال له */
+/** وبعد أن تُسلَّم: على من الدور في مالها. null لما دُفع أو سُلّم بلا نقد */
 export function moneyTurn(money: ShipmentMoney): string | null {
-  const { place, due, payoutStatus, branchName, payingBranchName } = money;
+  const { place, due, payoutStatus, branchName, payingBranchName, papers } = money;
+  if (place === null || place === "paid") return null;
   if (place === "courier") return `محاسب ${branchName}، يعدّ نقد المندوب`;
   if (place === "carrier") return "محاسب الإدارة، يسوّي حساب شركة التوصيل";
-  if (due === "held") return "من يحقق في مشكلتها";
+  if (due === "held") {
+    const owner = papers.find(({ kind }) => kind === "case")?.by;
+    return owner ? `${owner}، يحقق في مشكلتها` : "من يحقق في مشكلتها";
+  }
   if (due === "available") return `محاسب ${payingBranchName}، يعدّ دفعة للتاجر`;
   switch (payoutStatus) {
     case "requested":

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { enterPassword, MANAGER, SUPPORT_PHONE, shot } from "./helpers.ts";
+import { enterPassword, MANAGER, SUPPORT_PHONE, shot, whatHappened } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -63,7 +63,7 @@ test.describe("المدير والمخزن", () => {
   test("ما يحتاج قراراً يقول لماذا قبل الحفظ", async ({ page }) => {
     await page.goto("/changes?view=stuck");
     await page.getByRole("listitem").filter({ hasText: "سوق الصفارين" }).getByRole("link").click();
-    await page.getByRole("button", { name: "طلب تغيير" }).click();
+    await whatHappened(page, "طلب تغيير");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("ماذا يتغير؟").selectOption({ label: "إلغاء الشحنة" });
     await expect(dialog).toContainText("فتعود إلى التاجر راجعة");
@@ -101,7 +101,7 @@ test("المتابعة تطلب مبلغاً أقل، ولا يتغير قبل �
     .filter({ hasText: "اتصل قبل الوصول بنصف ساعة" })
     .getByRole("link")
     .click();
-  await page.getByRole("button", { name: "طلب من الزبون" }).click();
+  await whatHappened(page, "طلب من الزبون");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("ما يدفعه الزبون").fill("20000");
   await dialog.getByLabel("لماذا؟").selectOption({ label: "السعر المتفق أقل" });

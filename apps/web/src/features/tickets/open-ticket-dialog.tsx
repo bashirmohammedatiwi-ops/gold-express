@@ -33,8 +33,7 @@ import { formObject } from "@/lib/form";
 import { formatMoment } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 
-/** من صفحة الشحنة يأتي رقمها */
-export function OpenTicketButton({ number }: { number?: string }) {
+export function OpenTicketButton() {
   const me = useMe();
   const [open, setOpen] = useState(false);
   if (!can(me, "tickets.work") && !can(me, "cases.work")) return null;
@@ -44,12 +43,19 @@ export function OpenTicketButton({ number }: { number?: string }) {
         <Plus aria-hidden className="size-4" />
         افتح طلباً من مكالمة
       </Button>
-      {open && <OpenTicketDialog number={number ?? ""} onClose={() => setOpen(false)} />}
+      {open && <OpenTicketDialog onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function OpenTicketDialog({ number: known, onClose }: { number: string; onClose: () => void }) {
+/** من صفحة الشحنة يأتي رقمها */
+export function OpenTicketDialog({
+  number: known = "",
+  onClose,
+}: {
+  number?: string;
+  onClose: () => void;
+}) {
   const me = useMe();
   const [requestId] = useState(() => crypto.randomUUID());
   const [asker, setAsker] = useState<TicketAsker>("merchant");

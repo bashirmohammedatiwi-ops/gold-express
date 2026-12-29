@@ -127,7 +127,7 @@ function DeskWork({
   const me = useMe();
   const { state, closingId, courierId } = row;
   if (state === "out") return <StillOut courierId={courierId} />;
-  if (closingId !== null) return <Closing id={closingId} next={next} />;
+  if (closingId !== null) return <ClosingWork id={closingId} next={next} />;
   if (!worksAt(me, branchId, "cash.receive")) {
     return <WorkPanel>ينتظر المحاسب ليعدّ نقده. لا يظهر مبلغه قبل العدّ.</WorkPanel>;
   }
@@ -164,7 +164,8 @@ function FirstCount({ courierId, onCounted }: { courierId: string; onCounted: ()
   );
 }
 
-function Closing({ id, next }: { id: number; next: ReactNode }) {
+/** إقفال واحد: نتيجته، ومن هنا يُعدّ ثانية ما دام مفتوحاً */
+export function ClosingWork({ id, next }: { id: number; next?: ReactNode }) {
   const me = useMe();
   const query = useQuery(closingQuery(id));
   const [again, setAgain] = useState(false);
