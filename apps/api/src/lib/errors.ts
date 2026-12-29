@@ -50,7 +50,15 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };
 
-const refusalIn = (error: unknown): { code?: string; constraint?: string } =>
+/** منعته القاعدة وحدها. الفحص الشامل يبحث عنه: دور من أدوارنا لا يصل إليه أبداً */
+export const GUARDED = "guarded";
+
+interface Refusal {
+  code?: string;
+  constraint?: string;
+  message?: string;
+}
+const refusalIn = (error: unknown): Refusal =>
   ((error instanceof Error && error.cause) || error || {}) as object;
 
 /** ما رفضته القاعدة لأن ما أُرسل لا يصح. غيره عطل عندنا */
@@ -59,11 +67,16 @@ export function fromDatabase(
   log: { warn: (error: unknown, message: string) => void },
 ): AppError | null {
   const taken = fromUniqueViolation(error);
-  const { code } = refusalIn(error);
+  const { code, message } = refusalIn(error);
   // عملان معاً على الشيء نفسه، أوقفت القاعدة أحدهما. إعادته تنجح
   if (code === "40P01") {
     log.warn(error, "a deadlock was broken");
     return new AppError(503, "busy", "شخص آخر يغيّر الشيء نفسه الآن. أعد المحاولة");
+  }
+  // دور أضافته الشركة بصلاحية أوسع من نطاقه: السيرفر سمح له والقاعدة منعته، وهي الأدق
+  if (code === "42501" || message === "not allowed") {
+    log.warn(error, "the database refused what the route allowed");
+    return new AppError(403, GUARDED, "هذا العمل خارج نطاق عملك");
   }
   if (taken || code !== "23503") return taken;
   // قد يكون الرقم الناقص مما نكتبه نحن لا مما اختاره، فيبقى له أثر
