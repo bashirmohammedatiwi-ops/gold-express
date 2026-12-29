@@ -2,7 +2,7 @@ import { type Tracking, trackDay } from "@dahab/shared";
 import { Bike, CalendarClock, Check, Clock, Download, PackageOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { StepsLine } from "@/components/steps-line";
-import { Button, Notice, Ticket } from "@/components/ui";
+import { Button, CopyButton, Notice, Ticket } from "@/components/ui";
 import { formatMoment, formatNumber, isoDate } from "@/lib/format";
 import { MessageChoice } from "./message-choice";
 import { OtherParcels } from "./other-parcels";
@@ -68,11 +68,26 @@ export function TrackHome({ token, shipment }: TrackProps) {
       <Parcel shipment={shipment} />
       <OtherParcels shipment={shipment} />
       <TicketList reports={shipment.reports} />
-      <p className="mt-auto pt-2 text-center text-sm text-on-brand-muted">
-        رقم الشحنة <bdi dir="ltr">{shipment.number}</bdi>
-      </p>
+      <TrackingNumber number={shipment.number} />
       <MessageChoice token={token} shipment={shipment} />
     </TrackFrame>
+  );
+}
+
+function TrackingNumber({ number }: Pick<Tracking, "number">) {
+  return (
+    <div className="on-blue flex flex-wrap items-center justify-between gap-2 rounded-control border border-white/15 bg-side/35 px-3.5 py-2">
+      <p className="text-sm text-on-brand-muted">
+        رقم الطلب
+        <bdi dir="ltr" className="block font-display text-base font-bold text-white select-all">
+          {number}
+        </bdi>
+      </p>
+      <CopyButton
+        text={String(number)}
+        labels={{ idle: "انسخ الرقم", copied: "نُسخ الرقم", failed: "انسخه يدوياً" }}
+      />
+    </div>
   );
 }
 

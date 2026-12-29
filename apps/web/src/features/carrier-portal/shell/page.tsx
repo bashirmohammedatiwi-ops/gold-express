@@ -1,17 +1,18 @@
 "use client";
 
+import { Truck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { type FrameProps, PageFrame } from "@/components/page-frame";
 import { ScreenTools } from "@/components/screen-tools";
 import { ButtonLink, NotAllowed, Panel } from "@/components/ui";
 import { PlainDownload } from "@/features/downloads/plain-download";
+import { PORTAL_SHORTCUTS, PortalBar } from "@/features/portal/shell/portal-bar";
 import { queryString } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
-import { SAVE_SHORTCUTS } from "@/lib/shortcuts";
 import { useCarrierUser, useIsManager } from "../queries";
 import { carrierHelpAt } from "./help";
-import { closedAt } from "./nav";
+import { closedAt, sectionsFor, useWaiting } from "./nav";
 
 interface Download {
   /** بعد ‎/api/exports/‎ */
@@ -25,7 +26,7 @@ export const downloadOf = ({ name, filters = {} }: Download, format: string) =>
 /** شاشة من بوابة الشركة، ومعها شرحها وتنزيلها. الملفات للمدير وحده */
 export function CarrierPage({ download, ...frame }: FrameProps & { download?: Download }) {
   const isManager = useIsManager();
-  const tools = <ScreenTools help={carrierHelpAt(usePathname())} shortcuts={SAVE_SHORTCUTS} />;
+  const tools = <ScreenTools help={carrierHelpAt(usePathname())} shortcuts={PORTAL_SHORTCUTS} />;
   return (
     <PageFrame
       {...frame}
@@ -45,8 +46,23 @@ export function CarrierPage({ download, ...frame }: FrameProps & { download?: Do
 
 /** حول الشاشات كلها، فلا تنسى شاشة جديدة أن تسأل */
 export function CarrierScreenGate({ children }: { children: ReactNode }) {
-  const closed = closedAt(useCarrierUser(), usePathname());
-  if (!closed) return children;
+  const me = useCarrierUser();
+  const closed = closedAt(me, usePathname());
+  const waiting = useWaiting();
+  if (!closed) {
+    return (
+      <div className="flex min-w-0 flex-col">
+        <PortalBar
+          icon={Truck}
+          label="بوابة التوصيل"
+          name={me.carrierName}
+          sections={sectionsFor(me)}
+          waiting={waiting}
+        />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    );
+  }
   return (
     <PageFrame narrow title={closed.label} tools={null}>
       <Panel>
