@@ -58,6 +58,7 @@ export const courierStopSchema = z.object({
   pieces: z.number().int(),
   allowOpen: z.boolean(),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
   /** الأكبر من مبلغها وقيمتها المعلنة */
   value: z.number().int(),
   proof: stopProofSchema,

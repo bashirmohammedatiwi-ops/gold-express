@@ -71,6 +71,7 @@ const SHIPMENT_FIELD_LABELS: Record<string, string> = {
   governorate: "المحافظة",
   address: "العنوان",
   codAmount: "المبلغ",
+  codUsd: "المبلغ بالدولار",
   declaredValue: "قيمة البضاعة",
   pieces: "القطع",
   description: "الوصف",

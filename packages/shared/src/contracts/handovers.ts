@@ -122,6 +122,7 @@ export const handoverItemSchema = z.object({
   areaName: z.string().nullable(),
   /** null مخفي حتى يُعدّ نقد المندوب */
   codAmount: count.nullable(),
+  codUsd: count.nullable(),
   flaw: z.enum(RETURN_FLAW_CODES).nullable(),
   note: z.string().nullable(),
 });
@@ -230,6 +231,7 @@ export const readyParcelsQuery = z.object({ storeId: idText.optional() });
 export const ownHandoverItemSchema = z.object({
   ...ownParcelSchema.shape,
   codAmount: count,
+  codUsd: count,
   flaw: handoverItemSchema.shape.flaw,
   note: handoverItemSchema.shape.note,
 });

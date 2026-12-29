@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { boxChecks } from "./branch-cash.ts";
-import { amount, instant } from "./columns.ts";
+import { amount, currency, instant } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { cashTransfers } from "./transfers.ts";
 import { users } from "./users.ts";
@@ -37,6 +37,7 @@ export const cashClosings = pgTable(
       .references(() => users.id),
     cashierName: text("cashier_name").notNull(),
     startedAt: instant("started_at").notNull().defaultNow(),
+    currency: currency(),
     /** ما بذمته عند أول عدّ، وعدد شحناته، وما يُخصم له من عمولته */
     owed: amount("owed").notNull(),
     shipments: integer("shipments").notNull(),
@@ -56,7 +57,7 @@ export const cashClosings = pgTable(
   (t) => [
     index("cash_closings_branch_idx").on(t.branchId, t.id),
     index("cash_closings_courier_idx").on(t.courierId, t.id),
-    uniqueIndex("cash_closings_one_open").on(t.courierId).where(sql`${t.closedAt} is null`),
+    uniqueIndex("cash_closings_one_open").on(t.courierId, t.currency).where(sql`${t.closedAt} is null`),
     check("cash_closings_closed", sql`(${t.closedAt} is null) = (${t.counted} is null)`),
     // لا يستلم المندوب نقد نفسه، ولا يشهد المحاسب لنفسه
     check(

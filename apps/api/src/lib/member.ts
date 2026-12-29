@@ -2,7 +2,7 @@
  * من ينفذ الطلب عند التاجر: موظفه من تطبيقه، أو نظامه بمفتاح ربط.
  * نوع غير Actor، فلا تقبله دالة تعمل باسم موظف في الشركة
  */
-import type { Membership } from "@dahab/shared";
+import type { Currency, Membership } from "@dahab/shared";
 
 export interface Member extends Membership {
   id: number;
@@ -19,6 +19,8 @@ export interface Member extends Membership {
   isHeld: boolean;
   discountPerShipment: number;
   discountPerDay: number;
+  /** عملة ما يطلبه الآن. بلا اختيار: الدينار */
+  currency?: Currency;
 }
 
 /** دخل بهاتفه، لا بمفتاح */

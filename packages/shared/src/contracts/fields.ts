@@ -63,13 +63,22 @@ export const uuidParam = z.object({ id: z.uuid() });
 
 /** المبالغ أعداد صحيحة بالدينار */
 export const MAX_AMOUNT = 1_000_000_000;
+export const MAX_DOLLARS = 1_000_000;
 export const amount = z
   .number("اكتب المبلغ")
   .int("المبلغ بالدينار بلا كسور")
   .min(0, "المبلغ لا يكون سالباً")
   .max(MAX_AMOUNT, "المبلغ كبير جداً");
+/** دولارات صحيحة بلا سنتات، كما تُعدّ في الصندوق */
+export const dollars = z
+  .number("اكتب المبلغ")
+  .int("المبلغ بالدولار بلا كسور")
+  .min(0, "المبلغ لا يكون سالباً")
+  .max(MAX_DOLLARS, "المبلغ كبير جداً");
 /** مبلغ في رابط */
 export const amountText = z.coerce.number().int().min(0).max(MAX_AMOUNT);
+/** من دولار واحد، فلا يختار ما لا دولار فيه */
+export const dollarsText = z.coerce.number().int().min(1).max(MAX_DOLLARS);
 
 /**
  * يوم في رابط: 2026-01-31، أو today، أو today-6 قبله بستة أيام.

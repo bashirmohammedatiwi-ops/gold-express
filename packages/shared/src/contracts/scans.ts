@@ -136,6 +136,7 @@ export const missingItemSchema = z.object({
   areaName: z.string().nullable(),
   merchantName: z.string(),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
 });
 export type MissingItem = z.infer<typeof missingItemSchema>;
 

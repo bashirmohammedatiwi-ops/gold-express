@@ -32,12 +32,13 @@ const ownFields = {
 };
 interface Amounts {
   codAmount: number;
+  codUsd: number;
   declaredValue: number | null;
 }
-const checkAmounts = ({ codAmount, declaredValue }: Amounts, ctx: z.RefinementCtx): void => {
+const checkAmounts = ({ codAmount, codUsd, declaredValue }: Amounts, ctx: z.RefinementCtx): void => {
   const amount = amountProblem(codAmount);
   if (amount) ctx.addIssue({ code: "custom", path: ["codAmount"], message: amount });
-  const value = amount ? null : valueProblem(codAmount, declaredValue);
+  const value = amount ? null : valueProblem(codAmount, declaredValue, codUsd);
   if (value) ctx.addIssue({ code: "custom", path: ["declaredValue"], message: value });
 };
 
@@ -63,6 +64,7 @@ export const lateShipmentSchema = z.object({
   areaName: z.string(),
   address: z.string(),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
   pieces: z.number().int(),
 });
 export type LateShipment = z.infer<typeof lateShipmentSchema>;
@@ -83,6 +85,7 @@ export const ownShipmentSummarySchema = z.object({
   areaName: z.string().nullable(),
   storeName: z.string().nullable(),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
   title: z.string(),
   tone: z.enum(OWN_TONES),
   /** خطوتها بين التاجر والزبون. null إذا لم تعد تمشي إليه */

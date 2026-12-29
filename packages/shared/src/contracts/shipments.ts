@@ -9,6 +9,8 @@ import {
   amount,
   amountText,
   dayText,
+  dollars,
+  dollarsText,
   governorate,
   id,
   idText,
@@ -47,10 +49,13 @@ export const shipmentCreateBody = z.object({
   storeId: id.nullable(),
   reference: optionalText(60),
   ...shipmentFields,
+  /** يدفعه الزبون بالدولار، وحده أو مع الدينار. الأجرة تبقى بالدينار */
+  codUsd: dollars.default(0),
 });
 export const shipmentUpdateBody = z
   .object({
     ...shipmentFields,
+    codUsd: dollars,
     /** لازم عند تغيير منطقة محددة، لأنه يغير الأجرة */
     areaChange: z.object({
       reason: text(400, 3),
@@ -99,6 +104,7 @@ export const shipmentSummarySchema = z.object({
   fee: z.number().int().nullable(),
   /** null مخفي عمّن يعدّ نقد المندوب حتى يُعدّ */
   codAmount: z.number().int().nullable(),
+  codUsd: z.number().int().nullable(),
   status: z.enum(STATUSES),
   direction: z.enum(DIRECTIONS),
   holderType: z.enum(HOLDER_TYPES),
@@ -229,6 +235,8 @@ export const shipmentListQuery = z.object({
   minAttempts: z.coerce.number().int().min(1).max(20).optional(),
   minAmount: amountText.optional(),
   maxAmount: amountText.optional(),
+  minDollars: dollarsText.optional(),
+  maxDollars: dollarsText.optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 /** ما يضيّق القائمة، بلا الصفحة */
@@ -241,8 +249,9 @@ export const shipmentTotalsSchema = z.object({
   count: z.number().int(),
   /** في القائمة أكثر من COUNTED_SHIPMENTS */
   isMore: z.boolean(),
-  /** مجموع مبالغها. null إذا لم تُعدّ كلها */
+  /** مجموع مبالغها لكل عملة وحدها. null إذا لم تُعدّ كلها */
   amount: z.number().int().nullable(),
+  dollars: z.number().int().nullable(),
   /** ما لا يدخل في المجموع لأن نقده لم يُعدّ بعد */
   hidden: z.number().int(),
 });

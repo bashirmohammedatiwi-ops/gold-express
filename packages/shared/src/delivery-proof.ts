@@ -1,4 +1,5 @@
 /** إثبات التسليم: ما يُطلب من المندوب قبل أن تُسجل الشحنة مسلّمة، ومتى يكفي ما عنده */
+import { isPrepaid } from "./cod.ts";
 import { type Priced, shipmentValue } from "./custody.ts";
 import type { WorkRules } from "./work-rules.ts";
 
@@ -31,6 +32,7 @@ export const DELIVERY_CODE = {
 /** القيمة هي الأكبر من مبلغها وقيمتها المعلنة */
 export function proofNeed(
   s: Priced & {
+    codUsd: number;
     /** يُدفع لتاجرها عند التسليم، قبل أن يصل نقدها */
     isPaidEarly: boolean;
   },
@@ -38,7 +40,7 @@ export function proofNeed(
 ): ProofNeed {
   const value = shipmentValue(s);
   if (value > rules.codeFrom) return "code";
-  return s.codAmount === 0 || s.isPaidEarly || value > rules.proofFrom ? "code_or_photo" : "none";
+  return isPrepaid(s) || s.isPaidEarly || value > rules.proofFrom ? "code_or_photo" : "none";
 }
 
 /** الرمز البديل لا يكفي وحده: لم يصل الزبون شيء على هاتفه، فمعه صورة */

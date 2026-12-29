@@ -1,4 +1,5 @@
 /** الشحنة بكلام التاجر: حالها، وما ينتظره منه، وشروط إنشائها من تطبيقه */
+import { codText, isPrepaid, USD_NEEDS_VALUE } from "./cod.ts";
 import {
   type Direction,
   FAILURE_REASONS,
@@ -104,6 +105,7 @@ interface ForCustomer {
   status: Status;
   isComingBack: boolean;
   codAmount: number;
+  codUsd: number;
   courierName: string | null;
   /** يومها المتفق عليه، مكتوباً */
   day: string | null;
@@ -115,8 +117,7 @@ interface ForCustomer {
 export function customerText(s: ForCustomer): string | null {
   const line = s.isComingBack ? null : lineFor(s);
   if (!line) return null;
-  const due =
-    s.codAmount === 0 ? "مدفوع مسبقاً" : `المبلغ ${s.codAmount.toLocaleString("en")} دينار`;
+  const due = isPrepaid(s) ? "مدفوع مسبقاً" : `المبلغ ${codText(s)}`;
   return `طلبك من ${s.merchantName} ${line}. ${due}. رقم الشحنة ${s.number}. تابعه من هنا: ${s.link}`;
 }
 function lineFor({ status, courierName, day }: ForCustomer): string | null {
@@ -145,11 +146,12 @@ export function amountProblem(amount: number): string | null {
   return amount % CASH_STEP === 0 ? null : "المبلغ من مضاعفات 250";
 }
 
-export const needsValue = (codAmount: number): boolean =>
-  codAmount === 0 || codAmount > VALUE_NEEDED_ABOVE;
+export const needsValue = (codAmount: number, codUsd = 0): boolean =>
+  codAmount === 0 || codUsd > 0 || codAmount > VALUE_NEEDED_ABOVE;
 
-export function valueProblem(codAmount: number, value: number | null): string | null {
+export function valueProblem(codAmount: number, value: number | null, codUsd = 0): string | null {
   if (value === null) {
+    if (codUsd > 0) return USD_NEEDS_VALUE;
     if (!needsValue(codAmount)) return null;
     return codAmount === 0
       ? "اكتب قيمة البضاعة، لأن الشحنة بلا مبلغ"

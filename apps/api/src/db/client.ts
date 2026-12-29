@@ -1,3 +1,4 @@
+import type { Currency } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -19,6 +20,7 @@ interface Identity {
   merchantId?: number;
   memberId?: number;
   trackingToken?: string;
+  currency?: Currency | undefined;
 }
 
 /** اتصال جديد يبدأ بلا خطط ولا وصف الجداول، فأول طلباته أبطأ أضعافاً. المكتبة تقفله بعد 10 ثوانٍ هدوء */
@@ -46,14 +48,14 @@ export class Db {
 
   /** كل قراءة أو كتابة باسم مستخدم تمر من هنا، فتطبق القاعدة نطاقه عليها */
   asActor<T>(actor: Actor, run: (tx: Tx) => Promise<T>): Promise<T> {
-    const { scope, role, id: userId, branchId } = actor;
+    const { scope, role, id: userId, branchId, currency } = actor;
     const regionId = scope === "branch" ? actor.branchRegionId : actor.regionId;
-    return this.#scoped({ scope, role, userId, regionId, branchId }, run);
+    return this.#scoped({ scope, role, userId, regionId, branchId, currency }, run);
   }
 
   /** موظف عند تاجر. بلا دور في الشركة، فلا تفتح له القاعدة إلا ما يخص تاجره */
-  asMember<T>({ id, merchantId }: Member, run: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.#scoped({ scope: "merchant", memberId: id, merchantId }, run);
+  asMember<T>({ id, merchantId, currency }: Member, run: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.#scoped({ scope: "merchant", memberId: id, merchantId, currency }, run);
   }
 
   /** زبون فتح رابط شحنته. القاعدة تريه هذه الشحنة وحدها */
@@ -109,7 +111,7 @@ export class Db {
   }
 
   #scoped<T>(
-    { scope, role, userId, regionId, branchId, merchantId, memberId, trackingToken }: Identity,
+    { scope, role, userId, regionId, branchId, merchantId, memberId, trackingToken, ...rest }: Identity,
     run: (tx: Tx) => Promise<T>,
   ): Promise<T> {
     return this.#db.transaction(async (tx) => {
@@ -121,7 +123,8 @@ export class Db {
         set_config('app.branch_id', ${branchId?.toString() ?? ""}, true),
         set_config('app.merchant_id', ${merchantId?.toString() ?? ""}, true),
         set_config('app.member_id', ${memberId?.toString() ?? ""}, true),
-        set_config('app.tracking_token', ${trackingToken ?? ""}, true)`);
+        set_config('app.tracking_token', ${trackingToken ?? ""}, true),
+        set_config('app.currency', ${rest.currency ?? "IQD"}, true)`);
       return run(tx);
     });
   }
@@ -146,5 +149,26 @@ export async function elevated<T>(tx: Tx, run: () => Promise<T>): Promise<T> {
   const { scope } = onlyRow(rows);
   const result = await run();
   if (scope !== "system") await tx.execute(sql`select set_config('app.scope', ${scope}, true)`);
+  return result;
+}
+
+/**
+ * ينفذ جزءاً من المعاملة على مال عملة واحدة، ثم يعود إلى ما كان. ما يُقرأ ويُكتب داخله لها وحدها.
+ * EVERY لسؤال «هل عليه مال؟» بأي عملة. لا يُجمع بها مبلغ ولا يُكتب، فالقاعدة ترفض سطراً بلا عملة.
+ */
+export async function inCurrency<T>(
+  tx: Tx,
+  currency: Currency | "EVERY",
+  run: () => Promise<T>,
+): Promise<T> {
+  const { rows } = await tx.execute<{ currency: string }>(
+    sql`with before as materialized (select app_currency() as currency)
+      select currency, set_config('app.currency', ${currency}, true) from before`,
+  );
+  const { currency: before } = onlyRow(rows);
+  const result = await run();
+  if (before !== currency) {
+    await tx.execute(sql`select set_config('app.currency', ${before}, true)`);
+  }
   return result;
 }

@@ -15,8 +15,20 @@ describe("ما يُطلب عند التسليم", () => {
     ["مبلغها 300,000 وقيمتها 700,000: الأكبر", 300_000, 700_000, false, "code_or_photo"],
   ])("%s", (_name, codAmount, declaredValue, isPaidEarly, need) => {
     expect(
-      proofNeed({ codAmount, declaredValue, wholeAmount: null, isPaidEarly }, INITIAL_WORK_RULES),
+      proofNeed(
+        { codAmount, codUsd: 0, declaredValue, wholeAmount: null, isPaidEarly },
+        INITIAL_WORK_RULES,
+      ),
     ).toBe(need);
+  });
+
+  test("مبلغها بالدولار ليست مدفوعة، فيحكم فيها ما أُعلن من قيمتها بالدينار", () => {
+    const need = (declaredValue: number) =>
+      proofNeed(
+        { codAmount: 0, codUsd: 100, declaredValue, wholeAmount: null, isPaidEarly: false },
+        INITIAL_WORK_RULES,
+      );
+    expect([130_000, 700_000, 1_300_000].map(need)).toEqual(["none", "code_or_photo", "code"]);
   });
 
   test.each<[ProofNeed, CodeWay | null, boolean, boolean]>([

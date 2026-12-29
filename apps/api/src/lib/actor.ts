@@ -1,4 +1,4 @@
-import type { Place, RoleGiver } from "@dahab/shared";
+import type { Currency, Place, RoleGiver } from "@dahab/shared";
 
 /** المستخدم الذي ينفذ الطلب، بعد اكتمال دخوله */
 export interface Actor extends Place, RoleGiver {
@@ -9,6 +9,8 @@ export interface Actor extends Place, RoleGiver {
   stationId: number | null;
   /** يقرأ لملف طلب فيه الهواتف كاملة. الشاشات لا تظهرها كاملة لأحد */
   seesPhones?: true;
+  /** عملة ما يطلبه الآن. بلا اختيار: الدينار */
+  currency?: Currency;
 }
 
 /** من يُكتب السطر باسمه. موظف التاجر لا حساب له عندنا، فرقمه من فريقه، والزبون بلا رقم */

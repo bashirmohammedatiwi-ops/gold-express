@@ -34,17 +34,26 @@ const tidy = (text: string): string =>
 const plain = (text: string): string => simplify(tidy(text)).toLowerCase();
 
 const TIMES: Record<string, number> = { الف: 1000, مليون: 1_000_000 };
-const dinars = (count = "", unit = "") => String(Number(count) * (TIMES[unit] ?? 1));
+const sum = (count = "", unit = "") => String(Number(count) * (TIMES[unit] ?? 1));
 const always = (values: FilterValues) => () => values;
 
 const MONEY: Rule[] = [
   [
+    "(?:مبلغها )?(?:فوق|اكثر من|اكبر من) (\\d+)(?: (الف))? دولار",
+    ([, count, unit]) => ({ minDollars: sum(count, unit) }),
+  ],
+  [
+    "(?:مبلغها )?(?:تحت|اقل من|اصغر من) (\\d+)(?: (الف))? دولار",
+    ([, count, unit]) => ({ maxDollars: sum(count, unit) }),
+  ],
+  ["(?:ب|فيها )(?:ال)?دولار", always({ minDollars: "1" })],
+  [
     "(?:مبلغها )?(?:فوق|اكثر من|اكبر من) (\\d+)(?: (الف|مليون))?(?: دينار)?",
-    ([, count, unit]) => ({ minAmount: dinars(count, unit) }),
+    ([, count, unit]) => ({ minAmount: sum(count, unit) }),
   ],
   [
     "(?:مبلغها )?(?:تحت|اقل من|اصغر من) (\\d+)(?: (الف|مليون))?(?: دينار)?",
-    ([, count, unit]) => ({ maxAmount: dinars(count, unit) }),
+    ([, count, unit]) => ({ maxAmount: sum(count, unit) }),
   ],
 ];
 

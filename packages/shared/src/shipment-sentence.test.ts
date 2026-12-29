@@ -36,6 +36,8 @@ describe("جملة الموظف تصير فلاتر", () => {
     ["من اربيل وبلا منطقة", { fromBranchId: "3", needsArea: "true" }],
     ["الموصل اخر 7 ايام", { governorate: "nineveh", createdFrom: "today-6", createdTo: "today" }],
     ["المسلّمة آخر أسبوع", { deliveredFrom: "today-6", deliveredTo: "today" }],
+    ["بالدولار اليوم", { minDollars: "1", createdFrom: "today", createdTo: "today" }],
+    ["فوق 100 دولار", { minDollars: "100" }],
     ["بين 3 محاولات تحت 25,000 دينار", { minAttempts: "3", maxAmount: "25000", q: "بين" }],
   ])("%s", (text, filters) => {
     expect(read(text)).toEqual(filters);

@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { amount, createdAt, instant } from "./columns.ts";
+import { amount, createdAt, currency, instant } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { users } from "./users.ts";
 
@@ -28,6 +28,7 @@ export const boxChecks = pgTable(
       .notNull()
       .references(() => users.id),
     ownerName: text("owner_name").notNull(),
+    currency: currency(),
     /** رصيده حسب القيود عند آخر عدّ، وآخر قيد دخل فيه */
     expected: amount("expected").notNull(),
     lastEntryId: bigint("last_entry_id", { mode: "number" }).notNull(),
@@ -39,7 +40,7 @@ export const boxChecks = pgTable(
   (t) => [
     index("box_checks_branch_idx").on(t.branchId, t.id),
     index("box_checks_owner_idx").on(t.ownerId, t.id),
-    uniqueIndex("box_checks_one_open").on(t.ownerId).where(sql`${t.closedAt} is null`),
+    uniqueIndex("box_checks_one_open").on(t.ownerId, t.currency).where(sql`${t.closedAt} is null`),
   ],
 );
 

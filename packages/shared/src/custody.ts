@@ -60,7 +60,7 @@ export type ReturnReason = keyof typeof RETURN_REASONS;
 export const RETURN_REASON_CODES = Object.keys(RETURN_REASONS) as [ReturnReason, ...ReturnReason[]];
 
 export type Priced = Pick<HeldShipment, "codAmount" | "declaredValue" | "wholeAmount">;
-/** ما نعوضه إذا ضاعت: الأكبر من مبلغها وقيمتها المعلنة */
+/** ما نعوضه إذا ضاعت، بالدينار: الأكبر من مبلغها وقيمتها المعلنة. ما يُدفع بالدولار قيمته معلنة دائماً */
 export const shipmentValue = (s: Priced): number =>
   Math.max(s.codAmount, s.declaredValue ?? 0, s.wholeAmount ?? 0);
 

@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { amount, createdAt, instant } from "./columns.ts";
+import { amount, createdAt, currency, instant } from "./columns.ts";
 import { branches } from "./organization.ts";
 import { users } from "./users.ts";
 
@@ -29,6 +29,7 @@ export const cashTransfers = pgTable(
     createdAt: createdAt(),
     approvedBy: uuid("approved_by").references(() => users.id),
     approvedByName: text("approved_by_name"),
+    currency: currency(),
     /** يُحسب عند أول عدّ. وفي التمويل هو المبلغ الذي أمرت به الإدارة */
     required: amount("required"),
     sums: jsonb("sums").$type<RemitSums>(),
@@ -55,7 +56,7 @@ export const cashTransfers = pgTable(
       .on(t.status, t.id)
       .where(sql`${t.status} in ('approved', 'counted', 'sent')`),
     uniqueIndex("cash_transfers_one_remit")
-      .on(t.branchId)
+      .on(t.branchId, t.currency)
       .where(sql`${t.kind} = 'remit' and ${t.status} in ('approved', 'counted')`),
     check(
       "cash_transfers_other_people",

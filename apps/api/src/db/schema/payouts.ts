@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { amount, createdAt, instant } from "./columns.ts";
+import { amount, createdAt, currency, instant } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
@@ -31,6 +31,7 @@ export const payouts = pgTable(
       .references(() => branches.id),
     status: text("status", { enum: PAYOUT_STATUSES }).notNull(),
     method: text("method", { enum: PAYOUT_METHODS }).notNull(),
+    currency: currency(),
     /** مجموع أسطرها. ينقص إذا خرج سطر أو ظهر عليه خصم قبل الدفع */
     amount: amount("amount").notNull(),
     lineCount: integer("line_count").notNull(),
@@ -76,7 +77,7 @@ export const payouts = pgTable(
     index("payouts_branch_idx").on(t.branchId, t.status, t.id),
     index("payouts_merchant_idx").on(t.merchantId, t.id),
     uniqueIndex("payouts_one_open")
-      .on(t.merchantId)
+      .on(t.merchantId, t.currency)
       .where(sql`${t.status} in ('requested', 'reviewed', 'approved', 'out')`),
     index("payouts_asker_idx").on(t.askedByMember).where(sql`${t.askedByMember} is not null`),
     index("payouts_owner_by_idx").on(t.ownerBy).where(sql`${t.ownerBy} is not null`),

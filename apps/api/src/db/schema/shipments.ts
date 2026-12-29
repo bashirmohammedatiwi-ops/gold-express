@@ -67,6 +67,8 @@ export const shipments = pgTable(
     address: text("address").notNull(),
 
     codAmount: amount("cod_amount").notNull(),
+    /** ما يدفعه الزبون بالدولار، وحده أو مع الدينار. الأجرة بالدينار دائماً */
+    codUsd: amount("cod_usd").notNull().default(0),
     declaredValue: amount("declared_value"),
     /** مبلغها قبل أول اتفاق أن يرجع منها شيء عند التسليم. فارغ إذا لا اتفاق */
     wholeAmount: amount("whole_amount"),
@@ -254,7 +256,7 @@ export const shipments = pgTable(
     /** «الراجعة» لفرع أو إقليم: عُشر الشحنات، فلا نمر على كلها */
     index("shipments_return_idx").on(t.id).where(sql`${t.direction} = 'return'`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
-    check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
+    check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.codUsd} >= 0 and ${t.declaredValue} >= 0`),
     check(
       "shipments_fee_with_area",
       sql`(${t.fee} is null) = (${t.areaId} is null)

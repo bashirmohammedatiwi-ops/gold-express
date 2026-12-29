@@ -40,7 +40,7 @@ const day = (label: string, say: (text: string) => string): Condition => ({
   text: (value) => formatDate(dayOfText(value)),
   say,
 });
-const dinars = (label: string, say: (text: string) => string): Condition => ({
+const number = (label: string, say: (text: string) => string): Condition => ({
   label,
   text: (value) => formatNumber(Number(value)),
   say,
@@ -103,8 +103,12 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     text: (value) => counted(Number(value), "time", "object"),
     say: (text) => `خرجت إلى الزبون ${text} فأكثر`,
   },
-  minAmount: dinars("المبلغ من", (text) => `مبلغها ${text} فأكثر`),
-  maxAmount: dinars("المبلغ إلى", (text) => `مبلغها ${text} فأقل`),
+  minAmount: number("المبلغ من", (text) => `مبلغها ${text} فأكثر`),
+  maxAmount: number("المبلغ إلى", (text) => `مبلغها ${text} فأقل`),
+  minDollars: number("الدولار من", (text) =>
+    text === "1" ? "فيها مبلغ بالدولار" : `فيها ${text} دولار فأكثر`,
+  ),
+  maxDollars: number("الدولار إلى", (text) => `فيها ${text} دولار فأقل`),
 };
 export const SHIPMENT_FILTER_KEYS = Object.keys(SHIPMENT_CONDITIONS) as ShipmentFilter[];
 

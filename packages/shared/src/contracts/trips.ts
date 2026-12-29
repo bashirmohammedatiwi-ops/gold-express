@@ -52,6 +52,7 @@ export const tripShipmentSchema = z.object({
   number: z.string(),
   areaName: z.string().nullable(),
   codAmount: z.number().int().nullable(),
+  codUsd: z.number().int().nullable(),
   bagCode: z.string().nullable(),
   arrivedAt: z.string().nullable(),
   isMissing: z.boolean(),

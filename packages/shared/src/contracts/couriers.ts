@@ -29,6 +29,7 @@ export const heldShipmentSchema = z.object({
   areaName: z.string().nullable(),
   address: z.string(),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
   /** ما نعوضه إذا ضاعت */
   value: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),

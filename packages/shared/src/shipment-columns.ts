@@ -20,6 +20,7 @@ export const SHIPMENT_COLUMNS = {
   moved: "آخر حركة",
   created: "أُضيفت",
   amount: "المبلغ (د.ع)",
+  dollars: "المبلغ (دولار)",
   fee: "الأجرة (د.ع)",
   net: "للتاجر (د.ع)",
   pieces: "القطع",
@@ -35,6 +36,6 @@ export const SHIPMENT_COLUMN_CODES = Object.keys(SHIPMENT_COLUMNS) as [
 /** أعمدة جاهزة لكل عمل. رقم الشحنة واسم الزبون معها دائماً */
 export const COLUMN_SETS = {
   للمتابعة: ["status", "turn", "idle", "attempts", "reason", "postponed", "courier"],
-  للمال: ["merchant", "status", "amount", "fee", "net", "moved"],
+  للمال: ["merchant", "status", "amount", "dollars", "fee", "net", "moved"],
   للمخزن: ["governorate", "area", "place", "destination", "status", "idle", "pieces"],
 } as const satisfies Record<string, readonly ShipmentColumn[]>;

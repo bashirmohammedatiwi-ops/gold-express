@@ -72,6 +72,7 @@ export const followUpTaskSchema = taskSchema.extend({
   heldUntil: z.string(),
   phones: z.array(z.string()),
   codAmount: z.number().int(),
+  codUsd: z.number().int(),
   address: z.string(),
   calls: z.array(callSchema),
   /** حدود الموعد. dateUntil يكون null إذا انتهت أيام التأجيل */

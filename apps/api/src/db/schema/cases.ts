@@ -22,7 +22,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { boxChecks } from "./branch-cash.ts";
 import { cashClosings } from "./cash.ts";
-import { amount, createdAt, instant } from "./columns.ts";
+import { amount, createdAt, currency, instant } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { openings } from "./openings.ts";
 import { branches } from "./organization.ts";
@@ -50,6 +50,8 @@ export const cases = pgTable(
     /** من تخصه: آخر من استلمها، أو من عليه النقص أو الشكوى. null إذا كانت على الفرع نفسه */
     heldById: uuid("held_by_id").references(() => users.id),
     heldByName: text("held_by_name"),
+    /** عملة القيمة. القضايا كلها في قائمة واحدة، فلا تُخفى التي بعملة أخرى */
+    currency: currency(),
     value: amount("value").notNull(),
     /** ما وصل من نقدها بعد أن حُسمت */
     lateCash: amount("late_cash").notNull().default(0),

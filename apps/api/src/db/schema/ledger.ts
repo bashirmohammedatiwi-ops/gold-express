@@ -16,7 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { carrierSettlements } from "./carriers.ts";
 import { cashClosings } from "./cash.ts";
-import { amount, instant, isScannable } from "./columns.ts";
+import { amount, currency, instant, isScannable } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
 import { partners } from "./partners.ts";
@@ -33,10 +33,8 @@ export const accounts = pgTable(
     branchId: integer("branch_id").references(() => branches.id),
     userId: uuid("user_id").references(() => users.id),
     merchantId: integer("merchant_id").references(() => merchants.id),
-    /** لكل عملة رصيدها. اليوم الدينار وحده */
-    currency: text("currency", { enum: ["IQD"] })
-      .notNull()
-      .default("IQD"),
+    /** لكل عملة رصيدها */
+    currency: currency(),
     balance: amount("balance").notNull().default(0),
     /** صاحب الحساب في نص واحد ولو كان بعضه فارغاً. عمود لا دالة في الفهرس: سياسة العزل لا تستعمل فهرس دالة */
     ownerKey: text("owner_key")
@@ -63,6 +61,7 @@ export const ledgerEntries = pgTable(
     id: bigint("id", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
     at: instant("at").notNull().defaultNow(),
     kind: text("kind", { enum: ENTRY_KIND_CODES }).notNull(),
+    currency: currency(),
     /** الفرع الذي حدثت فيه. null للإدارة العامة */
     branchId: integer("branch_id").references(() => branches.id),
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
@@ -122,6 +121,7 @@ export const merchantDues = pgTable(
     branchId: integer("branch_id")
       .notNull()
       .references(() => branches.id),
+    currency: currency(),
     /** ما يزيد به مستحقه. السالب خصم */
     amount: amount("amount").notNull(),
     /** ما قُبض من الزبون، وأجرتنا منه، وعمولة المندوب أو أجرة شركة التوصيل كما سُجلت وقتها */
