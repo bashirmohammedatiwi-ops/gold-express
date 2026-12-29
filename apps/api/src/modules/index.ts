@@ -48,6 +48,7 @@ import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
 import { moneyModule } from "./money/money.routes.ts";
+import { moneyReportsModule } from "./money-reports/money-reports.routes.ts";
 import { officialFeesModule } from "./official-fees/official-fees.routes.ts";
 import { openingBalancesModule } from "./opening-balances/opening-balances.routes.ts";
 import { openingsModule } from "./openings/openings.routes.ts";
@@ -143,6 +144,7 @@ export const MODULES: readonly Module[] = [
   storeWorkModule,
   returnsModule,
   reportsModule,
+  moneyReportsModule,
   branchAlertsModule,
   customerPrivacyModule,
   customersModule,

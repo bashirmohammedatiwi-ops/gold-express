@@ -31,6 +31,16 @@ const COMPANY_PAGES = {
   "scans-live": "/scans/live?branchId=7",
   reports: "/reports",
   "report-stages": "/reports/stages",
+  "report-profits": "/reports/profits",
+  "report-governorates": "/reports/profits?by=governorate",
+  "report-merchants": "/reports/profits?branchId=7",
+  "report-profit-lines": "/reports/profits?branchId=7&merchantId=31",
+  "report-position": "/reports/position",
+  "report-holders": "/reports/position?item=merchants_due",
+  "report-settlements": "/reports/settlements",
+  "report-branch-statement": "/reports/settlements?branchId=7",
+  "office-box": "/box/statement",
+  "company-expenses": "/expenses",
   cases: "/cases",
   compensations: "/compensations",
   "company-goods": "/company-goods",
@@ -103,6 +113,7 @@ const BRANCH_PAGES = {
 };
 
 const CASHIER_PAGES = {
+  "own-statement": "/box/statement",
   cash: "/cash",
   "cashier-payouts": "/payouts",
   "cashier-remit": "/remit",
@@ -147,8 +158,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
-    // كل صفحة ثانيتان، وعند الإدارة نحو ثلاثين
-    test.setTimeout(150_000);
+    // كل صفحة ثانيتان، وعند الإدارة نحو سبعين
+    test.setTimeout(240_000);
     for (const { look, width, height, theme } of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${look}`, async ({ page }) => {
         const errors: string[] = [];

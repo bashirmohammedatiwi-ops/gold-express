@@ -52,6 +52,7 @@ export class BoxChecksService {
             actor.scope === "company"
               ? undefined
               : or(inBranches(actor, boxChecks.branchId), eq(boxChecks.ownerId, actor.id)),
+            query.id ? eq(boxChecks.id, query.id) : undefined,
             query.branchId ? eq(boxChecks.branchId, query.branchId) : undefined,
             query.cursor ? lt(boxChecks.id, query.cursor) : undefined,
           ),

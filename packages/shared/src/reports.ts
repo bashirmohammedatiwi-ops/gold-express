@@ -19,6 +19,8 @@ interface Report {
   group: ReportGroup;
   /** تكفي واحدة منها */
   permissions: readonly [Permission, ...Permission[]];
+  /** على الشركة كلها، فلا يراه من نطاقه أضيق */
+  isCompanyWide?: true;
 }
 /** تقرير جديد يعني سطراً هنا، وشاشته في ‎/reports/<اسمه> */
 const ALL = {
@@ -27,6 +29,25 @@ const ALL = {
     about: "أين تقف شحنات كل فرع الآن، وما وصل منها وما رجع",
     group: "now",
     permissions: ["branches.read"],
+  },
+  profits: {
+    label: "الأرباح",
+    about: "ربح كل فرع ومحافظة بعد كلفه، ثم تجاره وشحناتهم",
+    group: "money",
+    permissions: ["money.read"],
+  },
+  position: {
+    label: "المركز المالي",
+    about: "أين مال الشركة في أي يوم: ما عندنا، وما علينا، وما بقي لنا",
+    group: "money",
+    permissions: ["money.read"],
+    isCompanyWide: true,
+  },
+  settlements: {
+    label: "حساب الفروع مع الإدارة",
+    about: "كل توريد وتمويل بمدينه ودائنه، والرصيد بعده",
+    group: "money",
+    permissions: ["money.read"],
   },
 } satisfies Record<string, Report>;
 export type ReportName = keyof typeof ALL;

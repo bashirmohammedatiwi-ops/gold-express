@@ -69,6 +69,8 @@ create table profit_lines_other partition of profit_lines default;
 --> statement-breakpoint
 alter table profit_lines_other enable row level security;
 --> statement-breakpoint
+select keep_fresh('profit_lines_other'), keep_fresh('ledger_days');
+--> statement-breakpoint
 create or replace function partitioned_logs() returns text[] language sql immutable as $$
   select array['audit_log', 'shipment_events', 'ledger_entries', 'ledger_lines', 'profit_lines'] $$;
 --> statement-breakpoint

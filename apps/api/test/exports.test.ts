@@ -21,6 +21,7 @@ import {
 } from "../src/db/schema/index.ts";
 import { type Cell, sheet, UNTIL_COUNTED } from "../src/exports/document.ts";
 import { toXlsx } from "../src/exports/xlsx.ts";
+import { putInBox } from "./money.ts";
 import { createWorld, type Person, type World } from "./world.ts";
 
 /**
@@ -118,6 +119,13 @@ const FILES: Record<string, string> = {
   "/api/return-counts": "returns",
   "/api/return-groups": "returns",
   "/api/reports/stages": "report-stages",
+  "/api/reports/profits": "report-profits",
+  "/api/reports/profits/lines": "report-profits-lines",
+  "/api/reports/position": "report-position",
+  "/api/reports/position/accounts": "report-position-accounts",
+  "/api/reports/settlements": "report-settlements",
+  "/api/reports/settlements/statement": "report-settlements-statement",
+  "/api/boxes/{id}/statement": "box-statement",
   "/api/scans": "scans",
   "/api/scan-refusals": "scan-refusals",
   "/api/scan-sessions": "scan-sessions",
@@ -256,6 +264,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/export-files/{id}/content": "هو الملف نفسه",
   "/api/export-requests": "طلبات تنتظر قراراً، وتبقى في سجل التنزيلات",
   "/api/box-witness": "ما ينتظر شهادة المستخدم الآن، وكل جرد في ملف box-checks",
+  "/api/boxes": "أسماء يُختار منها صندوق، وكشف كل واحد في box-statement",
   "/api/branch-day": "حال اللحظة قبل الإقفال، وما أُقفل في ملف branch-days",
 };
 
@@ -341,6 +350,14 @@ const openOpening = () =>
     return row.id;
   });
 
+async function openBox() {
+  await putInBox(w, najafManager.id, w.najaf.id, 5_000);
+  const { rows } = await w.owner.query<{ id: number }>(
+    "select id from accounts where kind = 'cash_box' and user_id = $1",
+    [najafManager.id],
+  );
+  return rows[0]?.id;
+}
 async function openCarrier() {
   await ok(admin, "PUT", "/api/modules/carriers/switch", {
     ...{ enabled: true, branchId: null, isReady: true },
@@ -636,6 +653,10 @@ describe("لكل مكان ملفاه", () => {
     queries.manifest = `&id=${await openManifest()}`;
     queries["my-manifest"] = queries.manifest;
     queries["box-moves"] = `&branchId=${branchId}`;
+    queries["report-profits-lines"] = `&branchId=${branchId}`;
+    queries["report-position-accounts"] = "&item=openings";
+    queries["report-settlements-statement"] = `&branchId=${branchId}`;
+    queries["box-statement"] = `&id=${await openBox()}`;
     const hisApp = await w.signIn(courierPerson);
     /** كشف المندوب له وحده، والقائمة لمن في المخزن */
     const readers: Record<string, string> = {

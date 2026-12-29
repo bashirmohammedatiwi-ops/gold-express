@@ -15,6 +15,7 @@ import type {
   Due,
   EarlyPay,
   Expense,
+  ExpenseSums,
   LedgerCheck,
   MerchantAdvance,
   MerchantBalance,
@@ -154,6 +155,11 @@ export const branchDayQuery = (branchId: number) =>
   });
 export const branchDaysQuery = (filters: Filters) => listQuery<BranchDay>("branch-days", filters);
 export const expensesQuery = (filters: Filters) => listQuery<Expense>("expenses", filters);
+export const expenseSumsQuery = (filters: Filters) =>
+  queryOptions({
+    queryKey: ["expenses", "sums", filters],
+    queryFn: () => api<ExpenseSums>(`/expenses/sums${queryString(filters)}`),
+  });
 export const officialFeesQuery = queryOptions({
   queryKey: ["official-fees"],
   queryFn: () => api<OfficialFees>("/official-fees"),

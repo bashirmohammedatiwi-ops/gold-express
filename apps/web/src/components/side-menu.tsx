@@ -3,10 +3,11 @@
 import clsx from "clsx";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 import { formatNumber } from "@/lib/format";
 import { useMenuCounts } from "@/lib/menu-counts";
 import type { Section } from "@/lib/nav";
-import type { Tab } from "@/lib/nav-tabs";
+import { partsOf, type Tab } from "@/lib/nav-tabs";
 import { usePageSetting } from "@/lib/page-setting";
 import { useOpenSection, useSections } from "@/lib/use-sections";
 import { AccountBar } from "./account-bar";
@@ -107,25 +108,34 @@ const Screens = ({ section, open }: { section: Section; open: Tab | undefined })
     aria-label={`شاشات ${section.label}`}
     className="relative ms-5.5 mt-1 mb-2 before:absolute before:inset-y-1 before:-start-px before:w-0.5 before:bg-white/20 folded:hidden"
   >
-    {section.screens.map((screen) => {
-      const { href, label } = screen;
-      const isOpen = screen === open;
-      return (
-        <li key={href}>
-          <Link
-            href={href}
-            aria-current={isOpen ? "page" : undefined}
-            className={clsx(
-              "relative flex min-h-8.5 items-center rounded-lg ps-5 pe-2",
-              isOpen
-                ? "font-semibold before:absolute before:-start-1.25 before:size-2.5 before:rotate-45 before:rounded-[2px] before:bg-gold"
-                : "text-on-brand-muted hover:bg-white/8 hover:text-white",
-            )}
-          >
-            {label}
-          </Link>
-        </li>
-      );
-    })}
+    {partsOf(section.screens).map(([name, screens]) => (
+      <Fragment key={name}>
+        {name && (
+          <li className="ps-5 pt-3 pb-1 text-xs font-bold text-on-brand-muted first:pt-1">
+            {name}
+          </li>
+        )}
+        {screens.map((screen) => (
+          <li key={screen.href}>
+            <ScreenLink screen={screen} isOpen={screen === open} />
+          </li>
+        ))}
+      </Fragment>
+    ))}
   </ul>
+);
+
+const ScreenLink = ({ screen: { href, label }, isOpen }: { screen: Tab; isOpen: boolean }) => (
+  <Link
+    href={href}
+    aria-current={isOpen ? "page" : undefined}
+    className={clsx(
+      "relative flex min-h-8.5 items-center rounded-lg ps-5 pe-2",
+      isOpen
+        ? "font-semibold before:absolute before:-start-1.25 before:size-2.5 before:rotate-45 before:rounded-[2px] before:bg-gold"
+        : "text-on-brand-muted hover:bg-white/8 hover:text-white",
+    )}
+  >
+    {label}
+  </Link>
 );

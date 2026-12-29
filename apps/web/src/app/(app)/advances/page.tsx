@@ -1,7 +1,12 @@
 "use client";
 
-import { ADVANCE_VIEW_CODES, ADVANCE_VIEWS, type AdvanceView } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import {
+  ADVANCE_VIEW_CODES,
+  ADVANCE_VIEWS,
+  type AdvanceStatus,
+  type AdvanceView,
+} from "@dahab/shared";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { CompanyLimitPanel } from "@/components/company-limit-panel";
 import { Page } from "@/components/page";
 import {
@@ -17,8 +22,11 @@ import {
 import { AdvanceWork } from "@/features/advances/advance-work";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { advancesQuery } from "@/lib/money-queries";
+import { advanceQuery, advancesQuery } from "@/lib/money-queries";
 import { useChosen } from "@/lib/use-chosen";
+
+const isIn = (view: AdvanceView, status: AdvanceStatus): boolean =>
+  (ADVANCE_VIEWS[view].statuses as readonly AdvanceStatus[]).includes(status);
 
 const DOTS: Record<AdvanceView, DotTone> = {
   requested: "warn",
@@ -30,7 +38,15 @@ const DOTS: Record<AdvanceView, DotTone> = {
 /** سلف التجار كلها: طلبات تنتظر الإدارة، وما لم يُصرف، وما يُسدد، وما انتهى */
 export default function AdvancesPage() {
   const [filters, setFilters] = useFilters("view", "id");
-  const view = ADVANCE_VIEW_CODES.find((code) => code === filters.view) ?? "requested";
+  // من حركة في الدفتر يصل رقمها وحده، فتُفتح في قائمتها
+  const linked = useQuery({
+    ...advanceQuery(Number(filters.id)),
+    enabled: filters.id !== "" && filters.view === "",
+  });
+  const view =
+    ADVANCE_VIEW_CODES.find((code) =>
+      linked.data ? isIn(code, linked.data.status) : code === filters.view,
+    ) ?? "requested";
   const query = useInfiniteQuery({
     ...advancesQuery({ view }),
     placeholderData: keepPreviousData,
@@ -42,7 +58,12 @@ export default function AdvancesPage() {
     first: query.isPlaceholderData ? undefined : items[0]?.id,
     isGone: (id) => !items.some((item) => item.id === id),
   });
-  const chosen = items.find(({ id }) => id === open) ?? items[0];
+  const chosen = linked.isLoading
+    ? undefined
+    : (items.find(({ id }) => String(id) === filters.id) ??
+      linked.data ??
+      items.find(({ id }) => id === open) ??
+      items[0]);
   return (
     <Page title="سلف التجار" download={{ name: "advances", filters: { view } }}>
       <CompanyLimitPanel
@@ -76,8 +97,8 @@ export default function AdvancesPage() {
                     title={item.merchantName}
                     detail={item.branchName}
                     aside={formatNumber(view === "open" ? item.remaining : item.amount)}
-                    chosen={item === chosen}
-                    onPick={() => setFilters({ id: String(item.id) })}
+                    chosen={item.id === chosen.id}
+                    onPick={() => setFilters({ view, id: String(item.id) })}
                   />
                 ))}
               </Picks>
@@ -89,7 +110,11 @@ export default function AdvancesPage() {
         </WorkColumns>
       ) : (
         <Panel>
-          <ListState query={query} empty emptyText="لا شيء هنا الآن." />
+          <ListState
+            query={linked.isLoading || linked.error ? linked : query}
+            empty
+            emptyText="لا شيء هنا الآن."
+          />
         </Panel>
       )}
     </Page>
