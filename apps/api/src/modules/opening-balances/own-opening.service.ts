@@ -128,7 +128,13 @@ async function object(tx: Tx, member: Member, { opening }: Opened, objections: O
     const due = dues.find(({ id }) => id === one.dueId) ?? null;
     if (one.dueId !== null && !due) throw invalidField(`objections.${index}`, "السطر ليس في كشفك");
     if (due?.heldByCaseId) {
-      throw new AppError(409, "in_case", "هذا السطر تراجعه الإدارة، وتخبرك بنتيجته");
+      // يرسل أسطراً معاً، فيُقال له أيها يتركه
+      const name = due.oldNumber ?? due.reason;
+      throw new AppError(
+        409,
+        "in_case",
+        `«${name}» تراجعه الإدارة الآن، وتخبرك بنتيجته. أرسل الباقي بدونه`,
+      );
     }
     if (due && due.cashAt?.getTime() !== opening.approvedAt.getTime()) {
       throw new AppError(409, "after_opening", "كُتب هذا السطر بعد النقل. افتح طلب مساعدة ونراجعه");
