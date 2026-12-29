@@ -2,10 +2,12 @@
 
 import { SCAN_KIND_LABELS } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { ChartBarDecreasing, MonitorPlay } from "lucide-react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
   Badge,
+  ButtonLink,
   FilterSelect,
   ListState,
   LoadMore,
@@ -14,6 +16,7 @@ import {
   Table,
   Toggle,
 } from "@/components/ui";
+import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { scanSessionsQuery } from "@/lib/work-queries";
@@ -25,11 +28,24 @@ export default function ScansPage() {
     placeholderData: keepPreviousData,
   });
   const sessions = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const at = queryString({ branchId: filters.branchId });
   return (
     <Page
       title="سجل المسح"
       description="كل عمل مسح، ومن فتحه، وما رُفض فيه"
       download={{ name: "scan-sessions", filters }}
+      actions={
+        <>
+          <ButtonLink href={`/scans/live${at}`}>
+            <MonitorPlay aria-hidden className="size-5" />
+            شاشة المراقبة
+          </ButtonLink>
+          <ButtonLink href={`/scans/refusals${at}`}>
+            <ChartBarDecreasing aria-hidden className="size-5" />
+            أسباب الرفض
+          </ButtonLink>
+        </>
+      }
     >
       <div className="flex flex-wrap gap-2.5">
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />

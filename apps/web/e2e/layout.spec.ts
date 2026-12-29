@@ -16,6 +16,9 @@ const COMPANY_PAGES = {
   stations: "/stations",
   trips: "/trips",
   scans: "/scans",
+  returns: "/returns?branchId=7",
+  "scan-refusals": "/scans/refusals?branchId=7",
+  "scans-live": "/scans/live?branchId=7",
   cases: "/cases",
   compensations: "/compensations",
   "company-goods": "/company-goods",
@@ -61,6 +64,7 @@ const COMPANY_PAGES = {
 const BRANCH_PAGES = {
   "branch-home": "/",
   store: "/store",
+  "branch-returns": "/returns",
   bags: "/bags",
   dispatch: "/dispatch",
   couriers: "/couriers",

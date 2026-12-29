@@ -101,6 +101,7 @@ export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
   { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
+  { href: "/returns", label: "الراجع", needsAny: ["branches.read", "shipments.store"] },
   {
     href: "/carriers",
     label: "شركات التوصيل",

@@ -28,6 +28,12 @@ import type {
   NextFollowUp,
   NextTicket,
   Pickup,
+  ReturnCounts,
+  ReturnGroup,
+  ReturnList,
+  ReturnRow,
+  ScanRefusals,
+  ScanRow,
   ScanSession,
   ScanSessionRow,
   ShipmentAmounts,
@@ -246,6 +252,31 @@ export const storeWorkQuery = (branchId: number) =>
     queryKey: ["store-work", branchId],
     queryFn: () => api<StoreWorkItem[]>(`/store-work${queryString({ branchId })}`),
     ...LIVE,
+  });
+/** عدد كل قائمة من قوائم الراجع */
+export const returnCountsQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["returns", "counts", branchId],
+    queryFn: () => api<ReturnCounts>(`/return-counts${queryString({ branchId })}`),
+    ...LIVE,
+  });
+/** لمن يذهب ما في القائمة، أو من أين يأتي */
+export const returnGroupsQuery = (branchId: number, list: ReturnList) =>
+  queryOptions({
+    queryKey: ["returns", "groups", branchId, list],
+    queryFn: () => api<ReturnGroup[]>(`/return-groups${queryString({ branchId, list })}`),
+    ...LIVE,
+  });
+export const returnsQuery = (filters: Filters) => ({
+  ...listQuery<ReturnRow, string>("returns", filters),
+  ...LIVE,
+});
+/** كل مسحات الفرع في أيام، من أي عمل كانت */
+export const scansQuery = (filters: Filters) => listQuery<ScanRow>("scans", filters);
+export const scanRefusalsQuery = (filters: Filters) =>
+  queryOptions({
+    queryKey: ["scans", "refusals", filters],
+    queryFn: () => api<ScanRefusals>(`/scan-refusals${queryString(filters)}`),
   });
 export const tripQuery = (id: number) =>
   queryOptions({
