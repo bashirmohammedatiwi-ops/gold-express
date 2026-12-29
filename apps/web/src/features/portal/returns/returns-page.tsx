@@ -2,7 +2,7 @@
 
 import { counted, type OwnShipmentSummary } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Headline, ListState, LoadMore, Notice, Panel, PanelTitle } from "@/components/ui";
+import { Headline, ListState, LoadMore, Notice, Panel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { ConfirmAsk } from "../handover/confirm-ask";
 import { PastHandovers, ToCheck } from "../handover/handover-rows";
@@ -38,17 +38,21 @@ export function ReturnsPage() {
       ))}
       {ready > 0 && (
         <Notice tone="warn">
-          {counted(ready, "request")} في فرعنا الآن. تستلمها منه، أو يحملها إليك المندوب.
+          في فرعنا الآن {counted(ready, "request")}
+          {ready === 1
+            ? ". تستلمه منه، أو يحمله إليك المندوب."
+            : ". تستلمها منه، أو يحملها إليك المندوب."}
         </Notice>
       )}
       {handsOver && <ToCheck rows={work?.toCheck ?? []} />}
       <Panel>
-        <PanelTitle>الراجع إليك الآن</PanelTitle>
         {orders.length > 0 && <OrderTable orders={orders} />}
         <ListState query={query} empty={orders.length === 0} emptyText="لا شيء راجع إليك الآن." />
         <LoadMore query={query} />
       </Panel>
-      {handsOver && <PastHandovers kind="return" title="رواجع وصلتك من قبل" />}
+      {handsOver && (
+        <PastHandovers kind="return" title="رواجع وصلتك من قبل" above={work?.toCheck} />
+      )}
     </PortalPage>
   );
 }

@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { FAILURE_REASONS, inOrderWords, ownState, type Status, workSentences } from "./index.ts";
+import {
+  AUDIT_ACTIONS,
+  FAILURE_REASONS,
+  inOrderWords,
+  ownState,
+  type Status,
+  workSentences,
+} from "./index.ts";
 
 const FACTS = {
   direction: "forward",
@@ -30,6 +37,16 @@ test("حال الطلب بصيغة المذكر، فلا يقرأ التاجر �
   // المؤنث الباقي لما هو مؤنث فعلاً
   expect(titles.filter((title) => /[ةت]$|ها\b/.test(title))).toEqual([]);
   expect(titles).toContain("سُلّم");
+});
+
+test("سجل فريقه بكلامه: ما فعله فاعله، لا ما يسميه موظفونا", () => {
+  const said = [
+    AUDIT_ACTIONS["own_shipment.created"],
+    AUDIT_ACTIONS["ticket.opened"],
+    AUDIT_ACTIONS["payout.requested"],
+    AUDIT_ACTIONS["handover.without_app"],
+  ].map(inOrderWords);
+  expect(said).toEqual(["أضاف طلباً", "كتب إلى المساعدة", "طلب المال", "أنهى كشفاً عددته بلا تطبيق"]);
 });
 
 test("ما لا نعرفه تتبدل كلمته وحدها، وما ليس عن شحنة يبقى كما هو", () => {

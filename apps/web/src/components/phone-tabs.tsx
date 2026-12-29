@@ -60,7 +60,7 @@ export const PhoneTab = ({
 const MOST = 99;
 export const TabCount = ({ count }: { count: number | undefined }) =>
   count ? (
-    <span className="absolute start-[calc(50%+0.2rem)] top-1.5 rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
+    <span className="absolute start-[calc(50%+0.45rem)] top-1 rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums">
       <span className="sr-only">ينتظرك </span>
       {count > MOST ? `+${MOST}` : formatNumber(count)}
     </span>

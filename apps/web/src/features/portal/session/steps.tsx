@@ -199,11 +199,14 @@ export const LinkedStep = ({ onIn }: { onIn: () => void }) => (
 export function CodeStep({ flow, left }: { flow: MemberLoginFlow; left: MemberLogin }) {
   const { send, go } = flow;
   const isFromApp = left.codeFrom === "app";
+  // ضغطة لا يتغير بعدها شيء في الشاشة يظنها لم تصل
+  const isAgain = send.isSuccess && Object.keys(send.variables).length === 0;
   return (
     <form
       onSubmit={(event) => send.mutate({ code: formObject(event).code ?? "" })}
       className="flex flex-col gap-4"
     >
+      {isAgain && <Notice tone="good">أرسلنا رمزاً آخر. اكتب آخر رمز وصلك.</Notice>}
       <CodeField error={fieldErrors(send.error).code} />
       <FormError error={send.error} />
       <Button type="submit" busy={send.isPending}>

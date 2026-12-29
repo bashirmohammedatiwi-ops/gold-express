@@ -1,23 +1,33 @@
 "use client";
 
-import { type HandoverKind, inOrderWords, type OwnHandoverRow } from "@dahab/shared";
+import type { HandoverKind, OwnHandoverRow } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Dot, ListState, LoadMore, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { ownHandoversQuery } from "./queries";
 
-const STATES: Record<OwnHandoverRow["status"], string> = {
-  counting: "يعدّها المندوب",
-  confirming: "تنتظر تأكيدك",
+/** ما انتهى. وما لم ينتهِ فوقها ومعه زره، فلا يُكتب هنا مرة ثانية */
+const ENDED: Partial<Record<OwnHandoverRow["status"], string>> = {
   done: "أُكّدت",
   cancelled: "أُلغيت",
 };
 
 /** الكشوف السابقة، سند لكل عدد خرج من يده أو رجع إليها */
-export function PastHandovers({ kind, title }: { kind: HandoverKind; title: string }) {
+export function PastHandovers({
+  kind,
+  title,
+  above = [],
+}: {
+  kind: HandoverKind;
+  title: string;
+  /** ما يراجعه الآن فوق هذه القائمة */
+  above?: readonly OwnHandoverRow[];
+}) {
   const query = useInfiniteQuery(ownHandoversQuery(kind));
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  if (query.data && rows.length === 0) return null;
+  const rows = (query.data?.pages.flatMap((page) => page.items) ?? []).filter(
+    ({ id, status }) => ENDED[status] && !above.some((one) => one.id === id),
+  );
+  if (query.data && rows.length === 0 && !query.hasNextPage) return null;
   return (
     <Panel>
       <PanelTitle>{title}</PanelTitle>
@@ -28,10 +38,10 @@ export function PastHandovers({ kind, title }: { kind: HandoverKind; title: stri
             <Row
               key={row.id}
               href={`/handover/${row.id}`}
-              mark={<Dot tone={row.status === "done" ? "good" : "warn"} />}
+              mark={<Dot tone={row.status === "done" ? "good" : "none"} />}
               title={`${formatNumber(row.count)} · ${formatMoment(row.at)}`}
               detail={[
-                inOrderWords(STATES[row.status]),
+                ENDED[row.status],
                 row.confirmedByName,
                 row.courierName ? `المندوب ${row.courierName}` : "من الفرع",
                 row.storeName,

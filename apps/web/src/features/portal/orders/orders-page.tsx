@@ -8,12 +8,10 @@ import {
   LABELS_BY_NUMBER,
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
 import { FiltersButton } from "@/components/filters-button";
 import {
-  ButtonLink,
   CheckLine,
   DateField,
   ListState,
@@ -27,7 +25,6 @@ import {
 import { useFilters, useSearchText } from "@/lib/filters";
 import { formatNumber, namedDay } from "@/lib/format";
 import { useGovernorates, useMember } from "../queries";
-import { mayAddOrders, NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { ACROSS, emptyText, isAcross, isPlace, isReason } from "./lists";
 import { OrderTable } from "./order-table";
@@ -76,19 +73,16 @@ export function OrdersPage() {
     setText("");
     setFilters({ place: "", view: "", mark: "", q: "", reason: "", ...change });
   };
+  /** ما يستحق أن يُفرز مما عنده. ما لا شيء فيه لا يظهر، وما فُتح يبقى حتى يُغلق */
+  const marks = [
+    { mark: "unprinted", text: "بلا ملصق", count: counts?.unprinted },
+    { mark: "held_back", text: "أبقيته عندك", count: counts?.heldBack },
+  ].filter(({ mark, count }) => canSelect && (count || filters.mark === mark));
   const shown = orders.slice(0, LABELS_BY_NUMBER);
   return (
     <PortalPage
       title="الطلبات"
       download={{ name: "my-shipments", filters: listed }}
-      actions={
-        mayAddOrders(me) && (
-          <ButtonLink variant="gold" href={NEW_ORDER} className="max-lg:hidden">
-            <Plus aria-hidden className="size-5" />
-            طلب جديد
-          </ButtonLink>
-        )
-      }
       header={
         <div className="pb-4.5">
           <PlacesBar
@@ -111,49 +105,51 @@ export function OrdersPage() {
             setSelected(new Set());
           }}
         />
-        <FiltersButton
-          title="أي طلبات؟"
-          empty="كل الأيام والمحافظات"
-          chosen={[
-            storeId && me.stores.find(({ id }) => String(id) === storeId)?.name,
-            governorate && GOVERNORATES[governorate as Governorate],
-            from && `من ${namedDay(from)}`,
-            to && `إلى ${namedDay(to)}`,
-          ]}
-        >
-          {me.stores.length > 1 && (
-            <SelectField
-              label="المتجر"
-              value={storeId}
-              onChange={(event) => setFilters({ storeId: event.target.value })}
-            >
-              <option value="">كل المتاجر</option>
-              <NamedOptions items={me.stores} />
-            </SelectField>
-          )}
-          <SelectField
-            label="المحافظة"
-            value={governorate}
-            onChange={(event) => setFilters({ governorate: event.target.value })}
-          >
-            <option value="">كل المحافظات</option>
-            <LabelOptions labels={governorates} />
-          </SelectField>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <DateField
-              label="أُضيفت من يوم"
-              value={from}
-              onChange={(event) => setFilters({ from: event.target.value })}
-            />
-            <DateField
-              label="إلى يوم"
-              value={to}
-              onChange={(event) => setFilters({ to: event.target.value })}
-            />
-          </div>
-        </FiltersButton>
-        <span className="flex-1" />
         <Strip>
+          {/* مع القوائم في سطر واحد، فأول طلب على الهاتف أعلى */}
+          <span className="flex max-w-64 shrink-0">
+            <FiltersButton
+              title="أي طلبات؟"
+              empty="كل الأيام"
+              chosen={[
+                storeId && me.stores.find(({ id }) => String(id) === storeId)?.name,
+                governorate && GOVERNORATES[governorate as Governorate],
+                from && `من ${namedDay(from)}`,
+                to && `إلى ${namedDay(to)}`,
+              ]}
+            >
+              {me.stores.length > 1 && (
+                <SelectField
+                  label="المتجر"
+                  value={storeId}
+                  onChange={(event) => setFilters({ storeId: event.target.value })}
+                >
+                  <option value="">كل المتاجر</option>
+                  <NamedOptions items={me.stores} />
+                </SelectField>
+              )}
+              <SelectField
+                label="المحافظة"
+                value={governorate}
+                onChange={(event) => setFilters({ governorate: event.target.value })}
+              >
+                <option value="">كل المحافظات</option>
+                <LabelOptions labels={governorates} />
+              </SelectField>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <DateField
+                  label="أُضيفت من يوم"
+                  value={from}
+                  onChange={(event) => setFilters({ from: event.target.value })}
+                />
+                <DateField
+                  label="إلى يوم"
+                  value={to}
+                  onChange={(event) => setFilters({ to: event.target.value })}
+                />
+              </div>
+            </FiltersButton>
+          </span>
           {counts && counts.needs > 0 && (
             <Toggle
               pressed={view === "needs" && !isSearching}
@@ -183,23 +179,17 @@ export function OrdersPage() {
           </Toggle>
         </Strip>
       </div>
-      {canSelect && counts && counts.yours > 0 && (
+      {marks.length > 0 && (
         <Strip>
-          <Toggle pressed={filters.mark === ""} onChange={() => open({ place })}>
-            كل ما عندك <Count of={counts.yours} />
-          </Toggle>
-          <Toggle
-            pressed={filters.mark === "unprinted"}
-            onChange={() => open({ place, mark: "unprinted" })}
-          >
-            بلا ملصق <Count of={counts.unprinted} />
-          </Toggle>
-          <Toggle
-            pressed={filters.mark === "held_back"}
-            onChange={() => open({ place, mark: "held_back" })}
-          >
-            أبقيته عندك <Count of={counts.heldBack} />
-          </Toggle>
+          {marks.map(({ mark, text, count }) => (
+            <Toggle
+              key={mark}
+              pressed={filters.mark === mark}
+              onChange={() => open({ place, mark: filters.mark === mark ? "" : mark })}
+            >
+              {text} <Count of={count} />
+            </Toggle>
+          ))}
         </Strip>
       )}
       {place === "arrived" && !view && !isSearching && (

@@ -2,7 +2,7 @@
 
 import { counted, OWN_PAYOUT_LABELS, type OwnMoney, type OwnPayout } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import {
   Button,
   Dot,
@@ -27,9 +27,26 @@ import { ownMoneyQuery, ownPayoutsQuery } from "./queries";
 import { Receivers } from "./receivers";
 import { withdrawalOf } from "./withdrawal";
 
-/** ما يُقرأ فوق الرقم الكبير: يخرج له، أو لشريك يستلم عنه، أو يبقى بعد طلب مفتوح */
-const labelOf = ({ payeeName, open }: OwnMoney): string =>
-  payeeName ? "وصل، ويخرج لشريكك" : open ? "يبقى لك بعد هذا الطلب" : "جاهز لك الآن";
+/**
+ * الرقم الكبير ما يطلبه الآن. ومن طلب ماله وينتظره يقرأ كل ما له عندنا: ما طلبه في بطاقته تحته،
+ * وصفر كبير لا يجيبه عن شيء.
+ */
+function headOf(money: OwnMoney | undefined): ComponentProps<typeof Headline> {
+  if (!money) return { value: "…", label: "جاهز لك الآن" };
+  const { available, due, open, payeeName } = money;
+  const ready = payeeName ? "وصل، ويخرج لشريكك" : "جاهز لك الآن";
+  const figure = (label: string, value: number) => ({ label, value: formatNumber(value) });
+  if (open) {
+    return {
+      ...figure("كل المستحق لك", due),
+      figures: available === 0 ? [] : [figure("يبقى لك بعد هذا الطلب", available)],
+    };
+  }
+  return {
+    ...figure(ready, available),
+    figures: due === available ? [] : [figure("كل المستحق لك", due)],
+  };
+}
 
 /** كم يطلب الآن، وأين الباقي، ثم كشوفه. كل رقم يفتح ما يعدّه */
 export function MoneyPage() {
@@ -43,15 +60,7 @@ export function MoneyPage() {
       download={{ name: "my-money" }}
       header={
         <div className="pb-5">
-          <Headline
-            value={money ? formatNumber(money.available) : "…"}
-            label={money ? labelOf(money) : "جاهز لك الآن"}
-            figures={
-              money && money.due !== money.available
-                ? [{ label: "كل المستحق لك", value: formatNumber(money.due) }]
-                : []
-            }
-          />
+          <Headline {...headOf(money)} />
         </div>
       }
     >
@@ -101,7 +110,12 @@ const PLACES = Object.keys(TONES) as MoneyPlace[];
 /** ما يأتيه بعد الجاهز. لا يُجمع مع الجاهز: طلب لم يصل قد يرجع */
 function Coming({ money }: { money: OwnMoney }) {
   const reads = useCan("shipments.read");
-  const shown = PLACES.filter((place) => place === "waiting" || money[place] !== 0);
+  // المحجوز لطلبه المفتوح مكتوب في بطاقته فوقها
+  const isAsked = (place: MoneyPlace) =>
+    place === "reserved" && money.reserved === money.open?.amount;
+  const shown = PLACES.filter(
+    (place) => place === "waiting" || (money[place] !== 0 && !isAsked(place)),
+  );
   return (
     <Panel>
       <PanelTitle>يأتيك بعده</PanelTitle>

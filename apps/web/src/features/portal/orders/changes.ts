@@ -25,6 +25,15 @@ export function optionFor(order: OwnShipment, kind: ChangeKind) {
 export const mayAskFor = (order: OwnShipment, kind: Changeable): boolean =>
   kind === "amount" ? order.amount.mayAsk : optionFor(order, kind) !== null;
 
+const KINDS = Object.keys(CHANGE_NAMES) as Changeable[];
+/** ما يُعرض بقيمته ليُغيَّر. بعد أن ينتهي الطلب لا يتغير فيه شيء، فلا قائمة كل أسطرها «انتهى» */
+export function changeableIn(order: OwnShipment): Changeable[] {
+  if (order.mayEdit || !KINDS.some((kind) => mayAskFor(order, kind))) return [];
+  return KINDS.filter(
+    (kind) => mayAskFor(order, kind) || order.options.some((option) => option.kind === kind),
+  );
+}
+
 /** قيمته في الطلب الآن */
 export function nowIn(order: OwnShipment, kind: Changeable): string {
   switch (kind) {

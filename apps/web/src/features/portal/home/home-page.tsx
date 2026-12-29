@@ -21,6 +21,7 @@ import { ownMoneyQuery } from "../money/queries";
 import { OrderTable } from "../orders/order-table";
 import { PlacesBar } from "../orders/places-bar";
 import { orderCountsQuery } from "../orders/queries";
+import { OwnShops } from "../partner/own-shops";
 import { useCan, useMember } from "../queries";
 import { mayAddOrders, NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
@@ -35,11 +36,14 @@ export function HomePage() {
   const counts = useQuery({ ...orderCountsQuery, enabled: seesOrders }).data;
   const usesMoney = useCan("money.use");
   const handsOver = useCan("shipments.handover");
+  // شريك لا طلبات باسمه هو لا يبدأ بأربعة أصفار
+  const hasOwn = !me.isPartner || (counts && counts.running + counts.deliveredToday > 0);
   return (
     <PortalPage
       title={me.merchantName}
       header={
-        seesOrders && (
+        seesOrders &&
+        hasOwn && (
           <div className="pb-4.5">
             <PlacesBar counts={counts} />
           </div>
@@ -53,6 +57,7 @@ export function HomePage() {
         <div className="grid min-w-0 gap-4.5">
           {me.isHeld && <ActivationSteps />}
           <Needs isIdle={counts?.running === 0} />
+          {me.isPartner && <OwnShops />}
         </div>
         <div className="grid min-w-0 gap-4.5">
           {usesMoney && <MoneyNow />}
@@ -101,7 +106,7 @@ function Needs({ isIdle }: { isIdle: boolean }) {
           />
         </Panel>
       )}
-      {isCalm && !missing && (
+      {isCalm && !missing && !me.isPartner && (
         <Panel>
           <StateNote
             icon={CircleCheck}
