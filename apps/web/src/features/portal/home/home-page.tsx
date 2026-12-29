@@ -1,5 +1,6 @@
 "use client";
 
+import type { OwnPayout } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, FileSpreadsheet, Plus } from "lucide-react";
 import Link from "next/link";
@@ -138,10 +139,18 @@ function Needs({ isIdle }: { isIdle: boolean }) {
   );
 }
 
-/** كم له الآن، وكم يأتيه بعده */
+/** أين وصل المال الذي طلبه، بكلمة */
+function openText({ ownerBy, status }: OwnPayout): string {
+  if (ownerBy) return "أوقفناه حتى يؤكده صاحب الحساب.";
+  if (status === "out") return "خرج إليك.";
+  return status === "approved" ? "وافقنا، وتستلمه الآن." : "يراجعه الفرع الآن.";
+}
+
+/** كم له الآن، وكم يأتيه بعده. من طلب ماله يرى ما طلبه، لا صفراً كأن ماله ضاع */
 function MoneyNow() {
   const query = useQuery(ownMoneyQuery);
   const money = query.data;
+  const open = money?.open;
   return (
     <Panel>
       <PanelTitle
@@ -151,11 +160,15 @@ function MoneyNow() {
           </Link>
         }
       >
-        جاهز لك الآن
+        {open ? "المال الذي طلبته" : "جاهز لك الآن"}
       </PanelTitle>
       {money ? (
         <div className="grid gap-1 px-5 pb-5">
-          <p className="figure text-3xl">{formatMoney(money.available)}</p>
+          <p className="figure text-3xl">{formatMoney(open ? open.amount : money.available)}</p>
+          {open && <p className="font-semibold">{openText(open)}</p>}
+          {open && money.available > 0 && (
+            <p className="text-muted">جاهز لك غيره: {formatNumber(money.available)}</p>
+          )}
           {money.waiting > 0 && (
             <p className="text-muted">
               وصل إلى زبائنك، ونقده في الطريق إلينا: {formatNumber(money.waiting)}
