@@ -282,4 +282,6 @@ const REHEARSAL: Connector = {
   cancel: async () => {},
   read: async () => null,
   news: async (cursor) => ({ items: [], cursor, hasMore: false }),
+  statement: () => Promise.reject(new Error("نسخة التدريب لا تتصل بأحد. ارفع كشفاً في ملف")),
+  line: async () => null,
 };

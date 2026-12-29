@@ -135,6 +135,10 @@ export const API_ROUTES = {
     "ما حدث لشحنة عندكم، أو حتى 100 معاً",
     "Send what happened to a shipment you hold, or up to 100 at once",
   ),
+  "POST /v1/carrier/statements": live(
+    "كشفكم لفترة، ويعود ما لا يتطابق مع ما عندنا وسببه",
+    "Send your statement for a period and get back what does not match ours, and why",
+  ),
   "GET /v1/status": {
     ar: "هل خدمتنا تعمل الآن، وما حدث في آخر شهر",
     en: "See if our service works now and what happened last month",

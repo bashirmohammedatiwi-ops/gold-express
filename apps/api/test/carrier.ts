@@ -50,6 +50,7 @@ interface FakeParcel {
   failure_reason: string | null;
   postponed_to: string | null;
   status_changed_at: string;
+  fee: number | null;
 }
 export async function fakeCompany() {
   const parcels = new Map<string, FakeParcel>();
@@ -69,6 +70,9 @@ export async function fakeCompany() {
       const items = events.slice(after);
       return answer(200, { items, next: `1.${events.length}`, has_more: false });
     }
+    if (request.method === "GET" && !number) {
+      return answer(200, { items: [...parcels.values()], next: null });
+    }
     if (request.method === "POST" && !number) {
       const message = "المنطقة غير معروفة";
       const error = { code: "unknown_area", message, message_en: "unknown", fields: [] };
@@ -80,7 +84,7 @@ export async function fakeCompany() {
       const parcel = {
         ...{ number: `CO-${parcels.size + 1}`, reference: body.reference, status: "new" },
         ...{ cod_amount: body.cod_amount, is_returning: false, failure_reason: null },
-        ...{ postponed_to: null, status_changed_at: new Date().toISOString() },
+        ...{ postponed_to: null, status_changed_at: new Date().toISOString(), fee: 4000 },
       };
       parcels.set(parcel.number, parcel);
       return answer(201, parcel);

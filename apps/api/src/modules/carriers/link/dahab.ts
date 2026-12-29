@@ -1,11 +1,14 @@
 /** نظام له واجهة بشكل واجهتنا /v1: شركة تعمل على نسخة من نظامنا، أو طبقت الدليل نفسه */
 import {
+  addDays,
   apiErrorSchema,
   apiEventShipmentSchema,
   apiShipmentPageSchema,
   type CarrierMeaning,
   FAILURE_REASON_CODES,
   GOVERNORATES,
+  isoDayOf,
+  STATEMENT_LIMITS,
   type Status,
 } from "@dahab/shared";
 import { z } from "zod";
@@ -16,6 +19,7 @@ import {
   LinkRefused,
   type Meaning,
   type NumberedNews,
+  type SystemLine,
 } from "./connector.ts";
 
 /** حالاتهم حالاتنا، لكن ما هو أول الطريق عندهم وسطه عندنا */
@@ -46,6 +50,22 @@ const parcelNews = apiEventShipmentSchema.pick({
   ...{ failure_reason: true, postponed_to: true },
 });
 type ParcelNews = z.infer<typeof parcelNews>;
+
+const parcelLine = parcelNews.extend({
+  ...{ reference: z.string().nullable(), fee: z.number().int().nullable().optional() },
+  status_changed_at: z.string(),
+});
+const linesPage = z.object({ items: z.array(parcelLine), next: z.number().int().nullable() });
+/** القائمة عندهم بيوم الإنشاء، وما انتهى في الفترة أُنشئ قبلها بأيام */
+const MADE_BEFORE_DAYS = 60;
+const LINES_PAGE = 100;
+
+const lineOf = (said: z.infer<typeof parcelLine>): SystemLine => ({
+  ...{ number: said.number, reference: said.reference, state: codeOf(said) },
+  ...{ cash: said.cod_amount, fee: said.fee ?? null },
+  day: isoDayOf(new Date(said.status_changed_at)),
+});
+const IS_ENDED: readonly Status[] = ["delivered", "partially_delivered", "returned", "lost"];
 
 /** نوع لا نعرفه يُتجاوز، فلا يوقف جديد عندهم أخبار ما نعرفه */
 const eventsPage = z.object({
@@ -131,6 +151,29 @@ export function dahabConnector({ baseUrl, secret, allowLocal }: Address): Connec
         return said?.success ? [newsOf(said.data, `event-${id}`, created_at)] : [];
       });
       return { items, cursor: page.next, hasMore: page.has_more };
+    },
+    async statement({ from, to, covers }) {
+      const lines: SystemLine[] = [];
+      let cursor = "";
+      do {
+        const query = `created_from=${addDays(from, -MADE_BEFORE_DAYS)}&created_to=${to}`;
+        const page = await ask("GET", `shipments?${query}&limit=${LINES_PAGE}${cursor}`, linesPage);
+        if (!page) throw new Error("نظامها لا يعطي قائمة شحناته");
+        for (const said of page.items) {
+          const line = lineOf(said);
+          const isIn = line.day >= from && line.day <= to;
+          if (IS_ENDED.includes(said.status) ? isIn : covers === "all") lines.push(line);
+        }
+        if (lines.length > STATEMENT_LIMITS.rows) {
+          throw new Error("شحناتها كثيرة في هذه الفترة، فاختر فترة أقصر");
+        }
+        cursor = page.next === null ? "" : `&cursor=${page.next}`;
+      } while (cursor);
+      return lines;
+    },
+    async line(number) {
+      const said = await ask("GET", `shipments/${encodeURIComponent(number)}`, parcelLine);
+      return said && lineOf(said);
     },
   };
 }

@@ -10,6 +10,7 @@ import {
   CARRIER_UPDATE_STATUSES,
   FAILURE_REASON_CODES,
   GOVERNORATE_CODES,
+  type StatementHeaders,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -19,6 +20,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -54,6 +56,8 @@ export const carriers = pgTable("carriers", {
   heardAt: instant("heard_at"),
   /** لماذا تعذر آخر اتصال. null إذا نجح */
   linkError: text("link_error"),
+  /** أسماء أعمدة كشفها كما اختارها موظف، فلا يُسأل عنها كل شهر */
+  statementHeaders: jsonb("statement_headers").$type<StatementHeaders>(),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id),

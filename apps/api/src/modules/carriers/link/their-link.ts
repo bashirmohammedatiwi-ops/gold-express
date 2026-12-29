@@ -2,14 +2,18 @@
 import {
   type ApiCarrierParcels,
   type ApiCarrierResults,
+  type ApiCarrierStatement,
   type ApiCarrierUpdate,
   type apiCarrierParcelsQuery,
+  type apiCarrierStatementBody,
   GOVERNORATES,
+  whyDiffersToThem,
 } from "@dahab/shared";
 import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../../db/client.ts";
 import { areas, carrierParcels, carriers, shipments } from "../../../db/schema/index.ts";
+import type { RequestMeta } from "../../../lib/actor.ts";
 import type { Member } from "../../../lib/member.ts";
 import { pageOf } from "../../../lib/page.ts";
 import { ApiProblem } from "../../public-api/api-problem.ts";
@@ -22,8 +26,12 @@ import {
   saveTheirNumber,
 } from "../carrier-file.ts";
 import type { NewsReader } from "../carrier-news.ts";
+import { start } from "../reconciliation/reconciliation.service.ts";
+import { fileOf, rowsOf } from "../reconciliation/reconciliation-view.ts";
 
 const PARCELS = 100;
+/** ما اختلف في كشف واحد كله. حده حد الكشف وحد الفترة */
+const ALL_ROWS = 25_000;
 type Result = ApiCarrierResults["items"][number];
 
 export class TheirLink {
@@ -73,6 +81,40 @@ export class TheirLink {
       saveCarrier(tx, carrier.merchantId, { heardAt: new Date(), linkError: null }),
     );
     return { items };
+  }
+
+  /** كشفها لفترة، ترسله قبل التسوية. يعود ما لا يتطابق وسببه، ولا يتغير شيء عندنا */
+  statement(
+    member: Member,
+    { id: requestId, from, to, covers, items }: z.output<typeof apiCarrierStatementBody>,
+    meta: RequestMeta,
+  ): Promise<ApiCarrierStatement> {
+    return this.#db.asSystem(async (tx) => {
+      const carrier = await companyOf(tx, member);
+      const { merchantId } = carrier;
+      const { id } = await start(
+        tx,
+        carrier,
+        {
+          ...{ requestId, from, to, covers, source: "sent", fileName: null, meta },
+          by: { id: null, name: carrier.name, signs: { actor: null, member, merchantId } },
+        },
+        items.map((one, index) => ({
+          ...{ line: index + 1, number: one.number, theirNumber: one.your_number },
+          ...{ state: one.status, cash: one.amount, fee: one.fee, day: one.date },
+        })),
+      );
+      const { matched, different, missingHere, missingThere } = await fileOf(tx, id, false);
+      const { items: rows } = await rowsOf(tx, id, { view: "waiting" }, ALL_ROWS);
+      return {
+        ...{ id, matched, different, missing_here: missingHere, missing_there: missingThere },
+        differences: rows.flatMap(({ number, outcome, reasons }) =>
+          outcome === "matched"
+            ? []
+            : [{ number, outcome, reasons: reasons.map((reason) => whyDiffersToThem(reason)) }],
+        ),
+      };
+    });
   }
 
   async #hearOne(

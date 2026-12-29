@@ -150,6 +150,9 @@ const FILES: Record<string, string> = {
   "/api/carriers/{id}/lines": "carrier-lines",
   "/api/carriers/{id}/parcels": "carrier-parcels",
   "/api/carriers/{id}/settlements": "carrier-settlements",
+  "/api/carriers/{id}/reconciliations": "carrier-reconciliations",
+  "/api/carrier-reconciliations/{id}": "carrier-reconciliation",
+  "/api/carrier-reconciliations/{id}/rows": "carrier-reconciliation",
   "/api/carrier-batches/{id}": "carrier-batch",
 };
 /** ملفات تطبيق التاجر بجلسة أخرى، فيجربها اختبار قسمها */
@@ -392,7 +395,16 @@ async function openCarrier() {
       .values({ carrierId: id, branchId: w.najaf.id, ...by })
       .returning(),
   );
-  return { id, batchId: batch?.id };
+  const file = "رقم الوصل,الحالة,المبلغ\n1,واصل,5000";
+  const query = `from=today-6&to=today&name=x.csv&requestId=${randomUUID()}`;
+  const { json } = await w.app.inject({
+    ...{ method: "POST", url: `/api/carriers/${id}/reconciliations?${query}`, payload: file },
+    ...{
+      cookies: { dahab_session: admin },
+      headers: { "content-type": "application/octet-stream" },
+    },
+  });
+  return { id, batchId: batch?.id, reconciliationId: json().id };
 }
 
 const openHandover = () =>
@@ -656,6 +668,9 @@ describe("لكل مكان ملفاه", () => {
       queries[name] = `&id=${carrier.id}`;
     }
     queries["carrier-batch"] = `&id=${carrier.batchId}`;
+    queries["carrier-reconciliations"] = `&id=${carrier.id}`;
+    queries["carrier-statement"] = `&id=${carrier.id}&from=today-6&to=today`;
+    queries["carrier-reconciliation"] = `&id=${carrier.reconciliationId}`;
     const closingId = await openClosing();
     await w.owner.query(
       `insert into cash_counts (closing_id, position, notes, total, counted_by, counted_by_name)
@@ -684,7 +699,7 @@ describe("لكل مكان ملفاه", () => {
       "my-manifest": hisApp,
       "carrier-batch": najaf,
     };
-    for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
+    for (const name of [...new Set(Object.values(FILES)), "merchant-prices", "carrier-statement"]) {
       const reader = readers[name] ?? admin;
       const pdf = await download(reader, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);

@@ -3,9 +3,13 @@ import {
   apiCarrierParcelsQuery,
   apiCarrierParcelsSchema,
   apiCarrierResultsSchema,
+  apiCarrierStatementBody,
+  apiCarrierStatementSchema,
   apiCarrierUpdatesBody,
+  STATEMENT_LIMITS,
 } from "@dahab/shared";
 import type { Db } from "../../../db/client.ts";
+import { metaOf } from "../../../http/guards.ts";
 import type { App } from "../../../http/module.ts";
 import { createApiGuard, forLiveKeys, keyOf } from "../../public-api/api-guard.ts";
 import { linkScope } from "../../public-api/link-scope.ts";
@@ -34,6 +38,15 @@ export function theirLinkRoutes(app: App, db: Db, link: TheirLink): void {
           schema: { body: apiCarrierUpdatesBody, response: { 200: apiCarrierResultsSchema } },
         },
         async (request) => link.hear(keyOf(request).member, request.body.updates),
+      );
+      v1.post(
+        "/statements",
+        {
+          onRequest: liveOnly("shipments.create"),
+          bodyLimit: STATEMENT_LIMITS.bytes,
+          schema: { body: apiCarrierStatementBody, response: { 200: apiCarrierStatementSchema } },
+        },
+        async (request) => link.statement(keyOf(request).member, request.body, metaOf(request)),
       );
     },
     { prefix: "/v1/carrier" },

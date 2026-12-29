@@ -8,6 +8,7 @@ import { shipmentCreateBody } from "./contracts/shipments.ts";
 import { writtenAmount } from "./customer-message.ts";
 import type { Governorate } from "./governorates.ts";
 import { amountProblem, LEAST_AMOUNT, valueProblem } from "./merchant-shipment.ts";
+import { type NamedColumns, type NamedTable, namedColumns } from "./named-columns.ts";
 import { governorateNamed } from "./written-place.ts";
 
 /** الحقل: اسمه عندنا، وما تسميه به المتاجر. أول الأسماء ما نكتبه في نموذج الملف */
@@ -98,8 +99,7 @@ export const UPLOAD_FIELDS = Object.fromEntries(
 /** بغيرها لا تُنشأ شحنة واحدة من الملف */
 export const NEEDED_COLUMNS = ["phone", "address", "amount"] as const satisfies UploadField[];
 
-/** رقم العمود من الصفر */
-export type UploadColumns = Partial<Record<UploadField, number>>;
+export type UploadColumns = NamedColumns<UploadField>;
 /** ما كُتب على الشاشة بدل ما في الملف. الملف نفسه لا يتغير */
 export type UploadFixes = Partial<Record<UploadField, string>>;
 
@@ -113,69 +113,9 @@ export const UPLOAD_LIMITS = {
   days: 7,
 } as const;
 
-const keyOf = (header: string): string =>
-  simplify(header)
-    .toLowerCase()
-    .replace(/\(.*?\)|[:*_\-./#]/g, " ")
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/(^| )ال/g, "$1");
-
-const BY_NAME = new Map<string, UploadField>(
-  UPLOAD_FIELD_CODES.flatMap((field) => {
-    const { label, names, foreign } = FIELDS[field];
-    return [label, ...names, ...foreign].map((name) => [keyOf(name), field] as const);
-  }),
-);
-
-export const fieldNamed = (name: string): UploadField | undefined => BY_NAME.get(keyOf(name));
-
-/** أول عمود يحمل اسم الحقل هو له */
-function columnsOf(headers: readonly string[]): UploadColumns {
-  const columns: UploadColumns = {};
-  for (const [index, header] of headers.entries()) {
-    const field = fieldNamed(header);
-    if (field) columns[field] ??= index;
-  }
-  return columns;
-}
-
-/** قد يسبق العناوين اسم المتجر أو التاريخ */
-const HEADER_WITHIN = 10;
-/** كلمة واحدة تعرفها صدفة، واثنتان لا */
-const ENOUGH_HEADERS = 2;
-
-export interface UploadTable {
-  headers: string[];
-  columns: UploadColumns;
-  /** line: رقم السطر كما يراه في ملفه */
-  rows: { line: number; cells: string[] }[];
-}
-
-/** العناوين وما بعدها. ملف بلا عناوين تُسمى أعمدته بأول ما فيها */
-export function readTable(lines: readonly string[][]): UploadTable {
-  const filled = lines
-    .map((cells, index) => ({ line: index + 1, cells: cells.map((cell) => cell.trim()) }))
-    .filter(({ cells }) => cells.some((cell) => cell !== ""));
-  const at = filled.slice(0, HEADER_WITHIN).reduce(
-    (best, { cells }, index) => {
-      const found = Object.keys(columnsOf(cells)).length;
-      return found > best.found ? { index, found } : best;
-    },
-    { index: -1, found: ENOUGH_HEADERS - 1 },
-  ).index;
-  const width = Math.max(0, ...filled.map(({ cells }) => cells.length));
-  const named = filled[at]?.cells ?? [];
-  const sample = filled[at + 1]?.cells ?? [];
-  return {
-    headers: Array.from(
-      { length: width },
-      (_, i) => named[i] || `العمود ${i + 1}${sample[i] ? `: ${sample[i]}` : ""}`,
-    ),
-    columns: columnsOf(named),
-    rows: filled.slice(at + 1),
-  };
-}
+const NAMES = namedColumns<UploadField>(FIELDS);
+export const { fieldNamed, readTable } = NAMES;
+export type UploadTable = NamedTable<UploadField>;
 
 const sent = shipmentCreateBody.shape;
 const rowSchema = z.object({
