@@ -49,10 +49,13 @@ export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtW
   return courierNow(tx, courierId);
 }
 
-export const couriersOfBranch = (tx: Tx, branchId: number) =>
-  couriersWhere(tx, eq(users.branchId, branchId));
+export const couriersOfBranch = (tx: Tx, branchId: number, only?: string) =>
+  couriersWhere(
+    tx,
+    and(eq(users.branchId, branchId), only === undefined ? undefined : eq(users.id, only)),
+  );
 
-async function couriersWhere(tx: Tx, where: SQL): Promise<CourierAtWork[]> {
+async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtWork[]> {
   const rows = await tx
     .select({
       id: users.id,
@@ -128,7 +131,7 @@ export interface HeldRow {
   areaName: string | null;
   isMissing: boolean;
 }
-export const heldBy = (tx: Tx, where: SQL): Promise<HeldRow[]> =>
+export const heldBy = (tx: Tx, where: SQL | undefined): Promise<HeldRow[]> =>
   tx
     .select({ row: shipments, areaName: areas.name, isMissing: IS_MISSING })
     .from(shipments)

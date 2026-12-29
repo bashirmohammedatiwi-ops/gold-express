@@ -1,0 +1,184 @@
+import { randomUUID } from "node:crypto";
+import type { BulkResult } from "@dahab/shared";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+
+let w: BranchWork;
+let supervisor: string;
+let manager: string;
+
+beforeAll(async () => {
+  w = await createBranchWork();
+  ({ supervisor, manager } = w.cookies);
+});
+afterAll(() => w.close());
+
+const PREVIEW = "/api/shipments/bulk/preview";
+const EXECUTE = "/api/shipments/bulk";
+const listed = (numbers: string[]) =>
+  numbers.map((number) => ({ number, requestId: randomUUID() }));
+const bulk = (cookie: string, url: string, body: object) =>
+  w.must<BulkResult>(cookie, "POST", url, body);
+const outcomes = ({ items }: BulkResult) => items.map(({ outcome, code }) => code ?? outcome);
+const plannedFor = async (number: string) =>
+  (
+    await w.owner.query<{ id: string | null }>(
+      "select planned_courier_id as id from shipments where number = $1",
+      [number],
+    )
+  ).rows[0]?.id;
+const setUp = (courierId: string, load: number | null) =>
+  w.must(supervisor, "PUT", `/api/couriers/${courierId}/setup`, { load, areaIds: [] });
+
+test("المعاينة تقول ما سيحدث ولا تغيّر شيئاً، والتنفيذ يفعله، وتكراره لا يفعله مرتين", async () => {
+  const [ready, late, gone] = [await w.stored(), await w.stored(), await w.create()];
+  await w.owner.query("update shipments set postponed_to = $1 where number = $2", [
+    inDays(3),
+    late,
+  ]);
+  const body = {
+    action: "assign",
+    courierId: w.people.courier.id,
+    items: listed([ready, late, gone, "9999999999"]),
+  };
+  const before = await bulk(supervisor, PREVIEW, body);
+  expect(outcomes(before)).toEqual(["changes", "before_its_date", "other_branch", "not_found"]);
+  expect(before.courier).toMatchObject({ before: 0, after: 1 });
+  expect(await plannedFor(ready)).toBeNull();
+
+  expect(await bulk(supervisor, EXECUTE, body)).toEqual(before);
+  expect(await plannedFor(ready)).toBe(w.people.courier.id);
+  expect(outcomes(await bulk(supervisor, EXECUTE, body))[0]).toBe("changes");
+  const { rows } = await w.owner.query(
+    `select 1 from audit_log where action = 'courier.assigned' and after->>'shipment' = $1`,
+    [ready],
+  );
+  expect(rows).toHaveLength(1);
+  // طلب جديد على ما وُزع عليه: لا يتكرر، ويقول لماذا
+  const again = { ...body, items: listed([ready]) };
+  expect(outcomes(await bulk(supervisor, EXECUTE, again))).toEqual(["already_his"]);
+});
+
+test("ما فوق حمولته أو مع مندوب آخر ينتظر موافقة من يوزع، وباقي القائمة يمضي", async () => {
+  const { courier, courier2 } = w.people;
+  await setUp(courier2.id, 2);
+  const numbers = [await w.stored(), await w.stored(), await w.stored()];
+  const [elsewhere] = numbers;
+  const move = { action: "assign", items: listed(numbers) };
+  await bulk(supervisor, EXECUTE, {
+    action: "assign",
+    courierId: courier.id,
+    items: listed([elsewhere ?? ""]),
+  });
+  const to2 = { ...move, courierId: courier2.id };
+  expect(outcomes(await bulk(supervisor, PREVIEW, to2))).toEqual([
+    "planned_elsewhere",
+    "changes",
+    "changes",
+  ]);
+  const accepted = { ...to2, accepted: ["planned_elsewhere"] };
+  const seen = await bulk(supervisor, PREVIEW, accepted);
+  expect(outcomes(seen)).toEqual(["changes", "changes", "over_load"]);
+  expect(outcomes(await bulk(supervisor, EXECUTE, accepted))).toEqual(outcomes(seen));
+  // إعادة ما بقي وحده بعد الموافقة
+  const rest = { ...accepted, items: to2.items.slice(2), accepted: ["over_load"] };
+  expect(outcomes(await bulk(supervisor, EXECUTE, rest))).toEqual(["changes"]);
+  await setUp(courier2.id, null);
+});
+
+test("حد النقد يُسأل عنه كما كان قبل القائمة، فلا تكشف معاينة بعد معاينة ما معه", async () => {
+  const id = w.people.courier.id;
+  const url = `/api/couriers/${id}/pay`;
+  const pay = { commission: null, takesAtClosing: true };
+  const big = await w.stored({ codAmount: 900_000 });
+  const body = { action: "assign", courierId: id, items: listed([big]) };
+  await w.must(manager, "PUT", url, { ...pay, cashLimit: 200_000 });
+  expect(outcomes(await bulk(supervisor, PREVIEW, body))).toEqual(["changes"]);
+  await w.must(manager, "PUT", url, { ...pay, cashLimit: 0 });
+  const full = await bulk(supervisor, PREVIEW, body);
+  expect(outcomes(full)).toEqual(["cash_full"]);
+  expect(JSON.stringify(full)).not.toContain("900");
+  await w.must(manager, "PUT", url, { ...pay, cashLimit: null });
+});
+
+test("المجاز والمتوقف لا يُسند إليهما، ولا يوزع من ليس من عمله ولا من فرع آخر", async () => {
+  const number = await w.stored();
+  const { courier, courier2 } = w.people;
+  const body = { action: "assign", courierId: courier.id, items: listed([number]) };
+  expect((await w.call(w.cookies.store, "POST", EXECUTE, body)).statusCode).toBe(403);
+  expect((await w.call(w.cookies.mosulManager, "POST", EXECUTE, body)).statusCode).toBe(404);
+  expect((await w.call(supervisor, "POST", EXECUTE, { ...body, day: inDays(-1) })).statusCode).toBe(
+    422,
+  );
+  const leave = { from: inDays(0), to: inDays(0), note: null };
+  const { id } = await w.must<{ id: number }>(
+    supervisor,
+    "POST",
+    `/api/couriers/${courier2.id}/leaves`,
+    leave,
+  );
+  const refused = await w.call(supervisor, "POST", EXECUTE, { ...body, courierId: courier2.id });
+  expect(refused.json().fields).toHaveProperty("courierId");
+  await w.must(supervisor, "DELETE", `/api/courier-leaves/${id}`);
+  expect(await plannedFor(number)).toBeNull();
+});
+
+test("مشرفان معاً: كل شحنة لواحد منهما، والثاني يُسأل قبل أن ينقلها", async () => {
+  const numbers = [await w.stored(), await w.stored()];
+  const [first, second] = await Promise.all(
+    [w.people.courier.id, w.people.courier2.id].map((courierId, i) =>
+      bulk(i === 0 ? supervisor : manager, EXECUTE, {
+        action: "assign",
+        courierId,
+        items: listed(numbers),
+      }),
+    ),
+  );
+  for (const i of [0, 1]) {
+    expect([first, second].map((result) => result && outcomes(result)[i]).sort()).toEqual([
+      "changes",
+      "planned_elsewhere",
+    ]);
+  }
+});
+
+test("إلغاء الجديدة وإرجاع الراجع وإعادة إرساله، بقواعد كل عملية وصلاحيتها", async () => {
+  const [fresh, stored] = [await w.create(), await w.stored()];
+  const cancel = { action: "cancel", items: listed([fresh, stored]) };
+  const missingNote = await w.call(w.cookies.admin, "POST", PREVIEW, cancel);
+  expect(missingNote.json().fields).toHaveProperty("note");
+  const note = "طلبها التاجر";
+  expect((await w.call(w.cookies.witness, "POST", PREVIEW, { ...cancel, note })).statusCode).toBe(
+    403,
+  );
+  expect(outcomes(await bulk(w.cookies.admin, EXECUTE, { ...cancel, note }))).toEqual([
+    "changes",
+    "wrong_status",
+  ]);
+  expect((await w.get(fresh)).status).toBe("cancelled");
+
+  // بلا جواب من أحد: تنتظر اتصالاً، ولا يكفي أن يوافق من ينفذ
+  const back = { action: "confirm_return", note, items: listed([stored]) };
+  const [waiting] = (await bulk(manager, EXECUTE, back)).items;
+  expect(waiting).toMatchObject({ outcome: "waits", code: "needs_answer" });
+  await w.confirmReturn(manager, stored);
+  expect((await w.get(stored)).direction).toBe("return");
+  const resend = { action: "resend", note, items: listed([stored]) };
+  expect(outcomes(await bulk(manager, PREVIEW, resend))).toEqual(["changes"]);
+  expect((await w.get(stored)).direction).toBe("return");
+  expect(outcomes(await bulk(manager, EXECUTE, resend))).toEqual(["changes"]);
+  expect((await w.get(stored)).direction).toBe("forward");
+});
+
+test("لا تتكرر شحنة في القائمة، ولا تزيد على مئة", async () => {
+  const number = await w.stored();
+  const send = (items: object[]) =>
+    w.call(supervisor, "POST", PREVIEW, {
+      action: "assign",
+      courierId: w.people.courier.id,
+      items,
+    });
+  expect((await send(listed([number, number]))).statusCode).toBe(422);
+  const many = Array.from({ length: 101 }, (_, i) => String(1_000_000_000 + i));
+  expect((await send(listed(many))).statusCode).toBe(422);
+});

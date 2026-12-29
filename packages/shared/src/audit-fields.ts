@@ -53,6 +53,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   missing: "شحنات ناقصة",
   load: "أكثر حمولة",
   areas: "المناطق",
+  shipment: "الشحنة",
   kept: "بقي معه",
   value: "القيمة (د.ع)",
   counted: "المعدود",

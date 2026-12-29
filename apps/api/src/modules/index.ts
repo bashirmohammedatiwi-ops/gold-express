@@ -13,6 +13,7 @@ import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
 import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
 import { branchCashModule } from "./branch-cash/branch-cash.routes.ts";
+import { bulkModule } from "./bulk/bulk.routes.ts";
 import { carrierCareModule } from "./carriers/carrier-care.routes.ts";
 import { carriersModule } from "./carriers/carriers.routes.ts";
 import { casesModule } from "./cases/cases.routes.ts";
@@ -87,6 +88,7 @@ export const MODULES: readonly Module[] = [
   pricesModule,
   agreementsModule,
   shipmentsModule,
+  bulkModule,
   savedSearchesModule,
   labelsModule,
   trackingModule,

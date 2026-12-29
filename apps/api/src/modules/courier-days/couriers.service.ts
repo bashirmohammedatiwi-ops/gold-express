@@ -101,20 +101,22 @@ function rowOf(
   };
 }
 
-/** من يعمل، ومن أُوقف وما زال معه شيء. onDay اليوم الذي نسأل عن إجازاته */
+/** من يعمل، ومن أُوقف وما زال معه شيء. onDay اليوم الذي نسأل عن إجازاته، وonly مندوب واحد منهم */
 export async function courierRows(
   tx: Tx,
   branchId: number,
   onDay = isoDayOf(new Date()),
+  only?: string,
 ): Promise<CourierRow[]> {
   const [branch] = await tx
     .select({ name: branches.name })
     .from(branches)
     .where(eq(branches.id, branchId));
   if (!branch) throw notFound("الفرع");
-  const couriers = await couriersOfBranch(tx, branchId);
+  const couriers = await couriersOfBranch(tx, branchId, only);
+  const his = only === undefined ? undefined : eq(shipments.holderUserId, only);
   const held = new Map<string, HeldRow[]>();
-  for (const row of await heldBy(tx, eq(shipments.currentBranchId, branchId))) {
+  for (const row of await heldBy(tx, and(eq(shipments.currentBranchId, branchId), his))) {
     const id = row.row.holderUserId;
     if (id) held.set(id, [...(held.get(id) ?? []), row]);
   }
