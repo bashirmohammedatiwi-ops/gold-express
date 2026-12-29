@@ -45,7 +45,7 @@ const doorOf = (path: string): Operation["door"] => {
   if (path.startsWith("/v1/")) return "key";
   if (OF_COURIER.includes(path)) return "staff";
   if (/^\/api\/(carrier-app\/|exports\/portal-)/.test(path)) return "carrier";
-  return /^\/api\/(merchant-app\/|exports\/my-)/.test(path) ? "merchant" : "staff";
+  return /^\/api\/(merchant-app\/|exports\/(my-|partner-shop))/.test(path) ? "merchant" : "staff";
 };
 
 const { paths, components } = (await app.inject("/api/openapi.json")).json() as {
