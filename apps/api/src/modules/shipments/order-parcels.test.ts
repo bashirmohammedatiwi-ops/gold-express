@@ -312,6 +312,44 @@ describe("الأجرة والعمولة", () => {
     });
   });
 
+  test.each(["وحده", "بعد طلب آخر", "قبل طلب آخر"])(
+    "صُحّح الطرد الثاني %s بعد نقل عمولة مدفوعة من الأول: لا تُسترد مرتين",
+    async (when) => {
+      const [one = "", two = ""] = await order([60_200, 10_000]);
+      await arrive(one);
+      const person = w.people.courier;
+      const session = await w.openSession(store, "go_out", { courierId: person.id });
+      expect((await w.scan(store, session, one)).scan.reason).toBe("order_apart");
+      await w.owner.query("update scans set at = at - interval '5 seconds' where session_id = $1", [
+        session,
+      ]);
+      expect((await w.scan(store, session, one)).scan.ok).toBe(true);
+      await w.accept(person);
+      await w.mustAct(courier, one, "deliver", { collected: 60_200 });
+      await countCash(w, person, courier);
+      await w.must(w.cookies.supervisor, "POST", `/api/couriers/${person.id}/day/reopen`, {
+        note: "وصل الطرد الثاني",
+      });
+      await arrive(two);
+      const extra = when === "وحده" ? [] : [await w.stored()];
+      const numbers = when === "بعد طلب آخر" ? [...extra, two] : [two, ...extra];
+      await w.goOut(person, ...numbers);
+      await w.accept(person);
+      for (const number of numbers) {
+        await w.mustAct(courier, number, "deliver", {
+          collected: number === two ? 10_000 : 50_000,
+        });
+      }
+      await w.mustAct(w.cookies.manager, one, "cancel_delivery", { note: "لم يستلم الأول" });
+      await w.mustAct(w.cookies.manager, two, "correct_delivery", { note: "لم يستلم الثاني" });
+      const sums = await balances(w);
+      expect(sums.courier_commission ?? 0).toBe(extra.length * 700);
+      expect(sums.commission_expense).toBe(700 + extra.length * 700);
+      expect(sums.cash_box).toBe(59_500);
+      expect(sums.customer_deposit).toBe(60_200);
+    },
+  );
+
   test("سلّمهما مندوبان: تصحيح أحدهما لا ينقل عمولته للآخر", async () => {
     const [one = "", two = ""] = await arrived([60_000, 10_000]);
     await w.goOut(w.people.courier, one);
