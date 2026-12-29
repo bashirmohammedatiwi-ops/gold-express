@@ -89,7 +89,7 @@ export const moneyReportsModule: Module = {
         onRequest: allow("money.read", "cash.receive"),
         schema: { querystring: boxListQuery, response: { 200: boxListSchema } },
       },
-      async (request) => boxesOf(db, actorOf(request), request.query.branchId),
+      async (request) => boxesOf(db, actorOf(request), request.query),
     );
     app.get(
       "/api/boxes/:id/statement",

@@ -25,6 +25,8 @@ export function ReportPage({
   choices,
   countedBy,
   hasPeriod = true,
+  hasPlace = true,
+  file = `report-${name}`,
   children,
 }: {
   name: ReportName;
@@ -38,20 +40,24 @@ export function ReportPage({
   countedBy: ReactNode;
   /** false لما يصف الآن وحده */
   hasPeriod?: boolean;
+  /** false لما يُحسب على الشركة كلها */
+  hasPlace?: boolean;
+  /** ملف ما فُتح داخل التقرير، إذا كان غير ملفه */
+  file?: string;
   children: ReactNode;
 }) {
   const place = usePlaceName(filters);
   return (
     <Page
       title={REPORTS[name].label}
-      description={place}
+      description={hasPlace ? place : "الشركة كلها"}
       back={{ href: "/reports", label: "كل التقارير" }}
-      download={{ name: `report-${name}`, filters }}
+      download={{ name: file, filters }}
       header={headline && <Headline {...headline} />}
     >
       <div className="flex flex-wrap items-center gap-2.5">
         {hasPeriod && <PeriodPicker from={filters.from} to={filters.to} onChange={onChange} />}
-        <PlacePicker {...filters} onChange={onChange} />
+        {hasPlace && <PlacePicker {...filters} onChange={onChange} />}
         {choices}
       </div>
       <p className="flex items-start gap-2 text-muted">

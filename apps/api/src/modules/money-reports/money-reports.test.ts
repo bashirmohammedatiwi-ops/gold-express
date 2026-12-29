@@ -499,6 +499,9 @@ describe("كشف الصندوق", () => {
     expect((await read<BoxListItem[]>(as.cashier, "boxes")).map(({ id }) => id)).toEqual([
       basra?.id,
     ]);
+    const offices = await read<BoxListItem[]>(w.cookies.admin, "boxes?office=true");
+    expect(offices.map(({ id }) => id)).toEqual([office?.id]);
+    expect(await read(w.cookies.manager, "boxes?office=true")).toEqual([]);
   });
 });
 

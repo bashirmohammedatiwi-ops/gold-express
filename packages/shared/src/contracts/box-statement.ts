@@ -7,7 +7,11 @@ import { reportQuery } from "./reports.ts";
 
 const money = z.number().int();
 
-export const boxListQuery = z.object({ branchId: idText.optional() });
+export const boxListQuery = z.object({
+  branchId: idText.optional(),
+  /** صناديق الإدارة العامة وحدها */
+  office: z.stringbool().optional(),
+});
 export const boxListSchema = z.array(
   z.object({
     id,

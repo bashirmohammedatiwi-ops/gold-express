@@ -15,10 +15,12 @@ import {
   History,
   type LucideIcon,
   MapPin,
+  Scale,
   ShieldCheck,
   Table2,
   TicketPercent,
   ToggleRight,
+  TrendingUp,
 } from "lucide-react";
 
 /** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
@@ -32,6 +34,8 @@ export interface Tab {
   /** في صفحة القسم التي تعرض شاشاته بطاقات */
   about?: string;
   icon?: LucideIcon;
+  /** اسم مجموعتها في قسم شاشاته كثيرة. المجموعة الواحدة متجاورة */
+  part?: string;
   /** قسم اختياري، تظهر شاشته ما دام يعمل */
   module?: string;
 }
@@ -59,40 +63,58 @@ export const BRANCH_TABS: readonly Tab[] = [
     module: "carriers",
   },
 ];
-/** ما يفعله المحاسب بصندوقه غير المندوبين والتجار */
-export const BOX_TABS: readonly Tab[] = [
-  { href: "/remit", label: "التوريد", needsAny: SEES_CASH },
-  { href: "/box", label: "جرد الصندوق", needsAny: SEES_CASH },
-  { href: "/expenses", label: "المصروفات", needsAny: SEES_CASH },
-  { href: "/branch-days", label: "إنهاء يوم الفرع", needsAny: SEES_CASH },
-  { href: "/old-balances", label: "الرصيد القديم", needsAny: MOVES_BRANCHES },
+/** شاشات المال ثلاث مجموعات: عمل كل يوم، ثم ما للتجار، ثم ما يُراجع ولا يُنفَّذ */
+const DAILY = "كل يوم";
+const MERCHANTS = "التجار";
+const REVIEW = "المراجعة";
+const DAILY_BOX_TABS: readonly Tab[] = [
+  { href: "/remit", label: "التوريد", needsAny: SEES_CASH, part: DAILY },
+  { href: "/box", label: "جرد الصندوق", needsAny: SEES_CASH, part: DAILY },
+  { href: "/expenses", label: "المصروفات", needsAny: SEES_CASH, part: DAILY },
+  { href: "/branch-days", label: "إنهاء يوم الفرع", needsAny: SEES_CASH, part: DAILY },
 ];
+const REVIEW_BOX_TABS: readonly Tab[] = [
+  {
+    href: "/box/statement",
+    label: "كشف الصندوق",
+    needsAny: ["cash.receive", "money.read"],
+    part: REVIEW,
+  },
+  { href: "/old-balances", label: "الرصيد القديم", needsAny: MOVES_BRANCHES, part: REVIEW },
+];
+/** ما يفعله المحاسب بصندوقه غير المندوبين والتجار */
+export const BOX_TABS: readonly Tab[] = [...DAILY_BOX_TABS, ...REVIEW_BOX_TABS];
 export const MONEY_TABS: readonly Tab[] = [
-  { href: "/money", label: "أين النقد", needsAny: ["money.read"] },
   {
     href: "/cash",
     label: "استلام نقد المندوبين",
     needsAny: ["cash.receive", "couriers.supervise", "money.read"],
+    part: DAILY,
   },
+  ...DAILY_BOX_TABS,
+  { href: "/payouts", label: "دفع التجار", needsAny: SEES_PAYOUTS, part: MERCHANTS },
   {
-    href: "/payouts",
-    label: "دفع التجار",
-    needsAny: SEES_PAYOUTS,
+    href: "/early-pay",
+    label: "الدفع عند التسليم",
+    needsAny: ["early_pay.decide"],
+    part: MERCHANTS,
   },
-  ...BOX_TABS,
-  { href: "/early-pay", label: "الدفع عند التسليم", needsAny: ["early_pay.decide"] },
-  { href: "/advances", label: "سلف التجار", needsAny: ["advances.decide"] },
+  { href: "/advances", label: "سلف التجار", needsAny: ["advances.decide"], part: MERCHANTS },
+  { href: "/money", label: "أين النقد", needsAny: ["money.read"], part: REVIEW },
+  ...REVIEW_BOX_TABS,
   {
     href: "/ledger-checks",
     label: "الفحص الليلي",
     needsAny: ["money.read"],
     isCompanyWide: true,
+    part: REVIEW,
   },
   {
     href: "/official-fees",
     label: "الرسوم الرسمية",
     needsAny: ["money.read", "cash.receive"],
     isCompanyWide: true,
+    part: REVIEW,
   },
 ];
 export const TEAM_TABS: readonly Tab[] = [
@@ -178,6 +200,9 @@ export const MERCHANT_TABS: readonly Tab[] = [
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
   stages: Table2,
+  profits: TrendingUp,
+  position: Scale,
+  settlements: ArrowRightLeft,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
 export interface ReportTab extends Tab {
@@ -188,10 +213,20 @@ export const REPORT_TABS: readonly ReportTab[] = (Object.keys(REPORT_GROUPS) as 
     (Object.keys(REPORTS) as ReportName[]).filter((name) => REPORTS[name].group === group),
   )
   .map((name) => {
-    const { label, about, group, permissions } = REPORTS[name];
-    const icon = REPORT_ICONS[name];
-    return { href: `/reports/${name}`, label, about, group, icon, needsAny: permissions };
+    const { permissions, ...report } = REPORTS[name];
+    return {
+      ...report,
+      href: `/reports/${name}`,
+      icon: REPORT_ICONS[name],
+      needsAny: permissions,
+    };
   });
+/** الشاشات بمجموعاتها. اسم المجموعة null حين لا مجموعات، أو لا يرى صاحب الحساب إلا واحدة */
+export function partsOf(screens: readonly Tab[]): [name: string | null, screens: Tab[]][] {
+  const names = [...new Set(screens.map(({ part }) => part))];
+  if (names.length < 2) return [[null, [...screens]]];
+  return names.map((name) => [name ?? null, screens.filter(({ part }) => part === name)]);
+}
 /** تُفتح من شاشة أخرى أو من الحساب، ويجدها في الفهرس من يعرف اسمها */
 export const OFF_MENU_TABS: readonly Tab[] = [
   { href: "/shipments/new", label: "شحنة جديدة", needsAny: ["shipments.write"] },

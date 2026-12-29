@@ -11,8 +11,13 @@ export interface Figure {
   isAlert?: boolean;
 }
 
-/** ما يتسع في سطر على الهاتف. الأكثر منه يصير سطرين أو ثلاثة */
+/** ما يتسع في سطر على الهاتف. الأكثر منه، والمبالغ الطويلة، تصير سطرين أو ثلاثة */
 const IN_ONE_ROW = 3;
+const LONG_FIGURE = 6;
+/** ما فوق مئة مليون يصغر على الهاتف ليبقى في سطره */
+const LONG_VALUE = 10;
+const isLong = (value: ReactNode, most: number): boolean =>
+  typeof value === "string" && value.length > most;
 
 /** الرقم الذي يقود الشاشة، وبجانبه ما يساعد على فهمه */
 export function Headline({
@@ -24,23 +29,38 @@ export function Headline({
   label: ReactNode;
   figures?: Figure[];
 }) {
+  const isTall =
+    figures.length > IN_ONE_ROW ||
+    (figures.length === IN_ONE_ROW && figures.some((one) => isLong(one.value, LONG_FIGURE)));
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <p>
-        <span className="figure block text-5xl leading-tight lg:text-6xl">{value}</span>
+        <span
+          className={clsx(
+            "figure block text-5xl leading-tight lg:text-6xl",
+            isLong(value, LONG_VALUE) && "max-sm:text-4xl",
+          )}
+        >
+          {value}
+        </span>
         <span className="text-lg font-semibold">{label}</span>
       </p>
       {figures.length > 0 && (
         <ul
           className={clsx(
             "flex max-sm:w-full",
-            figures.length > IN_ONE_ROW && "max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3",
+            isTall && "max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3",
           )}
         >
           {figures.map((figure) => (
             <li
               key={figure.label}
-              className="border-white/25 px-4 max-sm:flex-1 max-sm:first:ps-0 sm:border-s sm:px-5 max-sm:not-first:border-s"
+              className={clsx(
+                "border-white/25 px-4 max-sm:flex-1 sm:border-s sm:px-5",
+                isTall
+                  ? "max-sm:odd:ps-0 max-sm:even:border-s"
+                  : "max-sm:first:ps-0 max-sm:not-first:border-s",
+              )}
             >
               {figure.href ? (
                 <Link href={figure.href} className="block hover:underline">

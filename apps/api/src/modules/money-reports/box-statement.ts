@@ -3,7 +3,13 @@
  * من يراجع المال يرى كل صندوق في نطاقه. وصاحب الصندوق يرى صندوقه حتى آخر جرد له،
  * فلا يعرف كم يجب أن يكون فيه قبل أن يعدّه.
  */
-import { type BoxListItem, type BoxStatement, type boxStatementQuery, can } from "@dahab/shared";
+import {
+  type BoxListItem,
+  type BoxStatement,
+  type boxListQuery,
+  type boxStatementQuery,
+  can,
+} from "@dahab/shared";
 import {
   aliasedTable,
   and,
@@ -69,11 +75,22 @@ const selectBoxes = (tx: Tx, where: SQL | undefined) =>
     .where(where);
 type BoxRow = Awaited<ReturnType<typeof selectBoxes>>[number];
 
-export const boxesOf = (db: Db, actor: Actor, branchId?: number): Promise<BoxListItem[]> =>
+export const boxesOf = (
+  db: Db,
+  actor: Actor,
+  { branchId, office }: z.output<typeof boxListQuery> = {},
+): Promise<BoxListItem[]> =>
   // الحسابات تُقرأ بصلاحية الدفتر، فمن يرى ماذا شرط مكتوب هنا
   db.asActor(actor, (tx) =>
     elevated(tx, () =>
-      selectBoxes(tx, and(seenBy(actor), branchId ? eq(accounts.branchId, branchId) : undefined))
+      selectBoxes(
+        tx,
+        and(
+          seenBy(actor),
+          branchId ? eq(accounts.branchId, branchId) : undefined,
+          office ? isNull(accounts.branchId) : undefined,
+        ),
+      )
         // من يعمل الآن أولاً
         .orderBy(desc(IS_ACTIVE), asc(users.fullName)),
     ),
