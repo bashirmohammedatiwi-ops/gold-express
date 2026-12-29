@@ -23,6 +23,7 @@ import { branchNameOf, shipmentsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { isDaySettled } from "../courier-days/duty.ts";
 import { placeOf } from "../delivery-proof/delivery-place.ts";
+import { feePaidSeen } from "../money/fee-paid.ts";
 import { waitingStep } from "../reasons/automatic-plan.ts";
 import { isLinkStopped } from "../tracking/tracked.ts";
 import { internalNoteOf } from "./internal-note.ts";
@@ -106,7 +107,7 @@ const hidden = (values: unknown): unknown => {
 };
 function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["details"] {
   if (!details) return null;
-  const { collected: _, before, after, ...rest } = details;
+  const { collected: _, feePaid: __, before, after, ...rest } = details;
   return {
     ...rest,
     ...(before !== undefined && { before: hidden(before), after: hidden(after) }),
@@ -165,6 +166,8 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
   if (!found) throw notFound("الشحنة");
   const { summary, row, splitFrom } = found;
   const operator = await operatorOf(tx, actor);
+  const paid = await feePaidSeen(tx, actor, row.id);
+  const isHidden = summary.codAmount === null || paid.isHidden;
   const events = await tx
     .select({ event: shipmentEvents, branchName: branchNameOf(shipmentEvents.branchId) })
     .from(shipmentEvents)
@@ -188,6 +191,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     notes: row.notes,
     internalNote: await internalNoteOf(tx, row.id),
     allowOpen: row.allowOpen,
+    feePaid: paid.feePaid,
     trackingToken: summary.codAmount === null ? null : row.trackingToken,
     isLinkStopped: await isLinkStopped(tx, row.id),
     pricing: pricingOf(actor, row),
@@ -202,7 +206,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
         reason: event.reason,
         note: event.note,
         place: placeOf(event),
-        details: summary.codAmount === null ? withoutAmount(event.details) : event.details,
+        details: isHidden ? withoutAmount(event.details) : event.details,
       }),
     ),
     operations: await operationsOn(tx, operator, row),

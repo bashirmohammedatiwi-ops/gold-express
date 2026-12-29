@@ -58,6 +58,8 @@ export const courierStopSchema = z.object({
   pieces: z.number().int(),
   allowOpen: z.boolean(),
   codAmount: z.number().int(),
+  /** ما يدفعه الزبون إذا رفضها ورضي أن يدفع أجرة التوصيل. null إذا لا تُقبض منها أجرة */
+  feeIfRefused: z.number().int().nullable(),
   /** الأكبر من مبلغها وقيمتها المعلنة */
   value: z.number().int(),
   proof: stopProofSchema,
@@ -173,6 +175,8 @@ const resultBody = z
     reason: z.enum(FAILURE_REASON_CODES).optional(),
     /** ما اختاره من أسباب الإدارة، لعدم التسليم أو للتأجيل */
     reasonId: id.optional(),
+    /** ما دفعه من أجرة التوصيل من رفضها. يغيب إذا لم يدفع */
+    feePaid: amount.positive().optional(),
     postponedTo: z.iso.date().optional(),
     note: optionalText(400).optional(),
     /** ما صُوّر عند الباب. ملفاتها تصل بعدها عندما يسمح الاتصال */

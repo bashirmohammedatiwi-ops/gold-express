@@ -121,6 +121,8 @@ export async function followShipments(tx: Tx, happening: ShipmentHappening): Pro
   }
   switch (type) {
     case "fail_attempt": {
+      // رفضها ودفع أجرتها، فلا يُسأل مرة أخرى
+      if (happening.feePaid) return closeFollowUp(tx, after.id, "return", actor?.id ?? null);
       const { rules } = await workplaceOf(tx, after.currentBranchId);
       const kind = followUpAfter(after, rules);
       // ما له عمل تلقائي لا يتصل به أحد حتى تنتهي محاولاته

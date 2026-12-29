@@ -141,6 +141,7 @@ function stopOf(held: HeldRow, courier: CourierAtWork): Omit<CourierStop, Around
     pieces: row.pieces,
     allowOpen: row.allowOpen,
     codAmount: row.codAmount,
+    feeIfRefused: row.direction === "forward" && row.fee ? row.fee : null,
     value: shipmentValue(row),
     // ما بقي من يوم سابق ولم يوافق عليه بعد تبدأ زيارته بموافقته
     visit: row.attempts + (state === "offered" && !isListed(row, courier) ? 1 : 0),

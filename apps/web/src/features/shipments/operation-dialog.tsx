@@ -38,12 +38,13 @@ export function OperationDialog({
     <Dialog title={label} description={`الشحنة ${number}`} onClose={onClose}>
       <form
         onSubmit={(event) => {
-          const { note, reasonId, ...fields } = formObject(event);
+          const { note, reasonId, feePaid, ...fields } = formObject(event);
           save.mutate(
             {
               ...{ requestId, operation, courierId, ...fields },
               ...(note && { note }),
               ...(reasonId && { reasonId: Number(reasonId) }),
+              ...(feePaid && { feePaid: true }),
             },
             {
               onSuccess: () => {
@@ -55,7 +56,7 @@ export function OperationDialog({
         }}
         className="grid gap-4"
       >
-        {needs === "reason" && <ReasonFields kind="failure" error={errors.reason} />}
+        {needs === "reason" && <ReasonFields kind="failure" errors={errors} />}
         {needs === "date" && (
           <DateField
             label="الموعد الجديد"

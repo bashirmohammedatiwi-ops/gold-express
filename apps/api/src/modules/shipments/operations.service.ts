@@ -27,6 +27,7 @@ import {
   proofText,
 } from "../delivery-proof/proof.ts";
 import { assertMayReceive } from "../handovers/high-value.ts";
+import { hasUncountedFee } from "../money/fee-paid.ts";
 import { NO_REASON, reasonOf } from "../reasons/reason-of.ts";
 import { tripFor } from "../trips/trip-rules.ts";
 import { carrierDetails, dateDetails, detailsOf } from "./operation-details.ts";
@@ -45,7 +46,7 @@ import {
   type Step,
   takenBy,
 } from "./operation-effects.ts";
-import { assertInput } from "./operation-input.ts";
+import { assertInput, feePaidWith } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
 import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
@@ -192,6 +193,7 @@ export class OperationsService {
       back: agreed && comesBackOf(agreed),
       isPromised:
         UNDELIVERED.includes(operation) && (await isPromised(tx, row, input.offline?.knownAt)),
+      feePaid: { now: feePaidWith(row, input), before: await hasUncountedFee(tx, row) },
     };
     assertInput(row, step);
     if (input.reason === "no_code") await assertCodeMissing(tx, row);
@@ -222,6 +224,7 @@ export class OperationsService {
       note: input.note ?? null,
       knownAt: input.offline?.knownAt,
       proof: door && (await placeProof(tx, step, row, door)),
+      feePaid: step.feePaid.now,
       after,
     });
     return after;

@@ -73,6 +73,8 @@ export const ENTRY_KINDS = {
   delivery_cancelled: "إلغاء تسليم بعد استلام النقد",
   piece_taken_back: "رجعت قطعة بعد التسليم",
   return_fee: "أجرة راجع",
+  return_paid: "أجرة دفعها زبون لم يستلم",
+  return_paid_undone: "تصحيح أجرة زبون لم يستلم",
   courier_closing: "استلام نقد مندوب",
   shortage: "نقص قيد التحقيق",
   surplus: "زيادة محفوظة لصاحبها",
@@ -124,6 +126,8 @@ export const DUE_KINDS = [
   "delivery_undone",
   "delivery_cancelled",
   "return_fee",
+  /** بمبلغ صفر: الأجرة لنا من الزبون، ولا شيء على التاجر */
+  "return_paid",
   "compensation",
   "fee_refund",
   "compensation_returned",
@@ -167,6 +171,15 @@ export const deliveryLines = (d: Delivery): Line[] =>
     { account: "commission_expense", branchId: d.branchId, change: d.commission },
     { account: "courier_commission", userId: d.courierId, change: d.commission },
   ]);
+
+/** رفضها الزبون ودفع أجرة التوصيل: على المندوب ما قبضه، وهو أجرتنا كلها. بلا عمولة، فلا تسليم */
+export const returnPaidLines = (
+  { courierId, branchId }: Pick<Delivery, "courierId" | "branchId">,
+  paid: number,
+): Line[] => [
+  { account: "courier_cash", userId: courierId, change: paid },
+  { account: "fee_revenue", branchId, change: paid },
+];
 
 export interface CarrierDelivery
   extends Pick<Delivery, "merchantId" | "branchId" | "cash" | "fee"> {

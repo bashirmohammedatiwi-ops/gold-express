@@ -46,7 +46,7 @@ export function ShipmentAnswers({ shipment }: { shipment: Shipment }) {
         <Answer
           icon={Banknote}
           question="أين مالها؟"
-          answer={moneyText(money) ?? (money.due ? "سُلّمت بلا نقد" : "لا مال لها")}
+          answer={moneyText(money) ?? noMoneyText(shipment)}
         >
           {(money.holderName || money.since) && (
             <p>
@@ -61,6 +61,11 @@ export function ShipmentAnswers({ shipment }: { shipment: Shipment }) {
       <WhatHappened shipment={shipment} isWaiting={turn !== null} />
     </section>
   );
+}
+
+function noMoneyText({ money, feePaid }: Shipment): string {
+  if (money.due) return "سُلّمت بلا نقد";
+  return feePaid === null ? "لا مال لها" : "قُبضت أجرة توصيلها وحدها";
 }
 
 function Answer({

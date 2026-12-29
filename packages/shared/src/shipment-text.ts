@@ -48,12 +48,15 @@ export function shipmentEventLabel({
   const text = [
     details?.proof ? `${done}، ومعه ${details.proof}` : done,
     details?.back && `استلم المندوب ${backText(details.back as ComesBack)}`,
+    details?.feePaid && FEE_PAID,
   ]
     .filter(Boolean)
     .join("، و");
   // سجلها المندوب بلا إنترنت، ووصلت بعد ذلك
   return details?.happenedAt ? `${text}، حدث ${formatDateTime(String(details.happenedAt))}` : text;
 }
+
+export const FEE_PAID = "دفع الزبون أجرة التوصيل";
 
 /** «اتصال بالزبون: لم يرد»، ومعه الموعد إذا ثُبّت */
 function callLabel(details: ShipmentEvent["details"]): string {

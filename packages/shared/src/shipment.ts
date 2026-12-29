@@ -68,6 +68,15 @@ export const FAILURE_REASONS = {
   no_code: "لم يصل رمز التسليم",
 } as const;
 export type FailureReason = keyof typeof FAILURE_REASONS;
+/** رآها الزبون ولم يأخذها. معها وحدها قد يدفع أجرة التوصيل، فتعود إلى تاجرها بلا أجرة عليه */
+const TURNED_DOWN: readonly FailureReason[] = [
+  "refused",
+  "unsuitable_product",
+  "wrong_content",
+  "price_difference",
+];
+export const mayPayFee = (reason: FailureReason | null | undefined): boolean =>
+  reason != null && TURNED_DOWN.includes(reason);
 export const FAILURE_REASON_CODES = Object.keys(FAILURE_REASONS) as [
   FailureReason,
   ...FailureReason[],

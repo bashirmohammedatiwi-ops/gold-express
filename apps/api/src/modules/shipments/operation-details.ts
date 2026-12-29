@@ -47,7 +47,7 @@ const byOther = ({ actor, courier }: Pick<Step, "actor" | "courier">) =>
 function ownDetails(
   before: ShipmentRow,
   after: ShipmentRow,
-  { actor, courier, input, trip, isOffHours, proof, back, isPromised }: Step,
+  { actor, courier, input, trip, isOffHours, proof, back, isPromised, feePaid }: Step,
 ): Details {
   switch (input.operation) {
     case "deliver":
@@ -72,7 +72,11 @@ function ownDetails(
     case "postpone":
       return { ...dateDetails(before, after), ...said(after) };
     case "fail_attempt":
-      return { ...byOther({ actor, courier }), ...said(after) };
+      return {
+        ...byOther({ actor, courier }),
+        ...said(after),
+        ...(feePaid.now !== null && { feePaid: true }),
+      };
     case "set_date":
       return dateDetails(before, after);
     case "load_transfer":

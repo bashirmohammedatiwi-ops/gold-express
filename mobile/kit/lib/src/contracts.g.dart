@@ -403,6 +403,7 @@ enum DueKind {
   deliveryUndone('delivery_undone', 'تصحيح تسليم مدفوع'),
   deliveryCancelled('delivery_cancelled', 'إلغاء تسليم مدفوع'),
   returnFee('return_fee', 'أجرة راجع'),
+  returnPaid('return_paid', 'راجع دفع زبونه أجرته'),
   compensation('compensation', 'تعويض'),
   feeRefund('fee_refund', 'إعادة أجرة'),
   compensationReturned('compensation_returned', 'تعويض أعدته إلينا'),
@@ -2486,7 +2487,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.reasonText, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.feeIfRefused, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.reasonText, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     otherNumbers: [for (final one in json['otherNumbers'] as List<dynamic>) one as String],
@@ -2506,6 +2507,7 @@ class CourierStop {
     pieces: (json['pieces'] as num).toInt(),
     allowOpen: json['allowOpen'] as bool,
     codAmount: (json['codAmount'] as num).toInt(),
+    feeIfRefused: json['feeIfRefused'] == null ? null : (json['feeIfRefused'] as num).toInt(),
     value: (json['value'] as num).toInt(),
     proof: StopProof.fromJson(json['proof'] as Map<String, dynamic>),
     visit: (json['visit'] as num).toInt(),
@@ -2540,6 +2542,7 @@ class CourierStop {
   final int pieces;
   final bool allowOpen;
   final int codAmount;
+  final int? feeIfRefused;
   final int value;
   final StopProof proof;
   final int visit;

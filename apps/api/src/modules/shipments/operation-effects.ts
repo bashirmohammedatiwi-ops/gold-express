@@ -20,9 +20,11 @@ import { hasResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.
 /** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
 export type OperationInput = Omit<
   z.output<typeof operationBody>,
-  "requestId" | "operation" | "courierId"
+  "requestId" | "operation" | "courierId" | "feePaid"
 > & {
   operation: Operation;
+  /** الأجرة كلها، أو ما دفعه منها فعلاً كما كتبه المندوب */
+  feePaid?: number | boolean | undefined;
   tripId?: number | undefined;
   /** قالها الزبون أو التاجر في اتصال مسجل، فيُؤكد الراجع بلا انتظار بقية الزيارات */
   isAnswered?: boolean | undefined;
@@ -58,6 +60,13 @@ export interface Step {
   back: ComesBack | null;
   /** لما لم يُسلَّم: وافق التاجر على ما طلبه الزبون، ولم يعد إليه المندوب */
   isPromised: boolean;
+  feePaid: FeePaid;
+}
+
+/** أجرة التوصيل ممن رفضها. now ما دُفع في هذه النتيجة، وbefore سُجلت في نتيجة قبلها تُصحح الآن */
+export interface FeePaid {
+  now: number | null;
+  before: boolean;
 }
 
 /** شركة توصيل استلمتها، ورقمها في نظامها إن أعطته */
@@ -224,7 +233,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...(input.reason === "no_code" && { attempts: Math.max(0, visited.attempts - 1) }),
         ...step.reason,
         ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
-        ...(input.reason === "stopped_by_merchant" ? { returnDecidedAt: now } : {}),
+        ...returnAfter(step),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
@@ -234,6 +243,7 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         postponedTo: input.postponedTo,
         postponedDays: postponedDaysWith(row, step),
         ...step.reason,
+        ...returnAfter(step),
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "set_date":
@@ -278,6 +288,14 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "recover":
       return stored;
   }
+}
+
+/** يتأكد راجعها من عند الزبون: أوقفها التاجر، أو دفع الزبون أجرتها ورفضها */
+function returnAfter({ input, now, feePaid }: Step): ShipmentPatch {
+  if (input.reason === "stopped_by_merchant" || feePaid.now !== null) {
+    return { returnDecidedAt: now };
+  }
+  return feePaid.before ? { returnDecidedAt: null } : {};
 }
 
 const deliveredNow = (row: ShipmentRow) =>

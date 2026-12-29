@@ -4,6 +4,7 @@ import {
   type ComesBack,
   customerText,
   eventReason,
+  FEE_PAID,
   formatDate,
   formatMoney,
   isWithUs,
@@ -111,7 +112,8 @@ const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
   arrive: () => "وصلت الفرع",
   go_out: () => "خرجت للتوصيل",
   give_to_carrier: () => "خرجت للتوصيل",
-  fail_attempt: (event) => `لم تُسلَّم: ${eventReason(event) ?? ""}`,
+  fail_attempt: (event) =>
+    `لم تُسلَّم: ${eventReason(event) ?? ""}${event.details?.feePaid ? `، و${FEE_PAID}` : ""}`,
   postpone: (event) => postponedTo(event),
   set_date: (event) => postponedTo(event),
   split: ({ details }) => `رجعت من شحنتك ${details?.from}`,

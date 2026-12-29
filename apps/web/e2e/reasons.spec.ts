@@ -11,6 +11,17 @@ async function noAnswerThen(page: Page, action: string) {
   return dialog;
 }
 
+/** يفتح «لم تُسلَّم» لشحنة مع مندوب بلا نتيجة، ويعيد رابط صفحتها */
+async function openFailure(page: Page, skip = 0) {
+  const day = await dayWithWork(page);
+  await page.goto(`/couriers/${day.courierId}`);
+  const button = page.getByRole("button", { name: "لم تُسلَّم" });
+  const row = page.getByRole("listitem").filter({ has: button }).nth(skip);
+  const href = (await row.getByRole("link").first().getAttribute("href")) ?? "";
+  await row.getByRole("button", { name: "لم تُسلَّم" }).click();
+  return { dialog: page.getByRole("dialog"), href };
+}
+
 /** يوم مندوب معه ما لم تُسجل نتيجته */
 async function dayWithWork(page: Page): Promise<CourierDay> {
   const read = async <T>(path: string): Promise<T> =>
@@ -47,15 +58,7 @@ test.describe
     test.describe("المحاسب", () => {
       test.use({ storageState: CASHIER.session });
       test("يسجل السبب وتفصيله عن المندوب، ويرى متى تُعاد، ويبحث به", async ({ page }) => {
-        const day = await dayWithWork(page);
-        await page.goto(`/couriers/${day.courierId}`);
-        const row = page.getByRole("listitem").filter({
-          has: page.getByRole("button", { name: "لم تُسلَّم" }),
-        });
-        const link = row.first().getByRole("link").first();
-        const href = (await link.getAttribute("href")) ?? "";
-        await row.first().getByRole("button", { name: "لم تُسلَّم" }).click();
-        const dialog = page.getByRole("dialog");
+        const { dialog, href } = await openFailure(page);
         await dialog.getByLabel("سبب عدم التسليم").selectOption({ label: "لا يرد" });
         await dialog.getByLabel("تفصيله (اختياري)").selectOption({ label: DETAIL });
         await shotAll(page, "reason-choose");
@@ -70,6 +73,30 @@ test.describe
         await page.keyboard.press("Escape");
         await expect(page.getByText(`سببها «لا يرد: ${DETAIL}»`)).toBeVisible();
         await expect(page.locator("tbody tr")).toHaveCount(1);
+      });
+
+      test("رفضها الزبون ودفع أجرة التوصيل: يراها المدير، ولا تظهر لمن سيعدّ النقد", async ({
+        page,
+        browser,
+      }) => {
+        const { dialog, href } = await openFailure(page, 1);
+        const paid = dialog.getByLabel("دفع الزبون أجرة التوصيل كاملة");
+        await dialog.getByLabel("سبب عدم التسليم").selectOption({ label: "لا يرد" });
+        await expect(paid).toBeHidden();
+        await dialog.getByLabel("سبب عدم التسليم").selectOption({ label: "رفض الطلب" });
+        await paid.check();
+        await shotAll(page, "fee-paid-choose");
+        await dialog.getByRole("button", { name: "لم تُسلَّم" }).click();
+        await expect(dialog).toBeHidden();
+        await page.goto(href);
+        await expect(page.getByText("آخر محاولة: رفض الطلب").first()).toBeVisible();
+        await expect(page.getByText("دفع الزبون أجرة التوصيل")).toBeHidden();
+        const manager = await browser.newPage({ storageState: ADMIN.session });
+        await manager.goto(href);
+        await expect(manager.getByText("أجرة التوصيل وحدها، فلم يأخذ الشحنة")).toBeVisible();
+        await expect(manager.getByText("قُبضت أجرة توصيلها وحدها")).toBeVisible();
+        await shotAll(manager, "fee-paid-shipment");
+        await manager.close();
       });
     });
 
