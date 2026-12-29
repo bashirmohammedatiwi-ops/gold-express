@@ -7,13 +7,19 @@ import {
   shipmentSchema,
   undoEntryBody,
 } from "@dahab/shared";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
-import { forbidden } from "../../lib/errors.ts";
+import { AppError, forbidden } from "../../lib/errors.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { ShipmentWriter } from "../shipments/shipment-writer.service.ts";
 import { QuickEntry } from "./quick-entry.service.ts";
 
+const expectedWriter = { expectedUserId: z.uuid().optional() };
+function verifyWriter(id: string, expected?: string) {
+  if (expected && expected !== id)
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. عُد إلى حساب الإدخال الأصلي.");
+}
 export const quickEntryModule: Module = {
   name: "quick-entry",
   register(app, { db, events }) {
@@ -25,24 +31,49 @@ export const quickEntryModule: Module = {
     const onRequest = allow("shipments.write");
     app.post(
       "/api/shipments/entries",
-      { onRequest, schema: { body: quickEntryBody, response: { 201: shipmentSchema } } },
+      {
+        onRequest,
+        schema: {
+          body: quickEntryBody.safeExtend(expectedWriter),
+          response: { 201: shipmentSchema },
+        },
+      },
       async (request, reply) => {
         const actor = actorOf(request);
+        // هوية الكاتب من جلسة الخادم. القيمة المرسلة تمنع حفظ وصل مفتوح بحساب تبدّل في نافذة أخرى.
+        const { expectedUserId, ...body } = request.body;
+        verifyWriter(actor.id, expectedUserId);
         // المخزن تفحصه عمليته. والتوزيع لمن يشرف على المندوبين وحده
         if (request.body.courierId !== null && !can(actor, "couriers.supervise")) throw forbidden();
-        return reply.status(201).send(await entry.save(actor, request.body, metaOf(request)));
+        return reply.status(201).send(await entry.save(actor, body, metaOf(request)));
       },
     );
     app.get(
       "/api/shipments/entries",
-      { onRequest, schema: { response: { 200: entriesTodaySchema } } },
-      async (request) => entry.today(actorOf(request)),
+      {
+        onRequest,
+        schema: { querystring: z.object(expectedWriter), response: { 200: entriesTodaySchema } },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        verifyWriter(actor.id, request.query.expectedUserId);
+        return entry.today(actor);
+      },
     );
     app.post(
       "/api/shipments/:number/undo-entry",
-      { onRequest, schema: { params: numberParam, body: undoEntryBody, response: { 200: ok } } },
+      {
+        onRequest,
+        schema: {
+          params: numberParam,
+          body: undoEntryBody.extend(expectedWriter),
+          response: { 200: ok },
+        },
+      },
       async (request) => {
-        await entry.undo(actorOf(request), request.params.number, request.body.requestId);
+        const actor = actorOf(request);
+        verifyWriter(actor.id, request.body.expectedUserId);
+        await entry.undo(actor, request.params.number, request.body.requestId);
         return done;
       },
     );

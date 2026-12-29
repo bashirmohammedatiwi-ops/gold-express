@@ -59,10 +59,29 @@ const planOf = async (number: string) =>
 
 test("الطرد الذي أمامه يدخل المخزن ويُسند إلى المثبت مع حفظه، وإعادة الإرسال لا تكرره", async () => {
   const courierId = w.people.courier.id;
-  const body = bodyOf({ reference: "دفتر-1", isHere: true, courierId });
+  const { user } = await w.must<{ user: { id: string } }>(supervisor, "GET", "/api/auth/me");
+  const body = bodyOf({ reference: "دفتر-1", isHere: true, courierId, expectedUserId: user.id });
+  const changed = await enter(supervisor, { ...body, expectedUserId: randomUUID() });
+  expect(changed.statusCode).toBe(409);
+  expect(changed.json().code).toBe("work_changed");
+  expect(await count("shipments where reference = $1", "دفتر-1")).toBe(0);
   const first = await w.call(supervisor, "POST", "/api/shipments/entries", body);
   expect(first.statusCode).toBe(201);
   const { number } = first.json<Shipment>();
+  const other = randomUUID();
+  const otherTotal = await w.call(
+    supervisor,
+    "GET",
+    `/api/shipments/entries?expectedUserId=${other}`,
+  );
+  expect(otherTotal.statusCode).toBe(409);
+  expect(otherTotal.json().code).toBe("work_changed");
+  const otherUndo = await w.call(supervisor, "POST", `/api/shipments/${number}/undo-entry`, {
+    requestId: randomUUID(),
+    expectedUserId: other,
+  });
+  expect(otherUndo.statusCode).toBe(409);
+  expect(otherUndo.json().code).toBe("work_changed");
   expect(await planOf(number)).toEqual({ status: "at_warehouse", courier: courierId });
   const again = await w.call(supervisor, "POST", "/api/shipments/entries", body);
   expect(again.json<Shipment>().number).toBe(number);
@@ -212,4 +231,26 @@ test("موظفان يكتبان الوصل نفسه معاً: يُحفظ لوا�
   expect(answers.find(({ statusCode }) => statusCode === 409)?.json()).toMatchObject({
     fields: { reference: "رقم الوصل مستعمل لشحنة أخرى في هذا المتجر" },
   });
+});
+
+test("عدد اليوم وآخر وصل يطابقان قائمة الموظف بعد التراجع حتى تفرغ", async () => {
+  const actor = await w.addPerson("operations", "branch", { branchId: w.basra.id });
+  const cookie = await w.signIn(actor);
+  const first = await mustEnter(cookie, { reference: "تكافؤ-1" });
+  const second = await mustEnter(cookie, { reference: "تكافؤ-2" });
+  await mustEnter(store, { reference: "تكافؤ-زميل" });
+
+  const check = async (reference: string | null) => {
+    const mine = await listOfMine(cookie);
+    const [last] = mine;
+    expect(await today(cookie)).toEqual({
+      count: mine.length,
+      last: last && reference ? lastOf(last, reference) : null,
+    });
+  };
+  await check("تكافؤ-2");
+  expect((await undo(cookie, second)).statusCode).toBe(200);
+  await check("تكافؤ-1");
+  expect((await undo(cookie, first)).statusCode).toBe(200);
+  await check(null);
 });

@@ -1,17 +1,18 @@
 "use client";
 
-import { isShipmentNumber, type ShipmentList, toLatinDigits } from "@dahab/shared";
+import { can, isShipmentNumber, toLatinDigits } from "@dahab/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FocusEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { api } from "@/lib/api";
 import { useSearchText } from "@/lib/filters";
+import { shipmentsQuery, useMe } from "@/lib/queries";
 import { useShortcut } from "@/lib/shortcuts";
 import { listHref } from "./list-filters";
 import { SearchResults } from "./search-results";
-import { useSentenceReader } from "./sentence-reader";
+import { resolveSentence } from "./sentence-reader";
 
 /** أقل منها يطابق نصف الشحنات */
 const ENOUGH = 3;
@@ -21,20 +22,27 @@ const ENOUGH = 3;
  * Enter: رقم الشحنة الكامل يفتحها، وغيره يفتح القائمة بما فُهم من الجملة. يُفتح بمفتاح /
  */
 export function ShipmentSearch() {
+  const me = useMe();
+  return can(me, "shipments.read") ? <SearchField /> : null;
+}
+function SearchField() {
   const router = useRouter();
+  const me = useMe();
+  const client = useQueryClient();
+  const attempt = useRef(0);
   const pathname = usePathname();
   const isInList = pathname === "/shipments";
   const searched = useSearchParams().get("q") ?? "";
   const value = isInList ? searched : "";
   const input = useRef<HTMLInputElement>(null);
   const typed = useSearchText();
-  const read = useSentenceReader();
   const [isOpen, setOpen] = useState(false);
   /** على الهاتف سطر كامل فوق العمل. فهو أيقونة حتى يُطلب، إلا في الرئيسية والشحنات */
   const isKept = isInList || pathname === "/";
   const [isAsked, setAsked] = useState(false);
   const leave = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
     if (currentTarget.contains(relatedTarget)) return;
+    attempt.current++;
     setOpen(false);
     if (!input.current?.value) setAsked(false);
   };
@@ -48,10 +56,29 @@ export function ShipmentSearch() {
 
   /** رقمنا الكامل يفتح شحنته، إلا إذا كان رقماً قديماً أو وصلاً لغيرها أيضاً: تُعرض كلها */
   async function open(text: string, number: string) {
-    const list = listHref({ q: text });
-    if (!isShipmentNumber(number)) return router.push(text ? listHref(read(text)) : "/shipments");
-    const found = await api<ShipmentList>(`/shipments?q=${number}`).catch(() => null);
-    router.push(found && found.items.length > 1 ? list : `/shipments/${number}`);
+    const current = ++attempt.current;
+    if (!text) return router.push("/shipments");
+    const active = () => input.current && current === attempt.current;
+    if (!isShipmentNumber(number)) {
+      const filters = await resolveSentence(client, me, text);
+      if (active()) router.push(listHref(filters));
+      return;
+    }
+    // نستعمل نتيجة المعاينة الحديثة أو ننتظر طلبها الجاري بدل إرسال طلب ثانٍ.
+    const found = await client
+      .fetchInfiniteQuery({
+        ...shipmentsQuery({ q: text }),
+        staleTime: 3000,
+        retry: false,
+        pages: 1,
+      })
+      .catch(() => null);
+    if (!active()) return;
+    const items = found?.pages[0]?.items ?? [];
+    // قد يكون الرقم المكتوب وصل تاجر أو رقماً قديماً؛ افتح شحنة النتيجة نفسها.
+    router.push(
+      items.length > 1 ? listHref({ q: text }) : `/shipments/${items[0]?.number ?? number}`,
+    );
   }
 
   return (
@@ -68,7 +95,12 @@ export function ShipmentSearch() {
       )}
       <search
         onBlur={leave}
-        onKeyDown={({ key }) => key === "Escape" && setOpen(false)}
+        onKeyDown={({ key }) => {
+          if (key === "Escape") {
+            attempt.current++;
+            setOpen(false);
+          }
+        }}
         className={clsx(
           "min-w-0 max-lg:order-last max-lg:grow lg:relative lg:max-w-96 lg:grow lg:basis-36",
           isKept || isAsked ? "max-lg:basis-full" : "max-lg:hidden",
@@ -94,6 +126,7 @@ export function ShipmentSearch() {
             autoComplete="off"
             onFocus={() => setOpen(true)}
             onChange={(event) => {
+              attempt.current++;
               typed.setText(event.target.value);
               setOpen(true);
             }}

@@ -46,7 +46,7 @@ export function PinsPanel({
           <SelectField
             label="المتجر"
             value={store?.id ?? ""}
-            onChange={(event) => set({ storeId: event.target.value })}
+            onChange={(event) => set({ storeId: event.target.value, courierId: "" })}
             required
             autoFocus={!store}
             error={errors.storeId}

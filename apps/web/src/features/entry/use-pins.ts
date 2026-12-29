@@ -1,9 +1,9 @@
-import type { AssignQuestion, Merchant } from "@dahab/shared";
+import { type AssignQuestion, can, type Merchant } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useFilters } from "@/lib/filters";
 import { numberOrNull } from "@/lib/form";
-import { branchesQuery, merchantQuery } from "@/lib/queries";
+import { branchesQuery, merchantQuery, useMe } from "@/lib/queries";
 
 /** ما ثُبّت لكل وصل. في الرابط، فيبقى بعد تحديث الصفحة */
 export function usePins() {
@@ -12,7 +12,10 @@ export function usePins() {
   const [isMerchantKept, keepMerchant] = useState(true);
   /** سؤال وافق عليه لهذا المندوب لا يُعاد مع كل وصل */
   const [agreed, setAgreed] = useState<{ courierId: string; accepted: AssignQuestion[] }>();
-  const accepted = agreed?.courierId === pins.courierId ? agreed.accepted : [];
+  const me = useMe();
+  const mayStore = can(me, "shipments.store");
+  const courierId = mayStore && can(me, "couriers.supervise") ? pins.courierId : "";
+  const accepted = courierId && agreed?.courierId === courierId ? agreed.accepted : [];
   const merchantId = numberOrNull(pins.merchantId);
   const found = useQuery({ ...merchantQuery(merchantId ?? 0), enabled: merchantId !== null });
   const merchant = merchantId === null ? undefined : found.data;
@@ -29,9 +32,9 @@ export function usePins() {
     store,
     branchId: store?.branchId ?? merchant?.branchId,
     governorate: pins.governorate,
-    courierId: pins.courierId,
+    courierId,
     /** ما يُسند إلى مندوب عندنا في المخزن */
-    isHere: pins.isHere === "true" || pins.courierId !== "",
+    isHere: mayStore && (pins.isHere === "true" || courierId !== ""),
     /** عُرف التاجر، ومتجره إذا كان له متاجر */
     sender:
       merchant && (active.length === 0 || store)
@@ -40,7 +43,7 @@ export function usePins() {
     accepted,
     accept: (question: AssignQuestion) => {
       const all = [...accepted, question];
-      setAgreed({ courierId: pins.courierId, accepted: all });
+      setAgreed({ courierId, accepted: all });
       return all;
     },
     isMerchantKept,

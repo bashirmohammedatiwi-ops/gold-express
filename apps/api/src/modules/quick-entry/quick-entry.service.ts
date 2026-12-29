@@ -1,9 +1,9 @@
 /** الإدخال المتتابع: الشحنة ومخزنها ومندوبها بضغطة واحدة، وعدد اليوم، والتراجع عما أُدخل خطأ */
 import type { AssignQuestion, EntriesToday, quickEntryBody, Shipment } from "@dahab/shared";
 import { isoDayOf } from "@dahab/shared";
-import { and, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, onlyRow, type Tx } from "../../db/client.ts";
+import type { Db, Tx } from "../../db/client.ts";
 import { shipmentEntries, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
@@ -58,21 +58,22 @@ export class QuickEntry {
   today(actor: Actor): Promise<EntriesToday> {
     return this.#db.asActor(actor, async (tx) => {
       const mine = and(enteredToday(actor), ne(shipments.status, "cancelled"));
-      const { count } = onlyRow(
-        await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(shipmentEntries)
-          .innerJoin(shipments, eq(shipments.id, shipmentEntries.shipmentId))
-          .where(mine),
-      );
-      const [last] = await tx
-        .select()
-        .from(shipments)
-        .innerJoin(shipmentEntries, eq(shipments.id, shipmentEntries.shipmentId))
+      // الأكبر هو الأخير بترتيب الإدخال نفسه. نحسبهما من لقطة واحدة ونقرأ تفاصيله وحده.
+      const summary = tx
+        .select({
+          count: sql<number>`count(*)::int`.as("entry_count"),
+          lastId: sql<number | null>`max(${shipments.id})`.as("last_id"),
+        })
+        .from(shipmentEntries)
+        .innerJoin(shipments, eq(shipments.id, shipmentEntries.shipmentId))
         .where(mine)
-        .orderBy(desc(shipments.id))
-        .limit(1);
-      return { count, last: last ? await entryOf(tx, last.shipments) : null };
+        .as("my_entries");
+      const [last] = await tx
+        .select({ count: summary.count, row: shipments })
+        .from(summary)
+        .innerJoin(shipments, eq(shipments.id, summary.lastId));
+      if (!last) return { count: 0, last: null };
+      return { count: last.count, last: await entryOf(tx, last.row) };
     });
   }
 

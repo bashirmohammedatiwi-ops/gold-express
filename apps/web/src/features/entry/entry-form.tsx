@@ -16,16 +16,22 @@ import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
 import { ParcelFields } from "@/features/shipments/parcel-fields";
 import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf } from "@/features/shipments/shipment-input";
-import type { MoreParcels } from "@/features/shipments/use-more-parcels";
+import type { MoreParcel, MoreParcels } from "@/features/shipments/use-more-parcels";
 import { api, queryString, RequestError } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { goodsAskedQuery } from "@/lib/queries";
+import { uncertainEntry } from "./entry-recovery";
 import { moveOnEnter } from "./next-field";
 import type { Pins } from "./use-pins";
 
 /** حقول الوصل كما كُتبت. تعود كلها إذا تراجع عنه */
 export type Written = Record<string, string>;
-export type Save = UseMutationResult<Shipment, Error, { written: Written; body: object }>;
+export interface EntryAttempt {
+  written: Written;
+  body: object;
+  parcels: readonly MoreParcel[];
+}
+export type Save = UseMutationResult<Shipment, Error, EntryAttempt>;
 
 const questionOf = (error: unknown): AssignQuestion | undefined =>
   error instanceof RequestError && error.code in ASSIGN_QUESTIONS
@@ -34,6 +40,8 @@ const questionOf = (error: unknown): AssignQuestion | undefined =>
 
 /** وصل واحد. يبدأ مما ثُبّت، أو مما كُتب في وصل تراجع عنه */
 export function EntryForm({
+  scope,
+  expectedUserId,
   requestId,
   written,
   photos,
@@ -44,6 +52,8 @@ export function EntryForm({
   save,
   errors,
 }: {
+  scope: string;
+  expectedUserId: string;
   requestId: string;
   written: Written;
   photos: readonly GoodsPhoto[];
@@ -61,18 +71,21 @@ export function EntryForm({
     enabled: sender !== undefined,
   }).data;
   const question = questionOf(save.error);
+  const [changed, setChanged] = useState(false);
   const isReady = sender !== undefined;
   // الوصل أول ما يُمسح، حالما يُعرف لمن هو. ومن سبق وبدأ يكتب في حقل يبقى فيه، وإلا دخل الهاتف في رقم الوصل
   useEffect(() => {
-    if (!isReady || form.current?.contains(document.activeElement)) return;
+    if (!isReady || save.isPending || save.error || form.current?.contains(document.activeElement))
+      return;
     form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
-  }, [form, isReady]);
+  }, [form, isReady, save.isPending, save.error]);
   useEffect(() => {
     if (save.error) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
   }, [form, save.error]);
 
   const bodyOf = (fields: Written) => ({
     requestId,
+    expectedUserId,
     merchantId: sender?.merchantId,
     storeId: sender?.storeId ?? null,
     reference: fields.reference,
@@ -87,11 +100,19 @@ export function EntryForm({
   });
   /** الوصل نفسه، ومعه ما وافق عليه */
   const agree = (one: AssignQuestion) => {
-    const accepted = pins.accept(one);
-    if (save.variables) {
-      const { written: fields, body } = save.variables;
-      save.mutate({ written: fields, body: { ...body, accepted } });
+    const attempt = save.variables;
+    if (!attempt || !form.current || save.isPending) return;
+    // قد يتبدل المندوب أو التاجر أو محتوى الوصل بعد أن ظهر السؤال.
+    const current = Object.fromEntries(
+      [...new FormData(form.current)].map(([key, value]) => [key, String(value)]),
+    );
+    if (JSON.stringify(bodyOf(current)) !== JSON.stringify(attempt.body)) {
+      save.reset();
+      setChanged(true);
+      return;
     }
+    const accepted = pins.accept(one);
+    save.mutate({ ...attempt, body: { ...attempt.body, accepted } });
   };
 
   return (
@@ -100,13 +121,22 @@ export function EntryForm({
       onKeyDown={moveOnEnter}
       onSubmit={(event) => {
         const fields = formObject(event);
-        save.mutate({ written: fields, body: bodyOf(fields) });
+        if (!isReady || save.isPending || uncertainEntry(save.error)) return;
+        setChanged(false);
+        save.mutate(
+          structuredClone({ written: fields, body: bodyOf(fields), parcels: more.parcels }),
+        );
       }}
       className="flex flex-col gap-4"
     >
       <Panel>
         <div className="grid grid-flow-dense items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4 xl:[&>:has(textarea)]:col-span-2">
-          <Receipt value={written.reference} sender={sender} error={errors.reference} />
+          <Receipt
+            scope={scope}
+            value={written.reference}
+            sender={sender}
+            error={errors.reference}
+          />
           <RecipientFields
             values={{
               phone: written.recipientPhone,
@@ -152,6 +182,7 @@ export function EntryForm({
         </div>
       </Panel>
       <MoreParcelsPanels more={more} asked={asked} errors={errors} />
+      {changed && <Notice tone="warn">تغيّرت البيانات. راجعها ثم احفظ الوصل من جديد.</Notice>}
       {question ? (
         <Notice tone="warn">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -162,7 +193,7 @@ export function EntryForm({
           </div>
         </Notice>
       ) : (
-        <FormError error={save.error} />
+        !uncertainEntry(save.error) && <FormError error={save.error} />
       )}
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <p className="text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
@@ -176,10 +207,12 @@ export function EntryForm({
 
 /** الوصل المكتوب من قبل يُعرف حالاً، لا بعد أن تُملأ بقية الحقول */
 function Receipt({
+  scope,
   value,
   sender,
   error,
 }: {
+  scope: string;
   value: string | undefined;
   sender: Pins["sender"];
   error: string | undefined;
@@ -187,7 +220,7 @@ function Receipt({
   const [typed, setTyped] = useState("");
   const reference = typed.trim();
   const same = useQuery({
-    queryKey: ["receipt", sender, reference],
+    queryKey: ["receipt", scope, sender, reference],
     queryFn: async () => {
       const filters = { q: reference, merchantId: sender?.merchantId };
       const { items } = await api<ShipmentList>(`/shipments${queryString(filters)}`);

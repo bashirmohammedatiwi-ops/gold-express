@@ -11,8 +11,12 @@ import { useSave } from "@/lib/queries";
 /** آخر ما حُفظ والتراجع عنه. قبل النموذج، فيصله Shift+Tab من حقل الوصل */
 export function LastEntry({
   last,
+  expectedUserId,
+  onFailure,
   onUndone,
 }: {
+  expectedUserId: string;
+  onFailure: (error: unknown) => void;
   last: EntriesToday["last"] | undefined;
   onUndone: (number: string) => void;
 }) {
@@ -43,6 +47,8 @@ export function LastEntry({
       </p>
       {last && (
         <Undo
+          expectedUserId={expectedUserId}
+          onFailure={onFailure}
           key={last.number}
           number={last.number}
           numbers={last.numbers}
@@ -58,9 +64,13 @@ export function LastEntry({
 
 function Undo({
   number,
+  expectedUserId,
+  onFailure,
   numbers,
   onDone,
 }: {
+  expectedUserId: string;
+  onFailure: (error: unknown) => void;
   number: string;
   /** أكثر من واحد لوصل بعدة طرود، ويتراجع عنها كلها */
   numbers: readonly string[];
@@ -78,7 +88,11 @@ function Undo({
       <LabelsLink numbers={numbers} variant="secondary">
         {numbers.length > 1 ? "اطبع ملصقات طرودها" : "اطبع ملصقها"}
       </LabelsLink>
-      <Button variant="secondary" busy={undo.isPending} onClick={() => undo.mutate({ requestId })}>
+      <Button
+        variant="secondary"
+        busy={undo.isPending}
+        onClick={() => undo.mutate({ requestId, expectedUserId }, { onError: onFailure })}
+      >
         تراجع عنها
       </Button>
       {undo.error && (

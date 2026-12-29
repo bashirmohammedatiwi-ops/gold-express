@@ -60,11 +60,12 @@ export const isSameSearch = (one: FilterValues, other: FilterValues): boolean =>
   written(one) === written(other);
 
 /** مندوبو فرع من ينظر. من يرى أكثر من فرع لا قائمة واحدة لهم عنده */
-export function useBranchCouriers(): BranchCourier[] | undefined {
-  const { branchId } = useMe();
+export function useBranchCouriers(enabled = true): BranchCourier[] | undefined {
+  const me = useMe();
+  const { branchId } = me;
   return useQuery({
     ...couriersQuery(branchId ?? 0),
-    enabled: branchId !== null,
+    enabled: enabled && branchId !== null && can(me, "branches.read"),
     refetchInterval: false,
     staleTime: RARELY,
   }).data;
