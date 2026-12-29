@@ -19,6 +19,7 @@ import {
   Panel,
   Pick,
   Picks,
+  SearchInput,
   WorkColumns,
   WorkPanel,
 } from "@/components/ui";
@@ -73,23 +74,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
       {row ? (
         <WorkColumns
           current={row.courierName}
-          list={
-            <Panel>
-              <Picks label="المندوبون">
-                {rows.map((other) => (
-                  <Pick
-                    key={other.courierId}
-                    tone={DOTS[other.state]}
-                    title={other.courierName}
-                    detail={underText(other.mainName)}
-                    aside={DESK_STATE_LABELS[other.state]}
-                    chosen={other === row}
-                    onPick={() => open(other.courierId)}
-                  />
-                ))}
-              </Picks>
-            </Panel>
-          }
+          list={<CourierQueue key={branchId} rows={rows} current={row} open={open} />}
         >
           <h2 className="text-xl max-lg:sr-only">{row.courierName}</h2>
           <DeskWork
@@ -112,6 +97,65 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
         </Panel>
       )}
     </Page>
+  );
+}
+
+/** البحث يغيّر قائمة الاختيار وحدها، ويبقى العد المفتوح كما هو حتى يطلب المحاسب غيره. */
+function CourierQueue({
+  rows,
+  current,
+  open,
+}: {
+  rows: DeskRow[];
+  current: DeskRow;
+  open: (id: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [ready, setReady] = useState(false);
+  const waiting = rows.filter(isReady);
+  const term = name.trim().toLowerCase();
+  const shown = (ready ? waiting : rows).filter(({ courierName, mainName }) =>
+    [courierName, mainName].some((text) => text?.toLowerCase().includes(term)),
+  );
+  return (
+    <Panel>
+      <div className="grid gap-3 border-b border-line p-3">
+        <SearchInput label="اسم المندوب أو مندوبه الرئيسي" value={name} onChange={setName} />
+        <div className="flex gap-1 rounded-control bg-sand p-1">
+          {[false, true].map((only) => (
+            <button
+              type="button"
+              key={String(only)}
+              aria-pressed={ready === only}
+              onClick={() => setReady(only)}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-field text-xs font-bold text-muted aria-pressed:bg-panel aria-pressed:text-link aria-pressed:shadow-sm"
+            >
+              {only ? "بانتظار إجراء" : "الكل"}
+              <span className="tabular-nums">
+                {formatNumber(only ? waiting.length : rows.length)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {shown.length ? (
+        <Picks label="المندوبون">
+          {shown.map((other) => (
+            <Pick
+              key={other.courierId}
+              tone={DOTS[other.state]}
+              title={other.courierName}
+              detail={underText(other.mainName)}
+              aside={DESK_STATE_LABELS[other.state]}
+              chosen={other === current}
+              onPick={() => open(other.courierId)}
+            />
+          ))}
+        </Picks>
+      ) : (
+        <p className="p-5 text-sm text-muted">لا مندوب يطابق الاختيار.</p>
+      )}
+    </Panel>
   );
 }
 

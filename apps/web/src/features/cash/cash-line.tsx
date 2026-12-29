@@ -1,14 +1,14 @@
 import { CASH_STOPS, type CashStop, type CashStopCode } from "@dahab/shared";
 import clsx from "clsx";
 import { Bike, Building2, Landmark, type LucideIcon, Truck } from "lucide-react";
-import { Headline, IconTile, Panel, PanelTitle, type TileTone } from "@/components/ui";
-import { amountText, formatMoment, formatNumber } from "@/lib/format";
+import { Headline, Panel, PanelTitle } from "@/components/ui";
+import { amountText, formatMoment, formatNumber, formatShare } from "@/lib/format";
 
-const LOOKS: Record<CashStopCode, { icon: LucideIcon; tone: TileTone; bar: string }> = {
-  couriers: { icon: Bike, tone: "warn", bar: "bg-gold" },
-  branches: { icon: Building2, tone: "brand", bar: "bg-brand" },
-  on_the_way: { icon: Truck, tone: "brand", bar: "bg-return" },
-  company: { icon: Landmark, tone: "brand", bar: "bg-good" },
+const LOOKS: Record<CashStopCode, { icon: LucideIcon; bar: string }> = {
+  couriers: { icon: Bike, bar: "bg-gold" },
+  branches: { icon: Building2, bar: "bg-brand" },
+  on_the_way: { icon: Truck, bar: "bg-return" },
+  company: { icon: Landmark, bar: "bg-good" },
 };
 
 /** كل النقد في رقم واحد. المجموع يكشف ما أُخفي منه، فلا يظهر معه */
@@ -24,46 +24,60 @@ export function CashTotal({ stops }: { stops: readonly CashStop[] }) {
   );
 }
 
-/** خط النقد من يد المندوب إلى الإدارة، وتحت كل محطة من يحمل الأقدم، ثم حصة كل محطة */
+/** لا نسبة ولا شريط إذا كان أحد المبالغ محجوباً عن المحاسب. */
 export function CashLine({ stops }: { stops: readonly CashStop[] }) {
+  const total = stops.every(({ amount }) => amount !== null && amount >= 0)
+    ? stops.reduce((sum, { amount }) => sum + (amount ?? 0), 0)
+    : 0;
   return (
-    <>
-      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4.5">
-        {stops.map(({ code, amount, holders: [oldest] }) => (
-          <li key={code} className="card flex min-w-0 flex-col gap-2 p-4 sm:p-5">
-            <IconTile {...LOOKS[code]} />
-            <span className="text-muted">{CASH_STOPS[code]}</span>
-            <span className="figure text-xl sm:text-2xl">{amountText(amount)}</span>
-            {oldest?.since && (
-              <span className="text-xs text-muted">
-                الأقدم {oldest.name}، {formatMoment(oldest.since)}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      {stops.every(({ amount }) => amount !== null) && (
-        <Panel>
-          <PanelTitle>حصة كل مكان</PanelTitle>
-          <div aria-hidden className="mx-5 flex h-2.5 gap-0.5">
-            {stops.map(({ code, amount }) => (
-              <span
-                key={code}
-                className={clsx("rounded-sm", LOOKS[code].bar)}
-                style={{ flexGrow: amount ?? 0 }}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 px-5 pt-3 pb-5 text-xs text-muted">
-            {stops.map(({ code }) => (
-              <li key={code} className="flex items-center gap-1.5">
-                <span aria-hidden className={clsx("size-2 rotate-45", LOOKS[code].bar)} />
-                {CASH_STOPS[code]}
-              </li>
-            ))}
-          </ul>
-        </Panel>
+    <Panel>
+      <PanelTitle>توزيع النقد (د.ع)</PanelTitle>
+      {total > 0 && (
+        <div aria-hidden className="mx-5 mb-4 flex h-3 overflow-hidden rounded-full">
+          {stops.map(({ code, amount }) => (
+            <span
+              key={code}
+              className={LOOKS[code].bar}
+              style={{ width: `${((amount ?? 0) / total) * 100}%` }}
+            />
+          ))}
+        </div>
       )}
-    </>
+      <ol className="grid grid-cols-1 divide-line px-5 pb-4 max-sm:divide-y sm:grid-cols-2 sm:gap-y-5 xl:grid-cols-4">
+        {stops.map(({ code, amount, holders: [oldest] }) => {
+          const { icon: Icon, bar } = LOOKS[code];
+          return (
+            <li
+              key={code}
+              className="flex min-w-0 flex-col gap-1.5 border-line max-sm:py-3 sm:px-4 sm:even:border-s sm:odd:ps-0 xl:not-first:border-s xl:nth-3:ps-4"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Icon aria-hidden className="size-5 text-muted" />
+                <span className="font-semibold">{CASH_STOPS[code]}</span>
+                {total > 0 && amount !== null && (
+                  <span className="ms-auto inline-flex items-center gap-1.5 text-xs font-semibold text-muted tabular-nums">
+                    <span aria-hidden className={clsx("size-2 rounded-full", bar)} />
+                    {formatShare(amount / total)}
+                  </span>
+                )}
+              </div>
+              <span
+                className={clsx(
+                  "figure [overflow-wrap:anywhere]",
+                  amount === null ? "text-sm text-muted" : "text-xl 2xl:text-2xl",
+                )}
+              >
+                {amountText(amount)}
+              </span>
+              {oldest?.since && (
+                <span className="text-xs text-muted">
+                  الأقدم {oldest.name}، {formatMoment(oldest.since)}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </Panel>
   );
 }

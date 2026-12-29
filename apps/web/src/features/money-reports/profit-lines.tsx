@@ -42,6 +42,33 @@ export function ProfitLines({
     <>
       <Trail steps={trail}>{filters.merchantId ? (data?.name ?? "التاجر") : "بلا تاجر"}</Trail>
       <Panel>
+        {data && data.count > 0 && !query.isPlaceholderData && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-4">
+            <div className="min-w-0">
+              <p className="text-xs text-muted">صافي الربح (د.ع)</p>
+              <p
+                className={clsx(
+                  "figure text-xl [overflow-wrap:anywhere]",
+                  data.total.profit < 0 ? "text-bad" : "text-ink",
+                )}
+              >
+                {formatNumber(data.total.profit)}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 border-s border-line ps-4">
+              {parts
+                .filter((part) => data.total[part] !== 0)
+                .map((part) => (
+                  <div key={part} className="text-xs text-muted">
+                    {PROFIT_PARTS[part].label}
+                    <b className="block text-sm text-ink tabular-nums">
+                      {formatNumber(data.total[part])}
+                    </b>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
         {data && data.items.length > 0 && (
           <Table
             head={[

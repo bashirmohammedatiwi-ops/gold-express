@@ -18,6 +18,7 @@ import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { storeWorkQuery } from "@/lib/work-queries";
 import { StoreColumn } from "./store-column";
+import { ALL_WORK, matchingWork, WorkFilter, type WorkView } from "./work-filter";
 import { detailOf, isIncoming, isMorning, isReady, stepOf, titleOf } from "./work-items";
 
 /** أول ما يُمسح: عمل الآن قبل خروج المندوبين، وما حان قبل ما لم يحن */
@@ -34,8 +35,13 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
   const all = query.data ?? [];
   const items = all.filter(({ kind }) => kind !== "stocktake");
   const stocktake = all.find(({ kind }) => kind === "stocktake");
-  const next = canScan ? nextOf(items) : undefined;
-  const others = items.filter((item) => item !== next);
+  const [text, setText] = useState("");
+  const [view, setView] = useState<WorkView>(ALL_WORK);
+  // عند البحث تظهر المهمة المقترحة مع نتائج جهتها، ولا يختفي شيء من القائمة
+  const filtering = view !== ALL_WORK || text.trim() !== "";
+  const next = canScan && !filtering ? nextOf(items) : undefined;
+  const matches = matchingWork(items, text);
+  const others = filtering ? matches.filter(view.matches) : items.filter((item) => item !== next);
 
   const open = (item: StoreWorkItem) => {
     const step = stepOf(item, id);
@@ -52,6 +58,9 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
       download={{ name: "store-work", filters: { branchId: id } }}
       header={query.data && <Totals items={items} inStore={stocktake?.waiting ?? 0} />}
     >
+      {query.data && (items.length > 1 || filtering) && (
+        <WorkFilter items={matches} text={text} setText={setText} view={view} setView={setView} />
+      )}
       {next && (
         <Callout
           icon={PackageCheck}
@@ -75,14 +84,28 @@ export function StoreDesk({ branch: { id, name, back } }: { branch: WorkBranch }
       <WaitingTransfers branchId={id} />
       <WaitingChanges branchId={id} />
       {query.data ? (
-        <div className="grid items-start gap-4.5 lg:grid-cols-2">
-          <StoreColumn title="الوارد" items={others.filter(isIncoming)} {...column} />
-          <StoreColumn
-            title="الخارج"
-            items={others.filter((item) => !isIncoming(item))}
-            {...column}
-          />
-        </div>
+        filtering && !others.length ? (
+          <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <p role="status">لا توجد أعمال مسح تطابق البحث والتصفية.</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setText("");
+                setView(ALL_WORK);
+              }}
+            >
+              اعرض كل الأعمال
+            </Button>
+          </Panel>
+        ) : (
+          <div className="grid items-start gap-4.5 lg:grid-cols-2">
+            {(["incoming", "outgoing"] as const).map((direction) => {
+              const rows = others.filter((item) => isIncoming(item) === (direction === "incoming"));
+              if (filtering && !rows.length) return null;
+              return <StoreColumn key={direction} direction={direction} items={rows} {...column} />;
+            })}
+          </div>
+        )
       ) : (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
