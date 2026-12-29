@@ -111,10 +111,17 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
      restart identity cascade`,
   );
   await protect("enable");
-  // الأدوار الأصلية تبقى، ويُحذف ما أضافته الاختبارات
+  // الأدوار الأصلية تبقى كما في الكود، ويُحذف ما أضافته الاختبارات
   const defaults = DEFAULT_ROLES.map(({ key }) => key);
   await owner.query("delete from role_scopes where role <> all($1)", [defaults]);
   await owner.query("delete from roles where key <> all($1)", [defaults]);
+  // ملف قبله نزع من دور صلاحية، ولو بقيت منزوعة لتبعت النتيجة ترتيب الملفات
+  for (const { key, permissions, grants, requiresMfa } of DEFAULT_ROLES) {
+    await owner.query(
+      "update roles set permissions = $2, grants = $3, requires_mfa = $4 where key = $1",
+      [key, permissions, grants, requiresMfa],
+    );
+  }
 
   const passwordHash = await hashPassword(PASSWORD);
   let next = 0;
