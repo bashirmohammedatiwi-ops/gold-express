@@ -6,9 +6,9 @@ import {
   type OwnDays,
   type OwnPastDay,
 } from "@dahab/shared";
-import { and, count, desc, eq, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { cases, cashClosings, merchantDues } from "../../db/schema/index.ts";
+import { cases, cashClosings, handovers, merchantDues } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
@@ -28,6 +28,26 @@ const deliveriesOf = (courierId: string) =>
     isNull(merchantDues.voidAt),
   );
 const DAY = sql<string>`to_char(${merchantDues.at} at time zone 'Asia/Baghdad', 'YYYY-MM-DD')`;
+const paidPickupsOf = (courierId: string) =>
+  and(eq(handovers.courierId, courierId), gt(handovers.courierPay, 0));
+const PICKUP_DAY = sql<string>`to_char(${handovers.endedAt} at time zone 'Asia/Baghdad', 'YYYY-MM-DD')`;
+
+/** أجر استلامه من التجار في كل يوم من هذا الشهر */
+async function pickupDays(tx: Tx, courierId: string, month: number): Promise<Map<string, number>> {
+  const rows = await tx
+    .select({ day: PICKUP_DAY, pay: sum(handovers.courierPay).mapWith(Number) })
+    .from(handovers)
+    .where(
+      and(
+        paidPickupsOf(courierId),
+        gte(handovers.endedAt, startOf(month)),
+        lt(handovers.endedAt, startOf(after(month))),
+      ),
+    )
+    .groupBy(PICKUP_DAY);
+  return new Map(rows.map(({ day, pay }) => [day, pay]));
+}
+const NO_DELIVERY = { delivered: 0, commission: 0, closingIds: [] as number[] };
 
 /** شهر واحد، الأحدث أولاً */
 export function ownDays(
@@ -41,7 +61,7 @@ export function ownDays(
     lt(merchantDues.at, startOf(after(month))),
   );
   return elevated(tx, async () => {
-    const days = await tx
+    const deliveries = await tx
       .select({
         day: DAY,
         delivered: count(),
@@ -51,8 +71,17 @@ export function ownDays(
       })
       .from(merchantDues)
       .where(and(his, inMonth))
-      .groupBy(DAY)
-      .orderBy(desc(DAY));
+      .groupBy(DAY);
+    const pickups = await pickupDays(tx, courierId, month);
+    const known = new Map(deliveries.map((day) => [day.day, day]));
+    // يوم استلم فيه من التجار ولم يسلّم شيئاً له أجره أيضاً
+    const days = [...new Set([...known.keys(), ...pickups.keys()])]
+      .sort()
+      .reverse()
+      .map((day) => ({
+        ...(known.get(day) ?? { day, ...NO_DELIVERY }),
+        pickupPay: pickups.get(day) ?? 0,
+      }));
     const closings = await closingsOf(
       tx,
       days.flatMap(({ closingIds }) => closingIds),
@@ -62,6 +91,13 @@ export function ownDays(
       .from(merchantDues)
       .where(and(his, lt(merchantDues.at, startOf(month))))
       .limit(1);
+    const [olderPickup] = older
+      ? []
+      : await tx
+          .select({ at: handovers.endedAt })
+          .from(handovers)
+          .where(and(paidPickupsOf(courierId), lt(handovers.endedAt, startOf(month))))
+          .limit(1);
     // نقد يومين عُدّ مرة واحدة يظهر مع آخرهما
     const shown = new Set<number>();
     return {
@@ -74,7 +110,7 @@ export function ownDays(
           return [closing];
         }),
       })),
-      nextCursor: older ? before(month) : null,
+      nextCursor: (older ?? olderPickup) ? before(month) : null,
     };
   });
 }

@@ -68,6 +68,7 @@ export const reversed = (lines: readonly Line[]): Line[] =>
 
 export const ENTRY_KINDS = {
   delivery: "تسليم",
+  pickup_pay: "أجر استلام من تاجر",
   collected_extra: "زيادة قبضها المندوب لصاحبها",
   delivery_undone: "إلغاء تسليم قبل استلام النقد",
   delivery_cancelled: "إلغاء تسليم بعد استلام النقد",
@@ -172,6 +173,12 @@ export const deliveryLines = (d: Delivery): Line[] =>
     { account: "commission_expense", branchId: d.branchId, change: d.commission },
     { account: "courier_commission", userId: d.courierId, change: d.commission },
   ]);
+
+/** أجر المندوب عن استلام شحنات من تاجر. يُضاف إلى عمولته، فيأخذه حيث يأخذها */
+export const pickupPayLines = (branchId: number, courierId: string, pay: number): Line[] => [
+  { account: "commission_expense", branchId, change: pay },
+  { account: "courier_commission", userId: courierId, change: pay },
+];
 
 /** رفضها الزبون ودفع أجرة التوصيل: على المندوب ما قبضه، وهو أجرتنا كلها. بلا عمولة، فلا تسليم */
 export const returnPaidLines = (

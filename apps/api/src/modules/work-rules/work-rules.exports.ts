@@ -2,6 +2,7 @@
 import {
   formatDate,
   type Holiday,
+  ratesText,
   ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
@@ -36,6 +37,10 @@ export function workRulesExports(app: App, exporter: Exporter, rules: WorkRulesS
               const { label, unit } = WORK_RULES[code];
               return [unit ? `${label} (${unit})` : label, ruleShown(code, view.rules[code])];
             }),
+            [
+              "عمولة المندوب حسب المكان (د.ع)",
+              ratesText(view.own.courierRates) ?? ratesText(view.companyRates) ?? "لا تختلف",
+            ],
             ["العطلة الأسبوعية", view.daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد"],
           ]),
           sheet("العطل القادمة", HOLIDAYS, view.holidays),

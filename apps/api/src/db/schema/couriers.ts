@@ -1,5 +1,5 @@
 /** المندوبون: مناطقهم وحمولتهم وإجازاتهم، ويوم كل منهم */
-import { COURIER_RESULTS } from "@dahab/shared";
+import { COURIER_RESULTS, type CourierRate } from "@dahab/shared";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -8,6 +8,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -29,6 +30,12 @@ export const courierSetups = pgTable("courier_setups", {
   load: integer("load"),
   /** أجره عن كل تسليم. صفر لمن يعمل براتب، وnull يتبع courierCommission في أرقام الفرع */
   commission: amount("commission"),
+  /** عمولته حسب المكان، تغلب commission. ترتيب المستويات في shared/courier-pay.ts */
+  rates: jsonb("rates").$type<CourierRate[]>().notNull().default([]),
+  /** عن كل شحنة يستلمها من تاجر. null يتبع pickupPay في أرقام الفرع */
+  pickupPay: amount("pickup_pay"),
+  /** راتبه في الشهر، وحده أو مع العمولة. لا يُصرف من هنا، ولا يخرج من نقد إقفاله أبداً */
+  salary: amount("salary"),
   /** أقل من حد الفرع، لمن يحمل نقد نظامين أو بدأ حديثاً. null يتبع courierCashLimit */
   cashLimit: amount("cash_limit"),
   /** يأخذ عمولته من نقده عند الإقفال، أو تُدفع له وحدها لاحقاً */

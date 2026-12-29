@@ -1,5 +1,5 @@
 /** أرقام عمل الفروع وعطلها */
-import type { WorkRules } from "@dahab/shared";
+import type { CourierRate, WorkRules } from "@dahab/shared";
 import { date, integer, jsonb, pgTable, text, unique } from "drizzle-orm/pg-core";
 import { updatedAt } from "./columns.ts";
 import { branches } from "./organization.ts";
@@ -14,6 +14,8 @@ export const workRules = pgTable(
     rules: jsonb("rules").$type<Partial<WorkRules>>().notNull(),
     /** أيام العطلة الأسبوعية، والأحد 0. null يتبع الشركة */
     daysOff: integer("days_off").array(),
+    /** عمولة المندوب حسب المكان في هذا المستوى، تغلب courierCommission هنا */
+    courierRates: jsonb("courier_rates").$type<CourierRate[]>().notNull().default([]),
     updatedAt: updatedAt(),
   },
   (t) => [unique("work_rules_branch").on(t.branchId).nullsNotDistinct()],

@@ -23,7 +23,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, instant } from "./columns.ts";
+import { amount, createdAt, instant } from "./columns.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { merchants, stores } from "./merchants.ts";
 import { branches } from "./organization.ts";
@@ -64,6 +64,8 @@ export const handovers = pgTable(
     confirmedByName: text("confirmed_by_name"),
     /** قال التاجر إن العدد مختلف، أو لماذا عاد الراجع */
     note: text("note"),
+    /** أجر المندوب عن استلامها، ثابت من لحظة تأكيد التاجر */
+    courierPay: amount("courier_pay").notNull().default(0),
   },
   (t) => [
     foreignKey({
@@ -78,6 +80,7 @@ export const handovers = pgTable(
     index("handovers_courier_idx")
       .on(t.courierId)
       .where(sql`${t.status} in ('counting', 'confirming')`),
+    index("handovers_courier_pay_idx").on(t.courierId, t.endedAt).where(sql`${t.courierPay} > 0`),
     // عدّ واحد مفتوح من كل نوع لكل مكان. من يبدأه ثانية يكمل ما بدأ
     uniqueIndex("handovers_one_counting")
       .on(t.kind, t.merchantId, sql`coalesce(${t.storeId}, 0)`, t.branchId)

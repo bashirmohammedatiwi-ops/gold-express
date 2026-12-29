@@ -3,6 +3,7 @@ import {
   type holidayBody,
   INITIAL_WORK_RULES,
   isoDayOf,
+  ratesText,
   ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
@@ -20,16 +21,18 @@ import { notFound } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { branchName } from "../organization/branches.service.ts";
 
-type Saved = Pick<typeof workRules.$inferSelect, "rules" | "daysOff">;
+type Saved = Pick<typeof workRules.$inferSelect, "rules" | "daysOff" | "courierRates">;
+const NOTHING: Saved = { rules: {}, daysOff: null, courierRates: [] };
 
 /** في السجل: كل رقم باسمه كما يراه القارئ */
-const describe = ({ rules, daysOff }: Saved) => ({
+const describe = ({ rules, daysOff, courierRates }: Saved) => ({
   ...Object.fromEntries(
     WORK_RULE_CODES.map((code) => {
       const value = rules[code];
       return [WORK_RULES[code].label, value === undefined ? null : ruleShown(code, value)];
     }),
   ),
+  "عمولة المندوب حسب المكان": ratesText(courierRates),
   "العطلة الأسبوعية": daysOff ? daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد" : null,
 });
 
@@ -50,6 +53,7 @@ export class WorkRulesService {
     return this.#db.asActor(actor, async (tx) => {
       await placeName(tx, branchId);
       const [own] = await tx.select().from(workRules).where(here(branchId));
+      const [company] = await tx.select().from(workRules).where(here(null));
       const days = await tx
         .select()
         .from(holidays)
@@ -66,7 +70,12 @@ export class WorkRulesService {
       return {
         rules: place?.rules ?? { ...INITIAL_WORK_RULES, ...own?.rules },
         daysOff: [...(place?.calendar.daysOff ?? own?.daysOff ?? [])],
-        own: { rules: own?.rules ?? {}, daysOff: own?.daysOff ?? null },
+        own: {
+          rules: own?.rules ?? {},
+          daysOff: own?.daysOff ?? null,
+          courierRates: own?.courierRates ?? [],
+        },
+        companyRates: company?.courierRates ?? [],
         holidays: days.map(({ id, day, name, branchId: at }) => ({
           id,
           day,
@@ -82,14 +91,16 @@ export class WorkRulesService {
       const { branchId, ...values } = input;
       const label = await placeName(tx, branchId);
       const [before] = await tx.select().from(workRules).where(here(branchId));
-      const changed = changes(describe(before ?? { rules: {}, daysOff: null }), describe(values));
+      const saved = before ?? NOTHING;
+      const next = { ...values, courierRates: values.courierRates ?? saved.courierRates };
+      const changed = changes(describe(saved), describe(next));
       if (!changed) return;
       await tx
         .insert(workRules)
-        .values({ branchId, ...values })
+        .values({ branchId, ...next })
         .onConflictDoUpdate({
           target: workRules.branchId,
-          set: { ...values, updatedAt: new Date() },
+          set: { ...next, updatedAt: new Date() },
         });
       await writeAudit(tx, meta, {
         actor,

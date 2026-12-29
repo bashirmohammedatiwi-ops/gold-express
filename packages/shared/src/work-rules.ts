@@ -180,6 +180,14 @@ export const WORK_RULES = {
     min: 0,
     max: 100_000,
   },
+  pickupPay: {
+    group: "cash",
+    label: "أجر المندوب عن كل شحنة يستلمها من التاجر",
+    unit: "د.ع",
+    initial: 0,
+    min: 0,
+    max: 100_000,
+  },
   /** نقده مع مبالغ ما معه وما يُوزع عليه */
   courierCashLimit: {
     group: "cash",

@@ -10,7 +10,7 @@ import {
 } from "@dahab/shared";
 import { aliasedTable, and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
+import { agreements, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { balance, postEntry } from "../../lib/ledger.ts";
@@ -25,6 +25,8 @@ import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
 import { feePaidBy, recordFeePaid, undoFeePaid } from "./fee-paid.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
+import { commissionOf } from "./pay-levels.ts";
+import { pickupPayAfter } from "./pickup-pay.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
   await undoFeePaid(tx, happening);
@@ -89,7 +91,7 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     courierId,
     cash: after.codAmount,
     fee: after.fee,
-    commission: await commissionOf(tx, courierId, branchId),
+    commission: await commissionOf(tx, courierId, after),
   };
   await postEntry(tx, { ...about(happening), kind: "delivery", lines: deliveryLines(delivery) });
   await addDue(tx, after, "delivery", {
@@ -103,14 +105,6 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     // بلا نقد لا شيء ينتظر وصوله
     cashAt: delivery.cash === 0 ? happening.at : null,
   });
-}
-
-async function commissionOf(tx: Tx, courierId: string, branchId: number): Promise<number> {
-  const [own] = await tx
-    .select({ commission: courierSetups.commission })
-    .from(courierSetups)
-    .where(eq(courierSetups.courierId, courierId));
-  return own?.commission ?? (await workplaceOf(tx, branchId)).rules.courierCommission;
 }
 
 /**
@@ -215,10 +209,16 @@ const takenCommission = (taken: number): string | null =>
 /**
  * ما بقي له من عمولة هذا التسليم. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
  * وما زاد عن عمولات ما بعده هو له. وما أُلغي أو صُحح مما بعده لا عمولة باقية له.
+ * وأجر ما استلمه من التجار بعده في الحساب نفسه، فيُحسب معها.
  */
 async function unpaidCommission(
   tx: Tx,
-  { id, courierId, commission }: { id: number; courierId: string; commission: number },
+  {
+    id,
+    courierId,
+    commission,
+    at,
+  }: { id: number; courierId: string; commission: number; at: Date },
 ): Promise<number> {
   const owed = await balance(tx, "courier_commission", { userId: courierId });
   if (owed === 0) return 0;
@@ -253,7 +253,8 @@ async function unpaidCommission(
         ),
     ),
   );
-  return Math.min(commission, Math.max(0, owed - later));
+  const pickups = await pickupPayAfter(tx, courierId, at);
+  return Math.min(commission, Math.max(0, owed - later - pickups));
 }
 
 /** المندوب الذي قبض نقدها */

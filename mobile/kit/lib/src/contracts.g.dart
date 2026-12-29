@@ -3132,16 +3132,18 @@ class OwnDayClosing {
 }
 
 class OwnPastDay {
-  const OwnPastDay({required this.day, required this.delivered, required this.commission, required this.closings});
+  const OwnPastDay({required this.day, required this.delivered, required this.commission, required this.pickupPay, required this.closings});
   factory OwnPastDay.fromJson(Map<String, dynamic> json) => OwnPastDay(
     day: json['day'] as String,
     delivered: (json['delivered'] as num).toInt(),
     commission: (json['commission'] as num).toInt(),
+    pickupPay: (json['pickupPay'] as num).toInt(),
     closings: [for (final one in json['closings'] as List<dynamic>) OwnDayClosing.fromJson(one as Map<String, dynamic>)],
   );
   final String day;
   final int delivered;
   final int commission;
+  final int pickupPay;
   final List<OwnDayClosing> closings;
 }
 

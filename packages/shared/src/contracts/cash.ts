@@ -77,6 +77,8 @@ export const cashClosingSchema = z.object({
   /** ما قبضه، وما يأخذه منه عن عمولته، وما يبقى ليسلّمه */
   owed: z.number().int(),
   commission: z.number().int(),
+  /** له راتب شهري. يُدفع له وحده، ولا يأخذه من هذا النقد */
+  hasSalary: z.boolean(),
   expected: z.number().int(),
   /** المعتمد، أو آخر عدّ قبل الإقفال */
   counted: z.number().int(),

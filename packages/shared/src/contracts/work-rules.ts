@@ -1,5 +1,6 @@
 /** أرقام عمل الفروع وعطلها */
 import { z } from "zod";
+import { courierRates } from "../courier-pay.ts";
 import { WORK_RULE_CODES, WORK_RULES, type WorkRule } from "../work-rules.ts";
 import { id, idText, text } from "./fields.ts";
 
@@ -31,7 +32,13 @@ export const workRulesSchema = z.object({
   rules: ruleValues,
   daysOff: z.array(z.number().int()),
   /** ما حُدد لهذا المكان نفسه. الباقي من الشركة، ثم من القيم الأولية */
-  own: z.object({ rules: ruleValues.partial(), daysOff: z.array(z.number().int()).nullable() }),
+  own: z.object({
+    rules: ruleValues.partial(),
+    daysOff: z.array(z.number().int()).nullable(),
+    courierRates,
+  }),
+  /** عمولات الشركة حسب المكان، لمن يفتح أرقام فرع */
+  companyRates: courierRates,
   holidays: z.array(holidaySchema),
 });
 export type WorkRulesView = z.infer<typeof workRulesSchema>;
@@ -42,6 +49,8 @@ export const workRulesBody = z.object({
   rules: ruleValues.partial(),
   /** null يتبع الشركة */
   daysOff: daysOff.nullable(),
+  /** عمولة المندوب حسب المكان. تبقى كما هي إذا لم تُرسل */
+  courierRates: courierRates.optional(),
 });
 export const holidayBody = z.object({
   branchId: id.nullable(),

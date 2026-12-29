@@ -1,5 +1,6 @@
 /** يوم المندوب: قائمته في الصباح، وما بقي معه في الإقفال. وتوزيع الشحنات عليه */
 import { z } from "zod";
+import { courierRates, MOST_PAY } from "../courier-pay.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { ZONE_CODES } from "./areas.ts";
@@ -152,9 +153,16 @@ export const courierSetupBody = z.object({
   load: z.number().int().min(1).max(500).nullable(),
   areaIds: z.array(id).max(200),
 });
+const MOST_SALARY = 100_000_000;
 /** commission فارغة تتبع أرقام الفرع، وصفر لمن يعمل براتب */
 export const courierPayBody = z.object({
-  commission: amount.max(100_000, "المبلغ كبير جداً").nullable(),
+  commission: amount.max(MOST_PAY, "المبلغ كبير جداً").nullable(),
+  /** عمولته حسب المكان، تغلب commission. هذه الثلاثة تبقى كما هي إذا لم تُرسل */
+  rates: courierRates.optional(),
+  /** عن كل شحنة يستلمها من تاجر. null يتبع أرقام الفرع */
+  pickupPay: amount.max(MOST_PAY, "المبلغ كبير جداً").nullable().optional(),
+  /** راتبه في الشهر، وحده أو مع العمولة. null بلا راتب */
+  salary: amount.max(MOST_SALARY, "المبلغ كبير جداً").positive("اكتب الراتب").nullable().optional(),
   /** يأخذ عمولته من نقده عند الإقفال، أو تبقى مستحقة له */
   takesAtClosing: z.boolean(),
   /** حد نقده هو. أقل من حد الفرع فقط، وnull يتبعه */
@@ -164,6 +172,12 @@ export const courierPaySchema = z.object({
   commission: z.number().int().nullable(),
   takesAtClosing: z.boolean(),
   branchCommission: z.number().int(),
+  rates: courierRates,
+  /** ما يسري عليه من فرعه ثم من الشركة، إذا لم يُحدد له شيء */
+  branchRates: courierRates,
+  pickupPay: z.number().int().nullable(),
+  branchPickupPay: z.number().int(),
+  salary: z.number().int().nullable(),
   cashLimit: z.number().int().nullable(),
   branchCashLimit: z.number().int(),
 });

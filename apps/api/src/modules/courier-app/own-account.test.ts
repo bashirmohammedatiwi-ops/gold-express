@@ -38,6 +38,7 @@ describe("أيامه", () => {
     expect(items).toEqual([
       {
         ...{ day: isoDayOf(new Date()), delivered: 1, commission: expect.any(Number) },
+        pickupPay: 0,
         closings: [
           {
             ...{ id, counted: expect.any(Number), difference: 0 },

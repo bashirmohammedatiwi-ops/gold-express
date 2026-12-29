@@ -111,6 +111,7 @@ export * from "./contracts/trips.ts";
 export * from "./contracts/users.ts";
 export * from "./contracts/work-rules.ts";
 export * from "./counting.ts";
+export * from "./courier-pay.ts";
 export * from "./courier-reports.ts";
 export * from "./custody.ts";
 export * from "./customer-message.ts";
