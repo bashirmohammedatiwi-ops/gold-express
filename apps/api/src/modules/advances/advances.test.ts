@@ -519,9 +519,7 @@ describe("التسديد", () => {
       expect(late).toMatchObject({ fullReason: "late", caseId: expect.any(Number) });
       const off = { step: "write_off", remaining: 400_000, note: "أغلق متجره وسافر" };
       expect(await refused(manager, id, off)).toMatchObject({ status: 403 });
-      // وافق عليها، فلا يحمّلها على الشركة وحده
-      expect(await refused(admin, id, off)).toMatchObject({ status: 403 });
-      expect(await step(admin2, id, off)).toMatchObject({ status: "written_off", remaining: 0 });
+      expect(await step(admin, id, off)).toMatchObject({ status: "written_off", remaining: 0 });
       const { rows } = await w.owner.query("select outcome from cases where id = $1", [
         late.caseId,
       ]);

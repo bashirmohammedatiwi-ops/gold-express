@@ -35,7 +35,7 @@ const NOT_NOW: Record<AdvanceAction, string> = {
   pay: "ليست جاهزة للصرف، أو يصرفها غير من وافق عليها",
   repay: "لا سلفة مفتوحة يسددها",
   repay_ready: "لا سلفة مفتوحة يسددها",
-  write_off: "الشطب قرار الإدارة العامة، ولا يشطبها من طلبها أو وافق عليها أو صرفها",
+  write_off: "الشطب قرار الإدارة العامة، ولا يشطبها من طلبها أو صرفها",
 };
 type Merchant = typeof merchants.$inferSelect;
 
