@@ -31,7 +31,17 @@ const phoneIn = (over: object = {}) => ({
 
 test("في الطريق: يرى موعده ومبلغه، ويرسل موقعه، ويغيّر يومه", async ({ page, browser }) => {
   await page.goto("/shipments");
-  const mine = await pick(page, "out_for_delivery", ({ codAmount }) => (codAmount ?? 0) > 0);
+  // شحنة في أول خروج لها، لا شحنة سجّل المندوب تعذّر تسليمها أو أجّلها.
+  const mine = await pick(
+    page,
+    "out_for_delivery",
+    (s) =>
+      (s.codAmount ?? 0) > 0 &&
+      !s.postponedTo &&
+      !s.failureReason &&
+      s.attempts === 1 &&
+      s.direction === "forward",
+  );
   const context = await browser.newContext(phoneIn());
   const phone = await context.newPage();
   await phone.goto(mine.link);

@@ -7,12 +7,12 @@ export function AttemptSuccess({ period }: { period: { delivered: number; failed
   const share = attemptSuccess(period);
   if (share === null) return <span className="text-xs text-muted">لا محاولات بعد</span>;
   return (
-    <span className="flex items-center gap-3">
-      <span className="w-11 font-semibold tabular-nums">{formatShare(share)}</span>
-      <span aria-hidden className="h-2 w-22 bg-sand">
+    <span className="flex shrink-0 items-center gap-2">
+      <span className="min-w-11 text-end font-semibold tabular-nums">{formatShare(share)}</span>
+      <span aria-hidden className="h-2 w-16 overflow-hidden rounded-full bg-sand sm:w-22">
         <span
           className={clsx(
-            "block h-full",
+            "block h-full rounded-full",
             share < 0.7 ? "bg-bad" : share < 0.8 ? "bg-gold" : "bg-good",
           )}
           style={{ width: `${share * 100}%` }}

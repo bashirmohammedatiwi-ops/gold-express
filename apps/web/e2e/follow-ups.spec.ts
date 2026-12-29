@@ -32,7 +32,15 @@ async function sendOut(page: Page, number: string, courierName: string): Promise
     expect(sent.ok(), await sent.text()).toBe(true);
   }
 }
-const callNow = (page: Page) => page.getByRole("link", { name: /^اتصل/ }).first().click();
+async function callNow(page: Page) {
+  const call = page.getByRole("link", { name: /^اتصل/ }).first();
+  await expect(call).toHaveAttribute("href", /^tel:/);
+  // أبقِ النقرة داخل الاختبار حتى لا يسحب تطبيق الهاتف التركيز من الأزرار التالية
+  await call.evaluate((link) =>
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true }),
+  );
+  await call.click();
+}
 
 test("المتابعة: المندوب الواقف أولاً، وكل نتيجة تفتح المهمة التالية", async ({ page }) => {
   await enterPassword(page, SUPPORT_PHONE);
@@ -46,7 +54,9 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
   await callNow(page);
   await shot(page, "follow-called");
   await say(page, "ثبّت موعداً");
-  await say(page, "غداً");
+  // الأسماء تتغير مع ساعة الجهاز، فنختار من الأيام التي أتاحها الخادم لهذه الشحنة
+  const dates = page.getByRole("group", { name: "أي يوم؟" });
+  await dates.getByRole("button").last().click();
   await expect(page.getByRole("status")).toContainText("حُفظ: ثبّت موعداً");
   await expect(title).not.toHaveText("المندوب ينتظر عند الزبون");
 

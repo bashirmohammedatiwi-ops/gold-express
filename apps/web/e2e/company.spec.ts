@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, enterPassword, MANAGER, openSection, shot } from "./helpers.ts";
+
+test.beforeAll(resetRequestCounts);
 
 test.describe("الإدارة العامة", () => {
   test.use({ storageState: ADMIN.session });
@@ -20,15 +23,27 @@ test.describe("الإدارة العامة", () => {
     await shot(page, "cases-company");
 
     await openSection(page, "الفروع");
-    await expect(page.locator("tbody tr")).toHaveCount(18);
+    // ثمانية عشر فرعاً في بيانات التجربة، وفرع يفتحه اختبار الإقفال إن سبق هذا
+    const rows = page.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const response = await page.request.get("/api/branches");
+    expect(response.ok()).toBe(true);
+    const branches: { id: number }[] = await response.json();
+    const all = branches.length;
+    expect(all).toBeGreaterThanOrEqual(18);
+    const allButton = page.getByRole("button", { name: /^الكل/ });
+    await expect(allButton).toHaveText(`الكل ${all}`);
+    // الشاشة تعرض عشرين فرعاً في الصفحة
+    await expect(rows).toHaveCount(Math.min(all, 20));
     // عددها يتبع ساعة التشغيل: قبل السادسة صباحاً يُسأل عن يوم قبل أمس
     const unclosed = page.getByRole("button", { name: /^لم ينتهِ يومها/ });
     const count = Number((await unclosed.innerText()).replace(/\D/g, ""));
     expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThan(18);
+    expect(count).toBeLessThan(all);
     await unclosed.click();
-    await expect(page.locator("tbody tr")).toHaveCount(count);
-    await page.getByRole("button", { name: /^الكل/ }).click();
+    await expect(rows).toHaveCount(Math.min(count, 20));
+    await allButton.click();
+    await expect(rows).toHaveCount(Math.min(all, 20));
     await shot(page, "branches");
     await page.getByRole("link", { name: "فرع جديد" }).click();
     const form = page.locator("form");

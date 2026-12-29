@@ -3,7 +3,15 @@
 import { readFileSync } from "node:fs";
 import type { Shipment } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, createShipment, MANAGER, openSection, shotAll, signedInOnce } from "./helpers.ts";
+import {
+  ADMIN,
+  createShipment,
+  MANAGER,
+  openSection,
+  shotAll,
+  showAllDecisions,
+  signedInOnce,
+} from "./helpers.ts";
 import { MESSAGES_FILE } from "./portal/merchant.ts";
 
 test.use({ storageState: ADMIN.session });
@@ -62,6 +70,7 @@ test("إعلان يكتبه موظف، ويرى كم يصل، ولا يخرج ح
   const context = await browser.newContext({ baseURL: baseURL ?? "", storageState });
   const other = await context.newPage();
   await other.goto("/");
+  await showAllDecisions(other);
   await other.getByRole("link", { name: `إعلان للتجار ينتظر موافقتك: ${TITLE}` }).click();
   const theirs = cardOf(other, TITLE);
   await theirs.getByRole("button", { name: "وافق وأرسله" }).click();
@@ -215,8 +224,13 @@ test("ما لم يُرسل اليوم يُعاد بضغطة", async ({ page }) =
   await page.goto("/messages");
   await expect(page.getByText("رسائل لم تُرسل اليوم: 1")).toBeVisible();
   await shotAll(page, "messages-failed");
+  // انتظار الطلب وحده لا يكفي، فقد يعاد رسم الزر أثناء تحديث السجل.
+  const refreshed = page.waitForResponse((response) =>
+    response.url().endsWith("/api/messages/state"),
+  );
   await page.getByRole("button", { name: "أعد إرسالها", exact: true }).click();
-  await expect.poll(() => asked.length).toBe(1);
+  expect((await refreshed).ok()).toBe(true);
+  expect(asked).toEqual([{ id: expect.any(Number) }]);
   await page.getByRole("button", { name: "أعد إرسالها كلها" }).click();
   await expect.poll(() => asked).toContainEqual({ id: null });
 });

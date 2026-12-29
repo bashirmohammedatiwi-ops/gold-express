@@ -217,3 +217,14 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     requiresMfa: true,
   },
 ];
+
+/** فروق للمراجعة فقط، فقد تكون الإدارة قد سحبت الصلاحية عمداً. */
+export function missingDefaultPermissions(
+  role: Pick<RoleDefinition, "key" | "permissions">,
+): Permission[] {
+  if (role.key === "hq_admin") return [];
+  const definition = DEFAULT_ROLES.find(({ key }) => key === role.key);
+  return (
+    definition?.permissions.filter((permission) => !role.permissions.includes(permission)) ?? []
+  );
+}

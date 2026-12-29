@@ -25,7 +25,7 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="relative overflow-x-auto first:rounded-t-panel last:rounded-b-panel">
+    <div className="table-frame relative overflow-x-auto first:rounded-t-panel last:rounded-b-panel">
       <table
         className="table-or-cards w-full"
         style={columnNames(head)}
@@ -38,14 +38,14 @@ export function Table({
                 // biome-ignore lint/suspicious/noArrayIndexKey: أعمدة الجدول ثابتة الترتيب
                 key={column}
                 scope="col"
-                className="px-4 py-3 text-start font-medium whitespace-nowrap"
+                className="px-4 py-3 text-start font-bold whitespace-nowrap"
               >
                 {title}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
+        <tbody className="divide-y divide-line tabular-nums">{children}</tbody>
         {foot && <tfoot className="border-t-2 border-line bg-sand font-bold">{foot}</tfoot>}
       </table>
     </div>

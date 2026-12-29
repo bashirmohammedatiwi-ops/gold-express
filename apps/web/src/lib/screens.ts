@@ -11,6 +11,7 @@ export interface Screen {
   href: string;
   label: string;
   section: string;
+  icon?: Tab["icon"];
   about?: string | undefined;
   /** الأسماء الأخرى التي تُبحث بها */
   words: string;
@@ -27,18 +28,23 @@ export function useScreens(): Screen[] {
     !module || modules.some(({ name, isOn: runs }) => name === module && runs);
   const inMenu = useSections().flatMap((section) => [
     ...(section.screens.length === 0 || section.hasCards ? [{ ...section, section: "" }] : []),
-    ...section.screens.map((screen) => ({ ...screen, section: section.label })),
+    ...section.screens.map((screen) => ({
+      ...screen,
+      icon: screen.icon ?? section.icon,
+      section: section.label,
+    })),
   ]);
   const offMenu = offMenuOf(me).map((screen) => ({ ...screen, section: "" }));
   // شاشة في قسمين تُذكر مرة، في أولهما
   const once = new Map<string, Screen>();
-  for (const { href, label, section } of [...inMenu, ...offMenu.filter(isOn)]) {
+  for (const { href, label, section, icon } of [...inMenu, ...offMenu.filter(isOn)]) {
     if (once.has(href)) continue;
     const help = helpAt(href);
     const words = plain([label, section, help?.also].join(" "));
     once.set(href, {
       href,
       label,
+      icon,
       section: section === label ? "" : section,
       about: help?.lines[0],
       words,

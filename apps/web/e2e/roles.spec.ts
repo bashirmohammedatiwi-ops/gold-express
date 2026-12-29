@@ -7,7 +7,10 @@ import {
   type PlaywrightWorkerArgs,
   test,
 } from "@playwright/test";
+import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, openSection, shotAll, signedInOnce } from "./helpers.ts";
+
+test.beforeAll(resetRequestCounts);
 
 /** راجع apps/api/src/cli/demo/company.ts */
 const GENERAL_ACCOUNTANT = "07700000012";
@@ -161,6 +164,8 @@ test("كاتب الشحنات يفتح على الوصل، ويكتب ويرفع
   const before = Number(await count.textContent());
   await page.getByLabel("التاجر", { exact: true }).fill("عطور الشرق");
   await page.getByRole("button", { name: "عطور الشرق النجف" }).click();
+  // اختيار التاجر يبدّل الرابط. لا نثبّت المحافظة من الرابط السابق فيضيع التاجر.
+  await expect(page.getByRole("button", { name: "احفظ وابدأ التالي" })).toBeEnabled();
   await page.getByLabel("محافظة كل وصل").selectOption("najaf");
   await page.getByLabel("رقم الوصل", { exact: true }).fill(`${mark}-9`);
   await page.getByLabel("هاتف الزبون", { exact: true }).fill(`0773${mark}`);
@@ -169,7 +174,13 @@ test("كاتب الشحنات يفتح على الوصل، ويكتب ويرفع
   const amount = page.getByLabel("المبلغ من الزبون، مع الأجرة (د.ع)");
   await amount.fill("45000");
   await shotAll(page, "clerk-entry");
+  const created = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/shipments/entries") && response.request().method() === "POST",
+  );
   await amount.press("Enter");
+  const entry = await created;
+  expect(entry.status(), await entry.text()).toBe(201);
   await expect(count).toHaveText(String(before + 1));
 
   await openSection(page, "شحنات من ملف");

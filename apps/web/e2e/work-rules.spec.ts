@@ -1,7 +1,10 @@
 /** أرقام العمل: يبحث عن الرقم بكلمة، ويقرأ أثره، ويُسأل قبل ما يمس المال، ويعيده */
 import type { WorkRulesView } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
+import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, MANAGER, shot, shotAll } from "./helpers.ts";
+
+test.beforeAll(resetRequestCounts);
 
 test.describe
   .serial("أرقام العمل", () => {
@@ -38,7 +41,15 @@ test.describe
 
         await row.click();
         await page.getByRole("button", { name: /أعده إلى الرقم الأصلي/ }).click();
-        await page.getByRole("button", { name: "نعم، غيّره" }).click();
+        // خلف الحوار تختفي الأزرار عن قارئ الشاشة قبل أن يكتمل الحفظ.
+        const restored = page.waitForResponse(
+          (response) =>
+            response.url().endsWith("/api/work-rules") && response.request().method() === "PATCH",
+        );
+        await dialog.getByRole("button", { name: "نعم، غيّره" }).click();
+        const result = await restored;
+        expect(result.ok(), await result.text()).toBe(true);
+        await expect(dialog).toBeHidden();
         await expect(row).toHaveCount(0);
         const view: WorkRulesView = await (await page.request.get("/api/work-rules")).json();
         expect(view.own.rules.payoutLimit).toBeUndefined();

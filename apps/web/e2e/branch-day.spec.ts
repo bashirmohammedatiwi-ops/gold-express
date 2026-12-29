@@ -17,6 +17,9 @@ async function waitingNumbers(page: Page): Promise<string[]> {
   await expect(numbers.first()).toBeVisible();
   const found = await numbers.allTextContents();
   await page.keyboard.press("Escape");
+  // قد يبقى التركيز على زر «الباقي» إلى أن تُغلق نافذته، فيعيد Enter فتحها.
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("الماسح")).toBeFocused();
   return found;
 }
 
@@ -43,6 +46,41 @@ test("التاجر يجلب شحنته، فيُدخلها المخزن بالم�
   await expect(page).toHaveURL(/\/store$/);
   await page.goto(`/shipments/${number}`);
   await expect(page.getByText("في المخزن").first()).toBeVisible();
+});
+
+test("المتصفح البطيء لا يحوّل المسحة إلى كتابة باليد، والكتابة تحتاج سبباً", async ({ page }) => {
+  const number = await createShipment(page);
+  await openSection(page, "المخزن");
+  await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
+  const scanner = page.getByLabel("الماسح");
+  await expect(scanner).toBeFocused();
+
+  await page.keyboard.type(number, { delay: 60 });
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("رقم الشحنة أو الكيس")).toHaveValue(number);
+  await expect(dialog.getByLabel("لماذا لم يُمسح؟")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(scanner).toBeFocused();
+
+  // ضغطات الماسح تفصلها ٥ مللي ثانية، لكن الجهاز يعالج كل ضغطة بعد ٦٠
+  await page.evaluate(() => {
+    let time = 1000;
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        time += 5;
+        Object.defineProperty(event, "timeStamp", { value: time });
+      },
+      { capture: true },
+    );
+  });
+  await page.keyboard.type(number, { delay: 60 });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText(number);
+  await expect(page.locator("footer .figure")).toHaveText(/^1/);
+  await page.getByRole("button", { name: "إنهاء" }).click();
+  await expect(page).toHaveURL(/\/store$/);
 });
 
 test("انقطع الاتصال وأُغلقت الصفحة: المسحة محفوظة في الجهاز وتُرسل عند الرجوع", async ({ page }) => {
