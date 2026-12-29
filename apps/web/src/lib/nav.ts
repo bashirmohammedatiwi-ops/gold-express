@@ -351,7 +351,7 @@ export const worksInStore = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "shipments.store") && !can(me, "couriers.supervise");
 
 /** محاسب الفرع: يعدّ ويدفع ويورّد، ولا يدير المندوبين */
-const worksAtCashDesk = (me: Me["user"]): boolean =>
+export const worksAtCashDesk = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "cash.receive") && !can(me, "couriers.supervise");
 
 /** أول ما يفتحه كل عمل: المتابعة مهمتها، والمخزن قائمة المسح، والمحاسب نقد المندوبين، والكاتب وصله */

@@ -29,9 +29,11 @@ import { api } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { closingQuery, deskQuery } from "@/lib/money-queries";
+import { worksAtCashDesk } from "@/lib/nav";
 import { useMe, useSave } from "@/lib/queries";
 import { useChosen } from "@/lib/use-chosen";
 import { worksAt } from "@/lib/work";
+import { AccountantTasks } from "./accountant-tasks";
 import { ClosingResult } from "./closing-result";
 import { CountPanel } from "./note-counter";
 
@@ -45,6 +47,7 @@ const isReady = ({ state }: DeskRow) => state === "counted" || state === "waitin
 
 /** نقد المندوبين اليوم: الأول في القائمة مفتوح، وبعد استلام نقده يُفتح التالي بضغطة */
 export function CashDesk({ branch: { id: branchId, name, back } }: { branch: WorkBranch }) {
+  const me = useMe();
   const query = useQuery(deskQuery(branchId));
   const [{ courierId }, setFilters] = useFilters("courierId", "branchId");
   const rows = query.data ?? [];
@@ -71,6 +74,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
       {...(back && { back })}
       download={{ name: "cash-desk", filters: { branchId } }}
     >
+      {worksAtCashDesk(me) && me.branchId === branchId && <AccountantTasks branchId={branchId} />}
       {row ? (
         <WorkColumns
           current={row.courierName}
@@ -111,32 +115,42 @@ function CourierQueue({
   open: (id: string) => void;
 }) {
   const [name, setName] = useState("");
-  const [ready, setReady] = useState(false);
+  const [filter, setFilter] = useState<"all" | "ready" | DeskState>("all");
   const waiting = rows.filter(isReady);
   const term = name.trim().toLowerCase();
-  const shown = (ready ? waiting : rows).filter(({ courierName, mainName }) =>
+  const options = [
+    ["all", "الكل", rows],
+    ["ready", "بانتظار إجراء", waiting],
+    ["counted", "فروقات", rows.filter((row) => row.state === "counted")],
+    ["waiting", "ينتظر العدّ", rows.filter((row) => row.state === "waiting")],
+    ["out", "لم ينتهِ يومه", rows.filter((row) => row.state === "out")],
+    ["closed", "تم الاستلام", rows.filter((row) => row.state === "closed")],
+  ] as const;
+  const selected = options.find(([key]) => key === filter)?.[2] ?? rows;
+  const shown = selected.filter(({ courierName, mainName }) =>
     [courierName, mainName].some((text) => text?.toLowerCase().includes(term)),
   );
   return (
     <Panel>
-      <div className="grid gap-3 border-b border-line p-3">
+      <div className="grid grid-cols-1 gap-3 border-b border-line p-3">
         <SearchInput label="اسم المندوب أو مندوبه الرئيسي" value={name} onChange={setName} />
-        <div className="flex gap-1 rounded-control bg-sand p-1">
-          {[false, true].map((only) => (
+        <fieldset
+          aria-label="حالة استلام النقد"
+          className="grid min-w-0 grid-cols-2 gap-1 rounded-control bg-sand p-1"
+        >
+          {options.map(([key, label, items]) => (
             <button
               type="button"
-              key={String(only)}
-              aria-pressed={ready === only}
-              onClick={() => setReady(only)}
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
               className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-field text-xs font-bold text-muted aria-pressed:bg-panel aria-pressed:text-link aria-pressed:shadow-sm"
             >
-              {only ? "بانتظار إجراء" : "الكل"}
-              <span className="tabular-nums">
-                {formatNumber(only ? waiting.length : rows.length)}
-              </span>
+              {label}
+              <span className="tabular-nums">{formatNumber(items.length)}</span>
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
       {shown.length ? (
         <Picks label="المندوبون">
@@ -153,7 +167,18 @@ function CourierQueue({
           ))}
         </Picks>
       ) : (
-        <p className="p-5 text-sm text-muted">لا مندوب يطابق الاختيار.</p>
+        <div className="grid gap-3 p-5">
+          <p className="text-sm text-muted">لا مندوب يطابق الاختيار.</p>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setName("");
+              setFilter("all");
+            }}
+          >
+            إعادة ضبط القائمة
+          </Button>
+        </div>
       )}
     </Panel>
   );
