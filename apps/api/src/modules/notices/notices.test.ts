@@ -172,7 +172,7 @@ describe("ما يصل التاجر وموظفيه", () => {
         ...{ step: "reply", note: "خرجت اليوم مع المندوب" },
       });
     await reply();
-    const told = { title: "وصل رد على طلبك", what: "ticket", id: String(ticket.id) };
+    const told = { title: "وصل رد على رسالتك", what: "ticket", id: String(ticket.id) };
     expect(await seenBy(asker.device)).toEqual([told]);
     expect(await seenBy(m.owner)).toEqual([]);
     await m.owner.must("POST", `team/${asker.id}/stop`);
