@@ -179,6 +179,11 @@ describe("الإنشاء", () => {
     expect(seen.statusCode).toBe(200);
   });
 
+  test("البحث بهاتف الزبون يجد طلبه، ولو صح الهاتف رقمَ شحنة", async () => {
+    const { number } = await create(owner, { recipientPhone: "07701230004" });
+    expect(await numbers(owner, "q=07701230004")).toEqual([number]);
+  });
+
   test("رسالة الزبون تُرتب في الحقول، وما فيه شك يبقى فارغاً", async () => {
     const text = "اريد القميص الازرق\nمريم حسن 07705550121\nالبصرة العشار قرب جامع الرشيد\n45 الف";
     expect(await entry.must("POST", "message-reading", { text })).toMatchObject({

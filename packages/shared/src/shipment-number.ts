@@ -1,3 +1,5 @@
+import { normalizeIraqiMobile } from "./phone.ts";
+
 /** رقم الشحنة. خوارزمية Damm: تكشف كل خطأ في رقم واحد وكل تبديل بين رقمين متجاورين */
 const DAMM = [
   "0317598642",
@@ -27,7 +29,9 @@ export function shipmentNumber(sequence: number): string {
 /** ما رجع من شحنة يحمل رقمها وترتيبه، فيُعرف أصله من ملصقه */
 export const partNumber = (number: string, order: number): string => `${number}-R${order}`;
 
+/** هاتف من كل عشرة تصح خانة تحققه أيضاً، فمن بحث بهاتف زبونه لم يجد شيئاً */
 export function isShipmentNumber(text: string): boolean {
+  if (normalizeIraqiMobile(text)) return false;
   const digits = /^(\d{10,})(-R[1-9]\d?)?$/.exec(text)?.[1];
   return digits !== undefined && dammDigit(digits) === "0";
 }

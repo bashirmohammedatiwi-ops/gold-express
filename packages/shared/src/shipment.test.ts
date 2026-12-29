@@ -56,6 +56,13 @@ describe("رقم الشحنة", () => {
       }
     }
   });
+  test("الهاتف ليس رقم شحنة، ولو صحت خانة تحققه", () => {
+    for (const phone of ["07701230004", "7701230004", "9647701230004"]) {
+      for (let last = 0; last < 10; last++) {
+        expect(isShipmentNumber(phone.slice(0, -1) + last)).toBe(false);
+      }
+    }
+  });
   test("ما رجع من شحنة يحمل رقمها، والخطأ في الأصل يُكشف فيه أيضاً", () => {
     const number = shipmentNumber(97);
     expect(isShipmentNumber(partNumber(number, 1))).toBe(true);
