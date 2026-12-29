@@ -11,7 +11,7 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, invalidField } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import { boxOf, postEntry } from "../../lib/ledger.ts";
 import { IS_READY, lockMerchantMoney } from "../payouts/dues.ts";
 import { openPayout } from "../payouts/open-payout.ts";
@@ -206,6 +206,10 @@ export async function settleCarrier(
   }
   if (open.lines.length + open.dues.length === 0) {
     throw new AppError(409, "nothing_open", "لا شيء ينتظر التسوية");
+  }
+  // من غيّر ما عليها ثم أخذ نقدها يأخذ الفرق ولا يراه أحد
+  if (open.lines.some(({ decidedBy }) => decidedBy === actor.id)) {
+    throw forbidden("حسمتَ فرقاً في هذا الحساب، فيسوّيه غيرك");
   }
   if (net > 0 && input.way === null) throw invalidField("way", "اختر كيف وصل المبلغ");
   const settlement = await elevated(tx, async () =>

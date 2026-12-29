@@ -21,6 +21,7 @@ const NOT_BY_ROLE: Record<string, string> = {
   "DELETE /api/auth/sessions/{id}": "ينهي جهازاً لا يعرفه",
   "PUT /api/auth/work": "يبدّل إلى فرع يغطيه، وله فيه دور آخر",
   "PUT /api/track/{token}/place": TRACKING,
+  "POST /api/track/{token}/messages": TRACKING,
   "POST /api/track/{token}/day": TRACKING,
   "POST /api/track/{token}/reports": TRACKING,
   "POST /api/track/{token}/reports/{key}/steps": TRACKING,

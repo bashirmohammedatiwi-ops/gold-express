@@ -282,6 +282,7 @@ export const carrierLines = pgTable(
     saidCash: amount("said_cash"),
     /** خارج التسوية حتى يُحسم */
     isDisputed: boolean("is_disputed").notNull().default(false),
+    decidedBy: uuid("decided_by").references(() => users.id),
     decidedByName: text("decided_by_name"),
     settlementId: integer("settlement_id").references(() => carrierSettlements.id),
     /** صُحّح تسليمها قبل أن يُسوّى */

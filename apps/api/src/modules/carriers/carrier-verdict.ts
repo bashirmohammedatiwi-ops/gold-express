@@ -25,7 +25,8 @@ export async function judgeLine(
 ): Promise<void> {
   const more = said - line.cash;
   await saveLine(tx, line.id, {
-    ...{ saidCash: said, isDisputed: false, decidedByName: actor.fullName },
+    ...{ saidCash: said, isDisputed: false },
+    ...{ decidedBy: actor.id, decidedByName: actor.fullName },
     ...(isTheirs && { cash: said, amount: line.amount + more }),
   });
   if (!isTheirs) return;

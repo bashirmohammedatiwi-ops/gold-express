@@ -29,7 +29,9 @@ test("يتغير رقم واحد، وتبقى الأرقام الأخرى وعط
   });
   expect((await patch({})).statusCode).toBe(200);
   const view = await viewOf(COMPANY);
-  expect(view.own).toEqual({ rules: { keepDays: 4, payoutLimit: 1_500_000 }, daysOff: [5] });
+  expect(view.own).toEqual({
+    ...{ rules: { keepDays: 4, payoutLimit: 1_500_000 }, daysOff: [5], courierRates: [] },
+  });
   expect(view.rules.payoutLimit).toBe(1_500_000);
 
   const entries = await w.must<AuditList>(
@@ -122,7 +124,24 @@ test("عطلة الأسبوع وحدها، وتعود كما في الشركة",
     w.must(w.cookies.admin, "PUT", "/api/work-rules/days-off", { branchId: w.basra.id, daysOff });
   await put([5, 6]);
   const view = await viewOf(w.basra.id);
-  expect(view.own).toEqual({ rules: { keepDays: 5 }, daysOff: [5, 6] });
+  expect(view.own).toEqual({ rules: { keepDays: 5 }, daysOff: [5, 6], courierRates: [] });
   await put(null);
   expect((await viewOf(w.basra.id)).own.daysOff).toBeNull();
+});
+
+test("عمولات الأماكن وحدها، وما حُفظ معها يبقى", async () => {
+  await patch({ code: "keepDays", value: 5 });
+  const rates = [{ governorate: null, isCenter: false, fee: 3000 }];
+  const put = (cookie: string, branchId: number | null, courierRates: object[]) =>
+    w.call(cookie, "PUT", "/api/work-rules/courier-rates", { branchId, courierRates });
+  expect((await put(w.cookies.admin, COMPANY, rates)).statusCode).toBe(200);
+  expect((await viewOf(COMPANY)).own).toMatchObject({
+    ...{ rules: { keepDays: 5 }, courierRates: rates },
+  });
+  // الفرع يرى ما يتبعه من الشركة، ولا يصير له
+  expect(await viewOf(w.basra.id)).toMatchObject({
+    ...{ own: { courierRates: [] }, companyRates: rates },
+  });
+  expect((await put(w.cookies.admin, COMPANY, [...rates, ...rates])).statusCode).toBe(422);
+  expect((await put(w.cookies.manager, w.basra.id, [])).statusCode).toBe(403);
 });
