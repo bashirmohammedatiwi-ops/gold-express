@@ -62,18 +62,21 @@ async function measurePortal(partnerId: number) {
     ),
   );
   const shop = await onlyId(
-    "select merchant_id as id from partner_links where partner_id = $1 order by merchant_id limit 1",
+    // أول تجاره هو الكبير، وأرقام شحناته في القاعدة بغير شكل أرقامنا
+    `select merchant_id as id from partner_links where partner_id = $1
+     order by merchant_id offset 1 limit 1`,
     [partnerId],
   );
   const number = await onlyId(
-    "select number as id from shipments where merchant_id = $1 order by id desc limit 1",
+    `select number as id from shipments where merchant_id = $1 and number not like 'BIG%'
+     order by id desc limit 1`,
     [shop],
   );
   const open = (name: string, path: string, target = OPEN) =>
     measure(`بوابة الشريك: ${name}`, target, session, [`/api/merchant-app/partner${path}`]);
   await open("الرئيسية", "", PAGE);
   await open("تجاره", "/merchants");
-  await open("تجاره الذين لهم مال", "/merchants?view=money");
+  await open("تجار تركوه", "/merchants?view=past");
   await open("بحث في تجاره", "/merchants?q=M-77");
   await open("تاجر", `/merchants/${shop}`);
   await open("طلبات تاجر", `/merchants/${shop}/shipments`);

@@ -52,10 +52,10 @@ select gen_random_uuid(), c.id, now()::date - d * 3 - 3, now()::date - d * 3, 'e
   now() - d * interval '3 days', 19000, 700, 150, 150, 1000000, 100000, 1000000, 100000
 from bench_carriers c, generate_series(30, 0, -1) d;
 insert into carrier_reconciliation_rows (reconciliation_id, carrier_id, line, parcel_id, is_ours, number, their_number, said_state,
-  said_cash, our_state, our_cash, outcome, differs, reasons)
-select r.id, r.carrier_id, p.n, p.id, true, p.number, p.number, 'delivered', 25000, 'delivered', 25000,
-  case when p.n % 27 = 0 then 'different' else 'matched' end, case when p.n % 27 = 0 then '{cash}'::text[] else '{}' end,
-  case when p.n % 27 = 0 then '{cash}'::text[] else '{}' end
+  said_cash, said_fee, our_state, our_cash, our_fee, outcome, differs, reasons)
+select r.id, r.carrier_id, p.n, p.id, true, p.number, p.number, 'delivered', 25000, 2500, 'delivered', 25000, 2500,
+  case when p.n % 27 = 0 then 'different' else 'matched' end, case when p.n % 27 = 0 then '{amount}'::text[] else '{}' end,
+  case when p.n % 27 = 0 then '{other_amount}'::text[] else '{}' end
 from (select max(id) as id, carrier_id from carrier_reconciliations group by carrier_id) r
 cross join lateral (select id, number, row_number() over (order by id) as n from carrier_parcels where carrier_id = r.carrier_id
   order by id limit 20000) p;
