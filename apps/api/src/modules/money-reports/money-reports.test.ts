@@ -1,8 +1,10 @@
 /** تقارير المال: كل رقم يساوي الدفتر، ويُفتح إلى ما يعدّه، ولا يكشف نقداً لمن سيعدّه */
 import {
   addDays,
+  type BoxCheck,
   type BoxListItem,
   type BoxStatement,
+  type CashStop,
   type Expense,
   isoDayOf,
   notesOf,
@@ -630,7 +632,22 @@ describe("نقد لم يُعدّ", () => {
     expect(await status(general, `boxes/${box?.id}/statement`)).toBe(409);
     expect(await status(general, `box-moves?branchId=${w.basra.id}`)).toBe(403);
     await w.must(general, "POST", `/api/cash-transfers/${id}/receive`, { notes: notesOf(amount) });
+    // صار في صندوقه هو ما لم يجرده، فلا يعرف كم فيه من أي شاشة حتى يعدّه
+    expect(await read<Position>(general, "reports/position")).toMatchObject({
+      ...{ day: yesterday, lastDay: yesterday },
+    });
+    const companyStop = async () => {
+      const stops = await read<CashStop[]>(general, "cash-line");
+      const stop = stops.find(({ code }) => code === "company");
+      return [stop?.amount, stop?.holders.map((holder) => holder.amount)];
+    };
+    expect(await companyStop()).toEqual([null, [null]]);
+    const short = await w.must<BoxCheck>(general, "POST", "/api/box-checks", {
+      notes: notesOf(amount - 250),
+    });
+    await w.must(general, "POST", `/api/box-checks/${short.id}/accept`, { note: "عددته مرتين" });
     expect((await read<Position>(general, "reports/position")).day).toBe(TODAY);
+    expect(await companyStop()).toEqual([amount - 250, [amount - 250]]);
     await countCash(w, w.people.courier, w.cookies.courier);
   });
 });

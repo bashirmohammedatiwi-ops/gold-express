@@ -18,7 +18,7 @@ import {
 } from "@dahab/shared";
 import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../../db/client.ts";
+import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   accounts,
   branches,
@@ -31,6 +31,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import { facesCouriers, receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
+import { uncountedBoxes } from "./own-box.ts";
 
 /** بند كل حساب. اثنان لمن قد يكون لنا عليه وقد يكون له علينا: الأول إذا كان لنا */
 const ITEM_OF: Record<AccountKind, PositionItem | readonly [PositionItem, PositionItem]> = {
@@ -197,7 +198,10 @@ function assertSees(day: string, lastDay: string | null): void {
   }
 }
 
-/** null: يرى كل يوم. من يعدّ نقداً لا يعرف كم هو قبل العدّ، وكل بند آخر يكشفه بالطرح، فلا يظهر شيء من ذلك اليوم */
+/**
+ * null: يرى كل يوم. من يعدّ نقداً لا يعرف كم هو قبل العدّ، وكل بند آخر يكشفه بالطرح، فلا يظهر شيء من ذلك اليوم.
+ * ومنه صندوقه هو: ما تحرك فيه بعد آخر جرد
+ */
 async function lastDayFor(tx: Tx, actor: Actor): Promise<string | null> {
   if (actor.scope !== "company") throw forbidden("المركز المالي للإدارة العامة وحدها");
   if (!facesCouriers(actor) && !receivesCash(actor)) return null;
@@ -212,5 +216,8 @@ async function lastDayFor(tx: Tx, actor: Actor): Promise<string | null> {
       )`.mapWith((at) => at && new Date(at)),
     })
     .from(sql`(select 1) one`);
-  return since && addDays(isoDayOf(since), -1);
+  const own = await elevated(tx, () => uncountedBoxes(tx, actor));
+  const days = [since, ...own.map((box) => box.since)].flatMap((at) => (at ? isoDayOf(at) : []));
+  const [first] = days.sort();
+  return first === undefined ? null : addDays(first, -1);
 }

@@ -20,6 +20,7 @@ import type { App } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
 import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { uncountedBoxes } from "../money-reports/own-box.ts";
 
 /** ما يظهر من أصحاب كل محطة */
 const SHOWN = 10;
@@ -77,9 +78,18 @@ const cashLine = (
       );
       const stops: CashStop[] = [];
       for (const code of seen) stops.push(await stopOf(tx, code, inPlace(STOPS[code].place), size));
-      return stops.map((stop) =>
-        stop.count > 0 && willCount(actor, stop.code) ? withoutAmounts(stop) : stop,
-      );
+      const own = await uncountedBoxes(tx, actor);
+      const isOwnIn = (code: CashStopCode) =>
+        own.some((box) =>
+          box.branchId === null
+            ? code === "company"
+            : code === "branches" && (!branchId || box.branchId === branchId),
+        );
+      return stops.map((stop) => {
+        if (stop.count === 0) return stop;
+        if (willCount(actor, stop.code)) return withoutAmounts(stop);
+        return isOwnIn(stop.code) ? withoutAmounts(stop, actor.id) : stop;
+      });
     }),
   );
 
@@ -93,10 +103,13 @@ function willCount(actor: Actor, code: CashStopCode): boolean {
   return code === "branches" && actor.scope === "company" && receivesCash(actor);
 }
 
-const withoutAmounts = (stop: CashStop): CashStop => ({
+/** كلها، أو صندوقه وحده ومعه المجموع الذي يكشفه */
+const withoutAmounts = (stop: CashStop, ownerId?: string): CashStop => ({
   ...stop,
   amount: null,
-  holders: stop.holders.map((holder) => ({ ...holder, amount: null })),
+  holders: stop.holders.map((holder) =>
+    ownerId === undefined || holder.userId === ownerId ? { ...holder, amount: null } : holder,
+  ),
 });
 
 async function stopOf(

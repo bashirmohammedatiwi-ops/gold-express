@@ -14,7 +14,7 @@ const LOOKS: Record<CashStopCode, { icon: LucideIcon; tone: TileTone; bar: strin
 /** كل النقد في رقم واحد. المجموع يكشف ما أُخفي منه، فلا يظهر معه */
 export function CashTotal({ stops }: { stops: readonly CashStop[] }) {
   if (stops.some(({ amount }) => amount === null)) {
-    return <p className="text-lg font-semibold">نقد المندوبين يظهر بعد عدّه</p>;
+    return <p className="text-lg font-semibold">يظهر المجموع بعد عدّ ما لم يُعدّ</p>;
   }
   return (
     <Headline

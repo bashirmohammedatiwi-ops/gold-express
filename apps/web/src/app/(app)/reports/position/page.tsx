@@ -74,8 +74,8 @@ export default function PositionPage() {
         <>
           {lastDay !== null && (
             <Notice tone="neutral">
-              آخر يوم تراه {formatDate(dayOfText(lastDay))}. بعده نقد في الطريق ستعدّه أنت، ولا يظهر
-              لك كم هو قبل العدّ.
+              آخر يوم تراه {formatDate(dayOfText(lastDay))}. بعده نقد لم تعدّه، في الطريق إليك أو في
+              صندوقك، ولا يظهر لك كم هو قبل العدّ.
             </Notice>
           )}
           <Balanced position={data} />

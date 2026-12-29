@@ -10,25 +10,12 @@ import {
   type boxStatementQuery,
   can,
 } from "@dahab/shared";
-import {
-  aliasedTable,
-  and,
-  asc,
-  desc,
-  eq,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   accounts,
-  boxChecks,
   cashTransfers,
   ledgerDays,
   ledgerEntries,
@@ -43,8 +30,9 @@ import { AppError, notFound } from "../../lib/errors.ts";
 import { receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 import { DIFFERENCE_PAPER, paperOf } from "../../lib/papers.ts";
-import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
+import { lastCheckOf } from "./own-box.ts";
 
 /** ما يراه من الصناديق: كلها في نطاقه لمن يراجع المال، وصندوقه وحده لصاحبه */
 const seenBy = (actor: Actor): SQL | undefined =>
@@ -157,34 +145,6 @@ async function assertNotComing(tx: Tx, actor: Actor, ownerId: string): Promise<v
       "أرسل صاحب هذا الصندوق نقداً ينتظر من يعدّه. يُفتح كشفه بعد استلامه",
     );
   }
-}
-
-/** آخر جرد ثبت، وآخر قيد كان في الصندوق حينها مع قيد الفرق نفسه. الجرد الملغى لا يُحسب */
-async function lastCheckOf(tx: Tx, box: BoxRow) {
-  const [check] = await tx
-    .select({
-      closedAt: sql<Date>`${boxChecks.closedAt}`.mapWith(boxChecks.closedAt),
-      counted: boxChecks.counted,
-      lastEntryId: sql<number>`greatest(${boxChecks.lastEntryId}, (
-        select max(l.entry_id) from ledger_lines l
-        join ledger_entries e on e.id = l.entry_id and e.at = l.at
-        where l.account_id = ${box.id} and l.entry_id > ${qualified(boxChecks.lastEntryId)}
-          and e.kind in ('shortage', 'surplus') and e.document_id = ${qualified(boxChecks.id)}
-          and e.at between ${qualified(boxChecks.checkedAt)} and ${qualified(boxChecks.closedAt)}
-      ))`.mapWith(Number),
-    })
-    .from(boxChecks)
-    .where(
-      and(
-        eq(boxChecks.ownerId, box.ownerId),
-        sql`${boxChecks.branchId} is not distinct from ${box.branchId}`,
-        isNotNull(boxChecks.closedAt),
-        isNull(boxChecks.undoneAt),
-      ),
-    )
-    .orderBy(desc(boxChecks.id))
-    .limit(1);
-  return check;
 }
 
 async function movedFrom(tx: Tx, accountId: number, from: string, last: number): Promise<number> {
