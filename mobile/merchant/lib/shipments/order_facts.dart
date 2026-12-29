@@ -9,7 +9,8 @@ class OrderFacts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final OwnShipment(:recipientPhone, :recipientPhone2, :postponedTo, :declaredValue) = shipment;
+    final OwnShipment(:recipientPhone, :recipientPhone2, :postponedTo, :declaredValue, :parcel) =
+        shipment;
     return AppCard.rows([
       _Fact('الهاتف', formatPhone(recipientPhone), call: recipientPhone),
       if (recipientPhone2 != null)
@@ -17,6 +18,7 @@ class OrderFacts extends StatelessWidget {
       for (final (label, value) in [
         ('العنوان', shipment.address),
         ('الموعد', postponedTo == null ? null : formatDay(postponedTo)),
+        ('الطرد', parcel == null ? null : '${parcel.no} من ${parcel.of} من طلب واحد'),
         ('المحتوى', shipment.description),
         ('قيمة البضاعة', declaredValue == null ? null : formatNumber(declaredValue)),
         ('المتجر', shipment.storeName),
