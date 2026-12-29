@@ -1,15 +1,19 @@
 import { CircleCheck } from "lucide-react";
-import { ButtonLink, IconTile, Row, Rows } from "@/components/ui";
+import type { ReactNode } from "react";
+import { ButtonLink, Dot, IconTile, More, Row, Rows } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
 import type { Decision } from "./decisions";
 
-/** أثقلها أولاً. withGold حيث لا زر ذهبي غيره في الشاشة */
-export function DecisionList({
-  items,
-  withGold = false,
-}: {
-  items: Decision[];
-  withGold?: boolean;
-}) {
+/** ما يسعه النظر أول ما تُفتح الرئيسية. الباقي خلفه بضغطة */
+const NOW = 3;
+const WEIGHTS: Record<Decision["tone"], number> = { bad: 0, warn: 1, brand: 2 };
+
+/** المتأخر والخطر أولاً، وما يُعلم به ولا ينتظر آخراً. والباقي بترتيبه */
+export const byWeight = (items: Decision[]): Decision[] =>
+  items.toSorted((a, b) => WEIGHTS[a.tone] - WEIGHTS[b.tone]);
+
+/** ما ينتظر قراره: ثلاثة، وبقيتها مطوية وعددها مكتوب */
+export function DecisionList({ items }: { items: Decision[] }) {
   if (items.length === 0) {
     return (
       <p className="flex items-center gap-2 px-5 py-10 text-good">
@@ -18,21 +22,50 @@ export function DecisionList({
       </p>
     );
   }
+  const sorted = byWeight(items);
   return (
-    <Rows>
-      {items.map(({ key, icon, tone, title, detail, action, href }, index) => (
-        <Row
-          key={key}
-          mark={<IconTile icon={icon} tone={tone} />}
-          title={title}
-          detail={detail}
-          aside={
-            <ButtonLink href={href} variant={withGold && index === 0 ? "gold" : "secondary"}>
-              {action}
-            </ButtonLink>
-          }
-        />
-      ))}
-    </Rows>
+    <>
+      <DecisionRows items={sorted.slice(0, NOW)} withGold />
+      <RestOf count={sorted.length - NOW}>
+        <div className="-mx-5">
+          <DecisionRows items={sorted.slice(NOW)} />
+        </div>
+      </RestOf>
+    </>
   );
 }
+
+export const RestOf = ({ count, children }: { count: number; children: ReactNode }) =>
+  count > 0 && (
+    <div className="border-t border-line px-5 py-1.5">
+      <More label={`ينتظر أيضاً: ${formatNumber(count)}`}>{children}</More>
+    </div>
+  );
+
+const DecisionRows = ({ items, withGold = false }: { items: Decision[]; withGold?: boolean }) => (
+  <Rows>
+    {items.map(({ key, icon, tone, title, detail, action, href }, index) => (
+      <Row
+        key={key}
+        mark={
+          <>
+            {/* على الهاتف العرض للكلام */}
+            <span className="sm:hidden">
+              <Dot tone={tone} />
+            </span>
+            <span className="max-sm:hidden">
+              <IconTile icon={icon} tone={tone} />
+            </span>
+          </>
+        }
+        title={title}
+        detail={detail}
+        aside={
+          <ButtonLink href={href} variant={withGold && index === 0 ? "gold" : "secondary"}>
+            {action}
+          </ButtonLink>
+        }
+      />
+    ))}
+  </Rows>
+);

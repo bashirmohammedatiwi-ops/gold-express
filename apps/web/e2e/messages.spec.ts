@@ -3,7 +3,15 @@
 import { readFileSync } from "node:fs";
 import type { Shipment } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { ADMIN, createShipment, MANAGER, openSection, shotAll, signedInOnce } from "./helpers.ts";
+import {
+  ADMIN,
+  createShipment,
+  MANAGER,
+  openSection,
+  shotAll,
+  showAllDecisions,
+  signedInOnce,
+} from "./helpers.ts";
 import { MESSAGES_FILE } from "./portal/merchant.ts";
 
 test.use({ storageState: ADMIN.session });
@@ -62,6 +70,7 @@ test("إعلان يكتبه موظف، ويرى كم يصل، ولا يخرج ح
   const context = await browser.newContext({ baseURL: baseURL ?? "", storageState });
   const other = await context.newPage();
   await other.goto("/");
+  await showAllDecisions(other);
   await other.getByRole("link", { name: `إعلان للتجار ينتظر موافقتك: ${TITLE}` }).click();
   const theirs = cardOf(other, TITLE);
   await theirs.getByRole("button", { name: "وافق وأرسله" }).click();
