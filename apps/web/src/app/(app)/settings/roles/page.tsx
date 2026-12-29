@@ -3,6 +3,7 @@
 import {
   can,
   missingDefaultPermissions,
+  onlyReads,
   PERMISSION_LABELS,
   PERMISSIONS,
   type Role,
@@ -20,12 +21,14 @@ import {
   Lines,
   ListState,
   Panel,
+  PanelTitle,
   Pick,
   Picks,
   textLink,
   WorkColumns,
   WorkPanel,
 } from "@/components/ui";
+import { RoleAccess } from "@/features/roles/role-access";
 import { RoleDialog } from "@/features/roles/role-dialog";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
@@ -69,6 +72,14 @@ export default function RolesPage() {
         )}
       </div>
       {canWrite && <RoleReview roles={roles} onReview={setOpen} />}
+      {!chosen && (
+        <Panel className="p-5">
+          <p>لا يوجد دور يحمل هذه الصلاحية.</p>
+          <Button variant="quiet" onClick={() => setFilters({ permission: "" })}>
+            عرض كل الأدوار
+          </Button>
+        </Panel>
+      )}
       {chosen && (
         <WorkColumns
           current={chosen.label}
@@ -80,6 +91,13 @@ export default function RolesPage() {
                     key={role.key}
                     tone="brand"
                     title={role.label}
+                    detail={
+                      role.permissions.length === 0
+                        ? "بلا صلاحيات"
+                        : onlyReads(role)
+                          ? "للاطلاع فقط"
+                          : role.scopes.map((scope) => SCOPE_LABELS[scope]).join("، ")
+                    }
                     aside={formatNumber(role.holders)}
                     chosen={role === chosen}
                     onPick={() => setFilters({ role: role.key })}
@@ -91,6 +109,7 @@ export default function RolesPage() {
         >
           <RoleWork
             role={chosen}
+            reviewRoles={canWrite ? roles : undefined}
             onChange={canWrite && isEditable(chosen) ? () => setOpen(chosen) : undefined}
           />
         </WorkColumns>
@@ -106,7 +125,15 @@ export default function RolesPage() {
   );
 }
 
-function RoleWork({ role, onChange }: { role: Role; onChange: (() => void) | undefined }) {
+function RoleWork({
+  role,
+  reviewRoles,
+  onChange,
+}: {
+  role: Role;
+  reviewRoles: Role[] | undefined;
+  onChange: (() => void) | undefined;
+}) {
   const { key, label, hint, holders, scopes, requiresMfa } = role;
   return (
     <WorkPanel>
@@ -134,6 +161,8 @@ function RoleWork({ role, onChange }: { role: Role; onChange: (() => void) | und
           ["التحقق بخطوتين", requiresMfa ? "إلزامي" : "اختياري"],
         ]}
       />
+      {reviewRoles && <RoleAccess role={role} roles={reviewRoles} />}
+      {!role.permissions.length && <p>لا توجد صلاحيات لهذا الدور.</p>}
       <ul aria-label="ماذا يستطيع" className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
         {PERMISSIONS.filter((permission) => can(role, permission)).map((permission) => (
           <li key={permission} className="flex items-start gap-2">

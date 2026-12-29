@@ -25,6 +25,8 @@ import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
+import { RoleAccess, RoleChanges } from "./role-access";
+
 const EMPTY: RoleInput = {
   label: "",
   hint: "",
@@ -116,6 +118,8 @@ export function RoleDialog({
           التحقق بخطوتين إلزامي
           {isSensitive && <span className="text-muted">، لأن فيه صلاحية حساسة</span>}
         </CheckLine>
+        <RoleAccess role={draft} roles={roles} />
+        {role && <RoleChanges role={role} draft={{ ...draft, requiresMfa }} roles={roles} />}
         {role && role.holders > 0 && (
           <Notice tone="warn">
             يحمله {formatNumber(role.holders)} الآن، ويسري عليهم التعديل فوراً.

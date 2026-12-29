@@ -5,8 +5,10 @@ import {
   canGrant,
   DEFAULT_ROLES,
   normalizeIraqiMobile,
+  onlyReads,
   type Place,
   type RoleGiver,
+  roleAccessChanges,
   roleBody,
   SYSTEM_PERMISSION,
   type TargetPlace,
@@ -99,4 +101,24 @@ test.each([
   ["abc", null],
 ])("توحيد الرقم %s", (input, expected) => {
   expect(normalizeIraqiMobile(input)).toBe(expected);
+});
+
+test("معاينة التعديل تفصل المنح والنطاق والصلاحيات وتستبعد الترتيب", () => {
+  const before = defaultRole("branch_manager");
+  const next = {
+    permissions: [...before.permissions].reverse().filter((p) => p !== "users.write"),
+    scopes: ["branch", "region"] as const,
+    grants: [...before.grants.filter((key) => key !== "operations"), "auditor"],
+  };
+  expect(roleAccessChanges(before, next)).toEqual({
+    added: { permissions: [], scopes: ["region"], grants: ["auditor"] },
+    removed: { permissions: ["users.write"], scopes: [], grants: ["operations"] },
+  });
+});
+
+test("التصنيف للقراءة فقط يتغير عند إضافة صلاحية تنفيذية", () => {
+  expect(onlyReads({ permissions: ["dashboard.use", "shipments.read"] })).toBe(true);
+  expect(onlyReads({ permissions: ["dashboard.use", "shipments.read", "users.write"] })).toBe(
+    false,
+  );
 });

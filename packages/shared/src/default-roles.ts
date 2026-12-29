@@ -228,3 +228,15 @@ export function missingDefaultPermissions(
     definition?.permissions.filter((permission) => !role.permissions.includes(permission)) ?? []
   );
 }
+
+type RoleAccess = Pick<RoleDefinition, "permissions" | "scopes" | "grants">;
+
+/** معاينة فقط. إعادة ترتيب الخيارات لا تغيّر صلاحيات أحد. */
+export function roleAccessChanges(before: RoleAccess, after: RoleAccess) {
+  const difference = (from: RoleAccess, other: RoleAccess) => ({
+    permissions: from.permissions.filter((value) => !other.permissions.includes(value)),
+    scopes: from.scopes.filter((value) => !other.scopes.includes(value)),
+    grants: from.grants.filter((value) => !other.grants.includes(value)),
+  });
+  return { added: difference(after, before), removed: difference(before, after) };
+}
