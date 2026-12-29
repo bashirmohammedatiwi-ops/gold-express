@@ -1,4 +1,4 @@
-import type { Merchant } from "@dahab/shared";
+import type { AssignQuestion, Merchant } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useFilters } from "@/lib/filters";
@@ -10,6 +10,9 @@ export function usePins() {
   const [pins, set] = useFilters("merchantId", "storeId", "governorate", "courierId", "isHere");
   /** تاجر كل وصل غير الذي قبله: يُختار من جديد بعد الحفظ */
   const [isMerchantKept, keepMerchant] = useState(true);
+  /** سؤال وافق عليه لهذا المندوب لا يُعاد مع كل وصل */
+  const [agreed, setAgreed] = useState<{ courierId: string; accepted: AssignQuestion[] }>();
+  const accepted = agreed?.courierId === pins.courierId ? agreed.accepted : [];
   const merchantId = numberOrNull(pins.merchantId);
   const found = useQuery({ ...merchantQuery(merchantId ?? 0), enabled: merchantId !== null });
   const merchant = merchantId === null ? undefined : found.data;
@@ -34,6 +37,12 @@ export function usePins() {
       merchant && (active.length === 0 || store)
         ? { merchantId: merchant.id, storeId: store?.id ?? null }
         : undefined,
+    accepted,
+    accept: (question: AssignQuestion) => {
+      const all = [...accepted, question];
+      setAgreed({ courierId: pins.courierId, accepted: all });
+      return all;
+    },
     isMerchantKept,
     keepMerchant,
     set,

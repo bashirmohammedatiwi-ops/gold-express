@@ -19,18 +19,24 @@ import { usePins } from "./use-pins";
 const TODAY = ["entries-today"];
 
 interface Turn {
+  /** يتغير كلما تبدل ما في الحقول من غير يد الكاتب، فتُرسم من جديد */
+  key: string;
   /** يتغير مع كل وصل، فإعادة الإرسال عند انقطاع الإنترنت لا تكرره */
   requestId: string;
   written: Written;
 }
-const turnOf = (written: Written = {}): Turn => ({ requestId: crypto.randomUUID(), written });
+const turnOf = (written: Written = {}, requestId: string = crypto.randomUUID()): Turn => ({
+  key: crypto.randomUUID(),
+  requestId,
+  written,
+});
 
 /** وصل بعد وصل، بلوحة المفاتيح وحدها */
 export function EntryScreen() {
   const pins = usePins();
   const client = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
-  const [turn, setTurn] = useState(turnOf);
+  const [turn, setTurn] = useState(() => turnOf());
   const [photos, setPhotos] = useState<GoodsPhoto[]>([]);
   /** ما حُفظ للتو، فالتراجع عنه يعيد حقوله */
   const [saved, setSaved] = useState<{ shipment: Shipment; written: Written }>();
@@ -85,7 +91,7 @@ export function EntryScreen() {
           // يصل إلى الوصل المفتوح، وما كُتب فيه يبقى
           const now = form.current ? [...new FormData(form.current)] : [];
           const written = Object.fromEntries(now.map(([name, value]) => [name, String(value)]));
-          setTurn(turnOf({ ...written, governorate, areaId: "" }));
+          setTurn(turnOf({ ...written, governorate, areaId: "" }, turn.requestId));
         }}
       />
       <LastEntry
@@ -101,8 +107,9 @@ export function EntryScreen() {
         <PaidLessNotice shipment={saved.shipment} />
       )}
       <EntryForm
-        key={turn.requestId}
-        {...turn}
+        key={turn.key}
+        requestId={turn.requestId}
+        written={turn.written}
         photos={photos}
         onPhotos={setPhotos}
         pins={pins}

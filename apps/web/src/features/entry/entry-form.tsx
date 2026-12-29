@@ -51,7 +51,6 @@ export function EntryForm({
   errors: Record<string, string>;
 }) {
   const { merchant, sender } = pins;
-  const [accepted, setAccepted] = useState<AssignQuestion[]>([]);
   const asked = useQuery({
     ...goodsAskedQuery(sender?.merchantId ?? 0, sender?.storeId ?? null),
     enabled: sender !== undefined,
@@ -77,15 +76,14 @@ export function EntryForm({
     internalNote: fields.internalNote,
     isHere: pins.isHere,
     courierId: pins.courierId || null,
-    accepted,
+    accepted: pins.accepted,
   });
   /** الوصل نفسه، ومعه ما وافق عليه */
   const agree = (one: AssignQuestion) => {
-    const agreed = [...accepted, one];
-    setAccepted(agreed);
+    const accepted = pins.accept(one);
     if (save.variables) {
       const { written: fields, body } = save.variables;
-      save.mutate({ written: fields, body: { ...body, accepted: agreed } });
+      save.mutate({ written: fields, body: { ...body, accepted } });
     }
   };
 

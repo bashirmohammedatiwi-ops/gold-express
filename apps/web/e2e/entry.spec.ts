@@ -76,4 +76,53 @@ test.describe("مدير الفرع", () => {
     await expect(page.locator("tbody tr").first()).toContainText("40,000");
     await shotAll(page, "entry-mine");
   });
+
+  test("المندوب المثبت يستلمها مع حفظها، ويُسأل عنه مرة واحدة لا مع كل وصل", async ({ page }) => {
+    const mark = String(Date.now()).slice(-7);
+    await page.goto("/shipments/entry?merchantId=32&governorate=najaf");
+    const courier = page.getByLabel("تُسند إلى المندوب");
+    await courier.selectOption({ index: 1 });
+    await expect(page.getByLabel("الطرود أمامي، وتدخل المخزن مع حفظها")).toBeChecked();
+    // امتلأت حمولته قبل أول وصل. القاعدة نفسها يفحصها اختبار السيرفر
+    await page.route(
+      "**/api/shipments/entries",
+      (route) =>
+        route.fulfill({
+          status: 409,
+          json: { code: "over_load", message: "فوق حمولة المندوب" },
+        }),
+      { times: 1 },
+    );
+    const write = async (order: number) => {
+      const receipt = page.getByLabel("رقم الوصل", { exact: true });
+      await expect(receipt).toHaveValue("");
+      await receipt.fill(`${mark}-${order}`);
+      await page.getByLabel("هاتف الزبون", { exact: true }).fill(`0774${mark}`);
+      await page.getByLabel("المنطقة", { exact: true }).selectOption({ label: "حي السلام" });
+      await page.getByLabel("العنوان وأقرب نقطة دالة").fill("قرب الجامع");
+      const amount = page.getByLabel("المبلغ من الزبون، مع الأجرة (د.ع)");
+      await amount.fill("30000");
+      await amount.press("Enter");
+    };
+    await write(1);
+    const agree = page.getByRole("button", { name: "أعطه إياها فوق حمولته" });
+    await expect(agree).toBeFocused();
+    await shotAll(page, "entry-courier");
+    const sent = page.waitForRequest("**/api/shipments/entries");
+    await page.keyboard.press("Enter");
+    expect((await sent).postDataJSON()).toMatchObject({ accepted: ["over_load"], isHere: true });
+    await expect(page.getByText(`وصل ${mark}-1`)).toBeVisible();
+
+    const next = page.waitForRequest(
+      (request) => request.url().endsWith("/shipments/entries") && request.method() === "POST",
+    );
+    await write(2);
+    expect((await next).postDataJSON()).toMatchObject({ accepted: ["over_load"] });
+    await expect(page.getByText(`وصل ${mark}-2`)).toBeVisible();
+    await page
+      .getByRole("link", { name: /^1\d{9}$/ })
+      .first()
+      .click();
+    await expect(page.getByText("في المخزن").first()).toBeVisible();
+  });
 });
