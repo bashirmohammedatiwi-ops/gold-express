@@ -1,7 +1,9 @@
-import type { ReturnCounts, Trip, TripDetail } from "@dahab/shared";
-import { expect, type Page, test } from "@playwright/test";
-import { createShipment, MANAGER, shot } from "./helpers.ts";
+import type { Area, CourierRow, ReturnCounts, ScanResult } from "@dahab/shared";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { createShipment, MANAGER, shot, signedInOnce } from "./helpers.ts";
 
+/** عمليات فرع بغداد الكرخ في بيانات التجربة */
+const BAGHDAD_STORE_PHONE = "07791000012";
 test.use({ storageState: MANAGER.session });
 
 async function read<T>(page: Page, path: string): Promise<T> {
@@ -137,36 +139,81 @@ test("أسباب الرفض: كل سبب وكل عدد يفتح مسحاته", a
   await expect(page).toHaveURL(/from=today-29/);
 });
 
-test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما نقص في النهاية", async ({ page }) => {
-  const branchId = await branchOf(page);
-  const { items } = await read<{ items: Trip[] }>(
-    page,
-    `/trips?branchId=${branchId}&heading=in&status=on_road`,
+/** مخزن فرع بغداد يرسل رحلتين إلى فرعنا: في الأولى شحنتان وفي الثانية واحدة */
+async function twoTripsTo(branchId: number, app: APIRequestContext) {
+  const get = async <T>(path: string): Promise<T> => (await app.get(`/api${path}`)).json();
+  const post = async <T>(path: string, data: object = {}): Promise<T> => {
+    const response = await app.post(`/api${path}`, { data });
+    expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
+    return response.json();
+  };
+  const from = (await get<{ user: { branchId: number } }>("/auth/me")).user.branchId;
+  const [merchant] = (await get<{ items: { id: number }[] }>(`/merchants?branchId=${from}`)).items;
+  const area = (await get<Area[]>("/areas")).find((one) => one.branchId === branchId);
+  const driver = (await get<CourierRow[]>(`/couriers?branchId=${from}`)).find(
+    ({ isActive, onLeave }) => isActive && !onLeave,
   );
-  const [mine, other] = items.toSorted((a, b) => b.loaded - a.loaded);
-  if (!mine || !other) throw new Error("demo data has no two trips on the road");
-  const numbersOf = async ({ id }: Trip) =>
-    (await read<TripDetail>(page, `/trips/${id}`)).shipments
-      .filter(({ bagCode }) => bagCode === null)
-      .map(({ number }) => number);
-  const [first = "", second = ""] = await numbersOf(mine);
-  const [stranger = ""] = await numbersOf(other);
+  const scanAll = async (work: object, codes: string[]) => {
+    const { id } = await post<{ id: number }>("/scan-sessions", { branchId: from, ...work });
+    for (const code of codes) {
+      const requestId = crypto.randomUUID();
+      const { scan } = await post<ScanResult>(`/scan-sessions/${id}/scans`, { requestId, code });
+      expect(scan.ok, scan.message).toBe(true);
+    }
+  };
+  const stored = async (): Promise<string> => {
+    const { number } = await post<{ number: string }>("/shipments", {
+      ...{ requestId: crypto.randomUUID(), merchantId: merchant?.id, storeId: null },
+      ...{ reference: null, recipientName: "أم حسين", recipientPhone: "07701234567" },
+      ...{ recipientPhone2: null, governorate: area?.governorate, areaId: area?.id },
+      ...{ address: "قرب الجسر", codAmount: 50_000, declaredValue: null, pieces: 1 },
+      ...{ description: null, notes: null, allowOpen: false },
+    });
+    return number;
+  };
+  const send = async (numbers: string[]): Promise<number> => {
+    const { id } = await post<{ id: number }>("/trips", {
+      ...{ fromBranchId: from, toBranchId: branchId, driverId: driver?.courierId, vehicle: null },
+      ...{ expectedAt: new Date(Date.now() + 3_600_000).toISOString(), isRelay: true },
+    });
+    await scanAll({ kind: "load", tripId: id }, numbers);
+    await post(`/trips/${id}/leave`);
+    return id;
+  };
+  const numbers = [await stored(), await stored(), await stored()] as const;
+  await scanAll({ kind: "receive" }, [...numbers]);
+  const [first, second, stranger] = numbers;
+  return { mine: await send([first, second]), other: await send([stranger]), numbers };
+}
 
-  await page.goto(`/trips/${mine.id}`);
+test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما نقص في النهاية", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const origin = baseURL ?? "";
+  const baghdad = await playwright.request.newContext({
+    ...{ baseURL: origin, extraHTTPHeaders: { origin } },
+    storageState: await signedInOnce(playwright, origin, BAGHDAD_STORE_PHONE),
+  });
+  const { mine, other, numbers } = await twoTripsTo(await branchOf(page), baghdad);
+  const [first, second, stranger] = numbers;
+
+  await page.goto(`/trips/${mine}`);
   await page.getByRole("button", { name: /امسح ما وصل/ }).click();
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
   await scan(page, first);
   await expect(page.getByRole("status")).toContainText(first);
   await scan(page, stranger);
   const question = page.getByRole("dialog", { name: "هل تستلمها الآن؟" });
-  await expect(question).toContainText(`رحلة ${other.id}`);
+  await expect(question).toContainText(`رحلة ${other}`);
   await shot(page, "ware-other-trip");
   // مسحة جاءت قبل الجواب لا تجيب عنه، مع أن الماسح يرسل Enter
   await scan(page, second);
   await expect(question).toBeVisible();
   await expect(page.locator("footer .figure")).toHaveText(/^1/);
   await question.getByRole("button", { name: "نعم، أستلمها" }).click();
-  await expect(page.getByRole("status")).toContainText(`استُلمت من رحلة ${other.id}`);
+  await expect(page.getByRole("status")).toContainText(`استُلمت من رحلة ${other}`);
   await scan(page, "999888777");
   await expect(page.getByRole("status")).toContainText("ليست من شحنات هذا النظام");
 
@@ -179,6 +226,6 @@ test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما �
   await end.getByRole("button", { name: /أغلقها وأبلّغ عن/ }).click();
   await page.getByLabel("ما تعرفه عنها").fill("لم تكن في السيارة");
   await page.getByRole("button", { name: /وأغلق الرحلة/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/trips/${mine.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/trips/${mine}$`));
   await expect(page.getByText("ناقصة").first()).toBeVisible();
 });
