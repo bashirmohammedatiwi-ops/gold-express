@@ -59,7 +59,8 @@ export const enteredReport = (
       }));
       return { items, total, rows: items.length };
     }
-    rows.sort((a, b) => b.total - a.total);
+    // المتساوون بترتيب ثابت، وإلا ظهر أحدهم في صفحتين
+    rows.sort((a, b) => b.total - a.total || (a.key ?? "").localeCompare(b.key ?? ""));
     const shown = rows.slice((page - 1) * size, page * size);
     const names = await namesFrom(
       tx,

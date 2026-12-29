@@ -26,11 +26,16 @@ export async function removeOldPhotos(db: Db, store: FileStore): Promise<void> {
   } while (found.length === BATCH);
 }
 
+/** ما لم يُربط يُعرف في أيامه الأولى. وما رُبط يبقى نصف سنة على الأقل، فلا يُسأل عنه كل ساعة قبلها */
+const LOOKED_AT_DAYS = 10;
+const LEAST_DAYS = Math.min(ticketDays, caseDays, shipmentDays);
 /** يوم زيادة على المدة، فلا تُحذف صورة وهي تُربط الآن */
 const OLD = sql`
   select p.id, p.stored_as, p.small_as from photos p
   where p.removed_at is null
     and p.created_at < now() - make_interval(days => ${unusedDays} + 1)
+    and (p.created_at > now() - make_interval(days => ${LOOKED_AT_DAYS})
+      or p.created_at < now() - make_interval(days => ${LEAST_DAYS}))
     and not exists (
       select 1 from photo_links l
       left join tickets t on t.id = l.ticket_id
@@ -39,11 +44,13 @@ const OLD = sql`
         coalesce(t.closed_at, c.closed_at) is null
         or t.closed_at > now() - make_interval(days => ${ticketDays})
         or c.closed_at > now() - make_interval(days => ${caseDays})))
+    -- من الصورة إلى شحنتها. بالعكس تمر القاعدة على الشحنات كلها مع كل صورة
     and not exists (
-      select 1 from shipments s
-      where s.id in (
+      select 1 from (
         select shipment_id from shipment_photos where photo_id = p.id
-        union all select shipment_id from parcel_photos where photo_id = p.id) and (
+        union all select shipment_id from parcel_photos where photo_id = p.id) its
+      join shipments s on s.id = its.shipment_id
+      where (
         s.status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'cancelled')
         or s.status_changed_at > now() - make_interval(days => ${shipmentDays})
         or exists (
