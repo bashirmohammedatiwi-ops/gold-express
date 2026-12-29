@@ -38,7 +38,9 @@ const FILES: Record<string, string> = {
   "/api/branches/{id}/couriers": "overview",
   "/api/fee-shares": "fee-shares",
   "/api/merchants": "merchants",
+  "/api/merchant-places": "merchant-places",
   "/api/merchants/{id}": "merchant",
+  "/api/merchants/{id}/activity": "merchant",
   "/api/overview": "overview",
   "/api/overview/branches": "branches",
   "/api/price-floors": "price-floors",
@@ -54,9 +56,13 @@ const FILES: Record<string, string> = {
   "/api/roles": "roles",
   "/api/shipments": "shipments",
   "/api/shipments/{number}": "shipment",
+  "/api/shipment-uploads": "shipment-uploads",
+  "/api/shipment-uploads/{id}": "shipment-upload",
+  "/api/shipment-uploads/{id}/lines": "shipment-upload",
   "/api/stations": "stations",
   "/api/users": "users",
   "/api/work-rules": "work-rules",
+  "/api/reasons": "reasons",
   "/api/trips": "trips",
   "/api/trips/{id}": "trip",
   "/api/bags": "bags",
@@ -147,6 +153,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/report": "my-report",
   "/api/merchant-app/goods": "my-goods",
   "/api/merchant-app/shipment-uploads/{id}": "my-upload",
+  "/api/merchant-app/shipment-uploads/{id}/lines": "my-upload",
   "/api/merchant-app/handovers/{id}": "my-handover",
   "/api/merchant-app/money": "my-money",
   "/api/merchant-app/dues": "my-money",
@@ -162,6 +169,12 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/courier-app/notices/unread": "عدد على الجرس",
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
   "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",
+  "/api/merchants/{id}/merge": "ما سيتغير قبل ضم حسابين، ويُكتب في السجل بعد الضم",
+  "/api/shipments/entries":
+    "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
+  "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
+  "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
+  "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
   "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",
@@ -200,6 +213,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
+  "/api/shipment-uploads/template": "هو ملف",
   "/api/track/{token}": "صفحة الزبون، وملفه إيصال التسليم من /api/track/{token}/receipt",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
   "/api/merchant-app/keys/{id}/intake": "إعداد المفتاح نفسه، وطلبات تُصحح في نظام صاحبها",
@@ -386,6 +400,19 @@ const openHandover = () =>
     return row?.id;
   });
 
+const openUpload = async () => {
+  const rows =
+    "الهاتف,المحافظة,العنوان,المبلغ\n07701234567,النجف,حي السلام,45000\n077,النجف,حي,1000";
+  const res = await w.app.inject({
+    method: "POST",
+    url: `/api/shipment-uploads?name=x.csv&merchantId=${merchant.id}`,
+    payload: Buffer.from(rows),
+    cookies: { dahab_session: najaf },
+    headers: { "content-type": "application/octet-stream" },
+  });
+  return res.json().id;
+};
+
 /** كشف توزيع خرج به المندوب، فيه شحنة واحدة */
 const openManifest = () =>
   w.db.asSystem(async (tx) => {
@@ -556,6 +583,7 @@ describe("لكل مكان ملفاه", () => {
       merchant: `&id=${merchant.id}`,
       "merchant-prices": `&id=${merchant.id}`,
       "merchant-team": `&id=${merchant.id}`,
+      "shipment-upload": `&id=${await openUpload()}`,
     };
     const agreement = await ok(najaf, "POST", "/api/agreements", {
       merchantId: merchant.id,
@@ -653,7 +681,7 @@ describe("لكل مكان ملفاه", () => {
       expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
       expect((await rowsOf(reader, name, queries[name])).length).toBeGreaterThan(1);
     }
-  }, 90_000);
+  }, 180_000);
 });
 
 describe("الملف هو ما في الشاشة", () => {

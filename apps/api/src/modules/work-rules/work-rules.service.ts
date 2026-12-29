@@ -3,6 +3,7 @@ import {
   type holidayBody,
   INITIAL_WORK_RULES,
   isoDayOf,
+  ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
   WORK_RULES,
@@ -24,7 +25,10 @@ type Saved = Pick<typeof workRules.$inferSelect, "rules" | "daysOff">;
 /** في السجل: كل رقم باسمه كما يراه القارئ */
 const describe = ({ rules, daysOff }: Saved) => ({
   ...Object.fromEntries(
-    WORK_RULE_CODES.map((code) => [WORK_RULES[code].label, rules[code] ?? null]),
+    WORK_RULE_CODES.map((code) => {
+      const value = rules[code];
+      return [WORK_RULES[code].label, value === undefined ? null : ruleShown(code, value)];
+    }),
   ),
   "العطلة الأسبوعية": daysOff ? daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد" : null,
 });

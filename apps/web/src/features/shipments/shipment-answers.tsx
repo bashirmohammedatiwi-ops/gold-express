@@ -1,9 +1,9 @@
 import {
   DELIVERED_STATUSES,
-  FAILURE_REASONS,
   holderText,
   moneyText,
   moneyTurn,
+  reasonShown,
   type Shipment,
   STATUS_LABELS,
   turnOf,
@@ -46,7 +46,7 @@ export function ShipmentAnswers({ shipment }: { shipment: Shipment }) {
         <Answer
           icon={Banknote}
           question="أين مالها؟"
-          answer={moneyText(money) ?? (money.due ? "سُلّمت بلا نقد" : "لا مال لها")}
+          answer={moneyText(money) ?? noMoneyText(shipment)}
         >
           {(money.holderName || money.since) && (
             <p>
@@ -61,6 +61,11 @@ export function ShipmentAnswers({ shipment }: { shipment: Shipment }) {
       <WhatHappened shipment={shipment} isWaiting={turn !== null} />
     </section>
   );
+}
+
+function noMoneyText({ money, feePaid }: Shipment): string {
+  if (money.due) return "سُلّمت بلا نقد";
+  return feePaid === null ? "لا مال لها" : "قُبضت أجرة توصيلها وحدها";
 }
 
 function Answer({
@@ -107,9 +112,21 @@ function placeOf(s: Shipment): string {
   return holder.includes(s.currentBranchName) ? holder : `${holder}، ${s.currentBranchName}`;
 }
 
+/** ما سيحدث وحده إذا لم يسبقه أحد */
+const AFTER = {
+  none: "",
+  retry: "تُعاد وحدها",
+  return: "يتأكد راجعها وحده",
+} as const;
+
 function progressOf(s: Shipment): string {
-  if (s.failureReason) return `آخر محاولة: ${FAILURE_REASONS[s.failureReason]}`;
-  if (s.postponedTo) return `مؤجلة إلى ${formatDate(s.postponedTo)}`;
+  if (s.failureReason) {
+    const next = s.automatic && `${AFTER[s.automatic.action]} ${formatMoment(s.automatic.dueAt)}`;
+    return [`آخر محاولة: ${reasonShown(s)}`, next].filter(Boolean).join(". ");
+  }
+  if (s.postponedTo) {
+    return [`مؤجلة إلى ${formatDate(s.postponedTo)}`, s.reasonText].filter(Boolean).join("، ");
+  }
   if (s.direction === "return" && s.status !== "returned") return "راجعة إلى التاجر";
   return s.attempts > 0
     ? `محاولات التوصيل: ${formatNumber(s.attempts)}`

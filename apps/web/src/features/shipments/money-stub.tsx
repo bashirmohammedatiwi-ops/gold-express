@@ -7,12 +7,23 @@ import { formatNumber } from "@/lib/format";
 
 /** كعب الوصل: ما يُقبض من الزبون، ثم أين يذهب. الأجرة كلها للشركة والباقي للتاجر */
 export function MoneyStub({
-  shipment: { status, codAmount, fee, pricing, merchantName, merchantId },
+  shipment: { status, codAmount, fee, feePaid, pricing, merchantName, merchantId },
 }: {
   shipment: Shipment;
 }) {
   if (codAmount === null) {
     return <p className="text-muted">المبلغ يظهر بعد عدّ نقد المندوب، لأنك من يعدّه أو يشهد عليه.</p>;
+  }
+  if (feePaid !== null) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="text-muted">قُبض من الزبون</span>
+          <span className="figure text-3xl">{formatNumber(feePaid)}</span>
+        </p>
+        <p className="text-muted">أجرة التوصيل وحدها، فلم يأخذ الشحنة. وهي للشركة كلها.</p>
+      </div>
+    );
   }
   const wasPaid = DELIVERED_STATUSES.some((code) => code === status);
   const due = fee === null ? null : codAmount - fee;

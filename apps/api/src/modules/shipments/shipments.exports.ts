@@ -1,6 +1,6 @@
 /** ملفات الشحنات: القائمة، وملف شحنة واحدة */
 import {
-  FAILURE_REASONS,
+  eventReason,
   FEE_SOURCE_LABELS,
   GOVERNORATES,
   moneyText,
@@ -30,7 +30,7 @@ const EVENTS: Column<ShipmentEvent>[] = [
     width: 40,
     value: (e) =>
       [
-        e.reason && FAILURE_REASONS[e.reason],
+        eventReason(e),
         e.note,
         ...shipmentChanges(e.details).map((c) => `${c.label}: ${c.before} صار ${c.after}`),
       ]

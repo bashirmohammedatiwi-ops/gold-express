@@ -6,6 +6,7 @@ import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shi
 import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
 import { MONEY_FILTER_CODES } from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
+import { GOODS_ASKS } from "../work-rules.ts";
 import {
   amount,
   amountText,
@@ -18,7 +19,9 @@ import {
   searchText,
   text,
 } from "./fields.ts";
+import { parcelPhotoIds, photoSentQuery } from "./photos.ts";
 import { pricingSchema } from "./prices.ts";
+import { automaticStepSchema } from "./reasons.ts";
 import { moneyPlace, shipmentMoneySchema } from "./shipment-money.ts";
 
 const shipmentFields = {
@@ -49,7 +52,20 @@ export const shipmentCreateBody = z.object({
   storeId: id.nullable(),
   reference: optionalText(60),
   ...shipmentFields,
+  photoIds: parcelPhotoIds.default([]),
+  /** بيننا وحدنا: لا يُطبع ولا يراه التاجر ولا المندوب */
+  internalNote: optionalText(400).default(null),
 });
+/** ما يُسأل عنه من يضيف، قبل أن يملأ شيئاً. القاعدة لفرع المصدر */
+export const goodsAskedQuery = z.object({ merchantId: idText, storeId: idText.optional() });
+export const goodsAskedSchema = z.object({
+  value: z.enum(GOODS_ASKS),
+  photo: z.enum(GOODS_ASKS),
+  from: z.number().int(),
+  to: z.number().int(),
+});
+export const parcelPhotoQuery = photoSentQuery.extend({ merchantId: idText });
+export const internalNoteBody = z.object({ note: optionalText(400) });
 export const shipmentUpdateBody = z
   .object({
     ...shipmentFields,
@@ -75,6 +91,10 @@ export const operationBody = z.object({
   courierId: z.uuid().optional(),
   note: optionalText(400).optional(),
   reason: z.enum(FAILURE_REASON_CODES).optional(),
+  /** السبب أو تفصيله من قائمة الإدارة، ومعه معناه. وحده يكفي للتأجيل */
+  reasonId: id.optional(),
+  /** رفضها الزبون ودفع أجرة التوصيل كاملة. بلا مبلغ: من يسجلها قد يعدّ نقد المندوب */
+  feePaid: z.boolean().optional(),
   postponedTo: z.iso.date().optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
@@ -109,6 +129,8 @@ export const shipmentSummarySchema = z.object({
   courierName: z.string().nullable(),
   attempts: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
+  /** كما كُتب لحظة تسجيله. للتأجيل أيضاً */
+  reasonText: z.string().nullable(),
   postponedTo: z.string().nullable(),
   createdAt: z.string(),
   statusChangedAt: z.string(),
@@ -167,7 +189,11 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   declaredValue: z.number().int().nullable(),
   description: z.string().nullable(),
   notes: z.string().nullable(),
+  /** ملاحظتنا. null أيضاً لمن لا يدخل لوحة المكتب */
+  internalNote: z.string().nullable(),
   allowOpen: z.boolean(),
+  /** ما دفعه من أجرة التوصيل من لم يأخذها. null إذا لم يدفع، ولمن يعدّ نقد المندوب حتى يُعدّ */
+  feePaid: z.number().int().nullable(),
   /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */
   trackingToken: z.string().nullable(),
   /** كُتب آخر الهاتف خطأ مرات، فتوقف البلاغ والإيصال على رابطه */
@@ -177,6 +203,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   events: z.array(shipmentEventSchema),
   /** ما يستطيع هذا المستخدم فعله الآن */
   operations: z.array(z.enum(OPERATION_CODES)),
+  /** ما سيحدث لها وحده بعد زيارة فشلت، إذا لم يسبقه أحد */
+  automatic: automaticStepSchema.nullable(),
   editable: z.enum(["all", "address", "none"]),
   /** الشحنة التي رجعت هذه منها، وما رجع من هذه */
   splitFrom: z.string().nullable(),
@@ -224,6 +252,8 @@ export const shipmentListQuery = z.object({
   late: z.stringbool().optional(),
   /** لم تنته بعد */
   open: z.stringbool().optional(),
+  /** أدخلها السائل بيده في آخر 30 يوماً، ولم تُلغَ */
+  mine: z.stringbool().optional(),
   governorate: governorate.optional(),
   fromBranchId: idText.optional(),
   toBranchId: idText.optional(),
@@ -245,6 +275,8 @@ export const shipmentListQuery = z.object({
   /** مع المندوب منذ أكثر من هذه الساعات. من خروجها، ولو نُقلت بعده إلى مندوب آخر */
   withCourierHours: z.coerce.number().int().min(1).max(720).optional(),
   reason: z.enum(FAILURE_REASON_CODES).optional(),
+  /** سبب أو تفصيل من قائمة الإدارة. السبب يجمع كل تفصيله */
+  reasonId: idText.optional(),
   minAttempts: z.coerce.number().int().min(1).max(20).optional(),
   minAmount: amountText.optional(),
   maxAmount: amountText.optional(),

@@ -1,7 +1,10 @@
 /** يفحص ما كتبه المنفذ قبل تنفيذ العملية */
 import {
   addDays,
+  CASH_STEP,
   formatDate,
+  formatNumber,
+  mayPayFee,
   OPERATIONS,
   postponeUntil,
   visitsProven,
@@ -58,6 +61,24 @@ export function assertInput(
   if (input.operation === "not_reached" && (row.attemptFailedAt || row.notReachedAt)) {
     throw new AppError(409, "already_recorded", "سُجلت لهذه الزيارة نتيجة");
   }
+}
+
+/** ما دُفع من أجرة التوصيل عند الرفض. ما زاد عنها ليس أجرة، ولو كتبه المندوب خطأ لصار بيعاً بلا تسليم */
+export function feePaidWith(
+  { fee }: ShipmentRow,
+  { operation, reason, feePaid }: OperationInput,
+): number | null {
+  if (!feePaid) return null;
+  if (operation !== "fail_attempt" || !mayPayFee(reason)) {
+    throw invalidField("feePaid", "أجرة التوصيل تُقبض ممن رأى الشحنة ورفضها وحده");
+  }
+  if (!fee) throw invalidField("feePaid", "لا أجرة على هذه الشحنة");
+  const paid = feePaid === true ? fee : feePaid;
+  if (paid > fee) {
+    throw invalidField("feePaid", `أجرة توصيلها ${formatNumber(fee)}، وما زاد عنها يعود للزبون`);
+  }
+  if (paid % CASH_STEP !== 0) throw invalidField("feePaid", "المبلغ من مضاعفات 250");
+  return paid;
 }
 
 /** كلمة المندوب وحدها لا تكفي. وما أوقفه التاجر في زيارته قراره معه */

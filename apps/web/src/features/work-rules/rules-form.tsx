@@ -3,6 +3,8 @@
 import {
   RULE_GROUPS,
   type RuleGroup,
+  ruleChoices,
+  ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
   WORK_RULES,
@@ -18,6 +20,7 @@ import {
   Notice,
   Panel,
   PanelTitle,
+  SelectField,
   TextField,
 } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -110,6 +113,19 @@ function RuleField({
 }) {
   const { label, unit, min, max } = WORK_RULES[code];
   const isOwn = own.rules[code] !== undefined;
+  const choices = ruleChoices(code);
+  if (choices) {
+    return (
+      <SelectField label={label} name={code} defaultValue={own.rules[code] ?? ""} error={error}>
+        <option value="">{`كما هو الآن: ${ruleShown(code, rules[code])}`}</option>
+        {choices.map((words, value) => (
+          <option key={words} value={value}>
+            {words}
+          </option>
+        ))}
+      </SelectField>
+    );
+  }
   return (
     <TextField
       label={label}

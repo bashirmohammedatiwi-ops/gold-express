@@ -32,6 +32,7 @@ export const heldShipmentSchema = z.object({
   /** ما نعوضه إذا ضاعت */
   value: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
+  reasonText: z.string().nullable(),
   postponedTo: z.string().nullable(),
   /** آخر موعد يُقبل لها، أو null إذا انتهت أيام تأجيلها */
   postponeUntil: z.string().nullable(),

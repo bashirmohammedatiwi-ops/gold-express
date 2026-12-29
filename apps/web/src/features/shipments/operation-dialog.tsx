@@ -1,16 +1,9 @@
 "use client";
 
-import { FAILURE_REASONS, OPERATIONS, type Operation } from "@dahab/shared";
+import { OPERATIONS, type Operation } from "@dahab/shared";
 import { useState } from "react";
-import { ChooseOption, LabelOptions } from "@/components/choices";
-import {
-  DateField,
-  Dialog,
-  FormActions,
-  fieldErrors,
-  SelectField,
-  TextArea,
-} from "@/components/ui";
+import { DateField, Dialog, FormActions, fieldErrors, TextArea } from "@/components/ui";
+import { ReasonFields } from "@/features/reasons/reason-fields";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { isoDate } from "@/lib/format";
@@ -45,9 +38,14 @@ export function OperationDialog({
     <Dialog title={label} description={`الشحنة ${number}`} onClose={onClose}>
       <form
         onSubmit={(event) => {
-          const { note, ...fields } = formObject(event);
+          const { note, reasonId, feePaid, ...fields } = formObject(event);
           save.mutate(
-            { requestId, operation, courierId, ...fields, ...(note ? { note } : {}) },
+            {
+              ...{ requestId, operation, courierId, ...fields },
+              ...(note && { note }),
+              ...(reasonId && { reasonId: Number(reasonId) }),
+              ...(feePaid && { feePaid: true }),
+            },
             {
               onSuccess: () => {
                 onDone?.();
@@ -58,18 +56,7 @@ export function OperationDialog({
         }}
         className="grid gap-4"
       >
-        {needs === "reason" && (
-          <SelectField
-            label="سبب عدم التسليم"
-            name="reason"
-            defaultValue=""
-            required
-            error={errors.reason}
-          >
-            <ChooseOption />
-            <LabelOptions labels={FAILURE_REASONS} />
-          </SelectField>
-        )}
+        {needs === "reason" && <ReasonFields kind="failure" errors={errors} />}
         {needs === "date" && (
           <DateField
             label="الموعد الجديد"
@@ -80,6 +67,7 @@ export function OperationDialog({
             error={errors.postponedTo}
           />
         )}
+        {operation === "postpone" && <ReasonFields kind="postpone" />}
         <TextArea
           label={needs === "note" ? "السبب" : "ملاحظة (اختياري)"}
           name="note"

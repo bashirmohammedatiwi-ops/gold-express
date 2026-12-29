@@ -30,3 +30,7 @@ export const photoFileQuery = z.object({ size: z.enum(PHOTO_SIZES).default("full
 export const photoIds = z
   .array(id)
   .max(PHOTO_LIMITS.perMessage, `أكثر ما يُرسل مرة واحدة ${PHOTO_LIMITS.perMessage} صور`);
+/** صُوّرت البضاعة قبل حفظ شحنتها */
+export const parcelPhotoIds = z
+  .array(id)
+  .max(PHOTO_LIMITS.perParcel, `تكفي ${PHOTO_LIMITS.perParcel} صور لهذه الشحنة`);

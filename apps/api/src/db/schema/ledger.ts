@@ -30,7 +30,6 @@ import { cashClosings } from "./cash.ts";
 import { amount, instant, isScannable } from "./columns.ts";
 import { merchants } from "./merchants.ts";
 import { branches } from "./organization.ts";
-import { partners } from "./partners.ts";
 import { payouts } from "./payouts.ts";
 import { shipments } from "./shipments.ts";
 import { users } from "./users.ts";
@@ -193,7 +192,13 @@ export const profitLines = pgTable(
     losses: amount("losses"),
     expenses: amount("expenses"),
   },
-  (t) => [index("profit_lines_branch_idx").on(t.branchId, t.at, t.entryId)],
+  (t) => [
+    index("profit_lines_branch_idx").on(t.branchId, t.at, t.entryId),
+    // ربحنا من تاجر واحد في ملفه، في كل فرع سلّم له
+    index("profit_lines_merchant_idx")
+      .on(t.merchantId, t.at)
+      .where(sql`${t.merchantId} is not null`),
+  ],
 );
 
 /**
@@ -215,8 +220,8 @@ export const merchantDues = pgTable(
     oldNumber: text("old_number"),
     /** سبب السطر إذا لم يكن عن شحنة: رصيد سابق، سلفة، أجور راجع، تسوية شركة توصيل */
     reason: text("reason"),
-    /** يخرج في كشف شريكه لا في كشفه. null يخرج للتاجر نفسه */
-    payeeId: integer("payee_id").references(() => partners.merchantId),
+    /** يخرج في كشف شريكه، أو الحساب الذي ضُم إليه، لا في كشفه. null يخرج للتاجر نفسه */
+    payeeId: integer("payee_id").references(() => merchants.id),
     /** الفرع الذي سلّمها */
     branchId: integer("branch_id")
       .notNull()

@@ -52,6 +52,7 @@ import {
   courierCountSchema,
   courierErrandsSchema,
   courierPickupSchema,
+  courierReasonSchema,
   courierResultAnswerSchema,
   courierStopSchema,
   customerAddressSchema,
@@ -71,9 +72,12 @@ import {
   FLAW_SHOT_CODES,
   FLAW_SHOTS,
   type FlawShot,
+  GOODS_ASKS,
   GOVERNORATE_CODES,
   GOVERNORATES,
+  type GoodsAsk,
   type Governorate,
+  goodsAskedSchema,
   HANDOVER_KIND_CODES,
   HANDOVER_STATUS_CODES,
   handoverItemSchema,
@@ -228,6 +232,8 @@ import {
   payoutOfferSchema,
   photoSchema,
   pickupCheckSchema,
+  REASON_KIND_CODES,
+  REASON_KINDS,
   RECENT_CUSTOMERS_DAYS,
   REPORT_DAYS,
   RESULT_OUTCOMES,
@@ -236,6 +242,7 @@ import {
   RETURN_FLAWS,
   RETURN_REASON_CODES,
   RETURN_REASONS,
+  type ReasonKind,
   type ReturnFlaw,
   type ReturnReason,
   recentCustomerSchema,
@@ -269,6 +276,7 @@ import {
   WEBHOOK_STATE_CODES,
   WEBHOOK_STATES,
   type WebhookState,
+  WORK_RULES,
   webhookSchema,
   webhookSecretSchema,
   withColleagueSchema,
@@ -310,6 +318,7 @@ const MODELS: Record<string, z.ZodType> = {
   OwnAmountAsk: ownAmountAskSchema,
   OwnAmount: ownAmountSchema,
   MerchantRules: merchantRulesSchema,
+  GoodsAsked: goodsAskedSchema,
   LateShipment: lateShipmentSchema,
   UploadSummary: uploadSummarySchema,
   UploadRow: uploadRowSchema,
@@ -370,6 +379,7 @@ const MODELS: Record<string, z.ZodType> = {
   HandoverItem: handoverItemSchema,
   PickupCheck: pickupCheckSchema,
   Handover: handoverSchema,
+  CourierReason: courierReasonSchema,
   StopChange: stopChangeSchema,
   StopProof: stopProofSchema,
   CourierResultAnswer: courierResultAnswerSchema,
@@ -398,6 +408,13 @@ const asHired = (job: string) =>
   workSentences({ job: job as MemberJob, powers: JOBS[job as MemberJob].optional });
 
 const ENUMS: DartEnum[] = [
+  {
+    name: "GoodsAsk",
+    values: GOODS_ASKS,
+    fields: {
+      label: (ask) => WORK_RULES.goodsPhoto.choices[GOODS_ASKS.indexOf(ask as GoodsAsk)] ?? ask,
+    },
+  },
   {
     name: "UploadField",
     values: UPLOAD_FIELD_CODES,
@@ -605,6 +622,11 @@ const ENUMS: DartEnum[] = [
       label: (reason) => FAILURE_REASONS[reason as FailureReason],
       shots: (reason) => ({ list: "FlawShot", values: shotsFor(reason as FailureReason) }),
     },
+  },
+  {
+    name: "ReasonKind",
+    values: REASON_KIND_CODES,
+    fields: { label: (kind) => REASON_KINDS[kind as ReasonKind] },
   },
   {
     name: "ReturnReason",

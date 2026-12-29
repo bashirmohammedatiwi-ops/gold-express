@@ -6,6 +6,7 @@ import { CALL_RESULTS, type CallParty, type CallResult } from "./follow-ups.ts";
 import { formatDate, formatDateTime, formatNumber } from "./format.ts";
 import { GOVERNORATES, type Governorate } from "./governorates.ts";
 import { OPERATIONS } from "./operations.ts";
+import { reasonShown } from "./reasons.ts";
 
 /** بعهدة من هي الآن */
 export function shipmentHolder(
@@ -47,12 +48,15 @@ export function shipmentEventLabel({
   const text = [
     details?.proof ? `${done}، ومعه ${details.proof}` : done,
     details?.back && `استلم المندوب ${backText(details.back as ComesBack)}`,
+    details?.feePaid && FEE_PAID,
   ]
     .filter(Boolean)
     .join("، و");
   // سجلها المندوب بلا إنترنت، ووصلت بعد ذلك
   return details?.happenedAt ? `${text}، حدث ${formatDateTime(String(details.happenedAt))}` : text;
 }
+
+export const FEE_PAID = "دفع الزبون أجرة التوصيل";
 
 /** «اتصال بالزبون: لم يرد»، ومعه الموعد إذا ثُبّت */
 function callLabel(details: ShipmentEvent["details"]): string {
@@ -97,6 +101,16 @@ function shipmentValue(field: string, value: unknown): string {
   if (field === "governorate") return GOVERNORATES[value as Governorate] ?? String(value);
   return String(value);
 }
+
+/** نص السبب لحظة تسجيله، لعدم التسليم وللتأجيل */
+export const eventReason = ({
+  reason,
+  details,
+}: Pick<ShipmentEvent, "reason" | "details">): string | null =>
+  reasonShown({
+    failureReason: reason,
+    reasonText: details?.reasonText as string | undefined,
+  });
 
 export function shipmentChanges(details: ShipmentEvent["details"]): Change[] {
   const before = details?.before as Values | undefined;

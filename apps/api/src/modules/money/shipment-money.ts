@@ -23,10 +23,14 @@ import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
+import { feePaidBy, recordFeePaid, undoFeePaid } from "./fee-paid.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
+  await undoFeePaid(tx, happening);
   switch (happening.type) {
+    case "fail_attempt":
+      return recordFeePaid(tx, happening);
     case "deliver":
     case "force_deliver":
       await recordDelivery(tx, happening);
@@ -281,7 +285,7 @@ async function takeBackDue(
   await recountOpenPayout(tx, due.merchantId);
 }
 
-const voidDue = (tx: Tx, id: number, values: { voidAt: Date; payoutId?: null }) =>
+export const voidDue = (tx: Tx, id: number, values: { voidAt: Date; payoutId?: null }) =>
   elevated(tx, () => tx.update(merchantDues).set(values).where(eq(merchantDues.id, id)));
 
 /** أجرة الراجع من اتفاق التاجر، ثم من أرقام الفرع. الأصل أنها صفر */
@@ -289,8 +293,9 @@ async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void>
   const { after, at } = happening;
   // قسم من شحنة سُلّمت، وأجرتها دُفعت
   if (after.splitFromId !== null || (await wasReturnCharged(tx, after))) return;
-  const fee = await returnFeeOf(tx, after);
-  if (fee === 0) return;
+  // ما دفعه الزبون من أجرتنا لا يُطلب من التاجر مرة ثانية
+  const fee = (await returnFeeOf(tx, after)) - (await feePaidBy(tx, after.id));
+  if (fee <= 0) return;
   await lockMerchantMoney(tx, after.merchantId);
   await postEntry(tx, {
     ...about(happening),
@@ -316,7 +321,7 @@ async function returnFeeOf(tx: Tx, row: ShipmentRow): Promise<number> {
   return (await workplaceOf(tx, row.originBranchId)).rules.returnFee;
 }
 
-const about = ({ at, actor, after, note }: ShipmentHappening) => ({
+export const about = ({ at, actor, after, note }: ShipmentHappening) => ({
   at,
   actor,
   branchId: after.currentBranchId,
@@ -324,7 +329,7 @@ const about = ({ at, actor, after, note }: ShipmentHappening) => ({
   note: note ?? null,
 });
 
-const addDue = (
+export const addDue = (
   tx: Tx,
   { id, merchantId, currentBranchId }: ShipmentRow,
   kind: DueKind,

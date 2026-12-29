@@ -16,8 +16,14 @@ export const merchantUpdateBody = merchantCreateBody
     isActive: z.boolean(),
     /** إلزامي عند الإيقاف */
     stopReason: optionalText(300),
+    /** لماذا نثق به. فارغ: تاجر كغيره */
+    trustReason: optionalText(300),
+    /** لماذا لا نتصل بأحد عن شحناته المتعثرة. فارغ: تتابَع كغيرها */
+    noFollowUpReason: optionalText(300),
   })
   .partial();
+/** حساب آخر للتاجر نفسه ضُم إلى هذا */
+const twinSchema = z.object({ id, name: z.string(), phone: z.string() });
 export const merchantSchema = z.object({
   id,
   name: z.string(),
@@ -31,6 +37,12 @@ export const merchantSchema = z.object({
   allowOpen: z.boolean(),
   isActive: z.boolean(),
   stopReason: z.string().nullable(),
+  /** null: ليس من الموثوقين */
+  trustReason: z.string().nullable(),
+  /** null: يتابع الموظفون شحناته */
+  noFollowUpReason: z.string().nullable(),
+  /** ما ضُم إليه. البحث برقم أحدها يجد هذا */
+  merged: z.array(twinSchema),
 });
 export type Merchant = z.infer<typeof merchantSchema>;
 
@@ -70,6 +82,8 @@ export type PriceListLink = z.infer<typeof priceListLinkSchema>;
 /** نشاطه: المفتوح الآن، وما أرسله في آخر 30 يوماً */
 export const merchantFileSchema = merchantSchema.extend({
   stores: z.array(storeSchema),
+  /** الحساب الباقي إذا ضُم هذا إليه */
+  mergedInto: twinSchema.nullable(),
   /** ينتظر الموافقة، لمن يحق له رؤية الأسعار */
   pendingPriceList: priceListLinkSchema.nullable(),
   activity: z.object({
@@ -81,9 +95,11 @@ export const merchantFileSchema = merchantSchema.extend({
   }),
 });
 export type MerchantFile = z.infer<typeof merchantFileSchema>;
+/** ما تُصفى به القائمة. الموثوق والمعفى من الفعالين أيضاً */
+export const MERCHANT_STATES = ["active", "inactive", "trusted", "no_follow_up"] as const;
 export const merchantListQuery = z.object({
   q: searchText,
-  status: z.enum(["active", "inactive"]).optional(),
+  status: z.enum(MERCHANT_STATES).optional(),
   pending: z.enum(["price_list"]).optional(),
   branchId: idText.optional(),
   cursor: idText.optional(),

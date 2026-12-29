@@ -129,6 +129,8 @@ const BY_REASON: Record<FailureReason, FollowUpKind | null> = {
   no_code: "high_value",
 };
 
+export const followsUp = (reason: FailureReason): boolean => BY_REASON[reason] !== null;
+
 /** ما تفتحه زيارة فشلت، أو null إذا لا اتصال بعدها */
 export function followUpAfter(
   s: Priced & { failureReason: FailureReason | null; attempts: number },

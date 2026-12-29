@@ -8,6 +8,11 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useMe, useSave } from "@/lib/queries";
 
+const stateOf = ({ isActive, trustReason }: Merchant) => {
+  if (!isActive) return "stopped";
+  return trustReason === null ? "active" : "trusted";
+};
+
 export function MerchantDialog({
   merchant,
   onClose,
@@ -16,7 +21,8 @@ export function MerchantDialog({
   onClose: () => void;
 }) {
   const me = useMe();
-  const [isActive, setActive] = useState(merchant?.isActive ?? true);
+  const [state, setState] = useState(merchant ? stateOf(merchant) : "active");
+  const [isExempt, setExempt] = useState(merchant ? merchant.noFollowUpReason !== null : false);
   const save = useSave((body: object) =>
     api(merchant ? `/merchants/${merchant.id}` : "/merchants", {
       method: merchant ? "PATCH" : "POST",
@@ -28,14 +34,20 @@ export function MerchantDialog({
     <Dialog title={merchant ? `تعديل ${merchant.name}` : "تاجر جديد"} onClose={onClose}>
       <form
         onSubmit={(event) => {
-          const { branchId, allowOpen, stopReason, ...fields } = formObject(event);
+          const { branchId, allowOpen, stopReason, trustReason, noFollowUpReason, ...fields } =
+            formObject(event);
           save.mutate(
             {
               ...fields,
               allowOpen: allowOpen === "true",
               // الفرع لا يظهر لمن لا يملك تغييره
               ...(branchId ? { branchId: Number(branchId) } : {}),
-              ...(merchant ? { isActive, stopReason: stopReason ?? "" } : {}),
+              ...(merchant && {
+                isActive: state !== "stopped",
+                stopReason: stopReason ?? "",
+                trustReason: trustReason ?? "",
+                noFollowUpReason: noFollowUpReason ?? "",
+              }),
             },
             { onSuccess: onClose },
           );
@@ -94,14 +106,25 @@ export function MerchantDialog({
         {merchant && (
           <SelectField
             label="الحالة"
-            value={String(isActive)}
-            onChange={(event) => setActive(event.target.value === "true")}
+            value={state}
+            onChange={(event) => setState(event.target.value)}
           >
-            <option value="true">فعال</option>
-            <option value="false">متوقف</option>
+            <option value="active">فعال</option>
+            <option value="trusted">موثوق</option>
+            <option value="stopped">متوقف</option>
           </SelectField>
         )}
-        {!isActive && (
+        {state === "trusted" && (
+          <TextField
+            label="لماذا نثق به؟"
+            name="trustReason"
+            defaultValue={merchant?.trustReason ?? ""}
+            required
+            hint="يظهر مع اسمه في قائمة التجار"
+            error={errors.trustReason}
+          />
+        )}
+        {state === "stopped" && (
           <TextField
             label="سبب الإيقاف"
             name="stopReason"
@@ -109,6 +132,26 @@ export function MerchantDialog({
             required
             hint="لا تُقبل منه شحنات جديدة، والحالية تكمل طريقها"
             error={errors.stopReason}
+          />
+        )}
+        {merchant && (
+          <SelectField
+            label="شحناته المتعثرة"
+            value={String(isExempt)}
+            onChange={(event) => setExempt(event.target.value === "true")}
+          >
+            <option value="false">يتصل موظف المتابعة</option>
+            <option value="true">لا يتصل بها أحد</option>
+          </SelectField>
+        )}
+        {isExempt && (
+          <TextField
+            label="سبب الإعفاء من المتابعة"
+            name="noFollowUpReason"
+            defaultValue={merchant?.noFollowUpReason ?? ""}
+            required
+            hint="تُعاد زيارتها، وبعد آخر زيارة يتأكد راجعها وحده. والغالية تبقى تُتابع"
+            error={errors.noFollowUpReason}
           />
         )}
         <FormActions

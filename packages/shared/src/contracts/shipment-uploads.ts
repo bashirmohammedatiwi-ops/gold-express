@@ -1,7 +1,7 @@
-/** ملف شحنات يرفعه التاجر: ما قرأناه، وما رُفض وسببه، وما أُنشئ */
+/** ملف شحنات يرفعه التاجر أو موظفنا عنه: ما قرأناه، وما رُفض وسببه، وما أُنشئ */
 import { z } from "zod";
 import { UPLOAD_FIELD_CODES, UPLOAD_LIMITS } from "../shipment-upload.ts";
-import { governorate, id, idParam, idText, text, writtenText } from "./fields.ts";
+import { governorate, id, idText, text } from "./fields.ts";
 
 /** يصل الملف نفسه في جسم الطلب، وهذه معه */
 export const uploadSentQuery = z.object({
@@ -9,6 +9,8 @@ export const uploadSentQuery = z.object({
   /** غيابه لتاجر بلا متاجر، أو بمتجر واحد */
   store: idText.optional(),
 });
+/** موظفنا يرفعه عن تاجر */
+export const staffUploadSentQuery = uploadSentQuery.extend({ merchantId: idText });
 
 const columns = z
   .array(
@@ -88,24 +90,6 @@ export const uploadSchema = uploadSummarySchema.extend({
 });
 export type Upload = z.infer<typeof uploadSchema>;
 
-export const uploadRowParam = idParam.extend({ line: idText });
-/** سطر صححه في الشاشة. ما لا عمود له في ملفه لا يُكتب */
-export const uploadRowBody = z
-  .object({
-    values: z
-      .array(
-        z
-          .object({
-            field: z.enum(UPLOAD_FIELD_CODES),
-            text: writtenText().max(UPLOAD_LIMITS.cell),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(UPLOAD_FIELD_CODES.length),
-  })
-  .strict();
-
 /** يُعاد حتى لا يبقى شيء. انقطاعه في الوسط لا ينشئ شحنة مرتين */
 export const uploadCreateBody = z.object({
   /**
@@ -119,3 +103,72 @@ export const uploadProgressSchema = z.object({
   left: z.number().int(),
 });
 export type UploadProgress = z.infer<typeof uploadProgressSchema>;
+
+export const UPLOAD_LINE_STATES = {
+  refused: "مرفوضة",
+  doubtful: "تشبه غيرها",
+  ready: "جاهزة",
+  created: "أُنشئت",
+} as const;
+export type UploadLineState = keyof typeof UPLOAD_LINE_STATES;
+export const UPLOAD_LINE_STATE_CODES = Object.keys(UPLOAD_LINE_STATES) as [
+  UploadLineState,
+  ...UploadLineState[],
+];
+
+export const uploadLinesQuery = z.object({
+  state: z.enum(UPLOAD_LINE_STATE_CODES).optional(),
+  /** آخر سطر وصل */
+  cursor: idText.optional(),
+});
+const uploadValues = z.partialRecord(
+  z.enum(UPLOAD_FIELD_CODES),
+  z.string().trim().max(UPLOAD_LIMITS.cell),
+);
+/** السطر كما يُقرأ الآن: ما في الملف، وفوقه ما صُحح على الشاشة */
+export const uploadLineSchema = z.object({
+  line: z.number().int(),
+  state: z.enum(UPLOAD_LINE_STATE_CODES),
+  /** سبب الرفض أو الشك */
+  text: z.string().nullable(),
+  number: z.string().nullable(),
+  values: uploadValues,
+  /** حقول كُتبت على الشاشة */
+  fixed: z.array(z.enum(UPLOAD_FIELD_CODES)),
+  /** عرفنا منطقتها وفرعها. غيرها تُقبل وتنتظر من يحددها */
+  isAreaKnown: z.boolean(),
+});
+export type UploadLine = z.infer<typeof uploadLineSchema>;
+export const uploadLinesSchema = z.object({
+  items: z.array(uploadLineSchema),
+  nextCursor: id.nullable(),
+});
+export type UploadLines = z.infer<typeof uploadLinesSchema>;
+
+/** تصحيح سطر في مكانه. ما لم يُرسل يبقى كما هو */
+export const uploadLineBody = z.object({ values: uploadValues });
+export const uploadLineParam = z.object({ id: idText, line: idText });
+
+/** سجل ملفات الفرع. أسطر الملف تُحذف بعد أيام، ويبقى من رفعه ومتى وكم أُنشئ منه */
+export const uploadLogQuery = z.object({
+  branchId: idText.optional(),
+  merchantId: idText.optional(),
+  cursor: idText.optional(),
+});
+export const uploadLogRowSchema = uploadSummarySchema.extend({
+  merchantId: id,
+  merchantName: z.string(),
+  branchName: z.string(),
+  /** رفعه التاجر أو موظفه من تطبيقه */
+  isByMerchant: z.boolean(),
+  /** رفعه موظف في الفرع وأسطره لم تُحذف بعد. وما رفعه التاجر له وحده */
+  mayOpen: z.boolean(),
+});
+export type UploadLogRow = z.infer<typeof uploadLogRowSchema>;
+export const uploadLogSchema = z.object({
+  items: z.array(uploadLogRowSchema),
+  nextCursor: id.nullable(),
+});
+export type UploadLog = z.infer<typeof uploadLogSchema>;
+export const staffUploadSchema = uploadSchema.extend({ merchantId: id, merchantName: z.string() });
+export type StaffUpload = z.infer<typeof staffUploadSchema>;

@@ -11,8 +11,16 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { couriersQuery, RARELY, regionsQuery, stationsQuery, useMe } from "@/lib/queries";
+import {
+  couriersQuery,
+  RARELY,
+  reasonsQuery,
+  regionsQuery,
+  stationsQuery,
+  useMe,
+} from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
+import { reasonChoices } from "../reasons/reason-text";
 
 const KEYS = [...SHIPMENT_FILTER_KEYS, "columns"] as const;
 const NOTHING = Object.fromEntries(SHIPMENT_FILTER_KEYS.map((key) => [key, ""])) as Record<
@@ -65,11 +73,13 @@ export function useNameOf(first?: ShipmentSummary) {
   const stations = useQuery({ ...stationsQuery, staleTime: RARELY }).data;
   const regions = useQuery(regionsQuery).data;
   const couriers = useBranchCouriers();
+  const reasons = reasonChoices(useQuery(reasonsQuery).data ?? []);
   return (thing: NamedThing, id: string): string | undefined => {
     if (thing === "merchant") return first?.merchantName;
     if (thing === "courier") {
       return couriers?.find((one) => one.id === id)?.fullName ?? first?.holderName ?? undefined;
     }
+    if (thing === "reason") return reasons.find((one) => String(one.id) === id)?.name;
     const named = { branch: branches, station: stations, region: regions }[thing];
     return named?.find((one) => String(one.id) === id)?.name;
   };

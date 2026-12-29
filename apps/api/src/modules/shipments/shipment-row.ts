@@ -15,11 +15,14 @@ export type Author = { actor: Actor } | { member: Pick<Member, "id" | "fullName"
 /** ومنهم الزبون من صفحة شحنته. لا حساب له، فيُكتب اسمه وحده */
 export type OutsideAuthor = Extract<Author, { member: unknown }> | { customer: Signer };
 export type AnyAuthor = Author | OutsideAuthor;
-export function signedBy(author: AnyAuthor, { currentBranchId }: ShipmentRow) {
+/** ما ينفذه النظام وحده في وقته، بلا أن يطلبه أحد */
+export type SystemAuthor = { system: string };
+export function signedBy(author: AnyAuthor | SystemAuthor, { currentBranchId }: ShipmentRow) {
   if ("actor" in author) {
     const { id, fullName, branchId } = author.actor;
     return { actorId: id, actorName: fullName, branchId: branchId ?? currentBranchId };
   }
+  if ("system" in author) return { actorName: author.system, branchId: currentBranchId };
   const signer = "member" in author ? signerOf(author.member) : author.customer;
   return { memberId: signer.memberId, actorName: signer.fullName, branchId: currentBranchId };
 }

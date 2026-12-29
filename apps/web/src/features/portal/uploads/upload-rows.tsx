@@ -117,7 +117,7 @@ export function UploadRows({
 /** السطر كما كتبه، بأسماء حقولنا. بعد الحفظ يُقرأ من جديد: يصير جاهزاً، أو يعود بسبب آخر */
 function CorrectRow({ upload, row, onClose }: { upload: Upload; row: Row; onClose: () => void }) {
   const save = useSave((body: object) =>
-    send<Upload>(`${UPLOADS}/${upload.id}/rows/${row.line}`, body, "PUT"),
+    send<Upload>(`${UPLOADS}/${upload.id}/lines/${row.line}`, body, "PATCH"),
   );
   const again = save.data?.refusedRows.find(({ line }) => line === row.line);
   return (
@@ -126,7 +126,9 @@ function CorrectRow({ upload, row, onClose }: { upload: Upload; row: Row; onClos
         className="grid gap-5"
         onSubmit={(event) => {
           const fields = formObject(event);
-          const values = row.values.map(({ field }) => ({ field, text: fields[field] ?? "" }));
+          const values = Object.fromEntries(
+            row.values.map(({ field }) => [field, fields[field] ?? ""]),
+          );
           save.mutate(
             { values },
             {

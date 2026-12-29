@@ -1,6 +1,5 @@
 /** ملف الراجع: القائمة التي أمامه، ولمن يذهب ما فيها، وأعداد بقية القوائم */
 import {
-  FAILURE_REASONS,
   RETURN_LIST_LABELS,
   RETURN_LISTS,
   RETURN_SIZE_LABELS,
@@ -23,7 +22,7 @@ const ROWS: Column<ReturnRow>[] = [
   { label: "فرع التاجر", width: 14, value: (r) => r.originBranchName },
   { label: "الزبون", value: (r) => r.recipientName, excelOnly: true },
   { label: "النوع", width: 8, value: (r) => RETURN_SIZE_LABELS[r.size] },
-  { label: "السبب", width: 14, value: (r) => r.reason && FAILURE_REASONS[r.reason] },
+  { label: "السبب", width: 14, value: (r) => r.reason },
   { label: "أين هي", width: 26, value: returnPlaceText },
   { label: "منذ", kind: "moment", value: (r) => r.since },
 ];

@@ -3,13 +3,16 @@ import type { quoteBody, Shipment, shipmentCreateBody, shipmentUpdateBody } from
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { branches, shipments } from "../../db/schema/index.ts";
+import { branches, photos, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { changes } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
-import { insertShipment, placeOf, type Sender, senderOf } from "./new-shipment.ts";
+import { linkGoodsPhotos } from "./goods-photos.ts";
+import { assertGoods, goodsAskedAt } from "./goods-rule.ts";
+import { keepNote } from "./internal-note.ts";
+import { insertShipment, type NewFields, placeOf, type Sender, senderOf } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -87,6 +90,12 @@ export class ShipmentWriter {
     );
   }
 
+  asked(actor: Actor, of: Pick<Sender, "merchantId" | "storeId">) {
+    return this.#db.asActor(actor, async (tx) =>
+      goodsAskedAt(tx, (await this.#sender(tx, actor, of)).originBranchId),
+    );
+  }
+
   quote(actor: Actor, { merchantId, storeId, areaId }: z.output<typeof quoteBody>) {
     return this.#db.asActor(actor, async (tx) => {
       const sender = await this.#sender(tx, actor, { merchantId, storeId });
@@ -96,31 +105,50 @@ export class ShipmentWriter {
   }
 
   create(actor: Actor, input: z.output<typeof shipmentCreateBody>): Promise<Shipment> {
-    return this.#db.asActor(actor, async (tx) => {
-      const { requestId, ...fields } = input;
-      const existing = await claimRequest(
-        tx,
-        { actorId: actor.id },
-        { id: requestId, operation: "create" },
-      );
-      if (existing) return viewShipment(tx, actor, existing);
+    return this.#db.asActor(actor, async (tx) =>
+      viewShipment(tx, actor, (await this.createIn(tx, actor, input)).number),
+    );
+  }
 
-      const sender = await this.#sender(tx, actor, fields);
-      const row = await insertShipment(tx, sender, fields, {
-        actorId: actor.id,
-        actorName: actor.fullName,
-        branchId: actor.branchId,
-      });
-      await this.#events.shipment(tx, {
-        type: "create",
-        at: row.createdAt,
-        actor,
-        before: null,
-        after: row,
-      });
-      await completeRequest(tx, requestId, row.id);
-      return viewShipment(tx, actor, row.number);
+  /** داخل معاملة من يكمل بعدها عملاً آخر. طلب أُعيد إرساله ليس جديداً، وما بعده حدث معه */
+  async createIn(
+    tx: Tx,
+    actor: Actor,
+    { requestId, photoIds, internalNote, ...fields }: z.output<typeof shipmentCreateBody>,
+  ): Promise<{ number: string; isNew: boolean }> {
+    const claim = { id: requestId, operation: "create" as const };
+    const existing = await claimRequest(tx, { actorId: actor.id }, claim);
+    if (existing) return { number: existing, isNew: false };
+    const row = await this.insertIn(tx, actor, fields, photoIds);
+    await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
+    if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
+    await completeRequest(tx, requestId, row.id);
+    return { number: row.number, isNew: true };
+  }
+
+  /** شحنة واحدة في معاملة من يطلبها: من شاشتها، أو سطراً من ملف */
+  async insertIn(
+    tx: Tx,
+    actor: Actor,
+    { merchantId, storeId, ...fields }: NewFields & Pick<Sender, "merchantId" | "storeId">,
+    /** تغيب لسطر الملف، فلا صورة معه */
+    photoIds?: readonly number[],
+  ): Promise<ShipmentRow> {
+    const sender = await this.#sender(tx, actor, { merchantId, storeId });
+    await assertGoods(tx, sender.originBranchId, fields, photoIds);
+    const row = await insertShipment(tx, sender, fields, {
+      actorId: actor.id,
+      actorName: actor.fullName,
+      branchId: actor.branchId,
     });
+    await this.#events.shipment(tx, {
+      type: "create",
+      at: row.createdAt,
+      actor,
+      before: null,
+      after: row,
+    });
+    return row;
   }
 
   update(actor: Actor, number: string, input: z.output<typeof shipmentUpdateBody>) {

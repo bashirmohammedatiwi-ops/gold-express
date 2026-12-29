@@ -167,7 +167,7 @@ async function tellUnheard(
 async function keepForSupervisor(
   tx: Tx,
   actor: Actor,
-  { requestId, number, result, collected, note = null, photos = [] }: CourierResultBody,
+  { requestId, number, result, collected, feePaid, note = null, photos = [] }: CourierResultBody,
   { happenedAt }: OfflineRecord,
   message: string,
 ): Promise<boolean> {
@@ -179,7 +179,7 @@ async function keepForSupervisor(
   // ملفاتها تصل بعدها، والشحنة قد لا تكون معه الآن
   await elevated(tx, () => expectPhotos(tx, actor, shipment, photos));
   await keepUnplaced(tx, actor, actor.branchId, {
-    ...{ requestId, result, collected: collected ?? null, note, happenedAt, message },
+    ...{ requestId, result, collected: collected ?? feePaid ?? null, note, happenedAt, message },
     shipmentId: shipment.id,
   });
   return true;

@@ -48,3 +48,30 @@ test("شحنة تاجر آخر لا تُطبع، ولا رقم من الهاتف
   expect(label).toMatchObject({ number });
   expect(JSON.stringify(label)).not.toContain("0121");
 });
+
+test("الهاتف الثاني يُطبع إذا اختار الفرع ذلك، فلا يثبت بعدها صاحب الشحنة", async () => {
+  const { number } = await create({ recipientPhone2: "07705550999" });
+  const read = async () => {
+    const [label] = await b.db.asSystem((tx) => readLabels(tx, eq(shipments.number, number), 1));
+    return label;
+  };
+  const prints = (labelSecondPhone: number) =>
+    b.must(b.cookies.admin, "PUT", "/api/work-rules", {
+      ...{ branchId: b.najaf.id, rules: { labelSecondPhone }, daysOff: null },
+    });
+  const receipt = async (digits: string) =>
+    b.app.inject({
+      ...{ method: "POST", url: `/api/track/${(await read())?.trackingToken}/receipt` },
+      payload: { digits },
+    });
+  expect((await read())?.secondPhone).toBeNull();
+  // الأرقام صحيحة، والإيصال لم يحن بعد
+  expect((await receipt("0999")).statusCode).toBe(409);
+  await prints(1);
+  expect((await read())?.secondPhone).toBe("07705550999");
+  expect((await receipt("0999")).json().fields.digits).toContain("لا تطابق");
+  expect((await receipt("0121")).statusCode).toBe(409);
+  expect(isPdf(await owner.call("GET", `labels?numbers=${number}`))).toBe(true);
+  await prints(0);
+  expect((await read())?.secondPhone).toBeNull();
+});

@@ -1,18 +1,27 @@
 "use client";
 
+import type { GoodsAsked } from "@dahab/shared";
 import { SelectField, TextArea, TextField } from "@/components/ui";
+import { formatMoney } from "@/lib/format";
 import type { ParcelValues } from "./shipment-input";
+
+export const neededWithin = ({ from, to }: GoodsAsked) =>
+  `لازمة إذا كان المبلغ من ${formatMoney(from)} إلى ${formatMoney(to)}`;
 
 /** الطرد والمبلغ */
 export function ParcelFields({
   values = {},
   allowOpen,
+  asked,
   errors,
 }: {
   values?: ParcelValues;
   allowOpen: boolean;
+  /** ما يطلبه فرع المصدر عند الإضافة. التعديل بعدها لا يُسأل عنه */
+  asked?: GoodsAsked | undefined;
   errors: Record<string, string>;
 }) {
+  const value = asked?.value ?? "optional";
   return (
     <>
       <TextField
@@ -27,17 +36,24 @@ export function ParcelFields({
         hint="اكتب 0 إذا كانت مدفوعة"
         error={errors.codAmount}
       />
-      <TextField
-        label="قيمة البضاعة (اختياري)"
-        name="declaredValue"
-        type="number"
-        min={0}
-        step={250}
-        dir="ltr"
-        defaultValue={values.declaredValue ?? ""}
-        hint="كما يعلنها التاجر، للرجوع إليها عند الضياع أو التلف"
-        error={errors.declaredValue}
-      />
+      {value !== "off" && (
+        <TextField
+          label={value === "optional" ? "قيمة البضاعة (اختياري)" : "قيمة البضاعة"}
+          name="declaredValue"
+          type="number"
+          min={0}
+          step={250}
+          dir="ltr"
+          defaultValue={values.declaredValue ?? ""}
+          required={value === "required"}
+          hint={
+            asked && value === "range"
+              ? neededWithin(asked)
+              : "كما يعلنها التاجر، للرجوع إليها عند الضياع أو التلف"
+          }
+          error={errors.declaredValue}
+        />
+      )}
       <TextField
         label="عدد القطع"
         name="pieces"

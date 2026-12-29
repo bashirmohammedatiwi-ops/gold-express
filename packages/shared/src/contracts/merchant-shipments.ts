@@ -25,10 +25,13 @@ import {
   text,
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
-import { photoSchema } from "./photos.ts";
+import { parcelPhotoIds, photoSchema } from "./photos.ts";
 import { LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
-const fields = shipmentCreateBody.omit({ requestId: true, merchantId: true, reference: true });
+const fields = shipmentCreateBody.omit({
+  ...{ requestId: true, merchantId: true, reference: true },
+  ...{ photoIds: true, internalNote: true },
+});
 const ownFields = {
   ...fields.shape,
   /** المنطقة من القائمة دائماً. العنوان غير الواضح نسأل عنه التاجر نفسه، وهو هنا */
@@ -64,7 +67,13 @@ const checkWritten = (written: Written, ctx: z.RefinementCtx): void => {
 };
 
 export const ownShipmentBody = z
-  .object({ requestId: z.uuid(), reference: optionalText(60), ...ownFields })
+  .object({
+    requestId: z.uuid(),
+    reference: optionalText(60),
+    ...ownFields,
+    /** تغيب من نسخة لا تعرفها، فتُقبل الشحنة بلا صورة ولو كانت لازمة */
+    photoIds: parcelPhotoIds.optional(),
+  })
   .superRefine(checkWritten);
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
@@ -268,6 +277,8 @@ const readyNumbers = z
 export const holdBackBody = z.object({ numbers: readyNumbers, isHeldBack: z.boolean() }).strict();
 /** قال من طبع إن الملصقات خرجت. فتح الملف وحده لا يعني ذلك */
 export const labelsPrintedBody = z.object({ numbers: readyNumbers }).strict();
+/** goodsAskedSchema لمتجره */
+export const ownGoodsAskedQuery = z.object({ storeId: idText.optional() });
 
 export const ownQuoteBody = z.object({ storeId: id.nullable(), areaId: id });
 export const ownQuoteSchema = z.object({ fee: z.number().int() });

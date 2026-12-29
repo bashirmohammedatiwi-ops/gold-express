@@ -12,10 +12,13 @@ export function MerchantPicker({
   value,
   onChange,
   error,
+  autoFocus = false,
 }: {
   value: Merchant | undefined;
   onChange: (merchant: Merchant | undefined) => void;
   error?: string | undefined;
+  /** أول ما يُكتب في الشاشة */
+  autoFocus?: boolean;
 }) {
   const search = useSearchText();
   const query = useInfiniteQuery({
@@ -46,6 +49,7 @@ export function MerchantPicker({
         }}
         placeholder="اكتب اسم التاجر أو هاتفه"
         error={error}
+        autoFocus={autoFocus}
       />
       <ul className="flex flex-wrap gap-2">
         {found.map((merchant) => (

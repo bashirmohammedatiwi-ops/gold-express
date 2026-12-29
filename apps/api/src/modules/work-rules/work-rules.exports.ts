@@ -2,6 +2,7 @@
 import {
   formatDate,
   type Holiday,
+  ruleShown,
   WEEKDAYS,
   WORK_RULE_CODES,
   WORK_RULES,
@@ -31,9 +32,9 @@ export function workRulesExports(app: App, exporter: Exporter, rules: WorkRulesS
         title: "أرقام عمل الفروع",
         sheets: [
           facts("الأرقام", [
-            ...WORK_RULE_CODES.map((code): [string, number] => {
+            ...WORK_RULE_CODES.map((code): [string, string | number] => {
               const { label, unit } = WORK_RULES[code];
-              return [`${label} (${unit})`, view.rules[code]];
+              return [unit ? `${label} (${unit})` : label, ruleShown(code, view.rules[code])];
             }),
             ["العطلة الأسبوعية", view.daysOff.map((day) => WEEKDAYS[day]).join("، ") || "لا توجد"],
           ]),

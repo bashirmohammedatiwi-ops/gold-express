@@ -1,10 +1,10 @@
 import {
   DELIVERED_STATUSES,
-  FAILURE_REASONS,
   GOVERNORATES,
   holderText,
   type ListedShipment,
   moneyText,
+  reasonShown,
   SHIPMENT_COLUMNS,
   type ShipmentColumn,
 } from "@dahab/shared";
@@ -108,7 +108,7 @@ function Remark({ shipment: s }: { shipment: ListedShipment }) {
   if (isLate(s)) {
     return <span className="text-bad">بلا حركة منذ {formatMoment(s.statusChangedAt)}</span>;
   }
-  if (s.failureReason) return FAILURE_REASONS[s.failureReason];
+  if (s.failureReason) return reasonShown(s);
   if (s.postponedTo) return `مؤجلة إلى ${formatDate(s.postponedTo)}`;
   const money = DELIVERED_STATUSES.includes(s.status as never) && moneyText(s.money);
   if (money) return `${formatMoment(s.statusChangedAt)}، مالها ${money}`;

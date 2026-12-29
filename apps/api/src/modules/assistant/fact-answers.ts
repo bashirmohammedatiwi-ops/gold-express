@@ -35,6 +35,7 @@ async function merchantAnswer(tx: Tx, row: ShipmentRow): Promise<string> {
     direction: row.direction,
     returnDecided: row.returnDecidedAt !== null,
     failureReason: row.failureReason,
+    reasonText: row.reasonText,
     need: null,
     isPostponed,
   });

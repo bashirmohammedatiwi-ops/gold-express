@@ -76,7 +76,7 @@ export function BulkAnswer({
           {!isDone &&
             agreed.map((code) => (
               <Agree key={code} code={code} isOn onAccept={onAccept}>
-                موافق: {LABELS[code]}
+                موافق: {ACCEPT_LABELS[code]}
               </Agree>
             ))}
           {questions.map(({ code, message, numbers }) => (
@@ -87,7 +87,7 @@ export function BulkAnswer({
                 </p>
               ) : (
                 <Agree code={code} isOn={accepted.includes(code)} onAccept={onAccept}>
-                  {message}: <b>{formatNumber(numbers.length)}</b>. {LABELS[code]}
+                  {message}: <b>{formatNumber(numbers.length)}</b>. {ACCEPT_LABELS[code]}
                 </Agree>
               )}
               <Numbers numbers={numbers} />
@@ -125,7 +125,8 @@ export function BulkAnswer({
   );
 }
 
-const LABELS: Record<AssignQuestion, string> = {
+/** ما يضغطه من وافق على سؤال الإسناد */
+export const ACCEPT_LABELS: Record<AssignQuestion, string> = {
   planned_elsewhere: "انقلها إلى هذا المندوب",
   over_load: "أعطه إياها فوق حمولته",
   cash_full: "أعطه إياها، ويسلّم نقده قبل أن يخرج",

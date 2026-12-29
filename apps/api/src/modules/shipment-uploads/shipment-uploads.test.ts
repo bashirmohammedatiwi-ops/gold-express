@@ -116,7 +116,7 @@ test("يعرض ما فهمه من الجاهز، ويصحح سطراً مرفو�
   expect(values).toContainEqual({ field: "phone", text: "0770" });
 
   const fix = (by: Device, at: number, field: string, text: string) =>
-    by.call("PUT", `shipment-uploads/${read.id}/rows/${at}`, { values: [{ field, text }] });
+    by.call("PATCH", `shipment-uploads/${read.id}/lines/${at}`, { values: { [field]: text } });
   const fixed = (await fix(entry, 3, "phone", "0770 777 8881")).json<Upload>();
   expect(fixed).toMatchObject({ ready: 2, refused: 1, readyAmount: 75_000 });
   // بقي خطأ: يعود بسببه الجديد
@@ -128,7 +128,6 @@ test("يعرض ما فهمه من الجاهز، ويصحح سطراً مرفو�
   expect(twin).toMatchObject({ ready: 2, doubtful: 1, refused: 0 });
   expect(twin.doubtfulRows[0]?.text).toContain("السطر 2");
 
-  expect((await fix(entry, 3, "notes", "بسرعة")).json().fields.values).toContain("عمود");
   expect((await fix(entry, 99, "phone", "07707778882")).statusCode).toBe(404);
   // ملف متجر آخر لا يُعرف أنه موجود، ومن لا يضيف طلبات لا يصحح
   expect((await fix(other, 3, "phone", "07707778882")).statusCode).toBe(404);

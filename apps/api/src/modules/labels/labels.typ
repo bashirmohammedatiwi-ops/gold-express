@@ -67,7 +67,12 @@
         fitting("البضاعة", it.goods, place.width, left - measure(last, width: place.width).height)
       }
     }),
-    drawing(it.qr, width: 28mm),
+    stack(
+      spacing: 2mm,
+      drawing(it.qr, width: 28mm),
+      if it.phone2 != none { align(center, text(9pt, weight: "regular", "هاتف ثانٍ")) },
+      if it.phone2 != none { align(center, text(12pt, ltr(it.phone2))) },
+    ),
   )),
   block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(10pt)[
     ذهب اكسبرس #h(1fr) القطع: #it.pieces #h(1fr) #it.opening

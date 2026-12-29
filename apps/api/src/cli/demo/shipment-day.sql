@@ -125,7 +125,8 @@ insert into shipments (id, number, tracking_token, merchant_id, merchant_name, s
   status, direction, origin_branch_id, destination_branch_id, current_branch_id, next_branch_id,
   holder_type, holder_user_id, holder_name, courier_id, courier_name, attempts, went_out_at,
   listed_at, kept_at,
-  attempt_failed_at, address_failed_at, failure_reason, created_at, status_changed_at)
+  attempt_failed_at, address_failed_at, failure_reason, reason_id, reason_text, created_at,
+  status_changed_at)
 overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   p.merchant_id, p.merchant_name, p.store_id, p.store_name,
@@ -149,9 +150,9 @@ select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
     then p.out_at + interval '10 hours' end,
   case when last.status = 'delivered' then null else failure.at end,
   case when 1 + p.any_reason % 5 = 4 then failure.at end,
-  case when failure.at > outing.at and last.status <> 'delivered' then
-    (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
-      [1 + p.any_reason % 5] end,
+  case when last.status <> 'delivered' then why.code end,
+  case when last.status <> 'delivered' then why.id end,
+  case when last.status <> 'delivered' then why.label end,
   p.created_at, last.at
 from demo_plan p
 cross join lateral (
@@ -165,7 +166,10 @@ left join lateral (
 left join lateral (
   select e.at from demo_events e where e.shipment_id = p.id and e.type = 'fail_attempt'
     and e.at > outing.at
-) failure on true;
+) failure on true
+left join reasons why on why.is_built_in and failure.at is not null and why.code =
+  (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
+    [1 + p.any_reason % 5];
 
 insert into shipment_events (at, shipment_id, type, status, actor_id, actor_name, branch_id, reason, note)
 select e.at, e.shipment_id, e.type, e.status, e.actor_id, e.actor_name, e.branch_id,

@@ -2,15 +2,22 @@ import {
   ASK_MERCHANT_AFTER,
   CALL_RESULTS,
   CALLS,
-  FAILURE_REASONS,
   type FollowUp,
   type FollowUpTask,
+  reasonShown,
 } from "@dahab/shared";
 import { formatMoment, formatNumber } from "@/lib/format";
 
 type Visited = Pick<
   FollowUp,
-  "kind" | "note" | "courierName" | "failedAt" | "failureReason" | "attempts" | "status"
+  | "kind"
+  | "note"
+  | "courierName"
+  | "failedAt"
+  | "failureReason"
+  | "reasonText"
+  | "attempts"
+  | "status"
 >;
 
 /** ما حدث للشحنة، بجملة أو جملتين */
@@ -23,8 +30,7 @@ export function whatHappened(task: Visited): string {
     return `سلّمت شركة التوصيل قسماً منها${task.note ? `، و${task.note}` : ""}. إذا وافق التاجر، اطلب موافقته على المبلغ وما يرجع، ثم سجّل «سُلّم قسم منها» في ملف الشركة.`;
   }
   if (task.failedAt && task.failureReason) {
-    const reason = FAILURE_REASONS[task.failureReason];
-    return `زارها ${courier} ${formatMoment(task.failedAt)}، وكتب: ${reason}. زياراتها ${formatNumber(task.attempts)}.`;
+    return `زارها ${courier} ${formatMoment(task.failedAt)}، وكتب: ${reasonShown(task)}. زياراتها ${formatNumber(task.attempts)}.`;
   }
   if (task.kind === "kept_long") return `باقية مع ${courier} منذ أيام ولم تُسلَّم.`;
   return task.status === "at_warehouse"

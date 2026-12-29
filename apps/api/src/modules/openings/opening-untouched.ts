@@ -13,10 +13,10 @@ import { isDueOf, isEntryOf } from "./opening-store.ts";
 const HARMLESS = "^(auth|export|opening|user|team|courier\\.setup|agreement|customer)";
 /** يكسب بها المندوب عمولة عن شحنة جديدة، ولا تمس عمولته القديمة */
 const DELIVERIES = sql`('delivery', 'delivery_undone', 'delivery_cancelled',
-  'piece_taken_back', 'collected_extra')`;
+  'piece_taken_back', 'collected_extra', 'return_paid', 'return_paid_undone')`;
 /** سطر جديد للتاجر عن شحنة جديدة، لا يأخذ من قديمه شيئاً */
 const NEW_DUES = sql`('delivery', 'delivery_undone', 'delivery_cancelled', 'return_fee',
-  'compensation', 'fee_refund', 'compensation_returned', 'difference_returned')`;
+  'return_paid', 'compensation', 'fee_refund', 'compensation_returned', 'difference_returned')`;
 
 export async function assertUntouched(
   tx: Tx,

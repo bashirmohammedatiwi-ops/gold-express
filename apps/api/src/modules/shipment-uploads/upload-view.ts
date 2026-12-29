@@ -1,23 +1,35 @@
-/** الملف كما يراه التاجر: ما الجاهز فيه، وما المرفوض وسببه */
+/** الملف كما يراه من رفعه: ما الجاهز فيه، وما المرفوض وسببه. وسجل ملفات الفرع */
 import {
   looksInThousands,
   NEEDED_COLUMNS,
+  type StaffUpload,
   UPLOAD_FIELD_CODES,
-  type Upload,
   type UploadColumns,
-  type UploadSummary,
+  type UploadLine,
+  type UploadLineState,
+  type UploadLines,
+  type UploadLog,
+  uploadCell,
+  type uploadLinesQuery,
+  type uploadLogQuery,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
-import { onlyRow, type Tx } from "../../db/client.ts";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   areas,
   merchantMembers,
+  merchants,
   shipmentUploadRows,
   shipmentUploads,
   stores,
 } from "../../db/schema/index.ts";
-import type { UploadedFields } from "../../db/schema/shipment-uploads.ts";
+import type { UploadCounts, UploadedFields } from "../../db/schema/shipment-uploads.ts";
+import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
+import { PAGE, pageOf } from "../../lib/page.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import type { Uploader } from "./uploader.ts";
 
 export type Uploaded = typeof shipmentUploads.$inferSelect;
 
@@ -36,43 +48,129 @@ const countIf = (condition: SQL | undefined) =>
 export const missingIn = (columns: UploadColumns) =>
   NEEDED_COLUMNS.filter((field) => columns[field] === undefined);
 
-/** لا يجد غير ملفاته، لأن القاعدة تحجب ما ليس له */
-export async function findUpload(tx: Tx, id: number, lock?: "update" | "share"): Promise<Uploaded> {
-  const query = tx.select().from(shipmentUploads).where(eq(shipmentUploads.id, id));
+/** أسطره ما زالت محفوظة */
+export const IS_KEPT = isNull(shipmentUploads.counts);
+
+/** لا يجد غير ملفاته، وما لم تُحذف أسطره */
+export async function findUpload(
+  tx: Tx,
+  { isHis }: Pick<Uploader, "isHis">,
+  id: number,
+  lock?: "update" | "share",
+): Promise<Uploaded> {
+  const query = tx
+    .select()
+    .from(shipmentUploads)
+    .where(and(eq(shipmentUploads.id, id), isHis, IS_KEPT));
   const [upload] = await (lock ? query.for(lock) : query);
   if (!upload) throw notFound("الملف");
   return upload;
 }
 
-export async function summaries(tx: Tx, where: SQL | undefined): Promise<UploadSummary[]> {
-  const { doubt, number, problem } = shipmentUploadRows;
+const { doubt, number, problem } = shipmentUploadRows;
+const COUNTS = {
+  rows: sql<number>`count(*)::int`,
+  ready: countIf(and(IS_WAITING, isNull(doubt))),
+  doubtful: countIf(and(IS_WAITING, isNotNull(doubt))),
+  refused: countIf(isNotNull(problem)),
+  created: countIf(isNotNull(number)),
+};
+export const countsOf = async (tx: Tx, id: number): Promise<UploadCounts> =>
+  onlyRow(
+    await tx.select(COUNTS).from(shipmentUploadRows).where(eq(shipmentUploadRows.uploadId, id)),
+  );
+
+const SUMMARY = {
+  id: shipmentUploads.id,
+  name: shipmentUploads.name,
+  merchantId: shipmentUploads.merchantId,
+  merchantName: merchants.name,
+  storeId: shipmentUploads.storeId,
+  storeName: stores.name,
+  byName: sql<string>`coalesce(${merchantMembers.fullName}, ${shipmentUploads.userName})`,
+  createdAt: shipmentUploads.createdAt,
+};
+
+/** where على الملفات نفسها، والقاعدة تحجب ما ليس له */
+export async function summaries(tx: Tx, where: SQL | undefined) {
   const found = await tx
-    .select({
-      id: shipmentUploads.id,
-      name: shipmentUploads.name,
-      storeId: shipmentUploads.storeId,
-      storeName: stores.name,
-      byName: merchantMembers.fullName,
-      createdAt: shipmentUploads.createdAt,
-      rows: sql<number>`count(*)::int`,
-      ready: countIf(and(IS_WAITING, isNull(doubt))),
-      doubtful: countIf(and(IS_WAITING, isNotNull(doubt))),
-      refused: countIf(isNotNull(problem)),
-      created: countIf(isNotNull(number)),
-    })
+    .select({ ...SUMMARY, ...COUNTS })
     .from(shipmentUploads)
+    .innerJoin(merchants, eq(merchants.id, shipmentUploads.merchantId))
     .innerJoin(shipmentUploadRows, eq(shipmentUploadRows.uploadId, shipmentUploads.id))
-    .innerJoin(merchantMembers, eq(merchantMembers.id, shipmentUploads.memberId))
+    .leftJoin(merchantMembers, eq(merchantMembers.id, shipmentUploads.memberId))
     .leftJoin(stores, eq(stores.id, shipmentUploads.storeId))
     .where(where)
-    .groupBy(shipmentUploads.id, stores.name, merchantMembers.fullName)
+    .groupBy(shipmentUploads.id, merchants.name, stores.name, merchantMembers.fullName)
     .orderBy(desc(shipmentUploads.id))
     .limit(50);
   return found.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
-export async function viewUpload(tx: Tx, id: number): Promise<Upload> {
-  const { columns, headers, inThousands } = await findUpload(tx, id);
+/** كل ملف رُفع لشحنات الفرع، ولو من تطبيق التاجر. الأعداد وحدها */
+export async function uploadLog(
+  tx: Tx,
+  actor: Actor,
+  { branchId, merchantId, cursor }: z.output<typeof uploadLogQuery>,
+  size = PAGE,
+): Promise<UploadLog> {
+  const files = await tx
+    .select({
+      ...SUMMARY,
+      branchName: branchNameOf(shipmentUploads.branchId),
+      userId: shipmentUploads.userId,
+      counts: shipmentUploads.counts,
+    })
+    .from(shipmentUploads)
+    .innerJoin(merchants, eq(merchants.id, shipmentUploads.merchantId))
+    .leftJoin(merchantMembers, eq(merchantMembers.id, shipmentUploads.memberId))
+    .leftJoin(stores, eq(stores.id, shipmentUploads.storeId))
+    .where(
+      and(
+        inBranches(actor, shipmentUploads.branchId),
+        branchId ? eq(shipmentUploads.branchId, branchId) : undefined,
+        merchantId ? eq(shipmentUploads.merchantId, merchantId) : undefined,
+        cursor ? lt(shipmentUploads.id, cursor) : undefined,
+      ),
+    )
+    .orderBy(desc(shipmentUploads.id))
+    .limit(size + 1);
+  const live = await liveCounts(
+    tx,
+    files.flatMap(({ id, counts }) => (counts ? [] : [id])),
+  );
+  const page = pageOf(files, ({ id }) => id, size);
+  return {
+    ...page,
+    items: page.items.map(({ userId, counts, createdAt, ...file }) => ({
+      ...file,
+      ...(counts ?? live.get(file.id) ?? NOTHING),
+      createdAt: createdAt.toISOString(),
+      isByMerchant: userId === null,
+      mayOpen: userId !== null && counts === null,
+    })),
+  };
+}
+const NOTHING: UploadCounts = { rows: 0, ready: 0, doubtful: 0, refused: 0, created: 0 };
+
+async function liveCounts(tx: Tx, ids: number[]): Promise<Map<number, UploadCounts>> {
+  if (ids.length === 0) return new Map();
+  const rows = await elevated(tx, () =>
+    tx
+      .select({ id: shipmentUploadRows.uploadId, ...COUNTS })
+      .from(shipmentUploadRows)
+      .where(inArray(shipmentUploadRows.uploadId, ids))
+      .groupBy(shipmentUploadRows.uploadId),
+  );
+  return new Map(rows.map(({ id, ...counts }) => [id, counts]));
+}
+
+export async function viewUpload(
+  tx: Tx,
+  by: Pick<Uploader, "isHis">,
+  id: number,
+): Promise<StaffUpload> {
+  const { columns, headers, inThousands } = await findUpload(tx, by, id);
   const summary = onlyRow(await summaries(tx, eq(shipmentUploads.id, id)));
   const rows = await tx
     .select()
@@ -83,16 +181,18 @@ export async function viewUpload(tx: Tx, id: number): Promise<Upload> {
     const column = columns[field];
     return column === undefined ? [] : [{ field, column }];
   });
-  const textAt = (cells: string[], index: number | undefined) =>
-    (index === undefined ? null : cells[index]) || null;
   const shown = (kind: "problem" | "doubt") =>
     rows
-      .flatMap(({ line, cells, number, ...row }) => {
+      .flatMap(({ line, cells, fixes, number, ...row }) => {
         const text = kind === "doubt" && (number || row.problem) ? null : row[kind];
         if (text === null) return [];
-        const [name, phone] = [textAt(cells, columns.name), textAt(cells, columns.phone)];
-        const values = known.map(({ field, column }) => ({ field, text: cells[column] ?? "" }));
-        return [{ line, name, phone, text, values }];
+        const written = (field: "name" | "phone") =>
+          uploadCell(cells, columns, fixes, field) || null;
+        const values = known.map(({ field }) => ({
+          field,
+          text: uploadCell(cells, columns, fixes, field),
+        }));
+        return [{ line, name: written("name"), phone: written("phone"), text, values }];
       })
       .slice(0, SHOWN);
   const ready = rows.flatMap(({ line, fields, problem, doubt, number }) =>
@@ -129,4 +229,54 @@ async function namesOfAreas(
     .from(areas)
     .where(inArray(areas.id, ids));
   return new Map(found.map(({ id, name }) => [id, name]));
+}
+
+const IN_STATE: Record<UploadLineState, SQL | undefined> = {
+  refused: isNotNull(problem),
+  doubtful: and(IS_WAITING, isNotNull(doubt)),
+  ready: and(IS_WAITING, isNull(doubt)),
+  created: isNotNull(number),
+};
+
+/** الأسطر بترتيب الملف، كلها أو ما في حال واحدة */
+export async function linesOf(
+  tx: Tx,
+  by: Pick<Uploader, "isHis">,
+  id: number,
+  { state, cursor }: z.output<typeof uploadLinesQuery>,
+): Promise<UploadLines> {
+  const { columns } = await findUpload(tx, by, id);
+  const rows = await tx
+    .select()
+    .from(shipmentUploadRows)
+    .where(
+      and(
+        eq(shipmentUploadRows.uploadId, id),
+        state && IN_STATE[state],
+        cursor ? gt(shipmentUploadRows.line, cursor) : undefined,
+      ),
+    )
+    .orderBy(asc(shipmentUploadRows.line))
+    .limit(PAGE + 1);
+  const page = pageOf(rows, ({ line }) => line);
+  return { ...page, items: page.items.map((row) => lineOf(row, columns)) };
+}
+
+function lineOf(
+  { line, cells, fixes, ...row }: typeof shipmentUploadRows.$inferSelect,
+  columns: UploadColumns,
+): UploadLine {
+  const values = UPLOAD_FIELD_CODES.flatMap((field) => {
+    const value = uploadCell(cells, columns, fixes, field);
+    return value === "" ? [] : [[field, value] as const];
+  });
+  return {
+    line,
+    state: row.number ? "created" : row.problem ? "refused" : row.doubt ? "doubtful" : "ready",
+    text: row.number ? null : (row.problem ?? row.doubt),
+    number: row.number,
+    values: Object.fromEntries(values),
+    fixed: UPLOAD_FIELD_CODES.filter((field) => fixes?.[field] !== undefined),
+    isAreaKnown: row.fields === null || row.fields.areaId !== null,
+  };
 }

@@ -21,20 +21,28 @@ import {
 import { MerchantAgreements } from "@/features/agreements/merchant-agreements";
 import { MerchantCardPanel } from "@/features/customers/merchant-card-panel";
 import { ActivationPanel } from "@/features/merchants/activation-panel";
+import {
+  FadingNotice,
+  ProfitPanel,
+  ReturnsPanel,
+  WeeksPanel,
+} from "@/features/merchants/activity-panels";
 import { KeysPanel } from "@/features/merchants/keys-panel";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
+import { MergePanel } from "@/features/merchants/merge-panel";
 import { PartnerPanel } from "@/features/merchants/partner-panel";
 import { PriceListPanel } from "@/features/merchants/price-list-panel";
 import { StoresPanel } from "@/features/merchants/stores-panel";
 import { TeamPanel } from "@/features/merchants/team-panel";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { seesMerchantMoney } from "@/lib/nav";
-import { activationQuery, merchantQuery, useMe } from "@/lib/queries";
+import { activationQuery, merchantActivityQuery, merchantQuery, useMe } from "@/lib/queries";
 
 export default function MerchantPage() {
   const me = useMe();
   const id = Number(useParams<{ id: string }>().id);
   const query = useQuery(merchantQuery(id));
+  const work = useQuery(merchantActivityQuery(id)).data;
   const isActivated = useQuery(activationQuery(id)).data?.latest?.state === "approved";
   const [editing, setEditing] = useState(false);
   const { data: merchant } = query;
@@ -63,7 +71,7 @@ export default function MerchantPage() {
               حسابه
             </ButtonLink>
           )}
-          {can(me, "merchants.write") && (
+          {can(me, "merchants.write") && !merchant.mergedInto && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil aria-hidden className="size-4" />
               تعديل
@@ -89,12 +97,24 @@ export default function MerchantPage() {
         />
       }
     >
-      {!merchant.isActive && (
+      {merchant.mergedInto && (
+        <Notice tone="neutral">
+          ضُم هذا الحساب إلى{" "}
+          <Link href={`/merchants/${merchant.mergedInto.id}`} className={textLink}>
+            {merchant.mergedInto.name}
+          </Link>
+          . شحناته وكشوفه القديمة تبقى هنا، وما لم يُدفع منها يخرج هناك.
+        </Notice>
+      )}
+      {!merchant.isActive && !merchant.mergedInto && (
         <Notice tone="bad">متوقف، ولا تُقبل منه شحنات جديدة. السبب: {merchant.stopReason}</Notice>
       )}
+      {work?.fading && <FadingNotice fading={work.fading} />}
       {!isActivated && <ActivationPanel merchant={merchant} />}
       <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4.5">
+          {work && <WeeksPanel merchantId={id} weeks={work.weeks} />}
+          {work && <ReturnsPanel merchantId={id} activity={work} />}
           <StoresPanel merchant={merchant} />
           <TeamPanel merchant={merchant} />
           <KeysPanel merchant={merchant} />
@@ -122,6 +142,13 @@ export default function MerchantPage() {
                 ["العنوان", merchant.address],
                 ["نوع البضاعة", merchant.goodsType],
                 ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
+                ["موثوق", merchant.trustReason],
+                [
+                  "متابعة شحناته",
+                  merchant.noFollowUpReason === null
+                    ? "يتصل موظف المتابعة بزبائنه"
+                    : `معفى: ${merchant.noFollowUpReason}`,
+                ],
                 [
                   "آخر شحنة",
                   activity.lastShipmentAt ? formatMoment(activity.lastShipmentAt) : "لم يرسل بعد",
@@ -129,9 +156,17 @@ export default function MerchantPage() {
               ]}
             />
           </Panel>
+          {work && (
+            <ProfitPanel
+              merchantId={id}
+              activity={work}
+              place={me.branchName ?? me.regionName ?? null}
+            />
+          )}
           <PriceListPanel merchant={merchant} />
           {isActivated && <ActivationPanel merchant={merchant} />}
           <PartnerPanel merchant={merchant} />
+          <MergePanel merchant={merchant} />
           {me.scope === "company" && can(me, "merchants.write") && (
             <MerchantCardPanel merchantId={merchant.id} />
           )}

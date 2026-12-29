@@ -3,9 +3,9 @@ import {
   API_WARNINGS,
   type ApiShipment,
   type ApiWarningCode,
-  FAILURE_REASONS,
   GOVERNORATES,
   memberCan,
+  reasonShown,
 } from "@dahab/shared";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
@@ -105,7 +105,7 @@ function toApiShipment(
     notes: row.notes,
     allow_open: row.allowOpen,
     failure_reason: failure,
-    failure_text: failure && FAILURE_REASONS[failure],
+    failure_text: failure && reasonShown(row),
     postponed_to: row.postponedTo,
     tracking_url: `${links.tracking}${row.trackingToken}`,
     label_url: `${links.api}/v1/shipments/${row.number}/label`,

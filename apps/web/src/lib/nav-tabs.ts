@@ -15,6 +15,7 @@ import {
   History,
   type LucideIcon,
   MapPin,
+  MessageCircleQuestionMark,
   Scale,
   ShieldCheck,
   Table2,
@@ -193,8 +194,14 @@ export const CASE_TABS: readonly Tab[] = [
     needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
+export const SHIPMENT_TABS: readonly Tab[] = [
+  { href: "/shipments", label: "الشحنات", needsAny: ["shipments.read"] },
+  { href: "/shipments/entry", label: "إدخال متتابع", needsAny: ["shipments.write"] },
+  { href: "/shipments/files", label: "شحنات من ملف", needsAny: ["shipments.write"] },
+];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
+  { href: "/merchants/places", label: "أماكن الاستلام", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
@@ -273,6 +280,14 @@ export const SETTINGS_TABS: readonly Tab[] = [
     icon: CalendarCog,
     needsAny: ["branches.read"],
     file: "work-rules",
+  },
+  {
+    href: "/settings/reasons",
+    label: "أسباب عدم التسليم",
+    about: "ما يختاره المندوب، وما يحدث بعده",
+    icon: MessageCircleQuestionMark,
+    needsAny: ["branches.read"],
+    file: "reasons",
   },
   {
     href: "/settings/performance",

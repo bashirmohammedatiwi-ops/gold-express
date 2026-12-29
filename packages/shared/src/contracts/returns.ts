@@ -1,6 +1,5 @@
 /** الراجع في الفرع: أين كل واحدة، ولمن تذهب، وما الخطوة التالية */
 import { z } from "zod";
-import { FAILURE_REASON_CODES } from "../shipment.ts";
 import { id, idText } from "./fields.ts";
 import { storeWorkItemSchema } from "./store-work.ts";
 
@@ -54,7 +53,8 @@ export const returnRowSchema = z.object({
   /** فرع التاجر الذي تعود إليه */
   originBranchName: z.string(),
   size: z.enum(RETURN_SIZES),
-  reason: z.enum(FAILURE_REASON_CODES).nullable(),
+  /** سبب عدم تسليمها كما كُتب */
+  reason: z.string().nullable(),
   stage: z.enum(RETURN_STAGES),
   /** اسم ما هي فيه: الكيس، أو الفرع، أو المندوب، أو سائق الرحلة */
   place: z.string().nullable(),

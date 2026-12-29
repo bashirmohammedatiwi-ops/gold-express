@@ -93,11 +93,23 @@ export async function assignPicked(
   { number, requestId, accepted }: Assigning,
   meta: RequestMeta,
 ): Promise<void> {
-  const { courierId, courierName, branchId } = target;
   const claim = { id: requestId, operation: "assign" as const, number };
   if (await claimRequest(tx, { actorId: actor.id }, claim)) return;
-  await lockPlan(tx, branchId);
+  await lockPlan(tx, target.branchId);
   const row = await lockShipment(tx, actor, number);
+  await giveTo(tx, actor, target, { row, accepted }, meta);
+  await completeRequest(tx, requestId, row.id);
+}
+
+/** من يناديها أقفل خطة الفرع والشحنة */
+export async function giveTo(
+  tx: Tx,
+  actor: Actor,
+  target: Target,
+  { row, accepted }: { row: ShipmentRow; accepted: readonly AssignQuestion[] },
+  meta: RequestMeta,
+): Promise<void> {
+  const { courierId, courierName, branchId } = target;
   assertAssignable(row, target, accepted);
   await tx.update(shipments).set({ plannedCourierId: courierId }).where(eq(shipments.id, row.id));
   await writeAudit(tx, meta, {
@@ -105,9 +117,8 @@ export async function assignPicked(
     action: "courier.assigned",
     entity: { id: courierId, label: courierName },
     branchId,
-    after: { shipment: number },
+    after: { shipment: row.number },
   });
-  await completeRequest(tx, requestId, row.id);
 }
 
 /** مسحة قبل الإسناد: تُعرف الشحنة ويُقال ما يمنعها، ولا يُحفظ شيء حتى يعتمد القائمة كلها */

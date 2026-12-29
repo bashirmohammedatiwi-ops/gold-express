@@ -42,12 +42,12 @@ export const PhotoDialog = ({
   </Dialog>
 );
 
-/** كيف كان الطرد وهو ما زال عند التاجر، ليُقارن بما وصل */
+/** كيف كان الطرد قبل أن يتحرك، صوّره التاجر أو موظف الفرع، ليُقارن بما وصل */
 export const PackedPhotos = ({ photos }: { photos: Photo[] }) =>
   photos.length > 0 && (
     <section className="grid gap-2">
-      <h3 className="font-semibold">صوّرها التاجر قبل أن نستلمها</h3>
-      <PhotoStrip photos={photos} label="صور التاجر" />
+      <h3 className="font-semibold">صُوّرت قبل أن نستلمها</h3>
+      <PhotoStrip photos={photos} label="صور البضاعة" />
     </section>
   );
 

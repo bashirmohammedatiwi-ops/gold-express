@@ -14,14 +14,17 @@ import type { z } from "zod";
 import type { trips } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
+import { type GivenReason, NO_REASON } from "../reasons/reason-of.ts";
 import { hasResult, type ShipmentPatch, type ShipmentRow } from "./shipment-row.ts";
 
 /** الطلب الذي يصل من صفحة الشحنة أو من قسم آخر، مثل محطة المسح */
 export type OperationInput = Omit<
   z.output<typeof operationBody>,
-  "requestId" | "operation" | "courierId"
+  "requestId" | "operation" | "courierId" | "feePaid"
 > & {
   operation: Operation;
+  /** الأجرة كلها، أو ما دفعه منها فعلاً كما كتبه المندوب */
+  feePaid?: number | boolean | undefined;
   tripId?: number | undefined;
   /** قالها الزبون أو التاجر في اتصال مسجل، فيُؤكد الراجع بلا انتظار بقية الزيارات */
   isAnswered?: boolean | undefined;
@@ -42,6 +45,8 @@ export interface Step {
   /** من تصير الشحنة بعهدته. هو المنفذ نفسه، أو مندوب يسجل له موظف الفرع */
   courier: Pick<Actor, "id" | "fullName">;
   input: OperationInput;
+  /** سبب عدم التسليم أو التأجيل من قائمة الإدارة */
+  reason: GivenReason;
   now: Date;
   /** للتحميل والوصول والإنزال */
   trip: typeof trips.$inferSelect | null;
@@ -55,6 +60,13 @@ export interface Step {
   back: ComesBack | null;
   /** لما لم يُسلَّم: وافق التاجر على ما طلبه الزبون، ولم يعد إليه المندوب */
   isPromised: boolean;
+  feePaid: FeePaid;
+}
+
+/** أجرة التوصيل ممن رفضها. now ما دُفع في هذه النتيجة، وbefore سُجلت في نتيجة قبلها تُصحح الآن */
+export interface FeePaid {
+  now: number | null;
+  before: boolean;
 }
 
 /** شركة توصيل استلمتها، ورقمها في نظامها إن أعطته */
@@ -96,11 +108,23 @@ export const FOUND = {
   status: "at_warehouse",
   holderType: "branch",
 } as const satisfies ShipmentPatch;
+/** أُدخلت خطأ وتراجع عنها من أدخلها. وصلها يُكتب من جديد برقمه، فلا يبقى الرقم عليها */
+export const NOT_ENTERED = {
+  ...NO_ONE,
+  status: "cancelled",
+  holderType: "merchant",
+  plannedCourierId: null,
+  reference: null,
+} as const satisfies ShipmentPatch;
 export const RETURNING = {
   direction: "return",
   postponedTo: null,
   plannedCourierId: null,
 } as const satisfies ShipmentPatch;
+
+/** ما زال مع المندوب يعود معه، وما في المخزن يبدأ رجوعه */
+export const returnDecided = (row: ShipmentRow, now: Date): ShipmentPatch =>
+  row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
 
 const newVisit = (row: ShipmentRow, now: Date) =>
   ({
@@ -108,7 +132,7 @@ const newVisit = (row: ShipmentRow, now: Date) =>
     listedAt: now,
     notReachedAt: null,
     attemptFailedAt: null,
-    failureReason: null,
+    ...NO_REASON,
     postponedTo: null,
     // مسحها ليبقيها معه أمس، واليوم لها نتيجة جديدة
     shownAt: null,
@@ -215,9 +239,9 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...visited,
         // لم يفشل الزبون ولا المندوب، فلا تُحسب زيارة
         ...(input.reason === "no_code" && { attempts: Math.max(0, visited.attempts - 1) }),
-        failureReason: input.reason,
+        ...step.reason,
         ...(input.reason === "address_problem" ? { addressFailedAt: now } : {}),
-        ...(input.reason === "stopped_by_merchant" ? { returnDecidedAt: now } : {}),
+        ...returnAfter(step),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
@@ -226,7 +250,8 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
         ...visited,
         postponedTo: input.postponedTo,
         postponedDays: postponedDaysWith(row, step),
-        failureReason: null,
+        ...step.reason,
+        ...returnAfter(step),
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     case "set_date":
@@ -244,9 +269,9 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
     case "report_missing":
       return { shownAt: null };
     case "confirm_return":
-      return row.status === "out_for_delivery" ? { returnDecidedAt: now } : RETURNING;
+      return returnDecided(row, now);
     case "resend":
-      return { direction: "forward", failureReason: null };
+      return { direction: "forward", ...NO_REASON };
     case "return_to_merchant":
       return { ...NO_ONE, status: "returned", holderType: "merchant" };
     case "declare_lost":
@@ -273,6 +298,14 @@ export function patchFor(row: ShipmentRow, step: Step): ShipmentPatch {
   }
 }
 
+/** يتأكد راجعها من عند الزبون: أوقفها التاجر، أو دفع الزبون أجرتها ورفضها */
+function returnAfter({ input, now, feePaid }: Step): ShipmentPatch {
+  if (input.reason === "stopped_by_merchant" || feePaid.now !== null) {
+    return { returnDecidedAt: now };
+  }
+  return feePaid.before ? { returnDecidedAt: null } : {};
+}
+
 const deliveredNow = (row: ShipmentRow) =>
   ({
     ...visitedNow(row),
@@ -281,7 +314,7 @@ const deliveredNow = (row: ShipmentRow) =>
     status: "delivered",
     wholeAmount: null,
     holderType: "customer",
-    failureReason: null,
+    ...NO_REASON,
     postponedTo: null,
     attemptFailedAt: null,
   }) as const satisfies ShipmentPatch;
@@ -298,7 +331,7 @@ export type CarrierSaid =
 export function patchSaid(
   row: ShipmentRow,
   said: CarrierSaid,
-  { now, place }: Pick<Step, "now" | "place">,
+  { now, place, reason }: Pick<Step, "now" | "place" | "reason">,
 ): ShipmentPatch {
   switch (said.type) {
     case "deliver":
@@ -312,7 +345,7 @@ export function patchSaid(
     case "fail_attempt":
       return {
         ...visitedNow(row),
-        failureReason: said.reason,
+        ...reason,
         ...(said.reason === "address_problem" && { addressFailedAt: now }),
         postponedTo: null,
         attemptFailedAt: row.attemptFailedAt ?? now,
@@ -323,7 +356,7 @@ export function patchSaid(
         ...visitedNow(row),
         postponedTo,
         postponedDays: postponedDaysWith(row, { input: { postponedTo }, place }),
-        failureReason: null,
+        ...reason,
         attemptFailedAt: row.attemptFailedAt ?? now,
       };
     }
@@ -345,7 +378,7 @@ function postponedDaysWith(
 export const newDate = (row: ShipmentRow, step: DateStep): ShipmentPatch => ({
   postponedTo: step.input.postponedTo,
   postponedDays: postponedDaysWith(row, step),
-  failureReason: null,
+  ...NO_REASON,
   ...(row.status === "out_for_delivery" ? withoutVisit(row, step) : { plannedCourierId: null }),
 });
 /** موعد بعد اليوم قبل أن يصل إليها المندوب: لا زيارة له اليوم، ولا تُحسب عليها */

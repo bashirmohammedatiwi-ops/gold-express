@@ -1,0 +1,1 @@
+CREATE INDEX "profit_lines_merchant_idx" ON "profit_lines" USING btree ("merchant_id","at") WHERE "profit_lines"."merchant_id" is not null;

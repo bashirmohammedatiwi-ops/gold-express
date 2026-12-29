@@ -62,6 +62,7 @@ const taskSchema = z.object({
   courierName: z.string().nullable(),
   attempts: z.number().int(),
   failureReason: z.enum(FAILURE_REASON_CODES).nullable(),
+  reasonText: z.string().nullable(),
   failedAt: z.string().nullable(),
 });
 

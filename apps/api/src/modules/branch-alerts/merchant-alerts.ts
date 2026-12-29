@@ -111,6 +111,7 @@ export const leftPartners = (tx: Tx, branchId: number): Promise<Finding> =>
           and(
             eq(merchants.branchId, branchId),
             isNotNull(merchants.payeeId),
+            isNull(merchants.mergedInto),
             notExists(isStillHis),
           ),
         )

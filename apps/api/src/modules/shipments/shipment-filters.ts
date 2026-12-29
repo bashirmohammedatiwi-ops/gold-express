@@ -18,6 +18,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import {
   merchantDues,
+  processedRequests,
   shipmentEvents,
   shipments,
   storeEntries,
@@ -60,6 +61,12 @@ const enteredStoreOf = (branchId: number) =>
 /** أول دخولها أحد مخازننا */
 export const STORED_AT = sql<Date | null>`(select ${storeEntries.at} from ${storeEntries}
   where ${storeEntries.shipmentId} = ${shipments.id})`.mapWith(storeEntries.at);
+
+/** ما كتبه بيده، بلا ما تراجع عنه. رقم كل إضافة باسم صاحبها ويُحفظ 30 يوماً */
+const enteredBy = (actor: Actor) =>
+  sql`(${shipments.status} <> 'cancelled' and ${shipments.id} in (
+    select r.shipment_id from ${processedRequests} r
+    where r.actor_id = ${actor.id} and r.operation = 'create'))`;
 
 /** المستند يذكر شحناته في جدوله. السطر الملغى يبقى في إقفاله: نقده عُدّ فيه */
 function documented({ payoutId, closingId, tripId }: Filters): Condition[] {
@@ -126,6 +133,7 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
     given(status, (value) => eq(shipments.status, value)),
     given(direction, (value) => eq(shipments.direction, value)),
     query.open ? IS_OPEN : undefined,
+    query.mine ? enteredBy(actor) : undefined,
     query.late ? IS_LATE : undefined,
     query.needsArea ? isNull(shipments.areaId) : undefined,
     query.offHours ? isNotNull(shipments.offHoursAt) : undefined,
@@ -137,6 +145,11 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
     ),
     given(query.withCourierHours, withCourierSince),
     given(query.reason, (reason) => eq(shipments.failureReason, reason)),
+    given(
+      query.reasonId,
+      (id) => sql`${shipments.reasonId} in (
+        select r.id from reasons r where r.id = ${id} or r.parent_id = ${id})`,
+    ),
     given(query.minAttempts, (attempts) => gte(shipments.attempts, attempts)),
     ...onDays(shipments.createdAt, query.createdFrom, query.createdTo),
     ...(deliveredFrom || deliveredTo

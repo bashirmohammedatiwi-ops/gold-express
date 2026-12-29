@@ -21,7 +21,7 @@ export function createMerchantApp(w: World) {
   const device = () => {
     const cookies: Record<string, string> = {};
     const call = async (
-      method: "GET" | "POST" | "PUT" | "DELETE",
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
       path: string,
       payload?: object,
     ) => {

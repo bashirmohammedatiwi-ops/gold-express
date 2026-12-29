@@ -167,6 +167,7 @@ export function viewHeld(
     codAmount: row.codAmount,
     value: shipmentValue(row),
     failureReason: row.failureReason,
+    reasonText: row.reasonText,
     postponedTo: row.postponedTo,
     postponeUntil: postponeUntil(row, { ...courier.place, today: isoDayOf(new Date()) }),
     attempts: row.attempts,

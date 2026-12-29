@@ -9,7 +9,7 @@ import type {
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { merchants, shipments } from "../../db/schema/index.ts";
+import { merchants, photos, shipments } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
@@ -17,6 +17,8 @@ import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import { type Member, worksIn } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
 import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
+import { linkGoodsPhotos } from "../shipments/goods-photos.ts";
+import { assertGoods, goodsAskedAt } from "../shipments/goods-rule.ts";
 import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
@@ -58,11 +60,17 @@ export class OwnShipmentsWriter {
     return this.#db.asMember(member, (tx) => this.createIn(tx, member, shipment, meta));
   }
 
+  asked(member: Member, storeId: number | null) {
+    return this.#db.asMember(member, async (tx) =>
+      goodsAskedAt(tx, (await this.#sender(tx, member, storeId)).originBranchId),
+    );
+  }
+
   async createIn(
     tx: Tx,
     member: Member,
     // شحنة كُتبت بلا إنترنت قبل هذا القسم محفوظة عندنا بلا goods
-    { requestId, goods = [], ...fields }: z.output<typeof ownShipmentBody>,
+    { requestId, photoIds, goods = [], ...fields }: z.output<typeof ownShipmentBody>,
     meta: RequestMeta,
   ): Promise<OwnShipment> {
     const existing = await claimRequest(
@@ -77,8 +85,10 @@ export class OwnShipmentsWriter {
       member,
       { ...fields, description: text || fields.description },
       meta,
+      { photoIds },
     );
     await putGoods(tx, row, lines);
+    await linkGoodsPhotos(tx, row, photoIds ?? [], eq(photos.memberId, member.id));
     await completeRequest(tx, requestId, row.id);
     return viewOwnShipment(tx, member, row.number, this.#trackingBase);
   }
@@ -88,9 +98,12 @@ export class OwnShipmentsWriter {
     member: Member,
     { storeId, ...fields }: NewFields & { storeId: number | null },
     meta: RequestMeta,
+    /** يغيب لنظام التاجر: يعمل بلا إنسان يقرأ ما نطلبه، فلا يوقفه إعداد في فرعنا */
+    goods?: { photoIds: readonly number[] | undefined },
   ): Promise<ShipmentRow> {
     assertWorksIn(member, fields.governorate);
     const sender = await this.#sender(tx, member, storeId);
+    if (goods) await assertGoods(tx, sender.originBranchId, fields, goods.photoIds);
     const row = await inOwnWords(
       insertShipment(tx, sender, fields, {
         memberId: member.id,

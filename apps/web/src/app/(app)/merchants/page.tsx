@@ -1,6 +1,6 @@
 "use client";
 
-import { can } from "@dahab/shared";
+import { can, type Merchant } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -22,7 +22,33 @@ import { MerchantDialog } from "@/features/merchants/merchant-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
 import { merchantsQuery, useMe } from "@/lib/queries";
 
-const STATUS = { "": "الكل", active: "الفعالون", inactive: "المتوقفون" };
+const STATUS = {
+  "": "الكل",
+  active: "الفعالون",
+  trusted: "الموثوقون",
+  inactive: "المتوقفون",
+  no_follow_up: "المعفون من المتابعة",
+};
+
+/** السبب تحت الحال، فلا يُفتح الملف ليُعرف لماذا */
+function MerchantState({ merchant }: { merchant: Merchant }) {
+  const { isActive, stopReason, trustReason, noFollowUpReason } = merchant;
+  return (
+    <>
+      {isActive && trustReason === null && <Badge tone="good">فعال</Badge>}
+      {trustReason !== null && <Badge tone="brand">موثوق</Badge>}
+      {!isActive && <Badge tone="bad">متوقف</Badge>}
+      {[stopReason ?? trustReason, noFollowUpReason && `بلا متابعة: ${noFollowUpReason}`].map(
+        (reason) =>
+          reason && (
+            <span key={reason} className="mt-1 block text-xs text-muted">
+              {reason}
+            </span>
+          ),
+      )}
+    </>
+  );
+}
 
 export default function MerchantsPage() {
   const me = useMe();
@@ -81,15 +107,19 @@ export default function MerchantsPage() {
                   <span dir="ltr" className="text-xs text-muted tabular-nums">
                     {merchant.phone}
                   </span>
+                  {merchant.merged.length > 0 && (
+                    <span className="block text-xs text-muted">
+                      ضُم إليه{" "}
+                      <bdi dir="ltr">{merchant.merged.map(({ phone }) => phone).join("، ")}</bdi>
+                    </span>
+                  )}
                 </td>
                 <td>{merchant.branchName}</td>
                 <td>{merchant.goodsType ?? <span className="text-muted">غير مكتوب</span>}</td>
                 <td>{merchant.priceListName ?? "السعر العام"}</td>
                 <td>{merchant.allowOpen ? "يُسمح" : "لا يُسمح"}</td>
                 <td>
-                  <Badge tone={merchant.isActive ? "good" : "bad"}>
-                    {merchant.isActive ? "فعال" : "متوقف"}
-                  </Badge>
+                  <MerchantState merchant={merchant} />
                 </td>
                 <td className="text-end">
                   <OpenLink href={`/merchants/${merchant.id}`} label={`فتح ${merchant.name}`} />

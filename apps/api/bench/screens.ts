@@ -112,6 +112,8 @@ export async function measureScreens() {
   const bigFile = `/api/merchants/${big[0]?.id}`;
   await measure("ملف تاجر له 876 ألف شحنة", PAGE, company, [bigFile]);
   await measure("ملفه من فرعه", PAGE, manager, [bigFile]);
+  await measure("عمل تاجر له 876 ألف شحنة", OPEN, company, [`${bigFile}/activity`]);
+  await measure("أماكن لا تنشئ شحنات", PAGE, company, ["/api/merchant-places?lacks=shipments"]);
   await measure(
     "أثر سعر جديد لمحافظة",
     PAGE,

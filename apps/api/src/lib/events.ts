@@ -27,6 +27,8 @@ export interface ShipmentHappening {
   knownAt?: Date | undefined;
   /** لتسليم سجله المندوب من هاتفه */
   proof?: DueProof | null;
+  /** ما دفعه من أجرة التوصيل من رفضها */
+  feePaid?: number | null;
   /** null عند الإنشاء */
   before: ShipmentRow | null;
   after: ShipmentRow;

@@ -4,11 +4,11 @@ import {
   CLOSING_NEEDS,
   type CourierDay,
   can,
-  FAILURE_REASONS,
   type HeldShipmentRow,
   OPERATIONS,
   type Operation,
   RETURN_REASONS,
+  reasonShown,
 } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -114,7 +114,7 @@ const detailOf = (s: HeldShipmentRow): string =>
     `اليوم ${formatNumber(s.dayNumber)} معه`,
     s.isExtended && "مُددت",
     s.postponedTo && `مؤجلة إلى ${formatDate(s.postponedTo)}`,
-    s.failureReason && FAILURE_REASONS[s.failureReason],
+    reasonShown(s),
     s.mustReturn && RETURN_REASONS[s.mustReturn],
   ]
     .filter(Boolean)

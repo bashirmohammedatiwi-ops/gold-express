@@ -1,5 +1,5 @@
 /** ما يُكتب في الخط الزمني مع كل عملية */
-import { FAILURE_REASONS } from "@dahab/shared";
+import { reasonShown } from "@dahab/shared";
 import type { CarrierSaid, Step } from "./operation-effects.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
@@ -18,6 +18,7 @@ export const carrierDetails = (
   carrier: before.carrierName,
   ...(type === "deliver" && { collected: after.codAmount }),
   ...(type === "postpone" && { postponedTo: after.postponedTo }),
+  ...(type === "fail_attempt" && said(after)),
   ...(isLate(happenedAt, new Date()) && { happenedAt: happenedAt?.toISOString() }),
 });
 
@@ -37,10 +38,16 @@ export function detailsOf(before: ShipmentRow, after: ShipmentRow, step: Step): 
   return { ...details, happenedAt: happenedAt.toISOString() };
 }
 
+/** السبب بنصه لحظة تسجيله، فلا يتغير ما كُتب إذا سُمّي باسم آخر */
+const said = ({ reasonText }: ShipmentRow) => reasonText && { reasonText };
+/** سجلها موظف باسم المندوب */
+const byOther = ({ actor, courier }: Pick<Step, "actor" | "courier">) =>
+  courier.id === actor.id ? null : { courier: courier.fullName };
+
 function ownDetails(
   before: ShipmentRow,
   after: ShipmentRow,
-  { actor, courier, input, trip, isOffHours, proof, back, isPromised }: Step,
+  { actor, courier, input, trip, isOffHours, proof, back, isPromised, feePaid }: Step,
 ): Details {
   switch (input.operation) {
     case "deliver":
@@ -60,9 +67,16 @@ function ownDetails(
     case "back_to_warehouse":
       return {
         from: before.holderName,
-        reason: before.failureReason && FAILURE_REASONS[before.failureReason],
+        reason: reasonShown(before),
       };
     case "postpone":
+      return { ...dateDetails(before, after), ...said(after) };
+    case "fail_attempt":
+      return {
+        ...byOther({ actor, courier }),
+        ...said(after),
+        ...(feePaid.now !== null && { feePaid: true }),
+      };
     case "set_date":
       return dateDetails(before, after);
     case "load_transfer":
@@ -76,10 +90,10 @@ function ownDetails(
       return { courier: before.holderName };
     case "not_reached":
       return {
-        ...(courier.id !== actor.id && { courier: courier.fullName }),
+        ...byOther({ actor, courier }),
         ...(isPromised && { promised: true }),
       };
     default:
-      return courier.id === actor.id ? null : { courier: courier.fullName };
+      return byOther({ actor, courier });
   }
 }

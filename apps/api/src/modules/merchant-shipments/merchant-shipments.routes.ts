@@ -1,5 +1,6 @@
 /** شحنات التاجر من تطبيقه */
 import {
+  goodsAskedSchema,
   idParam,
   lateShipmentBody,
   lateShipmentSchema,
@@ -7,6 +8,7 @@ import {
   messageReadingSchema,
   numberParam,
   ownAreaSchema,
+  ownGoodsAskedQuery,
   ownQuoteBody,
   ownQuoteSchema,
   ownShipmentBody,
@@ -184,6 +186,14 @@ export const merchantShipmentsModule: Module = {
         schema: { params: numberParam, response: { 200: ownShipmentSchema } },
       },
       async (request) => writer.cancel(memberOf(request), request.params.number, metaOf(request)),
+    );
+    app.get(
+      "/api/merchant-app/goods-asked",
+      {
+        onRequest: createsShipments,
+        schema: { querystring: ownGoodsAskedQuery, response: { 200: goodsAskedSchema } },
+      },
+      async (request) => writer.asked(memberOf(request), request.query.storeId ?? null),
     );
     app.post(
       "/api/merchant-app/quote",

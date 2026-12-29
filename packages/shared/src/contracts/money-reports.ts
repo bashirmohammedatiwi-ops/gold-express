@@ -41,11 +41,12 @@ export const profitLinesQuery = reportQuery
     /** ما ليس لتاجر: مصروفات الفرع وفروقاته */
     noMerchant: z.stringbool().optional(),
   })
-  .refine(({ branchId, office }) => branchId || office, inOnePlace);
+  // تاجر واحد له فهرسه، فتُفتح شحناته في كل الفروع معاً من ملفه
+  .refine(({ branchId, office, merchantId }) => branchId || office || merchantId, inOnePlace);
 export type ProfitLinesQuery = z.output<typeof profitLinesQuery>;
 
 /** الكلف موجبة، وprofit الأجور ناقصها */
-const profitParts = z.object({
+export const profitParts = z.object({
   ...(Object.fromEntries(PROFIT_PART_CODES.map((part) => [part, money])) as Record<
     (typeof PROFIT_PART_CODES)[number],
     typeof money
