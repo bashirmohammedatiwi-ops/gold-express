@@ -1,7 +1,7 @@
-import type { Handover, MemberMe, OwnMoney, Pickup } from "@dahab/shared";
+import type { Handover, MemberMe, OwnMoney, OwnShipmentList, Pickup } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { phoneOf, shotAll } from "../helpers.ts";
-import { firstTime, openSection, own } from "./merchant.ts";
+import { firstTime, openSection, own, ownMake } from "./merchant.ts";
 
 /** تاجر في النجف لم يدخل من قبل */
 const MERCHANT = { phone: "07821000032", name: "عطور الشرق النجف" };
@@ -50,6 +50,12 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
 
   await firstTime(page, MERCHANT.phone);
   const before = await own<OwnMoney>(page, "/money");
+  // وقد تكون عنده طلبات بلا ملصق من بيانات التجربة، فتُسأل طباعتها قبل طلب المندوب
+  const unprinted = await own<OwnShipmentList>(page, "/shipments?place=yours&mark=unprinted");
+  if (unprinted.items.length > 0) {
+    const numbers = unprinted.items.map((order) => order.number);
+    await ownMake(page, "/labels/printed", { numbers });
+  }
 
   // يضيفه في شاشة واحدة، وما يبقى له ظاهر قبل أن يحفظ
   await page.getByRole("link", { name: "طلب جديد" }).first().click();

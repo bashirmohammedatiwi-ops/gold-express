@@ -3,12 +3,9 @@
 import {
   counted,
   FAILURE_REASONS,
-  type FailureReason,
   GOVERNORATES,
   type Governorate,
   LABELS_BY_NUMBER,
-  OWN_PLACES,
-  type OwnPlace,
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -32,22 +29,12 @@ import { formatNumber, namedDay } from "@/lib/format";
 import { useGovernorates, useMember } from "../queries";
 import { mayAddOrders, NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
+import { ACROSS, emptyText, isAcross, isPlace, isReason } from "./lists";
 import { OrderTable } from "./order-table";
 import { PlacesBar } from "./places-bar";
 import { orderCountsQuery, ordersQuery } from "./queries";
 import { SelectedBar } from "./selected-bar";
 import { PATH } from "./where";
-
-/** أقسام تجمع أكثر من مكان. returned ما رجع وما هو راجع، كما يعدّه التقرير */
-const ACROSS = {
-  needs: { title: "تنتظر جوابك", empty: "لا طلب ينتظر جوابك.", asks: { view: "needs" } },
-  running: { title: "لم تصل بعد", empty: "لا طلب في الطريق.", asks: { view: "running" } },
-  returned: { title: "رجعت", empty: "لا طلب رجع.", asks: { mark: "returned" } },
-} as const;
-type Across = keyof typeof ACROSS;
-const isAcross = (text: string): text is Across => text in ACROSS;
-const isReason = (text: string): text is FailureReason => text in FAILURE_REASONS;
-const isPlace = (text: string): text is OwnPlace => text in OWN_PLACES;
 
 /** الطلبات بمكانها. يفتح على «عندك»، فهو المكان الوحيد الذي ينتظر التاجر فيه عمل */
 export function OrdersPage() {
@@ -276,27 +263,3 @@ export function OrdersPage() {
 
 const Count = ({ of }: { of: number | undefined }) =>
   of ? <b className="tabular-nums">{formatNumber(of)}</b> : null;
-
-const EMPTY: Record<OwnPlace, string> = {
-  yours: "لا شيء عندك الآن. كل طلباتك خرجت.",
-  company: "لا طلب لك عندنا الآن.",
-  courier: "لا طلب لك مع المندوبين الآن.",
-  arrived: "لم يصل طلب بعد.",
-  back: "لا شيء راجع إليك.",
-  ended: "لا طلب انتهى بلا توصيل.",
-};
-function emptyText({
-  isSearching,
-  view,
-  place,
-  isNarrow,
-}: {
-  isSearching: boolean;
-  view: Across | undefined;
-  place: OwnPlace;
-  isNarrow: boolean;
-}): string {
-  if (isSearching) return "لا طلب بهذا الاسم أو الرقم.";
-  if (isNarrow) return "لا طلب بهذه الشروط.";
-  return view ? ACROSS[view].empty : EMPTY[place];
-}
