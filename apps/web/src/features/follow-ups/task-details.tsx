@@ -1,4 +1,10 @@
-import { CALL_PARTIES, CALL_RESULTS, type FollowUpTask, STATUS_LABELS } from "@dahab/shared";
+import {
+  CALL_PARTIES,
+  CALL_RESULTS,
+  CALLERS,
+  type FollowUpTask,
+  STATUS_LABELS,
+} from "@dahab/shared";
 import Link from "next/link";
 import { Lines, textLink } from "@/components/ui";
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
@@ -25,7 +31,8 @@ export const TaskDetails = ({ task }: { task: FollowUpTask }) => (
         {task.calls.map((call) => (
           <li key={call.at} className="flex flex-wrap justify-between gap-x-4 py-2.5">
             <span>
-              {CALL_PARTIES[call.party]}: {CALL_RESULTS[call.result].label}
+              {call.isMerchants ? CALLERS.merchant[call.party] : CALL_PARTIES[call.party]}:{" "}
+              {CALL_RESULTS[call.result].label}
               {call.date && ` ${formatDate(call.date)}`}
               {call.note && `، ${call.note}`}
             </span>

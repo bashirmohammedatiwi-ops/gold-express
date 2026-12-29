@@ -1,5 +1,7 @@
 /** المهمة التالية لمن يعمل في المتابعة، والقائمة كلها */
 import {
+  type CallParty,
+  type CallResult,
   type FollowUp,
   type FollowUpTask,
   type followUpListQuery,
@@ -8,10 +10,17 @@ import {
   postponeUntil,
   visitsProven,
 } from "@dahab/shared";
-import { and, asc, eq, gte, isNull, lt, lte, min, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, lte, min, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { areas, followUpCalls, followUps, merchants, shipments } from "../../db/schema/index.ts";
+import {
+  areas,
+  followUpCalls,
+  followUps,
+  merchants,
+  shipmentEvents,
+  shipments,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
@@ -195,11 +204,6 @@ async function heldTask(tx: Tx, actor: Actor): Promise<FollowUpTask | null> {
   if (!found?.heldUntil) return null;
   const { task, row, heldUntil } = found;
   const place = await workplaceOf(tx, row.currentBranchId);
-  const calls = await tx
-    .select()
-    .from(followUpCalls)
-    .where(eq(followUpCalls.shipmentId, row.id))
-    .orderBy(asc(followUpCalls.id));
   const { holderName: _, ...rest } = toTask(task);
   return {
     ...rest,
@@ -207,20 +211,43 @@ async function heldTask(tx: Tx, actor: Actor): Promise<FollowUpTask | null> {
     phones: task.party === "customer" ? customerPhones(row) : [await merchantPhone(tx, row)],
     codAmount: row.codAmount,
     address: row.address,
-    calls: calls.map(({ at, party, result, date, note, actorName }) => ({
-      at: at.toISOString(),
-      party,
-      result,
-      date,
-      note,
-      actorName,
-    })),
+    calls: await callsOf(tx, row),
     dateFrom: place.today,
     dateUntil: postponeUntil(row, place),
     canConfirmReturn: visitsProven(row, place.rules),
   };
 }
 
+/** اتصالاتنا، وما أجاب به نظام التاجر بينها. جوابه في خط الشحنة وحده، فلا يُعدّ من عمل موظفينا */
+async function callsOf(tx: Tx, { id, createdAt }: Shipment): Promise<FollowUpTask["calls"]> {
+  const ours = await tx.select().from(followUpCalls).where(eq(followUpCalls.shipmentId, id));
+  const theirs = await tx
+    .select()
+    .from(shipmentEvents)
+    .where(
+      and(
+        eq(shipmentEvents.shipmentId, id),
+        // يحصر القراءة في أقسام ما بعد إنشائها
+        gte(shipmentEvents.at, createdAt),
+        eq(shipmentEvents.type, "call"),
+        isNotNull(shipmentEvents.memberId),
+      ),
+    );
+  const all = [
+    ...ours.map((call) => ({ ...call, isMerchants: false })),
+    ...theirs.map(({ at, note, actorName, details }) => ({
+      ...{ at, note, actorName: actorName ?? "", isMerchants: true },
+      ...{ date: null, ...(details as { party: CallParty; result: CallResult; date?: string }) },
+    })),
+  ];
+  return all
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .map(({ at, party, result, date, note, actorName, isMerchants }) => ({
+      ...{ at: at.toISOString(), party, result, date, note, actorName, isMerchants },
+    }));
+}
+
+type Shipment = typeof shipments.$inferSelect;
 type Phones = Pick<typeof shipments.$inferSelect, "recipientPhone" | "recipientPhone2">;
 const customerPhones = ({ recipientPhone, recipientPhone2 }: Phones): string[] =>
   recipientPhone2 ? [recipientPhone, recipientPhone2] : [recipientPhone];

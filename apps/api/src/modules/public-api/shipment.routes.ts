@@ -2,6 +2,8 @@
 import {
   type ApiBatch,
   type ApiShipmentInput,
+  apiAnsweredSchema,
+  apiAnswerWaysSchema,
   apiBatchBody,
   apiBatchReference,
   apiBatchSchema,
@@ -9,6 +11,7 @@ import {
   apiCountsSchema,
   apiLabelsQuery,
   apiNumber,
+  apiReplyBody,
   apiShipmentBody,
   apiShipmentEditBody,
   apiShipmentPageSchema,
@@ -173,6 +176,30 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     async (request) => {
       const auth = keyOf(request);
       return shipmentsOf(auth).cancel(auth.member, request.params.number, metaOf(request));
+    },
+  );
+  v1.get(
+    "/shipments/:number/answer",
+    {
+      onRequest: guard("changes.request"),
+      schema: { params: numberParam, response: { 200: apiAnswerWaysSchema } },
+    },
+    async (request) => {
+      const auth = keyOf(request);
+      return shipmentsOf(auth).answerWays(auth.member, request.params.number);
+    },
+  );
+  v1.post(
+    "/shipments/:number/answer",
+    {
+      onRequest: guard("changes.request"),
+      schema: { params: numberParam, body: apiReplyBody, response: { 200: apiAnsweredSchema } },
+    },
+    async (request) => {
+      const auth = keyOf(request);
+      const { params, body } = request;
+      request.apiNote = noteOf({ number: params.number });
+      return shipmentsOf(auth).answer(auth.member, params.number, body, metaOf(request));
     },
   );
   v1.get(

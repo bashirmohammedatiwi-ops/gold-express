@@ -65,6 +65,18 @@ export const API_ERRORS = {
     ar: "استلمنا هذه الشحنة، فلا تُعدّل ولا تُلغى من هنا",
     en: "We already hold this shipment, so it can no longer be changed or cancelled here",
   },
+  still_yours: {
+    ar: "لم نستلمها بعد. عدّلها أو ألغها مباشرة",
+    en: "We have not collected it yet. Change or cancel it directly",
+  },
+  cannot_change_now: {
+    ar: "لا يُقبل هذا الآن. السبب في GET /v1/shipments/{number}/answer",
+    en: "This cannot be done now. GET /v1/shipments/{number}/answer tells why",
+  },
+  date_not_open: {
+    ar: "هذا الموعد خارج الأيام الممكنة، وهي في GET /v1/shipments/{number}/answer",
+    en: "This day is not open. GET /v1/shipments/{number}/answer gives the first and last one",
+  },
   already_final: {
     ar: "انتهت هذه الشحنة، ولا تحتاج ملصقاً",
     en: "This shipment is finished and needs no label",

@@ -1,5 +1,8 @@
 /** ما تفعله الواجهة بالشحنات. للمفتاح الحقيقي تنفيذ وللتجريبي آخر، والمسارات لا تعرف الفرق */
 import type {
+  ApiAnswered,
+  ApiAnswerInput,
+  ApiAnswerWays,
   ApiCounts,
   ApiCountsQuery,
   ApiShipment,
@@ -30,5 +33,12 @@ export interface ApiShipments {
     meta: RequestMeta,
   ) => Promise<ApiShipment>;
   cancel: (member: Member, number: string, meta: RequestMeta) => Promise<ApiShipment>;
+  answerWays: (member: Member, number: string) => Promise<ApiAnswerWays>;
+  answer: (
+    member: Member,
+    number: string,
+    answer: ApiAnswerInput,
+    meta: RequestMeta,
+  ) => Promise<ApiAnswered>;
   labels: (member: Member, numbers: readonly string[]) => Promise<Label[]>;
 }

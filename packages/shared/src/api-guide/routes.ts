@@ -35,6 +35,14 @@ export const API_ROUTES = {
     "Change it before pickup. Send only what changed",
   ),
   "POST /v1/shipments/{number}/cancel": both("ألغِها قبل أن نستلمها", "Cancel it before pickup"),
+  "GET /v1/shipments/{number}/answer": both(
+    "ما تستطيع أن تجيب به الآن، وأيام التأجيل الممكنة",
+    "See what you can answer now and the days you can postpone to",
+  ),
+  "POST /v1/shipments/{number}/answer": both(
+    "أجّلها، أو اطلب رجوعها، أو أخبرنا بما قاله الزبون حين اتصلت به",
+    "Postpone it, ask for it back, or tell us what the customer said when you called",
+  ),
   "GET /v1/shipments/{number}/label": both("الملصق PDF للطباعة", "Get the label as a PDF"),
   "GET /v1/labels": both(
     "ملصقات حتى 100 شحنة في ملف: ?numbers=A,B",

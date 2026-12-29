@@ -83,10 +83,12 @@ const PUBLIC_NAMES: Record<string, string> = {
   declaredValue: "declared_value",
   photoIds: "photo_ids",
   day: "time",
+  postponedTo: "date",
 };
 /** قيمة رفضتها خدماتنا، ولرفض هذا الحقل عندنا سبب واحد نسميه له */
 const FIELD_CODES: Record<string, ApiErrorCode> = {
   day: "pickup_time_gone",
+  postponedTo: "date_not_open",
   number: "unknown_shipment",
   photoIds: "photos_needed",
   photo: "not_a_photo",
@@ -98,6 +100,7 @@ const PUBLIC_CODES: Record<string, ApiErrorCode> = {
   phone_clash: "phone_not_allowed",
   exports_busy: "busy",
   unauthenticated: "bad_key",
+  change_not_allowed: "cannot_change_now",
   many_photos: "daily_limit",
   many_reports: "daily_limit",
 };

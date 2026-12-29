@@ -35,6 +35,7 @@ export function whatHappened(task: Visited): string {
 /** لماذا نتصل بهذا الطرف الآن */
 export function whyCall({ party, calls, unanswered, kind }: FollowUpTask): string | null {
   const last = calls.at(-1);
+  if (last?.isMerchants) return `وصل من نظام التاجر: ${CALL_RESULTS[last.result].label}.`;
   if (party === "customer") {
     return last?.result === "new_phone" ? "أعطانا التاجر رقماً آخر للزبون." : null;
   }
