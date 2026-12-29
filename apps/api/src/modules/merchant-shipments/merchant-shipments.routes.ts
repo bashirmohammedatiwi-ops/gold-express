@@ -26,7 +26,7 @@ import { metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import { type Member, worksIn } from "../../lib/member.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { openAreas } from "../areas/open-areas.ts";
 import { PhotosService } from "../photos/photos.service.ts";
@@ -39,7 +39,8 @@ import { ofParcel } from "./parcel-photos.ts";
 import { readyShipmentRoutes } from "./ready-shipments.ts";
 
 const HOUR = 3_600_000;
-const areasFor = (db: Db, member: Member) => db.asMember(member, openAreas);
+const areasFor = async (db: Db, member: Member) =>
+  (await db.asMember(member, openAreas)).filter(({ governorate }) => worksIn(member, governorate));
 
 /** يرسلها هاتف انتهت جلسة صاحبه، ويقرر فيها صاحب الحساب */
 function lateRoutes(app: App, late: LateShipments): void {

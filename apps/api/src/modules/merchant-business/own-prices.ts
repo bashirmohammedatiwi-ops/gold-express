@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { agreements, stores } from "../../db/schema/index.ts";
 import { notFound } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import { type Member, worksIn } from "../../lib/member.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { type AreaFee, feesOf } from "../public-api/fee-table.ts";
 
@@ -14,7 +14,9 @@ export const ownPrices = (db: Db, member: Member, storeId?: number): Promise<Own
   db.asMember(member, async (tx) => {
     const store = await storeOf(tx, member, storeId);
     const branchId = store?.branchId ?? member.branchId;
-    const priced = await feesOf(tx, member, store?.id ?? null);
+    const priced = (await feesOf(tx, member, store?.id ?? null)).filter(({ governorate }) =>
+      worksIn(member, governorate),
+    );
     const deals = await dealsOf(tx, priced);
     const { rules } = await elevated(tx, () => workplaceOf(tx, branchId));
     const { rows } = await tx.execute<{ name: string }>(

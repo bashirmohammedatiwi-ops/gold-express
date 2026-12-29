@@ -806,6 +806,13 @@
       "when": 1798516575638,
       "tag": "0141_goods_and_stores",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798517255270,
+      "tag": "0142_member_governorates",
+      "breakpoints": true
     }
   ]
 }

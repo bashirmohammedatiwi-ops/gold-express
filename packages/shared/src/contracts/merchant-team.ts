@@ -1,5 +1,6 @@
 /** دخول التاجر وموظفيه، وإدارة فريقه */
 import { z } from "zod";
+import { GOVERNORATE_CODES } from "../governorates.ts";
 import { HIRED_JOBS, MEMBER_JOBS, OPTIONAL_POWERS } from "../merchant-team.ts";
 import { toLatinDigits } from "../phone.ts";
 import { mfaSetupSchema, passwordSchema } from "./auth.ts";
@@ -61,6 +62,8 @@ export const memberNowSchema = memberPlaceSchema.extend({
   allStores: z.boolean(),
   stores: z.array(memberStoreSchema),
   onlyOwn: z.boolean(),
+  /** فارغة: كل المحافظات */
+  governorates: z.array(z.enum(GOVERNORATE_CODES)),
   discountPerShipment: z.number().int(),
   discountPerDay: z.number().int(),
   /** قاعدة المتجر للشحنة الجديدة: يفتحها الزبون قبل الدفع */
@@ -84,6 +87,8 @@ const work = {
   powers: z.array(z.enum(OPTIONAL_POWERS)).optional(),
   storeIds: z.array(id).max(200),
   onlyOwn: z.boolean().default(false),
+  /** زبائن هذه المحافظات وحدها، وفارغة يعني كلها. غائب يعني كما هي، فلا تمحوها نسخة قديمة */
+  governorates: z.array(z.enum(GOVERNORATE_CODES)).max(GOVERNORATE_CODES.length).optional(),
   /** غائب عند الإضافة أو تبديل العمل يعني الحد الأصلي */
   discountPerShipment: amount.optional(),
   discountPerDay: amount.optional(),
@@ -113,6 +118,7 @@ export const teamMemberSchema = z.object({
   allStores: z.boolean(),
   stores: z.array(memberStoreSchema),
   onlyOwn: z.boolean(),
+  governorates: z.array(z.enum(GOVERNORATE_CODES)),
   discountPerShipment: z.number().int(),
   discountPerDay: z.number().int(),
   state: z.enum(["active", "invited", "invite_ended", "stopped"]),

@@ -87,6 +87,9 @@ export const shipmentsOfMember = (member: Member): SQL | undefined =>
         ? inArray(shipments.storeId, [...member.storeIds])
         : isNull(shipments.storeId),
     member.onlyOwn ? eq(shipments.createdByMember, member.id) : undefined,
+    member.governorates.length > 0
+      ? inArray(shipments.governorate, [...member.governorates])
+      : undefined,
   );
 
 /** المتجر نفسه، أو كلاهما بلا متجر */

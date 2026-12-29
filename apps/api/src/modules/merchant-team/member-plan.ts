@@ -3,11 +3,14 @@ import {
   coversAccount,
   DISCOUNT_PER_DAY,
   DISCOUNT_PER_SHIPMENT,
+  type Governorate,
+  GUARDED_POWERS,
   JOBS,
   type Membership,
   MOST_MEMBERS,
   mayManage,
   memberCan,
+  type OptionalPower,
   type teamChangeBody,
 } from "@dahab/shared";
 import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
@@ -21,6 +24,8 @@ import type { TeamRow } from "./team-view.ts";
 
 type Work = Omit<z.output<typeof teamChangeBody>, "fullName" | "code">;
 export type Planned = Membership & {
+  powers: OptionalPower[];
+  governorates: Governorate[];
   discountPerShipment: number;
   discountPerDay: number;
 };
@@ -29,7 +34,7 @@ export type Planned = Membership & {
 export async function planFor(
   tx: Tx,
   member: Member,
-  { job, powers, storeIds, onlyOwn, ...limits }: Work,
+  { job, powers, storeIds, onlyOwn, governorates, ...limits }: Work,
   before: TeamRow | null,
 ): Promise<Planned> {
   const isSameJob = before?.row.job === job;
@@ -39,6 +44,7 @@ export async function planFor(
     job,
     powers: [...new Set(powers ?? kept?.powers ?? JOBS[job].optional)],
     onlyOwn,
+    governorates: [...new Set(governorates ?? before?.row.governorates)],
     discountPerShipment:
       limits.discountPerShipment ?? kept?.discountPerShipment ?? DISCOUNT_PER_SHIPMENT,
     discountPerDay: limits.discountPerDay ?? kept?.discountPerDay ?? DISCOUNT_PER_DAY,
@@ -58,6 +64,9 @@ export async function planFor(
   }
   if (job === "accountant" && !plan.powers.includes("money.use")) {
     throw invalidField("powers", "عمل المحاسب هو صلاحية المال نفسها");
+  }
+  if (plan.governorates.length > 0 && plan.powers.some((power) => GUARDED_POWERS.includes(power))) {
+    throw invalidField("governorates", "من يعمل في محافظات بعينها لا يأخذ المال ولا إدارة الفريق");
   }
   if (!allStores) await assertStores(tx, member, planned.storeIds);
   return planned;

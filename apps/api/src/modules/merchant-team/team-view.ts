@@ -1,5 +1,7 @@
 /** الفريق كما يراه التاجر ومن يعمل معه عندنا */
 import {
+  GOVERNORATES,
+  type Governorate,
   type Membership,
   mayManage,
   memberCan,
@@ -40,7 +42,11 @@ export const membershipOf = ({ row, stores }: TeamRow): Membership => ({
   allStores: row.allStores,
   storeIds: stores.map(({ id }) => id),
   onlyOwn: row.onlyOwn,
+  governorates: row.governorates,
 });
+
+export const governoratesText = (codes: readonly Governorate[]): string =>
+  codes.length === 0 ? "كل المحافظات" : codes.map((code) => GOVERNORATES[code]).join("، ");
 
 function stateOf({ stoppedAt, joinedAt, inviteEndsAt, job }: MemberRow): TeamMember["state"] {
   if (stoppedAt) return "stopped";
@@ -60,6 +66,7 @@ export const toTeamMember = (reader: Member | null, found: TeamRow): TeamMember 
   allStores: found.row.allStores,
   stores: found.stores,
   onlyOwn: found.row.onlyOwn,
+  governorates: found.row.governorates,
   discountPerShipment: found.row.discountPerShipment,
   discountPerDay: found.row.discountPerDay,
   state: stateOf(found.row),

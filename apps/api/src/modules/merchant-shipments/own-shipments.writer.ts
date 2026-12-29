@@ -1,5 +1,6 @@
 /** إنشاء التاجر لشحناته، وتعديلها وإلغاؤها قبل أن نستلمها. بعدها كل تغيير طلب يؤكده من بيده الشحنة */
 import type {
+  Governorate,
   OwnShipment,
   ownQuoteBody,
   ownShipmentBody,
@@ -13,7 +14,7 @@ import type { RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
-import type { Member } from "../../lib/member.ts";
+import { type Member, worksIn } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
 import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
 import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
@@ -88,6 +89,7 @@ export class OwnShipmentsWriter {
     { storeId, ...fields }: NewFields & { storeId: number | null },
     meta: RequestMeta,
   ): Promise<ShipmentRow> {
+    assertWorksIn(member, fields.governorate);
     const sender = await this.#sender(tx, member, storeId);
     const row = await inOwnWords(
       insertShipment(tx, sender, fields, {
@@ -135,6 +137,7 @@ export class OwnShipmentsWriter {
   ): Promise<void> {
     const row = await lockNew(tx, member, number);
     const fields = await fieldsFrom(row);
+    if (fields.governorate) assertWorksIn(member, fields.governorate);
     const patch = { ...fields, ...(await pricedAgain(tx, row, fields)) };
     const diff = changes(row, patch);
     if (!diff) return;
@@ -190,6 +193,11 @@ export class OwnShipmentsWriter {
     const { merchantId } = member;
     return senderOf(tx, eq(merchants.id, merchantId), { merchantId, storeId });
   }
+}
+
+function assertWorksIn(member: Member, governorate: Governorate): void {
+  if (worksIn(member, governorate)) return;
+  throw invalidField("areaId", "طلبات هذه المحافظة يكتبها موظف آخر عندكم");
 }
 
 /** أجرتها في مكانها الجديد، بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة */

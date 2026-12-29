@@ -1050,7 +1050,7 @@ class MemberInvite {
 }
 
 class MemberNow {
-  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.isHeld, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.writerPass});
+  const MemberNow({required this.memberId, required this.merchantName, required this.job, required this.canText, required this.cannotText, required this.fullName, required this.merchantId, required this.isMerchantActive, required this.isHeld, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.governorates, required this.discountPerShipment, required this.discountPerDay, required this.allowOpen, required this.writerPass});
   factory MemberNow.fromJson(Map<String, dynamic> json) => MemberNow(
     memberId: (json['memberId'] as num).toInt(),
     merchantName: json['merchantName'] as String,
@@ -1065,6 +1065,7 @@ class MemberNow {
     allStores: json['allStores'] as bool,
     stores: [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
     onlyOwn: json['onlyOwn'] as bool,
+    governorates: [for (final one in json['governorates'] as List<dynamic>) Governorate.of(one as String)],
     discountPerShipment: (json['discountPerShipment'] as num).toInt(),
     discountPerDay: (json['discountPerDay'] as num).toInt(),
     allowOpen: json['allowOpen'] as bool,
@@ -1083,6 +1084,7 @@ class MemberNow {
   final bool allStores;
   final List<MemberStore> stores;
   final bool onlyOwn;
+  final List<Governorate> governorates;
   final int discountPerShipment;
   final int discountPerDay;
   final bool allowOpen;
@@ -1125,7 +1127,7 @@ enum TeamMemberStopReason {
 }
 
 class TeamMember {
-  const TeamMember({required this.id, required this.fullName, required this.phone, required this.job, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.discountPerShipment, required this.discountPerDay, required this.state, required this.stopReason, required this.lastSeenAt, required this.canText, required this.cannotText, required this.canManage});
+  const TeamMember({required this.id, required this.fullName, required this.phone, required this.job, required this.powers, required this.allStores, required this.stores, required this.onlyOwn, required this.governorates, required this.discountPerShipment, required this.discountPerDay, required this.state, required this.stopReason, required this.lastSeenAt, required this.canText, required this.cannotText, required this.canManage});
   factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
     id: (json['id'] as num).toInt(),
     fullName: json['fullName'] as String,
@@ -1135,6 +1137,7 @@ class TeamMember {
     allStores: json['allStores'] as bool,
     stores: [for (final one in json['stores'] as List<dynamic>) MemberStore.fromJson(one as Map<String, dynamic>)],
     onlyOwn: json['onlyOwn'] as bool,
+    governorates: [for (final one in json['governorates'] as List<dynamic>) Governorate.of(one as String)],
     discountPerShipment: (json['discountPerShipment'] as num).toInt(),
     discountPerDay: (json['discountPerDay'] as num).toInt(),
     state: TeamMemberState.of(json['state'] as String),
@@ -1152,6 +1155,7 @@ class TeamMember {
   final bool allStores;
   final List<MemberStore> stores;
   final bool onlyOwn;
+  final List<Governorate> governorates;
   final int discountPerShipment;
   final int discountPerDay;
   final TeamMemberState state;

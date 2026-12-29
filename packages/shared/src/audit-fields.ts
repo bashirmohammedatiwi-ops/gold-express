@@ -74,6 +74,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   powers: "الصلاحيات الإضافية",
   stores: "المتاجر",
   onlyOwn: "يرى شحناته فقط",
+  governorates: "محافظات عمله",
   discountPerShipment: "حد التخفيض للشحنة (د.ع)",
   discountPerDay: "حد التخفيض لليوم (د.ع)",
   phonesFor: "سبب الهواتف الكاملة",

@@ -111,6 +111,7 @@ const describe = (member: Member) => ({
   powers: [...member.powers],
   allStores: member.allStores,
   onlyOwn: member.onlyOwn,
+  governorates: [...member.governorates],
   discountPerShipment: member.discountPerShipment,
   discountPerDay: member.discountPerDay,
   ...workSentences(member),

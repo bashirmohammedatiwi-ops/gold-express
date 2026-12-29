@@ -2,7 +2,7 @@
  * من ينفذ الطلب عند التاجر: موظفه من تطبيقه، أو نظامه بمفتاح ربط.
  * نوع غير Actor، فلا تقبله دالة تعمل باسم موظف في الشركة
  */
-import type { Membership } from "@dahab/shared";
+import type { Governorate, Membership } from "@dahab/shared";
 
 export interface Member extends Membership {
   id: number;
@@ -20,6 +20,9 @@ export interface Member extends Membership {
   discountPerShipment: number;
   discountPerDay: number;
 }
+
+export const worksIn = ({ governorates }: Member, governorate: Governorate): boolean =>
+  governorates.length === 0 || governorates.includes(governorate);
 
 /** دخل بهاتفه، لا بمفتاح */
 export interface SignedMember extends Member {

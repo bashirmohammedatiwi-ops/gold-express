@@ -2,6 +2,7 @@
  * فريق التاجر: عمل كل موظف عنده، وما يستطيعه، ومن يغيّره.
  * هذه الصلاحيات منفصلة عن صلاحيات الشركة في access.ts، ولا يتحول شيء من هنا إلى هناك.
  */
+import type { Governorate } from "./governorates.ts";
 
 export const MEMBER_JOBS = [
   "owner",
@@ -172,7 +173,15 @@ export interface Membership {
   storeIds: readonly number[];
   /** قيد يضعه صاحب الحساب وحده: يرى شحناته هو، لا شحنات زملائه */
   onlyOwn: boolean;
+  /** قيد مثله: زبائن هذه المحافظات وحدها. فارغة يعني كلها */
+  governorates: readonly Governorate[];
 }
+
+/** يرى قسماً من شحنات متاجره، فلا يعدّ طروداً ولا يستلمها: في العدد ما لا يراه */
+export const seesPart = ({
+  onlyOwn,
+  governorates,
+}: Pick<Membership, "onlyOwn" | "governorates">): boolean => onlyOwn || governorates.length > 0;
 
 /** ما يبقى لصاحب الحساب وفريقه حتى توافق الإدارة العامة على تفعيله */
 const HELD_OWNER: readonly MemberPower[] = ["shipments.read", "shipments.create"];
@@ -219,7 +228,8 @@ export const jobsToGive = (actor: Membership): readonly HiredJob[] =>
 
 /**
  * هل يضيف هذا الشخص الموظف أو يعدّله أو يوقفه؟ يُسأل عن حال الموظف قبل التغيير وبعده.
- * مدير متجر لا يمس من فُتحت له صلاحية اختيارية أو قُيّد بشحناته، ولا من له متجر خارج متاجره.
+ * مدير متجر لا يمس من فُتحت له صلاحية اختيارية أو قُيّد بقسم، ولا من له متجر خارج متاجره.
+ * والمقيّد نفسه لا يضيف أحداً، فقد يرى من يضيفه ما لا يراه هو.
  */
 export function mayManage(actor: Membership, target: Membership): boolean {
   if (target.job === "owner") return false;
@@ -228,7 +238,8 @@ export function mayManage(actor: Membership, target: Membership): boolean {
     memberCan(actor, "team.manage") &&
     MANAGED_JOBS.includes(target.job) &&
     target.powers.length === 0 &&
-    !target.onlyOwn &&
+    !seesPart(target) &&
+    !seesPart(actor) &&
     !target.allStores &&
     (actor.allStores || target.storeIds.every((id) => actor.storeIds.includes(id)))
   );
@@ -238,8 +249,8 @@ interface Limits {
   discountPerShipment: number;
   discountPerDay: number;
 }
-/** صلاحيات لا يفتحها هاتف مفتوح وحده */
-const GUARDED_POWERS: readonly OptionalPower[] = ["money.use", "team.manage"];
+/** صلاحيات على الحساب كله: لا يفتحها هاتف مفتوح وحده، ولا تُعطى لمن يعمل في محافظات بعينها */
+export const GUARDED_POWERS: readonly OptionalPower[] = ["money.use", "team.manage"];
 
 /** هل يحتاج التغيير إلى رمز جديد على هاتف صاحب الحساب؟ before غائب عند الإضافة */
 export function needsFreshCode(
