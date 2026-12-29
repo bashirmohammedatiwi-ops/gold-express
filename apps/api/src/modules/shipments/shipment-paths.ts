@@ -12,11 +12,11 @@ import {
 } from "@dahab/shared";
 import { and, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { shipments, storeEntries } from "../../db/schema/index.ts";
+import { shipmentEvents, shipments, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { branchIdsOfRegion, escapeLike, IS_DELIVERED, IS_OPEN } from "../../lib/scope.ts";
-import { isMany, latestPaid, moneyOf, pathToMoney } from "./money-place.ts";
-import { onDays } from "./shipment-filters.ts";
+import { isMany, latestPaid, moneyOf, pathToMoney, UNTIL_ENOUGH } from "./money-place.ts";
+import { isEntryOf, onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
 
@@ -193,6 +193,20 @@ const isOfFewDays = (filters: Filters): boolean =>
   isShort(filters.endedFrom, filters.endedTo) ||
   isShort(filters.outFrom, filters.outTo);
 
+/** ما دخل مخزن فرع: من يرى قليلاً منه كانت القاعدة تمر على شحنات الشركة كلها لتملأ له الصفحة */
+function pathOfPassed({ passedBranchId, ...left }: Filters): Path | undefined {
+  if (passedBranchId === undefined) return undefined;
+  return {
+    left,
+    latest: (where, depth) => sql`(select entry.id from (
+        select e.shipment_id as id from ${shipmentEvents} e where ${isEntryOf(passedBranchId)}
+        group by e.shipment_id order by e.shipment_id desc limit ${UNTIL_ENOUGH}) as entry
+      where exists (select from ${shipments}
+        where ${and(sql`${shipments.id} = entry.id`, where)} offset 0)
+      order by entry.id desc limit ${depth})`,
+  };
+}
+
 /**
  * ما مالُه لم ينته أمره، ثم ما سُلّم أو تحرك أو دخل المخزن في أيام قليلة.
  * جمع الصفر في الترتيب يمنع القاعدة من المرور بالأرقام على كل ما أُضيف بعد هذه الأيام.
@@ -209,7 +223,7 @@ export function pathOf(actor: Actor, filters: Filters): Path | undefined {
           order by ${shipments.id} + 0 desc limit ${depth})`,
     };
   }
-  if (!isShort(storedFrom, storedTo)) return undefined;
+  if (!isShort(storedFrom, storedTo)) return pathOfPassed(filters);
   const entered = and(...onDays(storeEntries.at, storedFrom, storedTo));
   return {
     left: { ...others, money },

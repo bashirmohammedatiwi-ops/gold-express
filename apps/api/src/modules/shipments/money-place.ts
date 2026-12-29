@@ -148,7 +148,8 @@ export function pathToMoney(
   // الشركة أكثر من مئة ألف أحدث منها مالها عند غيرها
   return (where, depth) => sql`(select there.shipment_id
     from (select ${deliveryMoney.shipmentId} from ${deliveryMoney}
-      where ${UNFINISHED} and ${isThere} order by ${deliveryMoney.shipmentId} desc offset 0) as there
+      where ${UNFINISHED} and ${isThere} order by ${deliveryMoney.shipmentId} desc
+      limit ${UNTIL_ENOUGH}) as there
     where ${newest(where, sql`there.shipment_id`, depth)})`;
 }
 
@@ -157,6 +158,12 @@ export function pathToMoney(
  * والشرط داخل case تحسبه نصفها، فتمشي من الأحدث وتقف.
  */
 const guessedHalf = (is: SQL | undefined): SQL => sql`case when ${is} then true else false end`;
+
+/**
+ * كل الصفوف، والقاعدة تظنها عُشرها لأنها لا تعرف الرقم قبل أن تعمل، فتمشي على الفهرس وتقف عند ما
+ * يكفي. مع offset 0 تظن أننا نريدها كلها، فترتب ما لم يُدفع كله حين تقل الدفعات المفتوحة.
+ */
+export const UNTIL_ENOUGH = sql`(select ${Number.MAX_SAFE_INTEGER}::bigint)`;
 
 const newest = (where: SQL | undefined, id: SQL | PgColumn, depth: number) =>
   sql`exists (select from ${shipments} where ${shipments.id} = ${id}
