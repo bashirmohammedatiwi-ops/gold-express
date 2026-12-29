@@ -1,5 +1,6 @@
 "use client";
 
+import { JOBS } from "@dahab/shared";
 import { FileSpreadsheet, Handshake, Plus, Store } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type FrameProps, PageFrame } from "@/components/page-frame";
@@ -46,6 +47,7 @@ export function PortalScreenGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-w-0 flex-col">
         <PortalBar
+          job={JOBS[me.job].label}
           icon={me.isPartner ? Handshake : Store}
           label={me.isPartner ? "بوابة الشريك" : "بوابة التاجر"}
           name={me.merchantName}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CARRIER_USER_JOBS } from "@dahab/shared";
 import { Truck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -62,6 +63,7 @@ export function CarrierScreenGate({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-w-0 flex-col">
         <PortalBar
+          job={CARRIER_USER_JOBS[me.job].label}
           icon={Truck}
           label="بوابة التوصيل"
           name={me.carrierName}

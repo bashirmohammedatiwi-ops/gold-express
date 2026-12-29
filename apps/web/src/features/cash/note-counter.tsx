@@ -1,6 +1,6 @@
 "use client";
 
-import { type CountInput, NOTES, type NoteCounts, totalOf } from "@dahab/shared";
+import { type CountInput, NOTES, type NoteCounts, toLatinDigits, totalOf } from "@dahab/shared";
 import { type LucideIcon, Minus, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button, FormError, fieldErrors, WorkPanel } from "@/components/ui";
@@ -8,7 +8,7 @@ import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { NOT_ANSWERED, OldSystemQuestion } from "./old-system-question";
 
-const digits = (text: string): string => text.replace(/\D/g, "").slice(0, 5);
+const digits = (text: string): string => toLatinDigits(text).replace(/\D/g, "").slice(0, 5);
 
 /** خمس خانات تكفي أي صندوق */
 const MOST_NOTES = 99_999;
@@ -50,13 +50,22 @@ export function NoteCounter({
   };
   return (
     <div data-unsaved className="grid gap-1.5">
+      <div
+        aria-hidden
+        className="hidden grid-cols-[minmax(3rem,1fr)_10.25rem_minmax(4.5rem,1fr)] gap-x-3 px-4 text-xs font-semibold text-muted sm:grid"
+      >
+        <span>الفئة (د.ع)</span>
+        <span className="text-center">عدد الأوراق</span>
+        <span className="text-end">المبلغ (د.ع)</span>
+      </div>
       {NOTES.map((note, index) => {
         const count = notes[`${note}`];
         return (
           // على الهاتف لا يتسع السطر لثلاثة أعمدة، فينزل المبلغ تحت فئته
           <div
             key={note}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control bg-sand px-3 py-1.5 sm:grid-cols-[minmax(3rem,1fr)_auto_minmax(4.5rem,1fr)] sm:px-4"
+            data-counted={Boolean(count)}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-control border border-transparent bg-sand px-3 py-1.5 focus-within:border-link data-[counted=true]:bg-brand-tint/55 sm:grid-cols-[minmax(3rem,1fr)_auto_minmax(4.5rem,1fr)] sm:px-4"
           >
             <span className="tabular-nums sm:contents">
               <span className="block font-bold">{formatNumber(note)}</span>
