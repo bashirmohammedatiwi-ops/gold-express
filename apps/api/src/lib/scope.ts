@@ -79,8 +79,11 @@ export const shipmentsInScope = (actor: Actor): SQL | undefined =>
 
 /** شحنات متاجر الموظف عند التاجر. من لا متجر له يرى ما ليس له متجر: تاجره بلا متاجر */
 export const shipmentsOfMember = (member: Member): SQL | undefined =>
+  and(eq(shipments.merchantId, member.merchantId), inStoresOf(member));
+
+/** متاجره وحدها، وما كتبه وحده إن كان كذلك. التاجر نفسه يُشترط معها */
+export const inStoresOf = (member: Member): SQL | undefined =>
   and(
-    eq(shipments.merchantId, member.merchantId),
     member.allStores
       ? undefined
       : member.storeIds.length > 0

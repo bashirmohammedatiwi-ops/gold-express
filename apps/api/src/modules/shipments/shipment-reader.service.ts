@@ -113,7 +113,7 @@ async function found(
   depth: number,
   at: typeof latestAt | typeof someAt = latestAt,
 ): Promise<SQL | undefined> {
-  const path = q ? undefined : pathOf(filters);
+  const path = q ? undefined : pathOf(actor, filters);
   const where = and(
     shipmentsInScope(actor),
     ...wanted(actor, filters, path?.left),

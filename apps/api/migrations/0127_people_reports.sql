@@ -43,7 +43,7 @@ create policy pickup_misses_write on pickup_misses for all using ((select app_sc
 --> statement-breakpoint
 grant select on pickup_misses to dahab_app;
 --> statement-breakpoint
--- كما في 0125: شروط القراءة لا تقرأ إلا إعدادات الاتصال والفروع
+-- كما في 0126: شروط القراءة لا تقرأ إلا إعدادات الاتصال والفروع
 alter function app_staff_branches() parallel safe;
 --> statement-breakpoint
 

@@ -1,7 +1,16 @@
 /** أين مال الشحنة: شرطه في القائمة، والطريق السريع إليه. لا مبلغ هنا */
 import type { MoneyFilter } from "@dahab/shared";
-import { and, eq, gt, isNotNull, isNull, ne, not, or, type SQL, sql } from "drizzle-orm";
-import { deliveryMoney, earlyDues, merchantDues, shipments } from "../../db/schema/index.ts";
+import { and, eq, gt, inArray, isNotNull, isNull, ne, not, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import {
+  branchRemits,
+  deliveryMoney,
+  earlyDues,
+  merchantDues,
+  openPayouts,
+  remitsOnWay,
+  shipments,
+} from "../../db/schema/index.ts";
 import { IS_DELIVERED, IS_OPEN } from "../../lib/scope.ts";
 
 /** نقدها عليه حين تُسلَّم. الراجعة لا يُقبض منها شيء */
@@ -50,16 +59,72 @@ export function moneyIs(money: MoneyFilter): SQL | undefined {
     where ${deliveryMoney.shipmentId} = ${shipments.id} and ${DUE_IS[money]} offset 0))`;
 }
 
-/**
- * ما لم ينته أمر ماله قليل وله فهرسه، فنبدأ منه لا من الشحنات، وهذا شرطه في الدفتر.
- * المدفوع أكثر الشحنات، وما عند الزبون مفتوح وله فهرسه، فلا طريق لهما هنا.
- */
-export const unfinishedMoney = (money: MoneyFilter | undefined): SQL | undefined =>
-  money === undefined || money === "customer" || money === "paid" ? undefined : DUE_IS[money];
+const { kind, voidAt, carrierId, cashAt, keptAt, paidAt } = merchantDues;
+const BOXED_AT = sql`coalesce(${keptAt}, ${cashAt})`;
+const dues = (where: SQL | undefined): SQL =>
+  sql`select ${merchantDues.id} from ${merchantDues} where ${and(eq(kind, "delivery"), isNull(voidAt), where)}`;
+/** ما دخل صندوق الفرع ولم يُدفع، بوقت دخوله */
+const boxedIn = (branchId: SQL, when: SQL): SQL =>
+  dues(
+    and(
+      eq(merchantDues.branchId, branchId),
+      sql`${isNull(paidAt)} and ${cashAt} is not null and ${when}`,
+    ),
+  );
+const inPayouts = (where?: SQL): SQL =>
+  dues(
+    inArray(
+      merchantDues.payoutId,
+      sql`(select ${openPayouts.id} from ${openPayouts} ${where ?? sql``})`,
+    ),
+  );
 
-export const ofUnfinishedMoney = (is: SQL, where: SQL | undefined, depth: number): SQL =>
-  sql`(select ${deliveryMoney.shipmentId} from ${deliveryMoney}
-    where (${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null) and ${is}
-      and exists (select from ${shipments} where ${shipments.id} = ${deliveryMoney.shipmentId}
-        and ${and(IS_DELIVERED, where)} offset 0)
-    order by ${deliveryMoney.shipmentId} desc limit ${depth})`;
+/**
+ * الأماكن التي قد لا يكون فيها إلا القليل، أو لا شيء. نبدأ من سببها لا من كل ما لم يُدفع:
+ * أربعة أيام من غير المدفوع 600 ألف شحنة، والبحث فيها عن توريد في الطريق غير موجود ثلاث ثوانٍ.
+ * هذه أوسع مما نريد قليلاً، وجواب delivery_money هو الحكم.
+ */
+const FEW: Partial<Record<MoneyFilter, SQL>> = {
+  courier: dues(and(isNull(cashAt), isNull(carrierId))),
+  carrier: dues(and(isNull(cashAt), isNotNull(carrierId))),
+  branch: sql`select boxed.id from ${branchRemits} cross join lateral (${boxedIn(
+    sql`${branchRemits.branchId}`,
+    sql`${BOXED_AT} >= coalesce(${branchRemits.lastAt}, '-infinity')`,
+  )} offset 0) as boxed union all ${inPayouts(sql`where ${openPayouts.status} in ('reviewed', 'approved')`)}`,
+  to_company: sql`select boxed.id from ${remitsOnWay} cross join lateral (${boxedIn(
+    sql`${remitsOnWay.branchId}`,
+    sql`${BOXED_AT} < ${remitsOnWay.sentAt}
+      and ${BOXED_AT} >= coalesce(${remitsOnWay.previousAt}, '-infinity')`,
+  )} offset 0) as boxed`,
+  to_merchant: inPayouts(sql`where ${openPayouts.status} = 'out'`),
+  reserved: inPayouts(),
+  held: sql`${dues(isNotNull(merchantDues.heldByCaseId))} union all ${dues(isNotNull(merchantDues.waitsFor))}`,
+};
+
+const newest = (where: SQL | undefined, id: SQL | PgColumn, depth: number) =>
+  sql`exists (select from ${shipments} where ${shipments.id} = ${id}
+      and ${and(IS_DELIVERED, where)} offset 0)
+    order by ${id} desc limit ${depth}`;
+
+/**
+ * طريق «أين مالها»: من سبب المكان، أو من أحدث ما لم ينته أمره، أو من أحدث ما دُفع.
+ * ما عند الزبون مفتوح وله فهرسه، وفرع واحد نمر على شحناته هو: الجديد منها قليل كله.
+ */
+export function pathToMoney(
+  money: MoneyFilter,
+  { inOneBranch }: { inOneBranch: boolean },
+): ((where: SQL | undefined, depth: number) => SQL) | undefined {
+  if (money === "customer") return undefined;
+  const few = FEW[money];
+  if (!few && inOneBranch) return undefined;
+  if (money === "paid") {
+    return (where, depth) => sql`(select ${merchantDues.shipmentId} from ${merchantDues}
+      where ${eq(kind, "delivery")} and ${isNull(voidAt)} and ${isNotNull(paidAt)}
+        and ${newest(where, merchantDues.shipmentId, depth)})`;
+  }
+  const among = few
+    ? sql`${deliveryMoney.id} = any (array(${few}))`
+    : sql`(${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null)`;
+  return (where, depth) => sql`(select ${deliveryMoney.shipmentId} from ${deliveryMoney}
+    where ${among} and ${DUE_IS[money]} and ${newest(where, deliveryMoney.shipmentId, depth)})`;
+}

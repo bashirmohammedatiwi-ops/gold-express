@@ -1,4 +1,4 @@
-/** ما أُخبر به صاحب التطبيق، وما قرأه منه. يكتبه كل تغيّر في القاعدة: انظر 0117 */
+/** ما أُخبر به صاحب التطبيق، وما قرأه منه. يكتبه كل تغيّر في القاعدة: انظر 0118 */
 import { type NoticeList, noticeText } from "@dahab/shared";
 import { and, desc, eq, isNull, lt, lte, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";

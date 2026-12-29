@@ -103,8 +103,10 @@ test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئ
   // يحاول الهاتف كل 20 ثانية
   await expect(clerk.page.getByText("شحناتك ومالك في مكان واحد.")).toBeVisible({ timeout: 25_000 });
 
+  // «كلها» في الرئيسية تظهر مع أمرين فأكثر، وعددها من ساعة التشغيل: شحنات اليوم تُكتب ساعة بعد ساعة
   await owner.page.goto("/");
-  await owner.tap("كلها");
+  await owner.sees("أين شحناتك الآن");
+  await owner.page.goto("/#/home/needs");
   await owner.sees(/هناء كاظم: 30,000/);
   await owner.shot("late-shipment");
   await owner.tap("أنشئها");

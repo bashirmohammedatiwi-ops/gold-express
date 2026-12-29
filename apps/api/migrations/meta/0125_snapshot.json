@@ -1,6 +1,6 @@
 {
-  "id": "7d13ef22-7bef-49f5-9964-d76c40795dbd",
-  "prevId": "6997d62d-9404-4c54-afb8-b75c03c7e68e",
+  "id": "d9ff6c46-ae34-4613-81b2-66e71d0012a3",
+  "prevId": "aef3a5bb-d80a-46d8-8b4a-8bd9303c6ffc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13585,6 +13585,60 @@
           "where": "\"merchant_dues\".\"kind\" = 'delivery' and \"merchant_dues\".\"void_at\" is null\n          and (\"merchant_dues\".\"paid_at\" is null or \"merchant_dues\".\"cash_at\" is null)",
           "concurrently": false
         },
+        "merchant_dues_boxed_idx": {
+          "name": "merchant_dues_boxed_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(coalesce(\"kept_at\", \"cash_at\"))",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"merchant_dues\".\"kind\" = 'delivery' and \"merchant_dues\".\"void_at\" is null\n          and \"merchant_dues\".\"paid_at\" is null and \"merchant_dues\".\"cash_at\" is not null",
+          "concurrently": false
+        },
+        "merchant_dues_waits_idx": {
+          "name": "merchant_dues_waits_idx",
+          "columns": [
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"merchant_dues\".\"waits_for\" is not null",
+          "concurrently": false
+        },
+        "merchant_dues_paid_idx": {
+          "name": "merchant_dues_paid_idx",
+          "columns": [
+            {
+              "expression": "shipment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"merchant_dues\".\"kind\" = 'delivery' and \"merchant_dues\".\"void_at\" is null and \"merchant_dues\".\"paid_at\" is not null",
+          "concurrently": false
+        },
         "merchant_dues_courier_day_idx": {
           "name": "merchant_dues_courier_day_idx",
           "columns": [
@@ -25918,6 +25972,28 @@
           "where": "\"cash_transfers\".\"kind\" = 'remit' and \"cash_transfers\".\"sent_at\" is not null",
           "concurrently": false
         },
+        "cash_transfers_on_way_idx": {
+          "name": "cash_transfers_on_way_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sent_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"cash_transfers\".\"kind\" = 'remit' and \"cash_transfers\".\"sent_at\" is not null and \"cash_transfers\".\"received_at\" is null",
+          "concurrently": false
+        },
         "cash_transfers_open_idx": {
           "name": "cash_transfers_open_idx",
           "columns": [
@@ -28037,6 +28113,26 @@
       "materialized": false,
       "isExisting": true
     },
+    "public.branch_remits": {
+      "name": "branch_remits",
+      "schema": "public",
+      "columns": {
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_at": {
+          "name": "last_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "materialized": false,
+      "isExisting": true
+    },
     "public.delivery_money": {
       "name": "delivery_money",
       "schema": "public",
@@ -28094,6 +28190,58 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        }
+      },
+      "materialized": false,
+      "isExisting": true
+    },
+    "public.open_payouts": {
+      "name": "open_payouts",
+      "schema": "public",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "materialized": false,
+      "isExisting": true
+    },
+    "public.remits_on_way": {
+      "name": "remits_on_way",
+      "schema": "public",
+      "columns": {
+        "branch_id": {
+          "name": "branch_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_at": {
+          "name": "previous_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "materialized": false,

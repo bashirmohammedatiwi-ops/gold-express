@@ -7,7 +7,7 @@ import { AMOUNT_STATUSES, type AmountKind, type AmountStatus } from "./amounts.t
 import { CHANGES, type ChangeKind } from "./changes.ts";
 import { PICKUP_PARTS, type PickupPart } from "./handovers.ts";
 
-/** ما يُكتب مع كل نوع. تكتبه القاعدة عند تغيّر الصف: انظر 0117 */
+/** ما يُكتب مع كل نوع. تكتبه القاعدة عند تغيّر الصف: انظر 0118 */
 export interface NoticeData {
   // للتاجر وموظفيه
   /** الزبون لا يدفع المبلغ المكتوب، والمندوب عنده */

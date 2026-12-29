@@ -11,7 +11,7 @@ import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY, shipmentsOfMember } from "../../lib/scope.ts";
+import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY, inStoresOf } from "../../lib/scope.ts";
 import { endOf, startOf, TODAY } from "../../lib/today.ts";
 import { numbersOfDays } from "../shipments/shipment-filters.ts";
 import { IS_COMING_BACK, needOf } from "./own-shipment-view.ts";
@@ -38,7 +38,8 @@ export async function byPartOfCustomer(tx: Tx, member: Member, q: string): Promi
   const compact = text.replace(/[\s-]/g, "");
   const isName = !/^\d+$/.test(compact);
   if (!isName && compact.length < LEAST_DIGITS) return null;
-  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ومعاً في شرط واحد تمر القاعدة على شحنات غيره بالأرقام
+  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ورقم التاجر في select: لو عرفته القاعدة كبيراً لمرت
+  // بالأرقام على شحنات غيره كلها، ومن لم يرسل منذ مدة بينه وبين آخرها مليون
   const latest = tx
     .select({
       id: shipments.id,
@@ -46,7 +47,13 @@ export async function byPartOfCustomer(tx: Tx, member: Member, q: string): Promi
       phone: shipments.recipientPhone,
     })
     .from(shipments)
-    .where(and(shipmentsOfMember(member), gt(shipments.id, await lastOldId(tx, member))))
+    .where(
+      and(
+        sql`${shipments.merchantId} = (select ${member.merchantId}::integer)`,
+        inStoresOf(member),
+        gt(shipments.id, await lastOldId(tx, member)),
+      ),
+    )
     .orderBy(desc(shipments.id))
     .limit(LATEST_SEARCHED)
     .as("latest");

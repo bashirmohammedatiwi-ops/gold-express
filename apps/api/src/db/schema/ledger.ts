@@ -304,6 +304,18 @@ export const merchantDues = pgTable(
         sql`${t.kind} = 'delivery' and ${t.voidAt} is null
           and (${t.paidAt} is null or ${t.cashAt} is null)`,
       ),
+    // نقد كل فرع بوقت دخوله صندوقه: ما بعد آخر توريد فيه، وما بين توريدين في الطريق
+    index("merchant_dues_boxed_idx")
+      .on(t.branchId, sql`(coalesce(${t.keptAt}, ${t.cashAt}))`)
+      .where(
+        sql`${t.kind} = 'delivery' and ${t.voidAt} is null
+          and ${t.paidAt} is null and ${t.cashAt} is not null`,
+      ),
+    index("merchant_dues_waits_idx").on(t.id).where(sql`${t.waitsFor} is not null`),
+    // «دُفع للتاجر» من الأحدث. قبله مئات الآلاف لم تُدفع بعد
+    index("merchant_dues_paid_idx")
+      .on(t.shipmentId)
+      .where(sql`${t.kind} = 'delivery' and ${t.voidAt} is null and ${t.paidAt} is not null`),
     // تطبيقه يعدّ ما سلّمه اليوم مع كل فتح، ويعرض أيامه شهراً شهراً
     index("merchant_dues_courier_day_idx")
       .on(t.courierId, t.at)
@@ -315,6 +327,24 @@ export const merchantDues = pgTable(
  * أين مال كل شحنة سُلّمت الآن، وأين حق التاجر عنها. تعريفه في ملف الهجرة.
  * لا مبلغ فيه، فيُسأل عنه من يعدّ نقد المندوب أيضاً.
  */
+/** متى خرج آخر توريد من كل فرع */
+export const branchRemits = pgView("branch_remits", {
+  branchId: integer("branch_id").notNull(),
+  lastAt: instant("last_at"),
+}).existing();
+/** توريد في الطريق، ومتى خرج الذي قبله */
+export const remitsOnWay = pgView("remits_on_way", {
+  branchId: integer("branch_id").notNull(),
+  previousAt: instant("previous_at"),
+  sentAt: instant("sent_at").notNull(),
+}).existing();
+/** دفعات لم تنته: مطلوبة أو راجعها الفرع أو وافقت الإدارة أو خرجت */
+export const openPayouts = pgView("open_payouts", {
+  id: integer("id").notNull(),
+  branchId: integer("branch_id").notNull(),
+  status: text("status").notNull(),
+}).existing();
+
 export const deliveryMoney = pgView("delivery_money", {
   id: bigint("id", { mode: "number" }).notNull(),
   shipmentId: bigint("shipment_id", { mode: "number" }).notNull(),
