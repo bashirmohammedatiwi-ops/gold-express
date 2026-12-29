@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { formatNumber } from "@/lib/format";
 import { useMenuCounts } from "@/lib/menu-counts";
 import type { Section } from "@/lib/nav";
@@ -13,13 +13,30 @@ import { useOpenSection, useSections } from "@/lib/use-sections";
 import { AccountBar, Workplace } from "./account-bar";
 import { Brand } from "./brand";
 import { ScreenFinder } from "./screen-finder";
+import { navigateLinks, revealInSide } from "./section-strip";
 import { StaffFavorites } from "./staff-favorites";
 
 /** قائمة الحاسوب. تُطوى إلى أيقونات لمن يريد جدولاً أعرض. على الهاتف مكانها PhoneTabs */
 export function SideMenu({ switcher }: { switcher: ReactNode }) {
   const counts = useMenuCounts();
   const sections = useSections();
-  const { section: open, screen } = useOpenSection(sections);
+  const { section: open, screen, pathname } = useOpenSection(sections);
+  const menu = useRef<HTMLElement>(null);
+  const selected = screen?.href ?? open?.href;
+  useEffect(() => {
+    const box = menu.current;
+    if (!box || !pathname || !selected) return;
+    const reveal = () => {
+      // عند الطي تختفي روابط الشاشات فيبقى رابط القسم نفسه.
+      const links = box.querySelectorAll<HTMLAnchorElement>("a[aria-current]");
+      const current = Array.from(links).findLast((link) => link.getClientRects().length > 0);
+      if (current) revealInSide(box, current);
+    };
+    const resize = new ResizeObserver(reveal);
+    resize.observe(box);
+    reveal();
+    return () => resize.disconnect();
+  }, [pathname, selected]);
   return (
     <aside className="sticky top-0 flex h-dvh w-60 flex-col xl:w-64 bg-side on-blue folded:w-19! max-lg:hidden print:hidden">
       <div className="flex items-center justify-between gap-2 py-2.5 ps-5 pe-3 folded:justify-center folded:px-0">
@@ -39,7 +56,9 @@ export function SideMenu({ switcher }: { switcher: ReactNode }) {
       </div>
       <StaffFavorites />
       <nav
+        ref={menu}
         aria-label="الأقسام"
+        onKeyDown={(event) => navigateLinks(event, "side")}
         className="flex min-h-12 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain px-3 pt-1 pb-3 [scrollbar-width:thin] [scrollbar-color:var(--color-control-line)_transparent]"
       >
         {sections.map((section) => (
@@ -98,7 +117,7 @@ export const SectionLink = ({
     aria-current={isOpen ? "page" : undefined}
     className={clsx(
       "relative flex h-10.5 items-center gap-2.5 rounded-xl px-3 folded:justify-center",
-      staff && "transition-colors",
+      staff && "group/section transition-colors focus-visible:outline-gold",
       staff &&
         isOpen &&
         "before:absolute before:start-0 before:h-5 before:w-1 before:rounded-pill before:bg-gold",
@@ -109,6 +128,13 @@ export const SectionLink = ({
   >
     <Icon aria-hidden className={clsx("size-5 shrink-0", staff && isOpen && "text-gold")} />
     <span className="folded:sr-only">{label}</span>
+    {staff && (
+      <span
+        aria-hidden
+        data-label={label}
+        className="pointer-events-none fixed start-21 z-40 hidden rounded-control border border-white/15 bg-side px-3 py-2 text-sm font-semibold text-white shadow-ticket before:content-[attr(data-label)] folded:group-focus-visible/section:block folded:group-hover/section:block"
+      />
+    )}
     {waiting > 0 && (
       <span className="ms-auto rounded-pill bg-gold px-1.5 text-xs font-bold text-on-gold tabular-nums folded:absolute folded:end-0.5 folded:top-0">
         <span className="sr-only">ينتظرك </span>
@@ -141,12 +167,8 @@ const Screens = ({ section, open }: { section: Section; open: Tab | undefined })
   </ul>
 );
 
-/** في شاشة قصيرة تقع الشاشة المفتوحة تحت آخر القائمة، فتُسحب إليها */
-const showInMenu = (link: HTMLAnchorElement | null) => link?.scrollIntoView({ block: "nearest" });
-
 const ScreenLink = ({ screen: { href, label }, isOpen }: { screen: Tab; isOpen: boolean }) => (
   <Link
-    ref={isOpen ? showInMenu : undefined}
     href={href}
     aria-current={isOpen ? "page" : undefined}
     className={clsx(

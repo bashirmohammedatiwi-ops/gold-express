@@ -411,7 +411,8 @@ export const sectionsOf = (me: Me["user"]): Section[] =>
   });
 
 /** شاشات خارج القائمة تحق له */
-export const offMenuOf = (me: Me["user"]): Tab[] => permitted(me, OFF_MENU_TABS);
+export const offMenuOf = (me: Me["user"]): Tab[] =>
+  permitted(me, menuOf(me) === WATCH ? [...OFF_MENU_TABS, ...TEAM_TABS] : OFF_MENU_TABS);
 
 const EVERY_SCREEN: readonly Pick<Tab, "href" | "label" | "needsAny" | "isCompanyWide">[] = [
   ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW, ...ENTRY].flatMap((item) =>

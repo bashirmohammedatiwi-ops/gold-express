@@ -3,10 +3,11 @@
 import clsx from "clsx";
 import { ListCollapse, PanelRight, PanelTop } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMe } from "@/lib/queries";
 import { PhoneTabs } from "./phone-tabs";
 import { SideMenu } from "./side-menu";
+import { StaffFavorites } from "./staff-favorites";
 import { TopMenu } from "./top-menu";
 
 /** يشترك موظفو الفرع في الجهاز، واختيار أحدهم لا يغيّر ترتيب الآخر */
@@ -23,10 +24,29 @@ function Navigation({ setting, children }: { setting: string; children: ReactNod
   const inMenu = usePathname() === "/menu";
   const [top, change] = usePreference(setting, "top", "side");
   const [compact, toggle] = usePreference(`${setting}:density`, "compact", "normal");
+  const switching = useRef(false);
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!switching.current) return;
+    switching.current = false;
+    const links = shell.current?.querySelectorAll<HTMLElement>(
+      `[data-navigation="${top ? "top" : "side"}"] nav[aria-label="الأقسام"] a[aria-current]`,
+    );
+    if (links)
+      Array.from(links)
+        .findLast((link) => link.getClientRects().length > 0)
+        ?.focus({ preventScroll: true });
+  }, [top]);
   const label = compact ? "استخدم العرض المريح" : "استخدم العرض المكثف";
   const button = (
     <div className={clsx("flex gap-2", !top && "lg:folded:flex-col")}>
-      <PositionButton top={top} change={change} />
+      <PositionButton
+        top={top}
+        change={() => {
+          switching.current = true;
+          change();
+        }}
+      />
       <button
         type="button"
         onClick={toggle}
@@ -40,6 +60,7 @@ function Navigation({ setting, children }: { setting: string; children: ReactNod
   );
   return (
     <div
+      ref={shell}
       data-density={compact ? "compact" : "normal"}
       data-navigation={top ? "top" : "side"}
       className={clsx(
@@ -52,7 +73,12 @@ function Navigation({ setting, children }: { setting: string; children: ReactNod
       ) : (
         <>
           <SideMenu switcher={button} />
-          {inMenu && <div className="on-blue bg-side px-4 py-2 lg:hidden">{button}</div>}
+          {inMenu && (
+            <div className="on-blue bg-side px-4 py-2 lg:hidden">
+              {button}
+              <StaffFavorites horizontal />
+            </div>
+          )}
         </>
       )}
       {children}

@@ -5,7 +5,7 @@ import { Check, ChevronDown, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { formatNumber } from "@/lib/format";
 import { useMenuCounts } from "@/lib/menu-counts";
 import type { Section } from "@/lib/nav";
@@ -19,7 +19,7 @@ import { StaffFavorites } from "./staff-favorites";
 
 export function TopMenu({ switcher }: { switcher: ReactNode }) {
   const sections = useSections();
-  const { section, screen } = useOpenSection(sections);
+  const { section, screen, pathname } = useOpenSection(sections);
   const counts = useMenuCounts();
   return (
     <div className="on-blue bg-side print:hidden">
@@ -52,7 +52,7 @@ export function TopMenu({ switcher }: { switcher: ReactNode }) {
       <SectionStrip label="الأقسام" active={section?.href} className="mx-2 lg:mx-4">
         {sections.map((item) => (
           <TopSection
-            key={item.href}
+            key={`${pathname}:${item.href}`}
             section={item}
             active={section === item}
             current={section === item ? screen : undefined}
@@ -77,6 +77,7 @@ function TopSection({
   count: number | undefined;
 }) {
   const { href, label, icon: Icon, screens } = section;
+  const [expanded, setExpanded] = useState(false);
   const pathname = usePathname();
   return (
     <li
@@ -90,7 +91,20 @@ function TopSection({
     >
       <Link
         href={href}
-        aria-current={pathname === href ? "page" : undefined}
+        aria-current={pathname === href ? "page" : active ? "location" : undefined}
+        onKeyDown={(event) => {
+          if (
+            event.key === "ArrowDown" &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            screens.length > 1
+          ) {
+            event.preventDefault();
+            setExpanded(true);
+          }
+        }}
         className="flex min-h-11 items-center gap-1 rounded-field px-1 hover:bg-white/10 hover:text-white"
       >
         <Icon aria-hidden className={clsx("size-4.5", active && "text-gold")} />
@@ -102,15 +116,32 @@ function TopSection({
           </span>
         )}
       </Link>
-      {screens.length > 1 && <SectionMenu key={pathname} section={section} current={current} />}
+      {screens.length > 1 && (
+        <SectionMenu
+          section={section}
+          current={current}
+          expanded={expanded}
+          onExpand={setExpanded}
+        />
+      )}
     </li>
   );
 }
 
-function SectionMenu({ section, current }: { section: Section; current: Tab | undefined }) {
+function SectionMenu({
+  section,
+  current,
+  expanded,
+  onExpand,
+}: {
+  section: Section;
+  current: Tab | undefined;
+  expanded: boolean;
+  onExpand: (open: boolean) => void;
+}) {
   const pathname = usePathname();
   return (
-    <DropdownMenu.Root dir="rtl" modal={false}>
+    <DropdownMenu.Root dir="rtl" modal={false} open={expanded} onOpenChange={onExpand}>
       <DropdownMenu.Trigger
         aria-label={`شاشات ${section.label}`}
         className="grid h-11 w-7 place-items-center rounded-field hover:bg-white/15 aria-expanded:bg-white/15 aria-expanded:text-gold pointer-coarse:w-11"
@@ -135,8 +166,10 @@ function SectionMenu({ section, current }: { section: Section; current: Tab | un
                 <DropdownMenu.Item key={tab.href} asChild>
                   <Link
                     href={tab.href}
-                    aria-current={pathname === tab.href ? "page" : undefined}
-                    className="flex min-h-11 items-center justify-between gap-2 rounded-field px-3 font-semibold outline-none aria-[current=page]:bg-brand-tint aria-[current=page]:text-link data-highlighted:bg-sand"
+                    aria-current={
+                      pathname === tab.href ? "page" : current === tab ? "location" : undefined
+                    }
+                    className="flex min-h-11 items-center justify-between gap-2 rounded-field px-3 font-semibold outline-none aria-[current]:bg-brand-tint aria-[current]:text-link data-highlighted:bg-sand"
                   >
                     {tab.label}
                     {current === tab && <Check aria-hidden className="size-4.5" />}

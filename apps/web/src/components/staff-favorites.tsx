@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useMe } from "@/lib/queries";
 import { type Screen, useScreens } from "@/lib/screens";
 import { SectionStrip } from "./section-strip";
@@ -32,18 +32,24 @@ export function useFavorites() {
     },
     () => null,
   );
-  let saved: string[] = [];
-  try {
-    const rows: unknown = JSON.parse(raw ?? "[]");
-    if (Array.isArray(rows))
-      saved = [...new Set(rows.filter((row): row is string => typeof row === "string"))];
-  } catch {
-    /* تجاهل تفضيلات تالفة */
-  }
-  const save = (next: string[]) => {
-    localStorage.setItem(key, JSON.stringify(next));
-    window.dispatchEvent(new Event(changed));
-  };
+  const saved = useMemo(() => {
+    let saved: string[] = [];
+    try {
+      const rows: unknown = JSON.parse(raw ?? "[]");
+      if (Array.isArray(rows))
+        saved = [...new Set(rows.filter((row): row is string => typeof row === "string"))];
+    } catch {
+      /* تجاهل تفضيلات تالفة */
+    }
+    return saved;
+  }, [raw]);
+  const save = useCallback(
+    (next: string[]) => {
+      localStorage.setItem(key, JSON.stringify(next));
+      window.dispatchEvent(new Event(changed));
+    },
+    [key],
+  );
   return { saved, save };
 }
 
