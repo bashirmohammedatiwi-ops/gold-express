@@ -41,6 +41,8 @@ export const BRANCH_ALERT_KINDS = Object.keys(BRANCH_ALERTS) as [
 export const branchAlertSchema = z.object({
   kind: z.enum(BRANCH_ALERT_KINDS),
   count: z.number().int(),
+  /** عتبة الفرع التي حُسب بها تنبيه الوقوف في المخزن وحده */
+  idleHours: z.number().int().min(1).max(720).optional(),
   /** أقدمها، وتُفتح بالضغط: رقم شحنة أو رحلة أو معرف مندوب */
   first: z.array(z.object({ id: z.string(), label: z.string() })),
 });

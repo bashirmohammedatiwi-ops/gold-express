@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   counted,
   ENTRY_SOURCE_LABELS,
   type FilterValues,
@@ -119,11 +120,15 @@ function Flag({
 
 function Places(part: PartProps) {
   const me = useMe();
-  const mine = useQuery(branchesQuery).data ?? [];
+  const allowed = can(me, "branches.read");
+  const mine = useQuery({ ...branchesQuery, enabled: allowed }).data ?? [];
   const all = useQuery(branchNamesQuery).data ?? [];
   // المندوبون قائمة لكل فرع، فيظهرون حين يُعرف الفرع
   const branchId = me.branchId ?? (Number(part.filters.atBranchId) || null);
-  const couriers = useQuery({ ...couriersQuery(branchId ?? 0), enabled: branchId !== null }).data;
+  const couriers = useQuery({
+    ...couriersQuery(branchId ?? 0),
+    enabled: allowed && branchId !== null,
+  }).data;
   return (
     <>
       <Choice {...part} label="الحالة" name="status" any="أي حالة">
@@ -136,7 +141,7 @@ function Places(part: PartProps) {
       <Choice {...part} label="ما صارت إليه" name="outcome" any="أي شيء">
         <LabelOptions labels={OUTCOMES} />
       </Choice>
-      {mine.length > 1 && (
+      {allowed && mine.length > 1 && (
         <Choice {...part} label="موجودة الآن في فرع" name="atBranchId" any="أي فرع">
           <NamedOptions items={mine} />
         </Choice>
@@ -153,7 +158,7 @@ function Places(part: PartProps) {
       <Choice {...part} label="محافظة الزبون" name="governorate" any="أي محافظة">
         <LabelOptions labels={GOVERNORATES} />
       </Choice>
-      {couriers && (
+      {allowed && couriers && (
         <Choice {...part} label="بعهدة المندوب" name="courierId" any="أي أحد">
           <NamedOptions items={couriers.map(({ id, fullName }) => ({ id, name: fullName }))} />
         </Choice>
@@ -181,6 +186,15 @@ function Times(part: PartProps) {
             {counted(Number(days), "day")} فأكثر
           </option>
         ))}
+      </Choice>
+      <Choice {...part} label="واقفة في المخزن منذ" name="idleHours" any="أي مدة">
+        {withCurrent(["3", "6", "12", "24", "36", "48", "72"], part.filters.idleHours).map(
+          (hours) => (
+            <option key={hours} value={hours}>
+              أكثر من {counted(Number(hours), "hour", "object")}
+            </option>
+          ),
+        )}
       </Choice>
       <Choice {...part} label="مع المندوب منذ" name="withCourierHours" any="معه أو لا">
         {withCurrent(["24", "48", "72", "120", "168"], part.filters.withCourierHours).map(

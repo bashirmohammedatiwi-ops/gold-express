@@ -29,6 +29,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
 import { endOf, startOf } from "../../lib/today.ts";
+import { hoursAgo } from "../branch-alerts/finding.ts";
 import { moneyIs } from "./money-place.ts";
 import { outcomesOf } from "./outcomes.ts";
 import type { Filters } from "./shipment-paths.ts";
@@ -194,6 +195,10 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
       query.idleDays,
       (days) => sql`(${IS_OPEN}
         and ${shipments.statusChangedAt} < now() - make_interval(days => ${days}))`,
+    ),
+    // تنبيه المخزن يعتمد الفرع الحالي (atBranchId) وآخر تغيير للمرحلة، لا يوم أول دخول.
+    given(query.idleHours, (hours) =>
+      and(eq(shipments.status, "at_warehouse"), lt(shipments.statusChangedAt, hoursAgo(hours))),
     ),
     given(query.withCourierHours, withCourierSince),
     given(query.reason, (reason) => eq(shipments.failureReason, reason)),

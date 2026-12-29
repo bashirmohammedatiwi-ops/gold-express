@@ -9,7 +9,7 @@ import {
   type CaseView,
   can,
 } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,7 +29,6 @@ import {
   Picks,
   Row,
   Rows,
-  Strip,
   Toggle,
   textLink,
   WorkColumns,
@@ -60,7 +59,8 @@ export function CaseList() {
   const [filters, setFilters] = useFilters("view", "branchId", "kind", "id");
   const [reporting, setReporting] = useState(false);
   const { branchId, kind } = filters;
-  const counting = useQuery(caseCountsQuery(branchId));
+  const archive = filters.view === "closed";
+  const counting = useQuery(caseCountsQuery(branchId, kind, archive ? "closed" : undefined));
   const counts = counting.data;
   const views = CASE_VIEW_CODES.filter((code) => code !== "mine" || can(me, "cases.work"));
   const asked = views.find((code) => code === filters.view);
@@ -69,18 +69,27 @@ export function CaseList() {
   const query = useInfiniteQuery({
     ...casesQuery(shown),
     enabled: asked !== undefined || !counting.isPending,
-    placeholderData: keepPreviousData,
   });
   const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
   const isWide = useIsWide();
   const chosen = useChosen({
     asked: Number(filters.id) || undefined,
     list: JSON.stringify(shown),
-    first: query.isPlaceholderData ? undefined : cases[0]?.id,
+    first: cases[0]?.id,
   });
   const list = (
     <div className="flex flex-col gap-5">
       <Panel>
+        {archive && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <h2 className="font-semibold">أرشيف القضايا المغلقة</h2>
+            <p role="status" className="text-sm text-muted tabular-nums">
+              {counts && query.data
+                ? `المعروض ${formatNumber(cases.length)} من ${formatNumber(counts.views.closed)} · كل الفترات`
+                : "كل الفترات"}
+            </p>
+          </div>
+        )}
         {cases.length > 0 && (
           <Picks label="القضايا">
             {cases.map((item) => (
@@ -121,7 +130,7 @@ export function CaseList() {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        <Strip>
+        <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="حالة القضية">
           {views.map((code) => (
             <Toggle
               key={code}
@@ -129,12 +138,12 @@ export function CaseList() {
               onChange={() => setFilters({ view: code, id: "" })}
             >
               {CASE_VIEWS[code]}
-              {code !== "closed" && counts && (
+              {(code !== "closed" || archive) && counts && (
                 <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
               )}
             </Toggle>
           ))}
-        </Strip>
+        </fieldset>
         <FilterSelect
           label="النوع"
           value={kind}

@@ -64,11 +64,11 @@ export const casesModule: Module = {
       {
         onRequest: allow("shipments.read"),
         schema: {
-          querystring: caseListQuery.pick({ branchId: true }),
+          querystring: caseListQuery.pick({ branchId: true, kind: true, view: true }),
           response: { 200: caseCountsSchema },
         },
       },
-      async (request) => cases.counts(actorOf(request), request.query.branchId),
+      async (request) => cases.counts(actorOf(request), request.query),
     );
     app.get(
       "/api/case-people",

@@ -306,6 +306,8 @@ export const shipmentListQuery = z.object({
   postponed: z.enum(POSTPONED).optional(),
   /** مفتوحة ولم تتحرك منذ هذه الأيام */
   idleDays: z.coerce.number().int().min(1).max(365).optional(),
+  /** في المخزن منذ أكثر من هذه الساعات من آخر تغيير للمرحلة، كما في تنبيه الفرع */
+  idleHours: z.coerce.number().int().min(1).max(720).optional(),
   /** مع المندوب منذ أكثر من هذه الساعات. من خروجها، ولو نُقلت بعده إلى مندوب آخر */
   withCourierHours: z.coerce.number().int().min(1).max(720).optional(),
   reason: z.enum(FAILURE_REASON_CODES).optional(),

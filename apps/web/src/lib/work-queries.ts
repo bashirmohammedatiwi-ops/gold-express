@@ -214,11 +214,12 @@ export const manifestQuery = (id: number) =>
     ...LIVE,
   });
 export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
-export const caseCountsQuery = (branchId: string | number) =>
+export const caseCountsQuery = (branchId: string | number, kind = "", view?: "closed") =>
   queryOptions({
-    queryKey: ["cases", "counts", branchId],
-    queryFn: () => api<CaseCounts>(`/case-counts${queryString({ branchId })}`),
-    ...LIVE,
+    queryKey: ["cases", "counts", branchId, kind, view],
+    queryFn: () => api<CaseCounts>(`/case-counts${queryString({ branchId, kind, view })}`),
+    // عدّ الأرشيف يواكب تحميل قائمته ولا يُعاد دورياً على كامل السنوات.
+    ...(view === "closed" ? { refetchInterval: false as const } : LIVE),
   });
 export const caseQuery = (id: number) =>
   queryOptions({

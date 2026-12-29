@@ -28,15 +28,7 @@ import { shipmentPhotosOf } from "../delivery-proof/shipment-photos.service.ts";
 import { parcelPhotosOf } from "../merchant-shipments/parcel-photos.ts";
 import { evidenceOf } from "../photos/photo-links.ts";
 import type { CaseRow } from "./case-file.ts";
-import {
-  afterCursor,
-  caseBranchFilter,
-  type Found,
-  filtersOf,
-  IS_LATE,
-  rowsWhere,
-  viewOf,
-} from "./case-query.ts";
+import { afterCursor, type Found, filtersOf, IS_LATE, rowsWhere, viewOf } from "./case-query.ts";
 import { casesInScope, lateCashLeft, mayPropose, stepsFor } from "./case-rules.ts";
 import { countersOf } from "./cash-counters.ts";
 import { decisionsFor } from "./cash-decisions.ts";
@@ -109,10 +101,13 @@ export class CaseViewService {
     });
   }
 
-  counts(actor: Actor, branchId: number | undefined): Promise<CaseCounts> {
+  counts(
+    actor: Actor,
+    { branchId, kind, view }: Pick<Query, "branchId" | "kind" | "view">,
+  ): Promise<CaseCounts> {
     return this.#db.asActor(actor, async (tx) => {
       const scope = casesInScope(actor);
-      const here = and(scope, caseBranchFilter(branchId));
+      const here = and(scope, filtersOf(actor, { branchId, kind }));
       const count = (condition: SQL | undefined) =>
         sql<number>`count(*) filter (where ${condition})::int`;
       const [open] = await tx
@@ -126,7 +121,11 @@ export class CaseViewService {
         .from(cases)
         .where(and(here, isNull(cases.closedAt)));
       const since = new Date(Date.now() - REPEAT_DAYS * 86_400_000);
-      const closed = await tx.$count(cases, and(here, gte(cases.closedAt, since)));
+      // لا تمرّ القائمة الجانبية على قضايا السنين في كل تحديث. الأرشيف يطلب عدده عند فتحه.
+      const closed = await tx.$count(
+        cases,
+        and(here, view === "closed" ? viewOf(actor, "closed") : gte(cases.closedAt, since)),
+      );
       const many = sql<number>`count(*)::int`;
       const repeated = await tx
         .select({

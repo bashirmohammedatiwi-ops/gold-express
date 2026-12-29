@@ -274,7 +274,8 @@ export const usersQuery = (filters: Filters) =>
 export const staffNameQuery = (id: string) =>
   queryOptions({
     queryKey: ["staff-name", id],
-    queryFn: async () => (await api<UserList>(`/users${queryString({ id })}`)).items[0]?.fullName,
+    queryFn: async () =>
+      (await api<UserList>(`/users${queryString({ id })}`)).items[0]?.fullName ?? null,
     staleTime: RARELY,
   });
 export const shipmentsQuery = (filters: Filters) =>

@@ -284,6 +284,34 @@ describe("ما يفتحه العمل نفسه", () => {
     }
   });
 
+  test("أرشيف الدعم يعدّ المغلق القديم والجديد ضمن الفرع والنوع ولا يوسّع تقرير التكرار", async () => {
+    const close = async () => {
+      const id = await open(support, "duplicate_order", { number: await w.stored() });
+      await mustStep(support, id, "close", { outcome: "solved" });
+      return id;
+    };
+    const old = await close();
+    await w.owner.query(
+      `update cases set created_at = now() - interval '45 days',
+       closed_at = now() - interval '40 days', other_branch_id = $2 where id = $1`,
+      [old, w.najaf.id],
+    );
+    const recent = [await close(), await close()];
+    const counts = (query: string, cookie = support) =>
+      w.must<CaseCounts>(cookie, "GET", `/api/case-counts${query}`);
+    expect((await counts("")).views.closed).toBe(2);
+    const archive = await counts("?view=closed");
+    expect(archive.views.closed).toBe(3);
+    expect(archive.repeated).toEqual([]);
+    const filter = `?view=closed&branchId=${w.basra.id}&kind=duplicate_order`;
+    const list = await w.must<{ items: Case[] }>(support, "GET", `/api/cases${filter}`);
+    expect(list.items.map((item) => item.id)).toEqual([...recent.reverse(), old]);
+    expect((await counts(filter)).views.closed).toBe(list.items.length);
+    expect((await counts("?view=closed&kind=incomplete_data")).views.closed).toBe(0);
+    expect((await counts("?view=closed", w.cookies.mosulManager)).views.closed).toBe(0);
+    expect((await counts(`?view=closed&branchId=${w.najaf.id}`)).views.closed).toBeGreaterThan(0);
+  });
+
   test("الأعداد على الأزرار كما في القوائم", async () => {
     const number = await w.stored();
     const id = await open(w.cookies.store, "incomplete_data", { number });

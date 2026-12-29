@@ -3,6 +3,7 @@ import {
   type BranchAlert,
   type BranchAlertKind,
   can,
+  counted,
   type Overview,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -46,7 +47,7 @@ interface AlertLook {
   tone: TileTone;
   action: string;
   /** أين يُحل. الواحد يُفتح مباشرة */
-  href: (branchId: number) => string;
+  href: (branchId: number, idleHours?: number) => string;
   one?: (id: string) => string;
 }
 const couriers = (branchId: number) => `/couriers?branchId=${branchId}`;
@@ -103,7 +104,10 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     icon: Warehouse,
     tone: "warn",
     action: "راجعها",
-    href: (branchId) => `/shipments?status=at_warehouse&late=true&atBranchId=${branchId}`,
+    href: (branchId, hours) =>
+      hours
+        ? `/shipments?atBranchId=${branchId}&idleHours=${hours}`
+        : `/shipments?atBranchId=${branchId}&status=at_warehouse`,
     one: shipment,
   },
   no_area: {
@@ -193,7 +197,7 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
 };
 
 const NAMED = 3;
-function toDecision({ kind, count, first }: BranchAlert, branchId: number): Decision {
+function toDecision({ kind, count, first, idleHours }: BranchAlert, branchId: number): Decision {
   const { icon, tone, action, href, one } = LOOKS[kind];
   // اليوم الذي لم ينتهِ رقمه تاريخه، وأكثره أمس
   const names = first
@@ -205,9 +209,12 @@ function toDecision({ kind, count, first }: BranchAlert, branchId: number): Deci
     icon,
     tone,
     title: `${BRANCH_ALERTS[kind]}: ${formatNumber(count)}`,
-    detail: names.join("، ") + (count > names.length ? "، وغيرها" : ""),
+    detail:
+      (kind === "idle" && idleHours ? `أكثر من ${counted(idleHours, "hour", "object")} · ` : "") +
+      names.join("، ") +
+      (count > names.length ? "، وغيرها" : ""),
     action,
-    href: count === 1 && one && only ? one(only.id) : href(branchId),
+    href: count === 1 && one && only ? one(only.id) : href(branchId, idleHours),
   };
 }
 

@@ -45,7 +45,7 @@ export const viewOf = (actor: Actor, view: CaseView): SQL | undefined => {
 };
 
 /** الفرع صاحب القضية أو الفرع الثاني المعني بها. نطاق الموظف شرط مستقل في كل قراءة. */
-export const caseBranchFilter = (branchId: number | undefined) =>
+const caseBranchFilter = (branchId: number | undefined) =>
   branchId ? or(eq(cases.branchId, branchId), eq(cases.otherBranchId, branchId)) : undefined;
 
 export const filtersOf = (actor: Actor, query: Query): SQL | undefined =>

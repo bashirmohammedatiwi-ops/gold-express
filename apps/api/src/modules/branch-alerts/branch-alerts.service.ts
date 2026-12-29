@@ -208,7 +208,8 @@ export class BranchAlertsService {
       const found = { ...work, ...(await cashAlerts(tx, actor, branchId, rules)) };
       return BRANCH_ALERT_KINDS.flatMap((kind) => {
         const finding = found[kind];
-        return finding?.count ? [{ kind, ...finding }] : [];
+        if (!finding?.count) return [];
+        return [{ kind, ...finding, ...(kind === "idle" && { idleHours: rules.idleHours }) }];
       });
     });
   }
