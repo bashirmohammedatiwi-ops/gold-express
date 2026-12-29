@@ -15,7 +15,13 @@ import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events, ShipmentHappening } from "../../lib/events.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
-import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
+import {
+  type Creator,
+  insertShipment,
+  type NewFields,
+  placeOf,
+  senderOf,
+} from "../shipments/new-shipment.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
   forTimeline,
@@ -78,6 +84,7 @@ export class OwnShipmentsWriter {
     member: Member,
     { storeId, ...fields }: NewFields & { storeId: number | null },
     meta: RequestMeta,
+    source?: Creator["source"],
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, member, storeId);
     const row = await inOwnWords(
@@ -85,6 +92,7 @@ export class OwnShipmentsWriter {
         memberId: member.id,
         actorName: member.fullName,
         branchId: null,
+        source,
       }),
     );
     await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });

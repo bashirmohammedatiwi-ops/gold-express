@@ -167,14 +167,20 @@ left join lateral (
     and e.at > outing.at
 ) failure on true;
 
-insert into shipment_events (at, shipment_id, type, status, actor_id, actor_name, branch_id, reason, note)
-select e.at, e.shipment_id, e.type, e.status, e.actor_id, e.actor_name, e.branch_id,
+-- أكثر الشحنات يدخلها موظفونا، وبعضها يرفعه التاجر بملف أو يصل من نظامه
+insert into shipment_events (at, shipment_id, type, status, actor_id, actor_name, branch_id, details,
+  reason, note)
+select e.at, e.shipment_id, e.type, e.status, case when source.name is null then e.actor_id end,
+  case when source.name is null then e.actor_name else p.merchant_name end, e.branch_id,
+  case when source.name is not null then jsonb_build_object('source', source.name) end,
   case when e.type = 'fail_attempt' then
     (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
       [1 + p.any_reason % 5] end,
   case e.type when 'cancel' then 'ألغاها التاجر' when 'confirm_return' then 'الزبون لا يريدها'
     when 'declare_lost' then 'لم تصل مع الرحلة' end
 from demo_events e join demo_plan p on p.id = e.shipment_id
+cross join lateral (select case when e.type = 'create' then
+  (array['app', 'app', 'excel', 'link'])[1 + p.any_sender % 10] end as name) source
 order by e.at;
 
 -- كبر الجدول في لحظة، ولا تعرف القاعدة ذلك حتى نخبرها
@@ -198,3 +204,10 @@ on conflict (day, branch_id) do update set
   delivered_of_out = d.delivered_of_out + excluded.delivered_of_out,
   failed = d.failed + excluded.failed, returned = d.returned + excluded.returned,
   collected = d.collected + excluded.collected, fees = d.fees + excluded.fees;
+insert into courier_visits as v (day, courier_id, branch_id, delivered, failed)
+select (e.at at time zone 'Asia/Baghdad')::date, e.actor_id, e.branch_id,
+  count(*) filter (where e.type = 'deliver'), count(*) filter (where e.type = 'fail_attempt')
+from demo_events e where e.type in ('deliver', 'fail_attempt')
+group by 1, 2, 3
+on conflict (day, courier_id, branch_id) do update set
+  delivered = v.delivered + excluded.delivered, failed = v.failed + excluded.failed;

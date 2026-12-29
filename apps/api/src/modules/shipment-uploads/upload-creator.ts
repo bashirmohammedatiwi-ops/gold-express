@@ -95,7 +95,7 @@ export class UploadCreator {
           return;
         }
         const fields = { ...row.fields, storeId: upload.storeId, allowOpen };
-        const { number } = await this.#writer.insertIn(tx, member, fields, meta);
+        const { number } = await this.#writer.insertIn(tx, member, fields, meta, "excel");
         await tx.update(shipmentUploadRows).set({ number }).where(isIt);
       });
     } catch (error) {
