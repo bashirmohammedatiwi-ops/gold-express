@@ -201,6 +201,8 @@ const CARRIER_FILES: Record<string, string> = {
   "/api/carrier-app/reconciliations/{id}/rows": "portal-reconciliation",
 };
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/dispatch/available": "خيارات المندوب المتاح عند الإسناد، ونتيجة التوزيع في ملف dispatch",
+  "/api/pickups/options": "خيارات نموذج الاستلام حسب الفرع واليوم، والطلبات نفسها في ملف pickups",
   "/api/carrier-app/auth": "من أين يأتي الرمز، قبل الدخول",
   "/api/carrier-app/me": "حساب المستخدم نفسه",
   "/api/carrier-app/home": "أعداد ما ينتظر الآن، وكل عدد يفتح قائمته ولها ملفها",

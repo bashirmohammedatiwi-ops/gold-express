@@ -142,6 +142,11 @@ const SEES_PICKUPS: readonly Permission[] = [
   "couriers.supervise",
   "branches.read",
 ];
+export const SEES_SCANS: readonly Permission[] = [
+  "branches.read",
+  "shipments.store",
+  "couriers.witness",
+];
 export const SEES_MANIFESTS: readonly Permission[] = [...SEES_PICKUPS, "couriers.witness"];
 export const DISPATCH_TABS: readonly Tab[] = [
   { href: "/dispatch", label: "التوزيع", needsAny: ["couriers.supervise"] },
@@ -166,7 +171,7 @@ export const STORE_TABS: readonly Tab[] = [
   },
   { href: "/trips", label: "الرحلات", needsAny: ["shipments.read"] },
   { href: "/bags", label: "الأكياس", needsAny: ["shipments.read"] },
-  { href: "/scans", label: "سجل فحص الباركود", needsAny: ["branches.read"] },
+  { href: "/scans", label: "سجل فحص الباركود", needsAny: SEES_SCANS },
   { href: "/stations", label: "المحطات", needsAny: ["branches.read"] },
 ];
 /** الإدارة تفتح شركات التوصيل من الفروع */

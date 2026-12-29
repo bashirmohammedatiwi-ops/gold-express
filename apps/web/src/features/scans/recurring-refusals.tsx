@@ -29,9 +29,10 @@ export function RecurringRefusals({
         {recurring.map(({ code, count, lastAt }) => (
           <li key={code}>
             <Link
+              prefetch={false}
               href={hrefOf(code)}
               aria-current={selected === code ? "true" : undefined}
-              className="grid grid-cols-[1fr_auto] items-center gap-x-2 rounded-control p-2.5 hover:bg-sand aria-current:bg-brand-tint"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-control p-2.5 hover:bg-sand aria-current:bg-brand-tint"
             >
               <bdi className="font-bold break-all text-link" dir="ltr">
                 {code}

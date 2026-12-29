@@ -296,7 +296,7 @@ export const scansQuery = (filters: Filters) => listQuery<ScanRow>("scans", filt
 export const scanRefusalsQuery = (filters: Filters) =>
   queryOptions({
     queryKey: ["scans", "refusals", filters],
-    queryFn: () => api<ScanRefusals>(`/scan-refusals${queryString(filters)}`),
+    queryFn: ({ signal }) => api<ScanRefusals>(`/scan-refusals${queryString(filters)}`, { signal }),
   });
 export const tripQuery = (id: number) =>
   queryOptions({

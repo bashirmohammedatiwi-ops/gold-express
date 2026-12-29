@@ -6,6 +6,7 @@ import {
   idParam,
   MIN_SCAN_REFUSALS,
   type MissingItem,
+  normalizeCode,
   outcomeOf,
   SCAN_KIND_LABELS,
   SCAN_OUTCOME_LABELS,
@@ -33,8 +34,14 @@ const SESSIONS: Column<ScanSessionRow>[] = [
   { label: "بدأه", value: (s) => s.openedByName },
   { label: "بدأ في", kind: "moment", value: (s) => s.openedAt },
   { label: "انتهى في", kind: "moment", value: (s) => s.closedAt },
-  { label: "قُبلت", kind: "number", value: (s) => s.scanned, total: true },
-  { label: "رُفضت", kind: "number", value: (s) => s.refused, total: true },
+  { label: "شحنات مقبولة", kind: "number", value: (s) => s.scanned, total: true },
+  {
+    label: "غير مقبولة بما فيها التكرار والأسئلة",
+    width: 28,
+    kind: "number",
+    value: (s) => s.refused,
+    total: true,
+  },
 ];
 const resultOf = ({ reason }: Scan): string => SCAN_OUTCOME_LABELS[outcomeOf(reason)];
 const SCANS: Column<Scan>[] = [
@@ -102,7 +109,7 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
       ["الفرع", named("branch", query.branchId)],
       ...daysOf(query),
       ["النتيجة", query.outcome && SCAN_OUTCOME_LABELS[query.outcome]],
-      ["الرمز", query.code],
+      ["الرمز", query.code && normalizeCode(query.code)],
       ["السبب", query.reason && scanReasonLabel(query.reason)],
       ["عمل المسح", query.sessionId ? String(query.sessionId) : undefined],
     ],
