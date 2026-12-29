@@ -2,6 +2,8 @@
 import {
   holidayBody,
   idParam,
+  weekendBody,
+  workRuleBody,
   workRulesBody,
   workRulesQuery,
   workRulesSchema,
@@ -33,6 +35,28 @@ export const workRulesModule: Module = {
       },
       async (request) => {
         await rules.set(actorOf(request), request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.patch(
+      "/api/work-rules",
+      {
+        onRequest: allow("work_rules.write"),
+        schema: { body: workRuleBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await rules.setOne(actorOf(request), request.body, metaOf(request));
+        return done;
+      },
+    );
+    app.put(
+      "/api/work-rules/days-off",
+      {
+        onRequest: allow("work_rules.write"),
+        schema: { body: weekendBody, response: { 200: ok } },
+      },
+      async (request) => {
+        await rules.setWeekend(actorOf(request), request.body, metaOf(request));
         return done;
       },
     );
