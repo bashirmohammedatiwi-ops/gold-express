@@ -74,6 +74,7 @@ const FILES: Record<string, string> = {
   "/api/tickets": "tickets",
   "/api/tickets/{id}": "ticket",
   "/api/cash-desk": "cash-desk",
+  "/api/expenses/sums": "expenses",
   "/api/cash-closings": "cash-closings",
   "/api/cash-closings/{id}": "cash-closing",
   "/api/merchants/{id}/balance": "merchant-money",

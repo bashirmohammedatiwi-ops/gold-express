@@ -1,5 +1,5 @@
 /** ما ينتظر الناس في شاشات المال اليوم. يمر كله من الخدمات نفسها، فله سجله وقيوده */
-import { isoDayOf, notesOf } from "@dahab/shared";
+import { dayOfText, daysAgo, type ExpenseCategory, isoDayOf, notesOf } from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { merchantMembers, merchants } from "../../db/schema/index.ts";
@@ -156,18 +156,26 @@ async function setRules({ db, admin, najafId }: Scene): Promise<void> {
 
 async function addExpenses({ db, manager, cashier, najafId }: Scene): Promise<void> {
   const expenses = new ExpensesService(db);
-  const spend = (category: "fuel" | "supplies" | "hospitality", amount: number, text: string) =>
+  const spend = (category: ExpenseCategory, amount: number, description: string, ago: number) =>
     expenses.create(
       cashier,
-      { branchId: najafId, category, amount, description: text, receipt: null },
+      {
+        ...{ branchId: najafId, category, amount, description, receipt: null },
+        spentOn: dayOfText(daysAgo(ago)),
+      },
       META,
     );
-  const paid = await spend("supplies", 45_000, "أكياس وأشرطة لاصقة");
-  await expenses.approve(manager, paid.id, META);
-  await expenses.pay(cashier, paid.id, META);
-  const refused = await spend("hospitality", 60_000, "ضيافة اجتماع التجار");
+  // فاتورة وصلت متأخرة: يومها قبل يوم إدخالها ودفعها
+  for (const { id } of [
+    await spend("utilities", 90_000, "فاتورة الكهرباء", 12),
+    await spend("supplies", 45_000, "أكياس وأشرطة لاصقة", 2),
+  ]) {
+    await expenses.approve(manager, id, META);
+    await expenses.pay(cashier, id, META);
+  }
+  const refused = await spend("hospitality", 60_000, "ضيافة اجتماع التجار", 1);
   await expenses.reject(manager, refused.id, "تُدفع من حصة الشهر القادم", META);
-  await spend("fuel", 75_000, "وقود سيارة التوزيع");
+  await spend("fuel", 75_000, "وقود سيارة التوزيع", 0);
 }
 
 /** أسماء وأرقام للتجربة، لا الرسوم الحقيقية */

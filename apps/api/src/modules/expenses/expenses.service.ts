@@ -5,10 +5,12 @@ import {
   can,
   type Expense,
   type ExpenseAction,
+  type ExpenseSums,
   type expenseBody,
   type expenseListQuery,
+  type expenseSumsQuery,
 } from "@dahab/shared";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { expenses } from "../../db/schema/index.ts";
@@ -17,11 +19,29 @@ import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, notFound } from "../../lib/errors.ts";
 import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { branchIdsOfRegion, branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
+import { sumFields } from "../dashboard/figures.ts";
 import { branchName } from "../organization/branches.service.ts";
+import { onDays } from "../shipments/shipment-filters.ts";
 
 type ExpenseRow = typeof expenses.$inferSelect;
+
+/** نطاق من يسأل، ثم ما اختاره من مكان وأيام */
+const placedOn = (
+  actor: Actor,
+  query: Pick<z.output<typeof expenseListQuery>, "branchId" | "regionId" | "from" | "to" | "by">,
+): (SQL | undefined)[] => {
+  const { branchId, regionId, from, to, by } = query;
+  return [
+    inBranches(actor, expenses.branchId),
+    branchId ? eq(expenses.branchId, branchId) : undefined,
+    regionId ? inArray(expenses.branchId, branchIdsOfRegion(regionId)) : undefined,
+    ...(by === "spent"
+      ? [from ? gte(expenses.spentOn, from) : undefined, to ? lte(expenses.spentOn, to) : undefined]
+      : onDays(by === "paid" ? expenses.paidAt : expenses.createdAt, from, to)),
+  ];
+};
 
 const NOT_NOW: Record<ExpenseAction, string> = {
   approve: "لا يوافق من أعدّه، وفوق حد المدير توافق جهة أعلى من الفرع",
@@ -61,8 +81,8 @@ export class ExpensesService {
         .from(expenses)
         .where(
           and(
-            inBranches(actor, expenses.branchId),
-            query.branchId ? eq(expenses.branchId, query.branchId) : undefined,
+            ...placedOn(actor, query),
+            query.office ? isNull(expenses.branchId) : undefined,
             query.status ? eq(expenses.status, query.status) : undefined,
             query.category ? eq(expenses.category, query.category) : undefined,
             query.cursor ? lt(expenses.id, query.cursor) : undefined,
@@ -79,6 +99,32 @@ export class ExpensesService {
         ...page,
         items: page.items.map((item) => toExpense(actor, item, limits.get(item.row.branchId) ?? 0)),
       };
+    });
+  }
+
+  /** ما صُرف في أيام، بنداً بنداً. المرفوض والملغى ليسا مصروفاً */
+  sums(actor: Actor, query: z.output<typeof expenseSumsQuery>): Promise<ExpenseSums> {
+    return this.#db.asActor(actor, async (tx) => {
+      const sumWhen = (when: SQL) =>
+        sql<number>`coalesce(sum(${expenses.amount}) filter (where ${when}), 0)`.mapWith(Number);
+      const isPaid = eq(expenses.status, "paid");
+      const items = await tx
+        .select({
+          category: expenses.category,
+          paid: sumWhen(isPaid),
+          count: sql<number>`(count(*) filter (where ${isPaid}))::int`,
+          waiting: sumWhen(ne(expenses.status, "paid")),
+        })
+        .from(expenses)
+        .where(
+          and(
+            ...placedOn(actor, query),
+            inArray(expenses.status, ["requested", "approved", "paid"]),
+          ),
+        )
+        .groupBy(expenses.category);
+      items.sort((a, b) => b.paid - a.paid || b.waiting - a.waiting);
+      return { items, total: sumFields(items, ["paid", "count", "waiting"]) };
     });
   }
 
@@ -103,6 +149,7 @@ export class ExpensesService {
       await log(tx, actor, meta, "expense.requested", row, {
         amount: row.amount,
         category: row.category,
+        spentOn: row.spentOn,
       });
       return view(tx, actor, row.id);
     });
@@ -212,6 +259,7 @@ function toExpense(
     description: row.description,
     receipt: row.receipt,
     status: row.status,
+    spentOn: row.spentOn,
     preparedByName: row.preparedByName,
     createdAt: row.createdAt.toISOString(),
     decidedByName: row.decidedByName,
