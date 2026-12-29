@@ -35,6 +35,12 @@ export function UploadFile({ upload }: { upload: StaffUpload }) {
   return (
     <>
       <CreatePanel upload={upload} />
+      {upload.created > 0 && upload.created < upload.rows && (
+        <Notice tone="neutral">
+          أُنشئت {formatNumber(upload.created)} من {formatNumber(upload.rows)}. أكمل من هذا الملف دون
+          رفعه مجدداً. تبقى الشحنات المنشأة كما هي.
+        </Notice>
+      )}
       <UploadLines upload={upload} />
     </>
   );
@@ -43,7 +49,7 @@ export function UploadFile({ upload }: { upload: StaffUpload }) {
 function CreatePanel({ upload }: { upload: StaffUpload }) {
   const { create, progress } = useCreate(upload.id);
   const { ready, doubtful, created, withoutArea } = upload;
-  const all = ready + created;
+  const all = ready + created + (create.variables ? doubtful : 0);
   // انتهى الملف أو كله مرفوض: الأعداد فوق الأسطر تكفي
   if (ready + doubtful === 0 && !create.error) return null;
   return (
@@ -77,6 +83,7 @@ function CreatePanel({ upload }: { upload: StaffUpload }) {
       }
     >
       <BigAmount label="جاهزة للإنشاء">{formatNumber(ready)}</BigAmount>
+      <p className="text-sm">يشمل الإنشاء كل الأسطر الجاهزة في الملف، حتى ما لا يظهر في التصفية.</p>
       <Thousands upload={upload} />
       {doubtful > 0 && (
         <Notice tone="warn">

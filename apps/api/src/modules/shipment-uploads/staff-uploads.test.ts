@@ -60,6 +60,44 @@ test("يرفعه عن التاجر، فتُنشأ شحناته باسم المو
 });
 
 describe("تصحيح السطر في مكانه", () => {
+  test("يجد خطأ بعد أول مئة سطر ويستكمل الملف دون إعادة إنشاء السليم", async () => {
+    const { najafStore, manager } = b.cookies;
+    const sent = await upload(najafStore, [
+      line(),
+      ...Array.from({ length: 101 }, () => line({ 2: "077" })),
+      line({ 6: "" }),
+    ]);
+    expect(sent.issues).toEqual([
+      { field: "phone", count: 101 },
+      { field: "amount", count: 1 },
+    ]);
+    expect(sent.refusedRows).toHaveLength(100);
+    const failures = await lines(najafStore, sent.id, "?state=refused&issue=amount");
+    expect(failures.items).toMatchObject([{ line: 104, state: "refused" }]);
+    expect((await lines(najafStore, sent.id, "?issue=province")).items).toEqual([]);
+    expect(await create(najafStore, sent.id)).toEqual({ created: 1, left: 0 });
+    const original = await lines(najafStore, sent.id, "?line=2");
+    expect(original.items).toMatchObject([{ state: "created", number: expect.any(String) }]);
+    const edited = await fix(colleague, sent.id, 104, { amount: "30000" });
+    expect(edited.json()).toMatchObject({
+      ready: 1,
+      created: 1,
+      issues: [{ field: "phone", count: 101 }],
+    });
+    expect((await lines(najafStore, sent.id, "?corrected=true&state=ready")).items).toMatchObject([
+      { line: 104 },
+    ]);
+    expect(await create(colleague, sent.id)).toEqual({ created: 2, left: 0 });
+    expect(await create(najafStore, sent.id)).toEqual({ created: 2, left: 0 });
+    expect(await lines(najafStore, sent.id, "?line=2")).toEqual(original);
+    expect((await lines(najafStore, sent.id, "?corrected=true&state=created")).items).toMatchObject(
+      [{ line: 104 }],
+    );
+    expect((await b.call(manager, "GET", `${FILES}/${sent.id}/lines?line=104`)).statusCode).toBe(
+      404,
+    );
+  });
+
   test("ما كُتب على الشاشة فوق ما في الملف، والباقي كما هو", async () => {
     const { id } = await upload(b.cookies.najafStore, [line({ 1: "سارة", 6: "" }), line()]);
     const res = await fix(b.cookies.najafStore, id, 2, { amount: "30000" });

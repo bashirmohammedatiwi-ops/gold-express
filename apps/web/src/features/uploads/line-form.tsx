@@ -26,10 +26,12 @@ export function LineForm({
   uploadId,
   line,
   onClose,
+  onSaved,
 }: {
   uploadId: number;
   line: UploadLine;
   onClose: () => void;
+  onSaved: () => void;
 }) {
   const [province, setProvince] = useState(line.values.province ?? "");
   const governorate = governorateNamed(province);
@@ -37,9 +39,14 @@ export function LineForm({
     (area) => area.isActive && area.governorate === governorate,
   );
   const areaNames = useId();
-  const save = useSave((values: object) =>
-    api(`/shipment-uploads/${uploadId}/lines/${line.line}`, { method: "PATCH", body: { values } }),
-  );
+  const save = useSave(async (values: object) => {
+    await api(`/shipment-uploads/${uploadId}/lines/${line.line}`, {
+      method: "PATCH",
+      body: { values },
+    });
+    // قد يختفي السطر من التصفية عند تحديث القائمة، فنبلّغها قبل ذلك.
+    onSaved();
+  });
   const field = (name: UploadField) => (
     <TextField
       key={name}
@@ -63,9 +70,10 @@ export function LineForm({
           ([name, value]) => value.trim() !== (line.values[name as UploadField] ?? ""),
         );
         if (changed.length === 0) return onClose();
-        save.mutate(Object.fromEntries(changed), { onSuccess: onClose });
+        save.mutate(Object.fromEntries(changed));
       }}
     >
+      <p className="font-bold">تصحيح السطر {line.line}</p>
       {line.text && <p className="font-semibold text-bad">{line.text}</p>}
       <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {field("phone")}

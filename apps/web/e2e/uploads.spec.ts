@@ -33,6 +33,8 @@ test.describe("مدير الفرع", () => {
     await expect(page.getByText("المبلغ فارغ")).toBeVisible();
     await shotAll(page, "upload-file");
 
+    await page.getByLabel("حقل الرفض").selectOption("amount");
+    await expect(page.getByRole("button", { name: "صحّح السطر 4" })).toHaveCount(0);
     await page.getByRole("button", { name: "صحّح السطر 3" }).click();
     const form = page.getByRole("form", { name: "تصحيح السطر 3" });
     await expect(form.getByLabel("اسم الزبون")).toHaveValue("زبون 2");
@@ -41,6 +43,9 @@ test.describe("مدير الفرع", () => {
     await form.getByLabel("المبلغ", { exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "مرفوضة: 1" })).toBeVisible();
 
+    await page.getByRole("button", { name: "اعرض نتيجة السطر" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.locator("tbody")).toContainText("جاهزة");
     await page.getByRole("button", { name: "أنشئ شحنتين" }).click();
     await expect(page.getByRole("button", { name: "أُنشئت: 2" })).toBeVisible();
     await page.getByRole("button", { name: "أُنشئت: 2" }).click();
@@ -48,6 +53,25 @@ test.describe("مدير الفرع", () => {
     await expect(page.getByRole("link", { name: "اطبع ملصقات المعروض: 2" })).toBeVisible();
     await shotAll(page, "upload-created");
 
+    const original = await page.locator("tbody tr").first().getByRole("link").getAttribute("href");
+    expect(original).toMatch(/^\/shipments\/\d+$/);
+    await page.getByRole("button", { name: "المصححة فقط" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.locator("tbody")).toContainText("زبون 2");
+
+    // يكمل المرفوض من ملفه بعد إنشاء السليم، ويبقى رقم الشحنة الأولى نفسه.
+    const search = page.getByRole("searchbox", { name: "رقم السطر في كامل الملف" });
+    await search.fill("٤");
+    await page.getByRole("button", { name: "صحّح السطر 4" }).click();
+    const last = page.getByRole("form", { name: "تصحيح السطر 4" });
+    await last.getByLabel("هاتف الزبون", { exact: true }).fill(`${phone.slice(0, 10)}3`);
+    await last.getByRole("button", { name: "احفظ السطر" }).click();
+    await expect(page.getByRole("button", { name: "مرفوضة: 0" })).toBeVisible();
+    await page.getByRole("button", { name: /^أنشئ شحنة/ }).click();
+    await expect(page.getByRole("button", { name: "أُنشئت: 3" })).toBeVisible();
+    await search.fill("2");
+    await expect(page.locator("tbody").getByRole("link")).toHaveAttribute("href", original ?? "");
+    await expect(page.getByRole("button", { name: "صحّح السطر 2" })).toHaveCount(0);
     await page.getByRole("link", { name: "رجوع إلى الملفات" }).click();
     await expect(page.locator("tbody tr").first()).toContainText("طلبات اليوم.csv");
     await shotAll(page, "upload-log");

@@ -3,6 +3,8 @@
 import {
   LABELS_BY_NUMBER,
   type StaffUpload,
+  toLatinDigits,
+  UPLOAD_FIELDS,
   UPLOAD_LINE_STATE_CODES,
   UPLOAD_LINE_STATES,
   type UploadLine,
@@ -14,9 +16,11 @@ import { useState } from "react";
 import {
   Badge,
   Button,
+  FilterSelect,
   ListState,
   LoadMore,
   Panel,
+  SearchInput,
   Strip,
   Table,
   Toggle,
@@ -33,9 +37,36 @@ const HEAD = ["السطر", "الزبون", "إلى", "المبلغ", "ما في
 export function UploadLines({ upload }: { upload: StaffUpload }) {
   const [picked, setPicked] = useState<UploadLineState>();
   const state = picked ?? UPLOAD_LINE_STATE_CODES.find((code) => upload[code] > 0) ?? "ready";
-  const query = useInfiniteQuery(uploadLinesQuery(upload.id, state));
+  const [lookup, setLookup] = useState("");
+  const [corrected, setCorrected] = useState(false);
+  const [chosen, setChosen] = useState("");
+  const [saved, setSaved] = useState<number>();
+  const issue =
+    state === "refused" ? upload.issues.find(({ field }) => field === chosen)?.field : undefined;
+  const query = useInfiniteQuery(
+    uploadLinesQuery(
+      upload.id,
+      lookup ? { line: lookup } : { state, issue: issue ?? "", corrected: corrected ? "true" : "" },
+    ),
+  );
   const lines = query.data?.pages.flatMap(({ items }) => items) ?? [];
   const [open, setOpen] = useState<number>();
+  const clearFilters = () => {
+    setOpen(undefined);
+    setCorrected(false);
+    setLookup("");
+    setChosen("");
+    setSaved(undefined);
+  };
+  const findLine = (value: string) => {
+    clearFilters();
+    setLookup(
+      toLatinDigits(value)
+        .replace(/[^0-9]/g, "")
+        .replace(/^0+/, "")
+        .slice(0, 9),
+    );
+  };
   const numbers = lines.flatMap(({ number }) => number ?? []);
   return (
     <Panel>
@@ -44,10 +75,10 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
           {UPLOAD_LINE_STATE_CODES.map((code) => (
             <Toggle
               key={code}
-              pressed={code === state}
+              pressed={!lookup && code === state}
               onChange={() => {
                 setPicked(code);
-                setOpen(undefined);
+                clearFilters();
               }}
             >
               {UPLOAD_LINE_STATES[code]}: {formatNumber(upload[code])}
@@ -62,22 +93,96 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
           </LabelsLink>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+        <SearchInput label="رقم السطر في كامل الملف" value={lookup} onChange={findLine} />
+        {!lookup && state === "refused" && upload.issues.length > 0 && (
+          <FilterSelect
+            label="حقل الرفض"
+            value={issue ?? ""}
+            onChange={(event) => {
+              setOpen(undefined);
+              setSaved(undefined);
+              setChosen(event.target.value);
+            }}
+          >
+            <option value="">كل أسباب الرفض</option>
+            {upload.issues.map(({ field, count }) => (
+              <option key={field} value={field}>
+                {field === "other" ? "أخرى" : UPLOAD_FIELDS[field]} ({formatNumber(count)})
+              </option>
+            ))}
+          </FilterSelect>
+        )}
+        {!lookup && (
+          <Toggle
+            pressed={corrected}
+            onChange={() => {
+              setOpen(undefined);
+              setCorrected(!corrected);
+            }}
+          >
+            المصححة فقط
+          </Toggle>
+        )}
+        {(lookup || corrected || issue) && (
+          <Button variant="quiet" onClick={clearFilters}>
+            ألغِ التصفية
+          </Button>
+        )}
+      </div>
+      {saved !== undefined && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-2 bg-brand-tint px-4 py-1 text-sm"
+        >
+          حُفظ السطر {formatNumber(saved)} وأُعيد فحص الملف.
+          <Button variant="quiet" onClick={() => findLine(String(saved))}>
+            اعرض نتيجة السطر
+          </Button>
+        </div>
+      )}
       {lines.length > 0 && (
         <Table head={HEAD}>
           {lines.map((line) =>
             line.line === open ? (
               <tr key={line.line}>
                 <td colSpan={HEAD.length} className="max-md:basis-full max-md:before:hidden">
-                  <LineForm uploadId={upload.id} line={line} onClose={() => setOpen(undefined)} />
+                  <LineForm
+                    uploadId={upload.id}
+                    line={line}
+                    onClose={() => setOpen(undefined)}
+                    onSaved={() => {
+                      setOpen(undefined);
+                      setSaved(line.line);
+                    }}
+                  />
                 </td>
               </tr>
             ) : (
-              <LineRow key={line.line} line={line} onFix={() => setOpen(line.line)} />
+              <LineRow
+                key={line.line}
+                line={line}
+                showState={Boolean(lookup)}
+                onFix={() => {
+                  setSaved(undefined);
+                  setOpen(line.line);
+                }}
+              />
             ),
           )}
         </Table>
       )}
-      <ListState query={query} empty={lines.length === 0} emptyText={EMPTY[state]} />
+      <ListState
+        query={query}
+        empty={lines.length === 0}
+        emptyText={
+          lookup
+            ? "لا يوجد سطر بهذا الرقم في الملف."
+            : corrected || issue
+              ? "لا توجد أسطر بهذه التصفية."
+              : EMPTY[state]
+        }
+      />
       <LoadMore query={query} />
     </Panel>
   );
@@ -96,15 +201,28 @@ const hundreds = (numbers: string[]): string[][] =>
     numbers.slice(i * LABELS_BY_NUMBER, (i + 1) * LABELS_BY_NUMBER),
   );
 
-function LineRow({ line, onFix }: { line: UploadLine; onFix: () => void }) {
+function LineRow({
+  line,
+  onFix,
+  showState,
+}: {
+  line: UploadLine;
+  onFix: () => void;
+  showState: boolean;
+}) {
   const { values, text, number, state } = line;
   return (
     <tr>
       <td className="tabular-nums">
         <span className="font-semibold md:hidden">السطر </span>
-        {line.line}
+        {line.line} {showState && <Badge tone="neutral">{UPLOAD_LINE_STATES[state]}</Badge>}
       </td>
       <td>
+        {values.reference && (
+          <span className="block wrap-anywhere text-xs text-muted">
+            طلب <bdi>{values.reference}</bdi>
+          </span>
+        )}
         <span className="font-semibold">{values.name || "بلا اسم"}</span>
         <span className="block text-xs text-muted tabular-nums">
           <bdi>{values.phone || "بلا هاتف"}</bdi>
@@ -125,7 +243,14 @@ function LineRow({ line, onFix }: { line: UploadLine; onFix: () => void }) {
             {text ?? (line.isAreaKnown ? "جاهز" : "جاهز، ومنطقته يحددها فرع الوجهة")}
           </span>
         )}{" "}
-        {line.fixed.length > 0 && <Badge tone="brand">صُحح هنا</Badge>}
+        {line.fixed.length > 0 && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <Badge tone="brand">صُحح هنا</Badge>
+            <span className="text-xs text-muted">
+              {line.fixed.map((field) => UPLOAD_FIELDS[field]).join("، ")}
+            </span>
+          </div>
+        )}
       </td>
       <td className="text-end">
         {!number && (

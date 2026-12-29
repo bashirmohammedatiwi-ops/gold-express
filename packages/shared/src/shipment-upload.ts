@@ -201,8 +201,17 @@ function shipmentIn(cell: CellOf, inThousands: boolean): UploadedShipment {
     const field = FIELD_OF[issue?.path[0] as keyof typeof FIELD_OF];
     throw new Refusal(`${UPLOAD_FIELDS[field]}: ${issue?.message}`);
   }
-  const wrong = amountProblem(codAmount) ?? valueProblem(codAmount, row.data.declaredValue);
-  if (wrong) throw new Refusal(wrong);
+  const wrongAmount = amountProblem(codAmount);
+  if (wrongAmount) throw new Refusal(wrongAmount);
+  const wrongValue = valueProblem(codAmount, row.data.declaredValue);
+  if (wrongValue) {
+    // قد تتشابه رسالة قيمة البضاعة مع خطأ مبلغ التحصيل، فيصحح الموظف العمود الخطأ.
+    throw new Refusal(
+      wrongValue.includes(UPLOAD_FIELDS.value)
+        ? wrongValue
+        : `${UPLOAD_FIELDS.value}: ${wrongValue}`,
+    );
+  }
   return { ...row.data, governorate, area: cell("area") || null };
 }
 

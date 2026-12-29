@@ -11,5 +11,5 @@ export const uploadQuery = (id: number) =>
     queryKey: ["shipment-upload", id],
     queryFn: () => api<StaffUpload>(`/shipment-uploads/${id}`),
   });
-export const uploadLinesQuery = (id: number, state: string) =>
-  listQuery<UploadLine>(`shipment-uploads/${id}/lines`, { state });
+export const uploadLinesQuery = (id: number, filters: Filters) =>
+  listQuery<UploadLine>(`shipment-uploads/${id}/lines`, filters);

@@ -116,7 +116,13 @@ export const UPLOAD_LINE_STATE_CODES = Object.keys(UPLOAD_LINE_STATES) as [
   ...UploadLineState[],
 ];
 
+const issueField = z.enum([...UPLOAD_FIELD_CODES, "other"]);
+export type UploadIssue = z.infer<typeof issueField>;
 export const uploadLinesQuery = z.object({
+  /** رقم السطر في الملف الأصلي، بما فيه سطر العناوين */
+  line: idText.optional(),
+  issue: issueField.optional(),
+  corrected: z.stringbool().optional(),
   state: z.enum(UPLOAD_LINE_STATE_CODES).optional(),
   /** آخر سطر وصل */
   cursor: idText.optional(),
@@ -170,5 +176,10 @@ export const uploadLogSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type UploadLog = z.infer<typeof uploadLogSchema>;
-export const staffUploadSchema = uploadSchema.extend({ merchantId: id, merchantName: z.string() });
+export const staffUploadSchema = uploadSchema.extend({
+  merchantId: id,
+  merchantName: z.string(),
+  /** جميع الأسطر المرفوضة، حتى ما بعد أول مئة سطر */
+  issues: z.array(z.object({ field: issueField, count: z.number().int() })),
+});
 export type StaffUpload = z.infer<typeof staffUploadSchema>;

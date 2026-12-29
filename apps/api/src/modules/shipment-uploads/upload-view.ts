@@ -4,7 +4,9 @@ import {
   NEEDED_COLUMNS,
   type StaffUpload,
   UPLOAD_FIELD_CODES,
+  UPLOAD_FIELDS,
   type UploadColumns,
+  type UploadIssue,
   type UploadLine,
   type UploadLineState,
   type UploadLines,
@@ -29,6 +31,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { NOT_SERVED } from "../areas/open-areas.ts";
 import type { Uploader } from "./uploader.ts";
 
 export type Uploaded = typeof shipmentUploads.$inferSelect;
@@ -165,6 +168,28 @@ async function liveCounts(tx: Tx, ids: number[]): Promise<Map<number, UploadCoun
   return new Map(rows.map(({ id, ...counts }) => [id, counts]));
 }
 
+/** الأخطاء محفوظة كنصوص. نص غير معروف يبقى ظاهراً ضمن «أخرى» دون تغيير حكم السطر. */
+function issueOf(message: string): UploadIssue {
+  if (message.startsWith("لا نعرف محافظة")) return "province";
+  if (message.startsWith("اكتب قيمة البضاعة")) return "value";
+  if (message === NOT_SERVED) return "area";
+  const field = UPLOAD_FIELD_CODES.find((key) => message.startsWith(UPLOAD_FIELDS[key]));
+  if (field) return field;
+  return message.endsWith("اكتب المبلغ كاملاً") ? "amount" : "other";
+}
+
+function issuesOf(rows: readonly { problem: string | null }[]): StaffUpload["issues"] {
+  const counts = new Map<UploadIssue, number>();
+  for (const { problem } of rows) {
+    if (!problem) continue;
+    const field = issueOf(problem);
+    counts.set(field, (counts.get(field) ?? 0) + 1);
+  }
+  return Array.from(counts, ([field, count]) => ({ field, count })).sort(
+    (a, b) => b.count - a.count,
+  );
+}
+
 export async function viewUpload(
   tx: Tx,
   by: Pick<Uploader, "isHis">,
@@ -214,6 +239,7 @@ export async function viewUpload(
         ...{ line, name: recipientName, phone: recipientPhone, governorate, amount: codAmount },
         areaName: areaNames.get(areaId ?? 0) ?? areaText,
       })),
+    issues: issuesOf(rows),
     refusedRows: shown("problem"),
     doubtfulRows: shown("doubt"),
   };
@@ -243,9 +269,18 @@ export async function linesOf(
   tx: Tx,
   by: Pick<Uploader, "isHis">,
   id: number,
-  { state, cursor }: z.output<typeof uploadLinesQuery>,
+  { state, cursor, line, issue, corrected }: z.output<typeof uploadLinesQuery>,
 ): Promise<UploadLines> {
   const { columns } = await findUpload(tx, by, id);
+  // نرشح قبل تقسيم الصفحات. نقرأ نصوص الأخطاء وحدها ولا نجلب بيانات الزبائن لبقية الملف.
+  const matching =
+    issue &&
+    (
+      await tx
+        .select({ line: shipmentUploadRows.line, problem })
+        .from(shipmentUploadRows)
+        .where(and(eq(shipmentUploadRows.uploadId, id), isNotNull(problem)))
+    ).flatMap(({ line, problem }) => (problem && issueOf(problem) === issue ? [line] : []));
   const rows = await tx
     .select()
     .from(shipmentUploadRows)
@@ -253,6 +288,9 @@ export async function linesOf(
       and(
         eq(shipmentUploadRows.uploadId, id),
         state && IN_STATE[state],
+        line ? eq(shipmentUploadRows.line, line) : undefined,
+        matching ? inArray(shipmentUploadRows.line, matching) : undefined,
+        corrected ? isNotNull(shipmentUploadRows.fixes) : undefined,
         cursor ? gt(shipmentUploadRows.line, cursor) : undefined,
       ),
     )
