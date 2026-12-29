@@ -32,6 +32,7 @@ export const CASE_OUTCOMES = {
   compensated: "عُوّض التاجر",
   debt_paid: "سُدد الدين",
   move_cancelled: "أُلغي نقل الفرع",
+  count_undone: "أُلغي الجرد الذي ظهر فيه الفرق",
   accepted: "قُبل الاعتراض، كله أو بعضه",
   refused: "رُفض الاعتراض",
   was_delivered: "سُلّمت فعلاً",

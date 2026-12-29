@@ -214,7 +214,7 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     join lateral (
       select counted, last_entry_id from box_checks
       where owner_id = a.user_id and branch_id is not distinct from a.branch_id
-        and closed_at is not null
+        and closed_at is not null and undone_at is null
       order by id desc limit 1
     ) c on true
     left join lateral (
