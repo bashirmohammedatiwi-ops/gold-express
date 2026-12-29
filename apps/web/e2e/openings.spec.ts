@@ -266,6 +266,7 @@ test("ما بعد النقل: ورقة التاجر، وتصحيح رصيده، 
   await accountant.getByRole("dialog").getByRole("button", { name: "احفظ الورقة" }).click();
   await expect(accountant.getByRole("dialog").getByRole("alert")).toContainText("رفعت ملفات");
   await accountant.keyboard.press("Escape");
+  await accountant.getByRole("button", { name: "أغلق بلا حفظ" }).click();
   expect(await downloaded(manager, "كشف متجر ليان للتوقيع")).toBe("كشف متجر ليان.pdf");
   await shot(manager, "old-balance-papers", true);
   await manager.getByRole("button", { name: "وقّع على ورقة" }).click();
