@@ -24,7 +24,7 @@ import {
   Ticket,
 } from "@/components/ui";
 import { formObject } from "@/lib/form";
-import { formatMoment, formatMoney } from "@/lib/format";
+import { formatMoment, formatMoney, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
 import { useCan } from "../queries";
@@ -90,7 +90,11 @@ function Decision({ one }: { one: OwnCompensation }) {
     <>
       <Ticket>
         <p className="text-muted">{inOrderWords(OWN_COMPENSATION_STATES[state])}</p>
-        {amount !== null && <p className="figure text-5xl">{formatMoney(amount)}</p>}
+        {amount !== null && (
+          <p className="figure text-5xl">
+            {formatNumber(amount)} <span className="text-lg text-muted">د.ع</span>
+          </p>
+        )}
         {why && <p className="mt-1 font-semibold">{why}</p>}
         <div className="mt-3 max-w-xl">
           <Lines

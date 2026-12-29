@@ -5,6 +5,7 @@ import {
   OWN_TICKET_LABELS,
   OWN_TICKET_LINES,
   type OwnTicket,
+  type OwnTicketLineKind,
   type OwnTicketStepBody,
   TICKET_RATING_CODES,
   type TicketRating,
@@ -40,7 +41,7 @@ export function OneTicket({ id }: { id: number }) {
   return (
     <PortalPage
       narrow
-      title={ticket ? inOrderWords(ticket.title) : "طلب المساعدة"}
+      title={ticket ? inOrderWords(ticket.title) : "المساعدة"}
       description={
         ticket &&
         [
@@ -66,6 +67,15 @@ export function OneTicket({ id }: { id: number }) {
   );
 }
 
+/** «الطلب» في هذه البوابة ما يرسله إلى زبونه، فلا يُسمى به ما كتبه لنا */
+const LINES: Record<OwnTicketLineKind, string> = {
+  ...OWN_TICKET_LINES,
+  opened: "البداية",
+  answer: "رد متجرك",
+  to_follow_up: "وصل الأمر إلى المتابعة",
+  confirm: "انتهى الأمر",
+};
+
 function Talk({ ticket }: { ticket: OwnTicket }) {
   const { lines, photos, steps, replyBy, isLate } = ticket;
   return (
@@ -81,8 +91,7 @@ function Talk({ ticket }: { ticket: OwnTicket }) {
               )}
             >
               <p className="text-xs text-muted">
-                {byName ?? "ذهب اكسبرس"} · {inOrderWords(OWN_TICKET_LINES[kind])} ·{" "}
-                {formatMoment(at)}
+                {byName ?? "ذهب اكسبرس"} · {LINES[kind]} · {formatMoment(at)}
               </p>
               {note && <p className="wrap-anywhere whitespace-pre-line">{note}</p>}
             </li>
