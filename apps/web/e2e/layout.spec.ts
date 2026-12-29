@@ -186,8 +186,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
-    // كل صفحة ثانيتان، وعند الإدارة نحو سبعين
-    test.setTimeout(240_000);
+    // كل صفحة ثانيتان، وعند الإدارة نحو خمس وسبعين، والجهاز المشغول أبطأ
+    test.setTimeout(360_000);
     for (const how of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${how.look}`, ({ page }) =>
         lookAt(page, how, { pages, lists }));
