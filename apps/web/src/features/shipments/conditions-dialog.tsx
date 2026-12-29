@@ -2,7 +2,6 @@
 
 import {
   counted,
-  daysAgo,
   FAILURE_REASONS,
   type FilterValues,
   GOVERNORATES,
@@ -11,28 +10,34 @@ import {
   UNPAID_DUES,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
-import {
-  AmountField,
-  Button,
-  CheckLine,
-  DateField,
-  Dialog,
-  SelectField,
-  TextField,
-} from "@/components/ui";
-import { isoDate } from "@/lib/format";
+import { AmountField, Button, CheckLine, Dialog, SelectField, TextField } from "@/components/ui";
 import { branchesQuery, couriersQuery, useMe } from "@/lib/queries";
 import { branchNamesQuery } from "@/lib/work-queries";
+import { Period } from "./period-field";
 
-interface PartProps {
+export interface PartProps {
   filters: FilterValues;
   onChange: (values: FilterValues) => void;
 }
 
 /** كل الشروط مجموعة كما يسأل عنها الموظف. الاختيار يعمل فوراً، فتُرى القائمة خلفه */
-export function ConditionsDialog({ onClose, ...part }: PartProps & { onClose: () => void }) {
+export function ConditionsDialog({
+  filters,
+  onChange,
+  onClose,
+}: PartProps & { onClose: () => void }) {
+  // العنوان يتأخر عن الضغطة، فيُجمع ما اختير هنا ولا يضيع شرط سبق غيره بلحظة
+  const [picked, setPicked] = useState<FilterValues>({});
+  const part: PartProps = {
+    filters: { ...filters, ...picked },
+    onChange: (values) => {
+      const all = { ...picked, ...values };
+      setPicked(all);
+      onChange(all);
+    },
+  };
   return (
     <Dialog wide title="أي شحنات؟" onClose={onClose}>
       <div className="grid gap-6">
@@ -171,66 +176,6 @@ function Times(part: PartProps) {
 /** قيمة جاءت من جملة أو رابط وليست بين الخيارات تُعرض معها، فلا يظهر الشرط فارغاً */
 const withCurrent = (options: string[], current: string | undefined): string[] =>
   current && !options.includes(current) ? [...options, current] : options;
-
-const PERIODS = [
-  ["اليوم", daysAgo(0), daysAgo(0)],
-  ["أمس", daysAgo(1), daysAgo(1)],
-  ["آخر 7 أيام", daysAgo(6), daysAgo(0)],
-  ["آخر 30 يوماً", daysAgo(29), daysAgo(0)],
-] as const;
-const CUSTOM = "custom";
-
-type PeriodOf = "created" | "stored" | "delivered" | "moved";
-function Period({
-  label,
-  first,
-  last,
-  filters,
-  onChange,
-}: PartProps & {
-  label: string;
-  first: `${PeriodOf}From`;
-  last: `${PeriodOf}To`;
-}) {
-  const [from, to] = [filters[first] ?? "", filters[last] ?? ""];
-  const known = PERIODS.find(([, start, end]) => start === from && end === to)?.[0];
-  const value = known ?? (from || to ? CUSTOM : "");
-  const choose = (chosen: string) => {
-    const [, start, end] = PERIODS.find(([name]) => name === chosen) ?? [];
-    onChange(
-      chosen === CUSTOM
-        ? { [first]: isoDate(), [last]: "" }
-        : { [first]: start ?? "", [last]: end ?? "" },
-    );
-  };
-  return (
-    <div className="grid content-start gap-2">
-      <SelectField label={label} value={value} onChange={(event) => choose(event.target.value)}>
-        <option value="">أي وقت</option>
-        {PERIODS.map(([name]) => (
-          <option key={name}>{name}</option>
-        ))}
-        <option value={CUSTOM}>أيام أختارها</option>
-      </SelectField>
-      {value === CUSTOM && (
-        <div className="grid grid-cols-2 gap-2">
-          <DateField
-            label="من"
-            value={from}
-            max={to || undefined}
-            onChange={(event) => onChange({ [first]: event.target.value })}
-          />
-          <DateField
-            label="إلى"
-            value={to}
-            min={from || undefined}
-            onChange={(event) => onChange({ [last]: event.target.value })}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
 
 const DOCUMENTS = [
   ["payoutId", "دفعة التاجر رقم"],
