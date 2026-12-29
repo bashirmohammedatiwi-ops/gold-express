@@ -39,7 +39,6 @@ export function PartnerPage() {
   return (
     <PortalPage
       title="التجار"
-      description="من ترسل طلباتهم باسمهم"
       download={{ name: "partner-shops", filters: listed }}
       actions={
         mayAdd && (

@@ -26,7 +26,6 @@ export function ReturnsPage() {
   return (
     <PortalPage
       title="الراجع"
-      description="ما لم يستلمه الزبون"
       header={
         <div className="pb-5">
           <Headline value={counts ? formatNumber(counts.returning) : "…"} label="راجع إليك الآن" />

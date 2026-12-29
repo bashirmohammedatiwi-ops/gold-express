@@ -24,7 +24,6 @@ export function NoticesPage() {
     <PortalPage
       narrow
       title="التنبيهات"
-      description="ما ينتظر منك، ومالك، ويومك"
       actions={
         newest &&
         notices.some(({ isRead }) => !isRead) && (

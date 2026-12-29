@@ -15,7 +15,6 @@ export function TeamLogPage() {
     <PortalPage
       narrow
       title="ماذا فعل الفريق؟"
-      description="الأحدث أولاً"
       back={{ href: "/team", label: "إلى الفريق" }}
       download={{ name: "my-team-log" }}
     >

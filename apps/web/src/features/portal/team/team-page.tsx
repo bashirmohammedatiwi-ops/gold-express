@@ -51,7 +51,6 @@ export function TeamPage() {
   return (
     <PortalPage
       title="الفريق"
-      description="من يعمل معك، وماذا يستطيع"
       download={{ name: "my-team" }}
       actions={
         team &&

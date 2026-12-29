@@ -26,7 +26,7 @@ export function HandoverPage() {
       // ما عليه فيه عمل قبل ما ينتظر المندوب وحده
       .toSorted((a, b) => Number(a.pickup !== null) - Number(b.pickup !== null)) ?? [];
   return (
-    <PortalPage narrow title="للمندوب" description="ما يأخذه المندوب من عندك">
+    <PortalPage narrow title="للمندوب">
       {!work && (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />

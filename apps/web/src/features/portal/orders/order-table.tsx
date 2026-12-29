@@ -30,6 +30,8 @@ export function OrderTable({
     ...(hasSteps ? [<span key="next">عليك الآن</span>] : []),
   ];
   const say = base ? aboutHim : asIs;
+  // في صفحة تاجر واحد لا يُعاد اسمه على كل طلب، إلا إذا كان له أكثر من متجر
+  const hasStores = !base || new Set(orders.map(({ storeName }) => storeName)).size > 1;
   return (
     <Table head={head}>
       {orders.map((order) => (
@@ -53,7 +55,7 @@ export function OrderTable({
                 </Link>
                 <span className="block text-xs text-muted">
                   <bdi>{order.recipientPhone}</bdi>
-                  {order.storeName && ` · ${order.storeName}`}
+                  {hasStores && order.storeName && ` · ${order.storeName}`}
                   {order.parcel && ` · ${parcelText(order.parcel)}`}
                 </span>
               </span>
