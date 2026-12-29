@@ -36,6 +36,8 @@ const FILES: Record<string, string> = {
   "/api/audit": "audit",
   "/api/branches": "branches",
   "/api/branches/{id}/couriers": "overview",
+  "/api/branches/{id}/closing": "branch-closing",
+  "/api/branches/{id}/closing-items": "branch-closing",
   "/api/fee-shares": "fee-shares",
   "/api/merchants": "merchants",
   "/api/merchant-places": "merchant-places",
@@ -650,6 +652,7 @@ describe("لكل مكان ملفاه", () => {
     queries["scan-refusals"] = `&branchId=${branchId}&from=today&to=today`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     queries["cash-desk"] = `&branchId=${branchId}`;
+    queries["branch-closing"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;
     queries["partner-merchants"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;

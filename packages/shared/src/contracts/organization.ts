@@ -48,6 +48,8 @@ export const branchCreateBody = z.object({
 export const branchUpdateBody = branchCreateBody
   .extend({
     isActive: z.boolean(),
+    /** لماذا يُغلق. يلزم مع isActive: false، ويُكتب في السجل */
+    closeReason: optionalText(200),
     /** سبب إيقاف الشحنات الجديدة منه وإليه، والمفتوح يكتمل. null إذا يستقبلها */
     pausedReason: optionalText(200),
   })

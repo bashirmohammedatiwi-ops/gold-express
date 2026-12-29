@@ -18,7 +18,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { worksInBranch } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE } from "../../lib/page.ts";
-import { inBranches } from "../../lib/scope.ts";
+import { inBranches, openBranchName } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { arrive, countToSend, sendOff } from "./transfer-moves.ts";
 import { mayApprove, type TransferRow, transferActions } from "./transfer-rules.ts";
@@ -71,6 +71,9 @@ export class TransfersService {
     return this.#db.asActor(actor, async (tx) => {
       if (!mayApprove(actor, input)) throw forbidden("تمويل الفروع تأمر به الإدارة العامة");
       await branchName(tx, input.branchId);
+      if ((await openBranchName(tx, input.branchId)) === null) {
+        throw invalidField("branchId", "الفرع مغلق");
+      }
       const row = await store.insert(tx, {
         kind: input.kind,
         branchId: input.branchId,

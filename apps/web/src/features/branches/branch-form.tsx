@@ -15,6 +15,7 @@ import { GovernorateField, NamedOptions } from "@/components/choices";
 import { Page } from "@/components/page";
 import { RadioCards } from "@/components/radio-cards";
 import {
+  ButtonLink,
   FormActions,
   fieldErrors,
   IconTile,
@@ -35,23 +36,16 @@ const STAGE_HINTS: Record<BranchStage, string> = {
   alongside: "بدأ هنا مع بعض تجاره، والبقية على النظام القديم. لكل نظام رفه وصندوقه.",
   working: "كل عمله هنا.",
 };
-/** الجديدة وحدها تتوقف، أو الفرع كله */
-type Intake = "open" | "paused" | "stopped";
+/** الجديدة وحدها تتوقف. وإغلاق الفرع كله في شاشته، لأنه لا يُقبل وفيه عمل */
+type Intake = "open" | "paused";
 const INTAKES: Record<Intake, string> = {
   open: "يستقبلها",
   paused: "لا يستقبلها الآن",
-  stopped: "الفرع متوقف كله",
 };
 const INTAKE_HINTS: Record<Intake, string> = {
   open: "منه وإلى مناطقه.",
   paused: "المفتوح يكتمل كالمعتاد: توصيل وإرجاع واستلام نقد ودفع.",
-  stopped: "يخرج موظفوه من النظام فوراً حتى يعود للعمل.",
 };
-function intakeOf(branch: Branch | null): Intake {
-  if (branch && !branch.isActive) return "stopped";
-  return branch?.pausedReason ? "paused" : "open";
-}
-
 const optionsOf = <Value extends string>(
   labels: Record<Value, string>,
   hints: Record<Value, string>,
@@ -63,7 +57,7 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
   const router = useRouter();
   const regions = useQuery(regionsQuery).data;
   const [stage, setStage] = useState<BranchStage>(branch?.stage ?? "not_started");
-  const [intake, setIntake] = useState<Intake>(intakeOf(branch));
+  const [intake, setIntake] = useState<Intake>(branch?.pausedReason ? "paused" : "open");
   const save = useSave((body: object) =>
     api(branch ? `/branches/${branch.id}` : "/branches", {
       method: branch ? "PATCH" : "POST",
@@ -79,7 +73,7 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
       {
         ...fields,
         regionId: numberOrNull(regionId),
-        ...(branch && { isActive: intake !== "stopped", pausedReason }),
+        ...(branch && { pausedReason }),
       },
       { onSuccess: leave },
     );
@@ -87,7 +81,17 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
   // نموذج يبدأ بقائمة ناقصة يحفظ اختياراً خاطئاً
   if (!regions) return null;
   return (
-    <Page title={branch ? `تعديل ${branch.name}` : "فرع جديد"} back={{ href: back, label: "رجوع" }}>
+    <Page
+      title={branch ? `تعديل ${branch.name}` : "فرع جديد"}
+      back={{ href: back, label: "رجوع" }}
+      actions={
+        branch && (
+          <ButtonLink href={`/branches/${branch.id}/close`}>
+            {branch.isActive ? "إغلاق الفرع" : "الفرع مغلق"}
+          </ButtonLink>
+        )
+      }
+    >
       <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-4.5">
           <Panel className="grid gap-4 p-5 sm:grid-cols-2">
@@ -164,10 +168,10 @@ export function BranchForm({ branch }: { branch: Branch | null }) {
               <RadioCards
                 title="الشحنات الجديدة"
                 name="intake"
-                options={optionsOf(INTAKES, INTAKE_HINTS, ["open", "paused", "stopped"])}
+                options={optionsOf(INTAKES, INTAKE_HINTS, ["open", "paused"])}
                 chosen={intake}
                 onChoose={setIntake}
-                error={errors.isActive}
+                error={undefined}
               />
               {intake === "paused" && (
                 <TextField

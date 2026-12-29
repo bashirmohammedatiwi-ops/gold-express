@@ -137,10 +137,12 @@ export class TripsService {
         .select({ name: branches.name })
         .from(branches)
         .where(and(eq(branches.id, fromBranchId), branches.isActive, branchesInScope(actor)));
-      if (!from) throw invalidField("fromBranchId", "اختر فرعاً تعمل فيه");
+      if (!from || (await openBranchName(tx, fromBranchId)) === null) {
+        throw invalidField("fromBranchId", "اختر فرعاً تعمل فيه");
+      }
       if (fromBranchId === toBranchId) throw invalidField("toBranchId", "اختر فرعاً آخر");
       const to = await openBranchName(tx, toBranchId);
-      if (to === null) throw invalidField("toBranchId", "الفرع غير موجود أو متوقف");
+      if (to === null) throw invalidField("toBranchId", "الفرع غير موجود أو مغلق");
       const expectedAt = new Date(input.expectedAt);
       if (expectedAt <= new Date()) throw invalidField("expectedAt", "اختر موعداً قادماً");
       const driver = await courierAt(tx, input.driverId, fromBranchId);

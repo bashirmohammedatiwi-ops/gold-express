@@ -30,6 +30,7 @@ export * from "./contracts/auth.ts";
 export * from "./contracts/box-flags.ts";
 export * from "./contracts/box-statement.ts";
 export * from "./contracts/branch-alerts.ts";
+export * from "./contracts/branch-closing.ts";
 export * from "./contracts/branch-days.ts";
 export * from "./contracts/bulk.ts";
 export * from "./contracts/carrier-api.ts";

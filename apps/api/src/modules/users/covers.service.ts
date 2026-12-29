@@ -163,7 +163,7 @@ async function loadRole(tx: Tx, person: UserRecord, key: string) {
 /** الفرع خارج نطاق من يعطي لا يظهر في هذه القراءة أصلاً */
 async function loadBranch(tx: Tx, actor: Actor, role: string, id: number) {
   const [branch] = await tx.select().from(branches).where(eq(branches.id, id));
-  if (!branch?.isActive) throw invalidField("branchIds", "الفرع غير موجود أو متوقف");
+  if (!branch?.isActive) throw invalidField("branchIds", "الفرع غير موجود أو مغلق");
   const place = { scope: "branch", regionId: null, branchId: id } as const;
   if (!canGrant(actor, { ...place, role, branchRegionId: branch.regionId })) {
     throw forbidden("لا تستطيع منح دور أعلى من صلاحيتك أو نطاق أوسع من نطاقك");

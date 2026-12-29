@@ -72,6 +72,7 @@ const COMPANY_PAGES = {
   users: "/users",
   covers: "/users/covers",
   "branch-new": "/branches/new",
+  "branch-close": "/branches/7/close",
   "branch-edit": "/branches/7/edit",
   settings: "/settings",
   "settings-prices": "/settings/prices",

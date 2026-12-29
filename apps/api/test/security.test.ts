@@ -407,7 +407,7 @@ describe("إيقاف الإقليم", () => {
     expect(refused.json()).toMatchObject({ code: "region_in_use" });
 
     const mosul = `/api/branches/${w.mosul.id}`;
-    await w.call(adminCookie, "PATCH", mosul, { isActive: false });
+    await w.call(adminCookie, "PATCH", mosul, { isActive: false, closeReason: "انتقل العمل" });
     expect(await status(adminCookie, "PATCH", url, { isActive: false })).toBe(200);
     expect(await status(cookie, "GET", "/api/auth/me")).toBe(401);
     await expect(w.passwordOnly(boss.phone)).rejects.toThrow(/إقليمك متوقف/);

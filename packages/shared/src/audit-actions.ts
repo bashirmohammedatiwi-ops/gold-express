@@ -14,6 +14,8 @@ export const AUDIT_ACTIONS = {
   "region.updated": "عدّل إقليماً",
   "branch.created": "أضاف فرعاً",
   "branch.updated": "عدّل فرعاً",
+  "branch.closed": "أغلق فرعاً",
+  "branch.reopened": "أعاد فتح فرع",
   "user.created": "أضاف مستخدماً",
   "user.updated": "عدّل مستخدماً",
   "user.moved_out": "نقل مستخدماً من هذا الفرع",

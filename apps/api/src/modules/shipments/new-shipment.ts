@@ -93,7 +93,9 @@ async function assertRoute(
         stage: branches.stage,
       })
       .from(branches)
-      .where(inArray(branches.id, [from.originBranchId, to])),
+      .where(inArray(branches.id, [from.originBranchId, to]))
+      // القفل الذي يأخذه الإدراج نفسه بعد قليل. من يغلق الفرع ينتظره، ومن بدأ بعده يراه مغلقاً
+      .for("key share"),
   );
   const find = (id: number) => ends.find((one) => one.id === id);
   const isNew = from.destinationBranchId === undefined;
@@ -134,7 +136,8 @@ async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
     tx
       .select({ isOpen: branches.isOpen, stage: branches.stage })
       .from(branches)
-      .where(eq(branches.id, branchId)),
+      .where(eq(branches.id, branchId))
+      .for("key share"),
   );
   assertSends(origin);
   if (origin?.stage === "handover") {

@@ -58,7 +58,7 @@ export class BagsService {
       if (!from) throw invalidField("fromBranchId", "اختر فرعاً تعمل فيه");
       if (fromBranchId === toBranchId) throw invalidField("toBranchId", "اختر فرعاً آخر");
       if ((await openBranchName(tx, toBranchId)) === null) {
-        throw invalidField("toBranchId", "الفرع غير موجود أو متوقف");
+        throw invalidField("toBranchId", "الفرع غير موجود أو مغلق");
       }
       const { rows } = await tx.execute<{ next: string }>(
         sql`select nextval('bag_code_seq') as next`,

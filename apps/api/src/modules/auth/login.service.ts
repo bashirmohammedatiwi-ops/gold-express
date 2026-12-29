@@ -139,7 +139,7 @@ export class LoginService {
     }
     if (user.branchId === null) return;
     const [branch] = await tx.select().from(branches).where(eq(branches.id, user.branchId));
-    if (!branch?.isActive) throw new AppError(403, "inactive", "فرعك متوقف حالياً. راجع الإدارة");
+    if (!branch?.isActive) throw new AppError(403, "inactive", "فرعك مغلق حالياً. راجع الإدارة");
   }
 
   /** يرجع رمز الجهاز الذي اكتمل الدخول منه */
