@@ -97,7 +97,9 @@ export const messageStopsSchema = z.object({ items: z.array(messageStopSchema), 
 export const messageStopBody = z.object({ phone: phoneSchema, stop: z.boolean() }).strict();
 /** من صاحب الحساب، عن رقمه هو */
 export const ownMessagesBody = z.object({ stop: z.boolean() }).strict();
-export const ownMessagesSchema = z.object({ isStopped: z.boolean() });
+/** null: رسائل الهاتف مطفأة، فلا يُسأل عنها */
+export const ownMessagesSchema = z.object({ isStopped: z.boolean().nullable() });
+export type OwnMessages = z.infer<typeof ownMessagesSchema>;
 
 /** لمن: كل الشركة أو إقليم أو فرع، ومن منهم. أو تجار بأسمائهم */
 const audienceFields = z.object({

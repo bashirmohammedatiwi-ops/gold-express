@@ -1,5 +1,6 @@
 "use client";
 
+import type { OwnMessages } from "@dahab/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Button, FormError, Panel, PanelTitle } from "@/components/ui";
 import { useSave } from "@/lib/queries";
@@ -8,14 +9,14 @@ import { own, send } from "../api";
 const PATH = "/phone-messages";
 const messagesQuery = queryOptions({
   queryKey: ["own-phone-messages"],
-  queryFn: () => own<{ isStopped: boolean }>(PATH),
+  queryFn: () => own<OwnMessages>(PATH),
 });
 
-/** إعلاناتنا على هاتف صاحب الحساب. لا تظهر ورسائل الهاتف مطفأة، فجوابها 404 */
+/** إعلاناتنا على هاتف صاحب الحساب. لا تظهر ورسائل الهاتف مطفأة */
 export function PhoneMessages() {
   const { data } = useQuery(messagesQuery);
   const save = useSave((stop: boolean) => send(PATH, { stop }, "PUT"));
-  if (!data) return null;
+  if (!data || data.isStopped === null) return null;
   return (
     <Panel>
       <PanelTitle

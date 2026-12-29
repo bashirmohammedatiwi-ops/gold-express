@@ -203,6 +203,6 @@ describe("على الهاتف أيضاً", () => {
 
   test("والقسم مطفأ لا يظهر في حسابه", async () => {
     await setModule(false);
-    expect((await m.owner.call("GET", "phone-messages")).statusCode).toBe(404);
+    expect(await m.owner.must("GET", "phone-messages")).toEqual({ isStopped: null });
   });
 });

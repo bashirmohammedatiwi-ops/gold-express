@@ -15,12 +15,15 @@ import {
   messageTemplateBody,
   messageTemplateParam,
   messageTemplatesSchema,
+  ownMessagesBody,
+  ownMessagesSchema,
   phoneMessageListQuery,
   phoneMessageListSchema,
   retriedSchema,
   waitingAnnouncementsSchema,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, created, done, type Module, ok } from "../../http/module.ts";
 import { AnnouncementsService } from "./announcements.service.ts";
 import { MessageLogService } from "./log.service.ts";
@@ -38,12 +41,13 @@ export const messagesModule: Module = {
     const announcements = new AnnouncementsService(db, config);
     const templates = new TemplatesService(db);
     const log = new MessageLogService(db, config);
-    const stops = new StopsService(db);
+    const stops = new StopsService(db, config);
     messageExports(app, exporter, { announcements, templates, log, stops });
     announcementRoutes(app, announcements);
     templateRoutes(app, templates);
     logRoutes(app, log);
     stopRoutes(app, stops);
+    ownerRoutes(app, stops);
   },
 };
 
@@ -150,5 +154,21 @@ function stopRoutes(app: App, stops: StopsService): void {
       await stops.set(actorOf(request), phone, stop, metaOf(request));
       return done;
     },
+  );
+}
+
+/** هاتف صاحب الحساب نفسه، من تطبيقه أو بوابته */
+function ownerRoutes(app: App, stops: StopsService): void {
+  const onRequest = allowMember("account.own");
+  const response = { 200: ownMessagesSchema };
+  app.get(
+    "/api/merchant-app/phone-messages",
+    { onRequest, schema: { response } },
+    async (request) => stops.own(memberOf(request)),
+  );
+  app.put(
+    "/api/merchant-app/phone-messages",
+    { onRequest, schema: { body: ownMessagesBody, response } },
+    async (request) => stops.setOwn(memberOf(request), request.body.stop),
   );
 }

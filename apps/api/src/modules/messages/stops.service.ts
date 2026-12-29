@@ -1,19 +1,23 @@
 /** من لا يريد رسائلنا: زبون من صفحة شحنته، أو موظف بطلب من اتصل بنا، أو صاحب حساب من تطبيقه */
-import { type MessageStop, maskPhone } from "@dahab/shared";
+import { type MessageStop, maskPhone, type OwnMessages } from "@dahab/shared";
 import { desc, eq } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { messageStops } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import type { Member } from "../../lib/member.ts";
 import { PAGE } from "../../lib/page.ts";
+import { type MessageConfig, messagesOnAt } from "./phone-switch.ts";
 
 type By = "customer" | "merchant" | Actor;
 
 export class StopsService {
   readonly #db: Db;
+  readonly #config: MessageConfig;
 
-  constructor(db: Db) {
+  constructor(db: Db, config: MessageConfig) {
     this.#db = db;
+    this.#config = config;
   }
 
   /** الهاتف مخفي وسطه: الموقوفون من كل الشركة، ومن يعيد رقماً يكتبه كاملاً من صاحبه */
@@ -49,6 +53,20 @@ export class StopsService {
         branchId: actor.branchId,
       });
     });
+  }
+
+  own({ phone, branchId }: Member): Promise<OwnMessages> {
+    return this.#db.asSystem(async (tx) => ({
+      isStopped: (await messagesOnAt(tx, this.#config, branchId))
+        ? await isStopped(tx, phone)
+        : null,
+    }));
+  }
+
+  /** صف باسم رقمه وحده، ولا يقرأ التاجر غيره */
+  async setOwn({ phone }: Member, stop: boolean): Promise<OwnMessages> {
+    await this.#db.asSystem((tx) => setStop(tx, phone, stop, "merchant"));
+    return { isStopped: stop };
   }
 }
 
