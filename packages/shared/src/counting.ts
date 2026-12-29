@@ -45,6 +45,7 @@ const NOUNS = {
   time: feminine("مر", "مرات"),
   day: masculine("يوم", "أيام"),
   hour: feminine("ساع", "ساعات"),
+  area: feminine("منطق", "مناطق"),
 } satisfies Record<string, Forms>;
 export type Counted = keyof typeof NOUNS;
 

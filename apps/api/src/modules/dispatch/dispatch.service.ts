@@ -147,6 +147,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
     .select({
       areaId: areas.id,
       areaName: areas.name,
+      isCenter: areas.isCenter,
       courierId: shipments.plannedCourierId,
       count: sql<number>`count(*)::int`,
       amounts: sql<number[]>`array_agg(${shipments.codAmount}::float8 order by ${shipments.id})`,
@@ -170,10 +171,11 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   );
 
   const byArea = new Map<number, DispatchArea>();
-  for (const { areaId, areaName, courierId, count, amounts } of groups) {
+  for (const { areaId, areaName, isCenter, courierId, count, amounts } of groups) {
     const area = byArea.get(areaId) ?? {
       areaId,
       areaName,
+      isCenter,
       count: 0,
       amount: 0,
       unplanned: 0,

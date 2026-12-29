@@ -3,17 +3,18 @@ import {
   type Area,
   type areaCreateBody,
   type areaUpdateBody,
+  type areaZonesBody,
   GOVERNORATES,
   PRICE_NOTICE_DAYS,
   ZONE_NAMES,
 } from "@dahab/shared";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { areas } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
-import { invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, invalidField, notFound } from "../../lib/errors.ts";
 import { branchNameOf } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { feesTo, type ZoneFees } from "../prices/price-notice.ts";
@@ -90,6 +91,41 @@ export async function changeArea(
   return true;
 }
 
+/** كلها أو لا شيء. ما يرفع الأجرة يُذكر بأسمائه، فيخرجه الموظف من تحديده ويعيد */
+async function setZones(
+  tx: Tx,
+  actor: Actor,
+  { ids, isCenter }: z.output<typeof areaZonesBody>,
+  meta: RequestMeta,
+): Promise<{ changed: number }> {
+  const chosen = await tx
+    .select({ id: areas.id, name: areas.name })
+    .from(areas)
+    .where(inArray(areas.id, ids))
+    // ترتيب واحد دائماً، فلا يوقف موظفان بعضهما
+    .orderBy(asc(areas.id));
+  if (chosen.length !== new Set(ids).size) throw notFound("المنطقة");
+  const fees: ZoneFees = new Map();
+  const raised: string[] = [];
+  let changed = 0;
+  for (const { id, name } of chosen) {
+    try {
+      if (await changeArea(tx, actor, id, { isCenter }, meta, fees)) changed++;
+    } catch (error) {
+      if (!(error instanceof AppError && error.fields?.isCenter)) throw error;
+      raised.push(name);
+    }
+  }
+  if (raised.length === 0) return { changed };
+  const others = raised.length > MOST_NAMED ? ` و${raised.length - MOST_NAMED} غيرها` : "";
+  throw new AppError(
+    409,
+    "raises_fees",
+    `لم يتغير شيء. هذا يرفع الأجرة، والرفع يحتاج إشعار التجار قبل ${PRICE_NOTICE_DAYS} يوماً. أخرجها من تحديدك: ${raised.slice(0, MOST_NAMED).join("، ")}${others}`,
+  );
+}
+const MOST_NAMED = 5;
+
 export class AreasService {
   readonly #db: Db;
 
@@ -125,5 +161,9 @@ export class AreasService {
     meta: RequestMeta,
   ): Promise<void> {
     await this.#db.asActor(actor, (tx) => changeArea(tx, actor, id, input, meta));
+  }
+
+  setZones(actor: Actor, input: z.output<typeof areaZonesBody>, meta: RequestMeta) {
+    return this.#db.asActor(actor, (tx) => setZones(tx, actor, input, meta));
   }
 }

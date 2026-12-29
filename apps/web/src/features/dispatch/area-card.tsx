@@ -16,11 +16,14 @@ export function AreaCard({
   place: DispatchPlace | undefined;
   onChange: () => void;
 }) {
-  const { areaName, count, unplanned, planned } = area;
+  const { areaName, isCenter, count, unplanned, planned } = area;
   return (
     <Panel className="flex flex-col gap-3 p-5">
       <h2 className="flex items-baseline justify-between gap-3 text-lg">
-        {areaName}
+        <span>
+          {areaName}
+          {!isCenter && <span className="ms-2 text-xs font-normal text-muted">الأطراف</span>}
+        </span>
         <span className="figure">{formatNumber(count)}</span>
       </h2>
       {unplanned > 0 && <UnplannedPart area={area} place={place} />}

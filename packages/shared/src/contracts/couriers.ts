@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
+import { ZONE_CODES } from "./areas.ts";
 import { amount, id, idText, optionalText } from "./fields.ts";
 
 export const courierParam = z.object({ courierId: z.uuid() });
@@ -185,6 +186,7 @@ export const dispatchQuery = z.object({ branchId: idText, day: z.iso.date() });
 export const dispatchAreaSchema = z.object({
   areaId: id,
   areaName: z.string(),
+  isCenter: z.boolean(),
   count: z.number().int(),
   amount: z.number().int(),
   unplanned: z.number().int(),
@@ -224,10 +226,12 @@ export type AreaGap = keyof typeof AREA_GAPS;
 export const areaCouriersQuery = z.object({
   branchId: idText,
   gap: z.enum(Object.keys(AREA_GAPS) as [AreaGap, ...AreaGap[]]).optional(),
+  zone: z.enum(ZONE_CODES).optional(),
 });
 export const areaCouriersSchema = z.object({
   areaId: id,
   areaName: z.string(),
+  isCenter: z.boolean(),
   /** تنتظر التوزيع اليوم، كما في شاشته */
   waiting: z.number().int(),
   /** المرتبون أولاً بترتيبهم. المتوقف عن العمل لا يظهر */

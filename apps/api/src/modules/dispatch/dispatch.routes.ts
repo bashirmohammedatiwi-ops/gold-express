@@ -15,6 +15,8 @@ import {
   pickedSchema,
   suggestBody,
   suggestResultSchema,
+  ZONE_NAMES,
+  zoneOf,
 } from "@dahab/shared";
 import { z } from "zod";
 import { type Column, sheet } from "../../exports/document.ts";
@@ -27,6 +29,7 @@ import { DispatchService } from "./dispatch.service.ts";
 
 const AREAS: Column<DispatchArea>[] = [
   { label: "المنطقة", value: (a) => a.areaName },
+  { label: "الموقع", value: (a) => ZONE_NAMES[zoneOf(a.isCenter)] },
   { label: "الشحنات", kind: "number", value: (a) => a.count, total: true },
   { label: "المبلغ (د.ع)", kind: "number", value: (a) => a.amount, total: true },
   { label: "بلا مندوب", kind: "number", value: (a) => a.unplanned, total: true },
@@ -42,6 +45,7 @@ const AREAS: Column<DispatchArea>[] = [
 
 const AREA_COURIERS: Column<AreaCouriers>[] = [
   { label: "المنطقة", value: (a) => a.areaName },
+  { label: "الموقع", value: (a) => ZONE_NAMES[zoneOf(a.isCenter)] },
   { label: "في المخزن", kind: "number", value: (a) => a.waiting, total: true },
   { label: "بترتيب الأولوية", width: 40, value: (a) => namesOf(a, true) },
   { label: "يعرفونها بلا ترتيب", width: 40, value: (a) => namesOf(a, false) },
@@ -103,9 +107,10 @@ export const dispatchModule: Module = {
       name: "area-couriers",
       permissions: ["branches.read", "couriers.supervise"],
       query: areaCouriersQuery,
-      filters: ({ branchId, gap }) => [
+      filters: ({ branchId, gap, zone }) => [
         ["الفرع", named("branch", branchId)],
         ["المناطق", gap && AREA_GAPS[gap]],
+        ["الموقع", zone && ZONE_NAMES[zone]],
       ],
       read: async (actor, query) => ({
         title: "من يأخذ كل منطقة",

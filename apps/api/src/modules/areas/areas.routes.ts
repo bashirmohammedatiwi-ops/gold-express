@@ -3,6 +3,8 @@ import {
   areaCreateBody,
   areaSchema,
   areaUpdateBody,
+  areaZonesBody,
+  areaZonesSchema,
   idParam,
   SETUP_FILE_LABELS,
   SETUP_LIMITS,
@@ -63,6 +65,14 @@ export const areasModule: Module = {
         if (!Buffer.isBuffer(bytes)) throw invalidField("file", "أرسل ملفاً");
         return receiveAreas(files, actorOf(request), { ...query, bytes }, metaOf(request));
       },
+    );
+    app.put(
+      "/api/areas/zones",
+      {
+        onRequest: allow("prices.write"),
+        schema: { body: areaZonesBody, response: { 200: areaZonesSchema } },
+      },
+      async (request) => areas.setZones(actorOf(request), request.body, metaOf(request)),
     );
     app.patch(
       "/api/areas/:id",
