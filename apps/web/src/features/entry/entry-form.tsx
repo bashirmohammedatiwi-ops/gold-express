@@ -62,9 +62,10 @@ export function EntryForm({
   }).data;
   const question = questionOf(save.error);
   const isReady = sender !== undefined;
-  // الوصل أول ما يُمسح، حالما يُعرف لمن هو
+  // الوصل أول ما يُمسح، حالما يُعرف لمن هو. ومن سبق وبدأ يكتب في حقل يبقى فيه، وإلا دخل الهاتف في رقم الوصل
   useEffect(() => {
-    if (isReady) form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
+    if (!isReady || form.current?.contains(document.activeElement)) return;
+    form.current?.querySelector<HTMLInputElement>("[name=reference]")?.focus();
   }, [form, isReady]);
   useEffect(() => {
     if (save.error) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
