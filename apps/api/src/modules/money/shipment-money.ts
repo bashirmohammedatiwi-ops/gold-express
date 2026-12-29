@@ -163,11 +163,14 @@ export async function holdDelivery(tx: Tx, row: ShipmentRow) {
   // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
   await lockMerchantMoney(tx, row.merchantId);
   if (row.courierId) await holdCourier(tx, row.courierId);
-  if ((await openCasesOf(tx, row.id, ["cash_surplus"])).length > 0) {
-    const text = "منها أمانة للزبون لم تُحسم. تُحسم قضيتها أولاً";
-    throw new AppError(409, "deposit_open", text);
-  }
+  await assertNoDeposit(tx, row.id);
   return deliveryDueOf(tx, row.id);
+}
+
+export async function assertNoDeposit(tx: Tx, shipmentId: number): Promise<void> {
+  if ((await openCasesOf(tx, shipmentId, ["cash_surplus"])).length === 0) return;
+  const text = "منها أمانة للزبون لم تُحسم. تُحسم قضيتها أولاً";
+  throw new AppError(409, "deposit_open", text);
 }
 
 export const deliveryDueOf = (tx: Tx, shipmentId: number) =>

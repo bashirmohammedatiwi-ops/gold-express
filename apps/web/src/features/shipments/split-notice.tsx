@@ -8,8 +8,7 @@ export function SplitNotice({ shipment: { splitFrom, parts } }: { shipment: Ship
     <>
       {splitFrom && (
         <Notice tone="return">
-          أعادها الزبون عند تسليم الشحنة <ShipmentLink number={splitFrom} />، وترجع إلى التاجر بلا
-          أجرة.
+          أعادها الزبون من الشحنة <ShipmentLink number={splitFrom} />، وترجع إلى التاجر بلا أجرة.
         </Notice>
       )}
       {parts.map(({ number, description, status }) => (

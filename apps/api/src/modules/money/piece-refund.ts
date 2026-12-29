@@ -10,7 +10,7 @@ import { openCashCase } from "../cases/cash-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { hasLeftBox, recountOpenPayout } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { deliveryDueOf, holdDelivery, holderOf } from "./shipment-money.ts";
+import { assertNoDeposit, deliveryDueOf, holdDelivery, holderOf } from "./shipment-money.ts";
 
 type Due = NonNullable<Awaited<ReturnType<typeof deliveryDueOf>>>;
 /** من سلّمها مندوب عندنا، ولم يخرج حق تاجرها من الصندوق */
@@ -41,6 +41,7 @@ export async function refunderOf(
   const due = await deliveryDueOf(tx, row.id);
   const by = due && !isCounted(due) ? "courier" : "branch";
   try {
+    await assertNoDeposit(tx, row.id);
     await assertRefundable(tx, due);
     return { by, stopped: null };
   } catch (error) {

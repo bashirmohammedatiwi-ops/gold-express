@@ -342,6 +342,17 @@ describe("يُرفض", () => {
     await refused(number, {}, "with_carrier");
   });
 
+  test("منها أمانة لم تُحسم: قبض المندوب أكثر من مبلغها", async () => {
+    const number = await deliveredYesterday();
+    await w.owner.query(
+      `insert into cases (kind, level, value, note, shipment_id, branch_id, due_at)
+       select 'cash_surplus', 1, 5000, 'زيادة', id, $2, now() from shipments where number = $1`,
+      [number, w.basra.id],
+    );
+    expect((await offer(number)).stopped).toContain("تُحسم قضيتها أولاً");
+    await refused(number, {}, "deposit_open");
+  });
+
   test("سُلّمت في النظام القديم: لا قيد لها عندنا يُعكس", async () => {
     await shopIn(w.najaf);
     const number = await w.stored({ pieces: 3 });
