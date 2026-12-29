@@ -36,6 +36,7 @@ import {
   SEES_CASH,
   SEES_PAYOUTS,
   SETTINGS_TABS,
+  SHIPMENT_TABS,
   STORE_TABS,
   SUPPORT_WORK_TABS,
   type Tab,
@@ -71,6 +72,7 @@ const shipments: MenuItem = {
   label: "الشحنات",
   icon: Package,
   needsAny: ["shipments.read"],
+  tabs: SHIPMENT_TABS,
 };
 const closing: MenuItem = {
   href: "/closing",

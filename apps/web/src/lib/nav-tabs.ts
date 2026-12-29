@@ -164,6 +164,10 @@ export const CASE_TABS: readonly Tab[] = [
     needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
+export const SHIPMENT_TABS: readonly Tab[] = [
+  { href: "/shipments", label: "الشحنات", needsAny: ["shipments.read"] },
+  { href: "/shipments/files", label: "شحنات من ملف", needsAny: ["shipments.write"] },
+];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },

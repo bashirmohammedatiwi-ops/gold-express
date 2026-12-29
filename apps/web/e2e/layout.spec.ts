@@ -21,6 +21,7 @@ const COMPANY_PAGES = {
   "carrier-account": "/carriers/97/account",
   shipments: "/shipments",
   "shipment-new": "/shipments/new",
+  "shipment-files": "/shipments/files",
   stations: "/stations",
   trips: "/trips",
   scans: "/scans",
