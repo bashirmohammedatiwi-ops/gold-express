@@ -3,6 +3,7 @@ import {
   formatDateTime,
   GOVERNORATES,
   idText,
+  type MERCHANT_STATES,
   type Merchant,
   merchantListQuery,
   type Store,
@@ -16,6 +17,12 @@ import { zoneName } from "../areas/areas.service.ts";
 import type { MerchantPrice, MerchantsService } from "./merchants.service.ts";
 
 const stateOf = ({ isActive }: { isActive: boolean }) => (isActive ? "فعال" : "متوقف");
+const STATES: Record<(typeof MERCHANT_STATES)[number], string> = {
+  active: "فعال",
+  inactive: "متوقف",
+  trusted: "موثوق",
+  no_follow_up: "معفى من المتابعة",
+};
 const GENERAL_LIST = "السعر العام";
 
 const LIST: Column<Merchant>[] = [
@@ -30,8 +37,10 @@ const LIST: Column<Merchant>[] = [
     value: (m) => (m.allowOpen ? "يُسمح" : "لا يُسمح"),
     excelOnly: true,
   },
-  { label: "الحالة", width: 10, value: stateOf },
+  { label: "الحالة", width: 10, value: (m) => (m.trustReason ? STATES.trusted : stateOf(m)) },
   { label: "سبب الإيقاف", value: (m) => m.stopReason, excelOnly: true },
+  { label: "سبب الثقة", value: (m) => m.trustReason, excelOnly: true },
+  { label: "سبب الإعفاء من المتابعة", value: (m) => m.noFollowUpReason, excelOnly: true },
 ];
 
 const STORES: Column<Store>[] = [
@@ -56,7 +65,7 @@ export function merchantExports(app: App, exporter: Exporter, merchants: Merchan
     filters: (query) => [
       ["بحث", searched(query.q)],
       ["الفرع", named("branch", query.branchId)],
-      ["الحالة", query.status && stateOf({ isActive: query.status === "active" })],
+      ["الحالة", query.status && STATES[query.status]],
       ["ينتظر الموافقة", query.pending && "ربطه بقائمة أسعار"],
     ],
     read: async (actor, query, maxRows) => {
@@ -90,6 +99,8 @@ export function merchantExports(app: App, exporter: Exporter, merchants: Merchan
             ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
             ["الحالة", stateOf(merchant)],
             ["سبب الإيقاف", merchant.stopReason],
+            ["موثوق، والسبب", merchant.trustReason],
+            ["معفى من المتابعة، والسبب", merchant.noFollowUpReason],
             ["شحنات مفتوحة الآن", activity.open],
             ["أرسلها في 30 يوماً", activity.sent],
             ["منها سُلّمت", activity.delivered],

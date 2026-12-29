@@ -1,6 +1,7 @@
 /** التجار وملفاتهم */
 import {
   type Governorate,
+  type MERCHANT_STATES,
   type Merchant,
   type MerchantFile,
   type merchantCreateBody,
@@ -9,7 +10,7 @@ import {
   normalizeIraqiMobile,
   scopeContains,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, carriers, merchants, priceLists, shipments } from "../../db/schema/index.ts";
@@ -55,6 +56,8 @@ function selectMerchants(tx: Tx, where: SQL | undefined, size = PAGE): Promise<M
       allowOpen: merchants.allowOpen,
       isActive: merchants.isActive,
       stopReason: merchants.stopReason,
+      trustReason: merchants.trustReason,
+      noFollowUpReason: merchants.noFollowUpReason,
     })
     .from(merchants)
     .leftJoin(priceLists, eq(priceLists.id, merchants.priceListId))
@@ -66,6 +69,13 @@ function selectMerchants(tx: Tx, where: SQL | undefined, size = PAGE): Promise<M
 /** شركة التوصيل حساب تاجر، ومكانها في قائمة الشركات */
 const IS_NOT_CARRIER = sql`not exists (select 1 from ${carriers}
   where ${carriers.merchantId} = ${merchants.id})`;
+
+const STATES: Record<(typeof MERCHANT_STATES)[number], SQL> = {
+  active: eq(merchants.isActive, true),
+  inactive: eq(merchants.isActive, false),
+  trusted: isNotNull(merchants.trustReason),
+  no_follow_up: isNotNull(merchants.noFollowUpReason),
+};
 
 export async function getMerchant(tx: Tx, id: number): Promise<Merchant> {
   const [row] = await selectMerchants(tx, eq(merchants.id, id));
@@ -84,6 +94,8 @@ function describeMerchant(m: Merchant) {
     allowOpen: m.allowOpen ? "مسموح" : "غير مسموح",
     isActive: m.isActive,
     stopReason: m.stopReason,
+    trustReason: m.trustReason,
+    noFollowUpReason: m.noFollowUpReason,
   };
 }
 
@@ -183,7 +195,7 @@ export class MerchantsService {
           ),
         );
       }
-      if (query.status) conditions.push(eq(merchants.isActive, query.status === "active"));
+      if (query.status) conditions.push(STATES[query.status]);
       if (query.pending === "price_list") conditions.push(hasPendingPriceList);
       if (query.branchId) conditions.push(eq(merchants.branchId, query.branchId));
       if (query.cursor) conditions.push(lt(merchants.id, query.cursor));
@@ -264,13 +276,17 @@ export class MerchantsService {
       const isActive = input.isActive ?? locked.isActive;
       const stopReason = isActive ? null : (input.stopReason ?? locked.stopReason);
       if (!isActive && !stopReason) throw invalidField("stopReason", "اكتب سبب الإيقاف");
+      if (!isActive && input.trustReason) {
+        throw invalidField("trustReason", "المتوقف لا يكون موثوقاً");
+      }
       if (input.phone !== undefined && input.phone !== before.phone) {
         await assertPhoneFree(tx, "merchant", ownerOf(actor, { ...before, phone: input.phone }));
         await moveOwnerPhone(tx, { id, phone: input.phone });
       }
       await tx
         .update(merchants)
-        .set({ ...input, stopReason })
+        // من أُوقف لا يبقى موثوقاً، ويُكتب السبب من جديد إن عاد
+        .set({ ...input, stopReason, ...(!isActive && { trustReason: null }) })
         .where(eq(merchants.id, id));
       if (input.isActive === false) {
         await pauseEarlyPay(tx, id, "merchant_stopped");

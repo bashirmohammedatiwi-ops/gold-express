@@ -19,6 +19,8 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   partnerMerchants: "انتقل معه من يستلم عنهم",
   allowOpen: "فتح الطرد قبل الدفع",
   stopReason: "سبب الإيقاف",
+  trustReason: "سبب الثقة",
+  noFollowUpReason: "سبب الإعفاء من المتابعة",
   priceList: "قائمة الأسعار",
   origin: "من فرع",
   fee: "الأجرة",

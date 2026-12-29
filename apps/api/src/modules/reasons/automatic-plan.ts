@@ -3,9 +3,9 @@
  * يُكتب موعده في جدول، وتنفذه مهمة كل دقيقة (automatic-run.ts).
  */
 import type { AutomaticStep, FollowUpKind } from "@dahab/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
-import { automaticSteps, reasons } from "../../db/schema/index.ts";
+import { automaticSteps, merchants, reasons } from "../../db/schema/index.ts";
 import { dueAt } from "../../lib/workplace.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -40,12 +40,30 @@ export const triedAgain = (tx: Tx, shipmentId: number, reasonId: number): Promis
   );
 
 /**
- * true إذا كُتب لها عمل تلقائي، فلا تُفتح مهمة متابعة. kind ما كانت المتابعة ستفتحه.
+ * true إذا لا يُسأل عنها أحد، فلا تُفتح مهمة متابعة. kind ما كانت المتابعة ستفتحه.
  * الغالية وما عند شركة توصيل يتابعهما موظف دائماً.
  */
 export async function planStep(tx: Tx, row: ShipmentRow, kind: FollowUpKind): Promise<boolean> {
   await dropStep(tx, row.id);
-  if (row.reasonId === null || row.carrierId !== null || kind === "high_value") return false;
+  if (row.carrierId !== null || kind === "high_value") return false;
+  if (await planByReason(tx, row, kind)) return true;
+  if (!(await isExempt(tx, row.merchantId))) return false;
+  // تخرج في زياراتها كغيرها، وبعد آخرها يتأكد راجعها بلا اتصال
+  if (kind === "confirm_return") {
+    await openStep(tx, { shipmentId: row.id, action: "return", dueAt: new Date() });
+  }
+  return true;
+}
+
+/** طلب التاجر ألا نتصل بأحد عن شحناته. من يسجل الفشل مندوب لا يرى التجار */
+const isExempt = (tx: Tx, merchantId: number): Promise<boolean> =>
+  elevated(tx, async () => {
+    const exempt = and(eq(merchants.id, merchantId), isNotNull(merchants.noFollowUpReason));
+    return (await tx.$count(merchants, exempt)) > 0;
+  });
+
+async function planByReason(tx: Tx, row: ShipmentRow, kind: FollowUpKind): Promise<boolean> {
+  if (row.reasonId === null) return false;
   const rule = await ruleOf(tx, row.reasonId);
   if (!rule || rule.action === "none") return false;
   const isLast = kind === "confirm_return";

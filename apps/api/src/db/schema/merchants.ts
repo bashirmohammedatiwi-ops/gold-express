@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -65,6 +66,10 @@ export const merchants = pgTable(
     ownerHeldAt: instant("owner_held_at"),
     isActive: boolean("is_active").notNull().default(true),
     stopReason: text("stop_reason"),
+    /** لماذا نثق به. null ليس من الموثوقين */
+    trustReason: text("trust_reason"),
+    /** لماذا لا يتصل موظف المتابعة بأحد عن شحناته. null تتابَع كغيرها */
+    noFollowUpReason: text("no_follow_up_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -72,6 +77,7 @@ export const merchants = pgTable(
     index("merchants_branch_idx").on(t.branchId),
     index("merchants_payee_idx").on(t.payeeId).where(sql`${t.payeeId} is not null`),
     index("merchants_partner_idx").on(t.partnerId).where(sql`${t.partnerId} is not null`),
+    check("merchants_trusted_is_active", sql`${t.trustReason} is null or ${t.isActive}`),
   ],
 );
 

@@ -122,6 +122,13 @@ export default function MerchantPage() {
                 ["العنوان", merchant.address],
                 ["نوع البضاعة", merchant.goodsType],
                 ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
+                ["موثوق", merchant.trustReason],
+                [
+                  "متابعة شحناته",
+                  merchant.noFollowUpReason === null
+                    ? "يتصل موظف المتابعة بزبائنه"
+                    : `معفى: ${merchant.noFollowUpReason}`,
+                ],
                 [
                   "آخر شحنة",
                   activity.lastShipmentAt ? formatMoment(activity.lastShipmentAt) : "لم يرسل بعد",

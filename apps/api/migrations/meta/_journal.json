@@ -820,6 +820,13 @@
       "when": 1798518241945,
       "tag": "0152_internal_note",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798521021973,
+      "tag": "0153_merchant_standing",
+      "breakpoints": true
     }
   ]
 }
