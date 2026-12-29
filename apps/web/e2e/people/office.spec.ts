@@ -39,7 +39,14 @@ test("مدير الإقليم: يوافق ثانياً على دفعة فوق ح
   await page.getByRole("link", { name: /دفعات تجار تنتظر الموافقة/ }).click();
   await page.getByRole("button", { name: new RegExp(LARGE) }).click();
   await expect(page.getByText("وافق أولاً")).toBeVisible();
+  await expect(page).toHaveURL(/id=\d+/);
+  const approval = page.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/payouts\/\d+\/approve$/.test(r.url()),
+  );
   await page.getByRole("button", { name: /^وافق على دفع/ }).click();
+  expect((await approval).ok()).toBe(true);
+  // لا يغادر قبل اكتمال إغلاق الدفعة في العنوان، فقد يتزامن مع الانتقال إلى الفروع.
+  await page.waitForURL((url) => url.pathname === "/payouts" && !url.searchParams.has("id"));
   await expect(page.getByRole("button", { name: /^وافق على دفع/ })).toHaveCount(0);
 
   await openSection(page, "الفروع");
