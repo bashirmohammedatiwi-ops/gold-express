@@ -13,6 +13,7 @@ import type {
   PickupList,
 } from "@dahab/shared";
 import { Client } from "pg";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { OWNER_URL } from "../../../test/env.ts";
@@ -354,6 +355,20 @@ describe("العد عند التاجر", () => {
     expect(only(seen.items)).toMatchObject({ number, codAmount: null });
     const own = await packing.must<OwnHandover>("GET", `handovers/${id}`);
     expect(only(own.items).codAmount).toBe(45_000);
+  });
+
+  test("السند المطبوع فيه مكان التوقيعين، عندنا وعند التاجر", async () => {
+    const id = await counted(await create());
+    const labels = async ({ statusCode, rawPayload }: Awaited<ReturnType<typeof b.call>>) => {
+      expect(statusCode).toBe(200);
+      return (await readXlsx(rawPayload)).flatMap(({ data }) => data.map(([label]) => label));
+    };
+    const signed = ["توقيع التاجر", "توقيع من سلّم أو استلم"];
+    const query = `format=xlsx&id=${id}`;
+    const ours = await b.call(supervisor, "GET", `/api/exports/handover?${query}`);
+    expect(await labels(ours)).toEqual(expect.arrayContaining(signed));
+    const own = await owner.call("GET", `../exports/my-handover?${query}`);
+    expect(await labels(own)).toEqual(expect.arrayContaining(signed));
   });
 
   test("لا يُنقل مندوب وعنده كشف مفتوح", async () => {
