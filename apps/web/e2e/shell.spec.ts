@@ -148,3 +148,15 @@ test.describe("ثلاث حالات لا واحدة", () => {
     await expect(bar).toHaveCount(0);
   });
 });
+
+test("كل صفحة محمية ولو انتهى رابطها بما يشبه اسم ملف، ولا تُوضع داخل صفحة غيرنا", async ({
+  request,
+}) => {
+  for (const path of ["/", "/shipments/1000000008", "/shipments/1000000008.x", "/portal/a.b"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    expect(headers["x-frame-options"], path).toBe("DENY");
+  }
+  // وصور الموقع تُفتح بأي اسم من أسمائه
+  expect((await request.get("/diamond.svg")).status()).toBe(200);
+});

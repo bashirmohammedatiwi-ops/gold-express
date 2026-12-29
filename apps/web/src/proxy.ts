@@ -34,4 +34,10 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: "/((?!api/|v1/|_next/static|_next/image|.*\\.\\w+$).*)" };
+/**
+ * كل صفحة تمر من هنا، ولو انتهى رابطها بما يشبه اسم ملف مثل /shipments/1.x، وإلا فُتحت بلا الحماية
+ * التي فوق. ملفاتنا الثابتة كلها في أول العنوان: /diamond.svg
+ */
+export const config = {
+  matcher: "/((?!api/|v1/|_next/static|_next/image|[\\w-]+\\.\\w+$).*)",
+};
