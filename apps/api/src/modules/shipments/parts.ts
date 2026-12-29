@@ -12,7 +12,12 @@ import type { ShipmentHappening } from "../../lib/events.ts";
 import type { AmountRow } from "../amounts/amount-file.ts";
 import { comesBackOf, wholeBefore } from "../amounts/comes-back.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
-import { recordEvent, type ShipmentRow, type Signature } from "./shipment-row.ts";
+import {
+  recordEvent,
+  type ShipmentPatch,
+  type ShipmentRow,
+  type Signature,
+} from "./shipment-row.ts";
 
 type Delivered = Pick<ShipmentHappening, "at"> & {
   signed: Signature;
@@ -24,6 +29,8 @@ export async function splitOff(
   tx: Tx,
   { at, signed, before }: Delivered,
   agreed: AmountRow,
+  /** أين هو الآن، إذا لم يبق بعهدة من سلّمها */
+  where: ShipmentPatch = {},
 ): Promise<void> {
   const back = comesBackOf(agreed);
   if (!back) throw new Error(`${before.number} has nothing to bring back`);
@@ -51,13 +58,14 @@ export async function splitOff(
           ...{ attemptFailedAt: null, notReachedAt: null, notReachedDays: 0 },
           ...{ failureReason: null, postponedTo: null, addressFailedAt: null },
           createdAt: at,
+          ...where,
         })
         .returning(),
     );
   });
   await recordEvent(tx, part, {
     ...{ at, type: "split", ...signed },
-    details: { from: row.number, courier: row.holderName ?? row.carrierName },
+    details: { from: row.number, courier: part.holderName ?? row.carrierName },
   });
 }
 

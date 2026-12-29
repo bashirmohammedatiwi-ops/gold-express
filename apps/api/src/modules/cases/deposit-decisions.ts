@@ -1,5 +1,5 @@
 /**
- * أمانة بقيت بعد أن أُلغي تسليم شحنتها. إذا لم تعد إلى من دفعها فلأحد هذه الأسباب:
+ * أمانة بقيت بعد أن أُلغي تسليم شحنتها أو رجعت قطعة منها. إذا لم تعد إلى من دفعها فلأحد هذه الأسباب:
  * لم يُقبض النقد أصلاً (ت12 ج ود، وت13 ج)، أو احتفظ من دفع بالبضاعة (ت12 ب)،
  * أو لم يُعرف بعد 90 يوماً (ت12 هـ)، أو دفعه المندوب من ماله (ت12 و).
  */
@@ -41,6 +41,10 @@ export async function decideDeposit(
   switch (decision) {
     case "kept_goods":
     case "unclaimed": {
+      if (decision === "kept_goods" && (await countedWith(tx, row)).isStanding) {
+        const text = "تسليمها قائم، والأمانة ثمن ما رجع منها. فلا بضاعة بقيت عنده مقابلها";
+        throw new AppError(409, "delivery_stands", text);
+      }
       await post(tx, actor, row, note, "deposit_kept", [
         { account: "customer_deposit", branchId: row.branchId, change: -row.value },
         { account: "compensation_recovery", branchId: row.branchId, change: row.value },
@@ -139,11 +143,15 @@ async function shrink(
 
 /** الإقفال الذي حُسب فيه نقد هذه الشحنة، وما خُصم له عنها من عمولة */
 async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
-  if (shipmentId === null) throw new Error("only a cancelled delivery leaves such a deposit");
+  if (shipmentId === null) throw new Error("only a delivery leaves such a deposit");
   return elevated(tx, async () => {
     const due = onlyRow(
       await tx
-        .select({ closingId: merchantDues.closingId, commission: merchantDues.commission })
+        .select({
+          closingId: merchantDues.closingId,
+          commission: merchantDues.commission,
+          voidAt: merchantDues.voidAt,
+        })
         .from(merchantDues)
         .where(
           and(
@@ -155,6 +163,8 @@ async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
         .orderBy(desc(merchantDues.id))
         .limit(1),
     );
+    // رجعت قطعة أو قُبضت زيادة، والتوصيل تم: عمولته له كلها
+    if (due.voidAt === null) return { isStanding: true, closingId: due.closingId, commission: 0 };
     // ما أُلغي من عمولته مع التسليم، أو حُسم من قبل، لم يأخذه
     const { rows } = await tx.execute<{ undone: string }>(sql`
       select coalesce(sum(l.amount), 0) as undone
@@ -163,6 +173,7 @@ async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
       where a.kind = 'commission_expense'
         and e.shipment_id = ${shipmentId} and e.kind in ('delivery_cancelled', 'never_collected')`);
     return {
+      isStanding: false,
       closingId: due.closingId,
       commission: Math.max(0, due.commission + Number(onlyRow(rows).undone)),
     };

@@ -32,6 +32,7 @@ export const OPERATION_CODES = [
   "force_deliver",
   "correct_delivery",
   "cancel_delivery",
+  "take_back",
   "explain_off_hours",
   "recover",
 ] as const;
@@ -51,8 +52,15 @@ export interface OperationRule {
   holderOnly?: boolean;
   /** يسجلها موظف الفرع أيضاً باسم مندوب واقف أمامه، بإحدى هذه الصلاحيات */
   onBehalf?: readonly Permission[];
-  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو العد مع التاجر، أو تعويضها، أو شركة التوصيل */
-  within?: "courier_day" | "trip" | "handover" | "compensation" | "follow_up" | "carrier";
+  /** لا تُطلب وحدها على شحنة، بل ينفذها قسمها بعد فحوصه: يوم المندوب، أو الرحلة، أو العد مع التاجر، أو تعويضها، أو شركة التوصيل، أو مبلغها */
+  within?:
+    | "courier_day"
+    | "trip"
+    | "handover"
+    | "compensation"
+    | "follow_up"
+    | "carrier"
+    | "amounts";
   /** ما يجب أن يرسله المنفذ */
   needs?: "note" | "reason" | "date";
 }
@@ -248,6 +256,15 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     from: DELIVERED_STATUSES,
     position: "current",
     needs: "note",
+  },
+  /** ندم الزبون على قطعة بعد يوم. البقية له، والقطعة صارت أمامنا، وثمنها يعود إليه */
+  take_back: {
+    label: "إرجاع قطعة بعد التسليم",
+    permissions: ["shipments.resolve"],
+    from: ["delivered"],
+    position: "current",
+    needs: "note",
+    within: "amounts",
   },
   explain_off_hours: {
     label: "توضيح تسليم خارج الدوام",

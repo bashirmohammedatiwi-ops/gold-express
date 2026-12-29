@@ -9,7 +9,8 @@ import {
   MOST_PERCENT,
 } from "../amounts.ts";
 import { amountProblem } from "../merchant-shipment.ts";
-import { id, optionalText, writtenText } from "./fields.ts";
+import { REFUNDERS } from "../money.ts";
+import { id, optionalText, text, writtenText } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 
 const newAmount = z
@@ -49,6 +50,31 @@ export const amountRequestBody = z
   });
 export type AmountRequestBody = z.output<typeof amountRequestBody>;
 export const amountCodeBody = z.object({ code: phoneCode }).strict();
+
+/** قطعة رجعت بعد التسليم وهي أمام الموظف الآن. الباقي مع الزبون */
+export const takeBackBody = z
+  .object({
+    requestId: z.uuid(),
+    ...comesBackSchema.pick({ pieces: true, what: true }).shape,
+    /** ما يعود إلى الزبون. صفر لمدفوعة مسبقاً */
+    refund: newAmount,
+    /** كما رآه الموظف. إذا ثُبّت العدّ قبل أن يحفظ يُرفض، فلا يُعاد المبلغ مرتين */
+    by: z.enum(REFUNDERS),
+    /** لماذا، ومن وافق عند التاجر */
+    note: text(400, 3),
+  })
+  .strict();
+export type TakeBackBody = z.output<typeof takeBackBody>;
+export const takeBackOfferSchema = z.object({
+  by: z.enum(REFUNDERS),
+  courierName: z.string().nullable(),
+  isPrepaid: z.boolean(),
+  /** لماذا لا تُرجع الآن */
+  stopped: z.string().nullable(),
+});
+export type TakeBackOffer = z.infer<typeof takeBackOfferSchema>;
+/** رقم الراجع، ليُطبع ملصقه */
+export const takenBackSchema = z.object({ part: z.string() });
 
 export const amountRequestSchema = z.object({
   id,

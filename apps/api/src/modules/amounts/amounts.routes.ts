@@ -13,6 +13,9 @@ import {
   ownerCodeSchema,
   ownShipmentSchema,
   shipmentAmountsSchema,
+  takeBackBody,
+  takeBackOfferSchema,
+  takenBackSchema,
 } from "@dahab/shared";
 import { and, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,13 +37,16 @@ import { AmountWriter } from "./amount-writer.ts";
 import { MerchantRulesService } from "./merchant-rules.service.ts";
 import { GIVES_APPROVAL_CODE, issueApprovalCode } from "./offline-approval.ts";
 import { OwnAmountsService } from "./own-amounts.service.ts";
+import { takeBack, takeBackOffer } from "./take-back.ts";
 
 const MINUTE = 60_000;
 
 export const amountsModule: Module = {
   name: "amounts",
   register(app, { db, config, events, background }) {
-    const writer = new AmountWriter(new ChangeWriter(events, new OperationsService(db, events)));
+    const operations = new OperationsService(db, events);
+    const writer = new AmountWriter(new ChangeWriter(events, operations));
+    takeBackRoutes(app, db, operations);
     staffRoutes(app, new AmountRequestsService(db, writer, phoneCodesFor(app, db, config)));
     offlineRoutes(app, db, config.SECRETS_KEYS[0]);
     ownRoutes(app, { db, config }, new OwnAmountsService(db, writer));
@@ -99,6 +105,24 @@ function staffRoutes(app: App, amounts: AmountRequestsService): void {
       await amounts.confirm(actorOf(request), request.params.id, request.body.code);
       return done;
     },
+  );
+}
+
+function takeBackRoutes(app: App, db: Db, operations: OperationsService): void {
+  const onRequest = allow("shipments.resolve");
+  app.get(
+    "/api/shipments/:number/take-back",
+    { onRequest, schema: { params: numberParam, response: { 200: takeBackOfferSchema } } },
+    async (request) => takeBackOffer(db, actorOf(request), request.params.number),
+  );
+  app.post(
+    "/api/shipments/:number/take-back",
+    {
+      onRequest,
+      schema: { params: numberParam, body: takeBackBody, response: { 200: takenBackSchema } },
+    },
+    async (request) =>
+      takeBack(db, operations, actorOf(request), request.params.number, request.body),
   );
 }
 

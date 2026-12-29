@@ -61,6 +61,10 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
         collected: -before.codAmount,
         fees: -(before.fee ?? 0),
       });
+    case "take_back":
+      return bump(tx, before.statusChangedAt, branch, {
+        collected: after.codAmount - before.codAmount,
+      });
     case "return_to_merchant":
       return bump(tx, at, branch, { returned: 1 });
     default:

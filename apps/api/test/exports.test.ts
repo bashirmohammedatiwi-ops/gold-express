@@ -191,6 +191,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/rules": "إعداد التاجر نفسه، وتغييراته في سجل الفريق",
   "/api/shipments/{number}/amounts":
     "خطوات قليلة لشحنة واحدة، والتغيير نفسه في حركاتها في ملف shipment",
+  "/api/shipments/{number}/take-back": "سؤال قبل عمل واحد، وما حدث في حركاتها في ملف shipment",
   "/api/shipments/{number}/proof":
     "ما يحتاجه الموظف وهو يساعد المندوب الآن، وكيف ثبت التسليم في حركاتها في ملف shipment",
   "/api/couriers/{courierId}/pay": "إعداد مندوب واحد، وتغييراته في سجل التغييرات",

@@ -115,28 +115,7 @@ async function commissionOf(tx: Tx, courierId: string, branchId: number): Promis
  */
 async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { after } = happening;
-  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
-  await lockMerchantMoney(tx, after.merchantId);
-  if (after.courierId) await holdCourier(tx, after.courierId);
-  if ((await openCasesOf(tx, after.id, ["cash_surplus"])).length > 0) {
-    const text = "قبض المندوب أكثر من مبلغها، والزيادة أمانة. تُحسم قضيتها أولاً";
-    throw new AppError(409, "deposit_open", text);
-  }
-  const due = await elevated(tx, async () => {
-    const [row] = await tx
-      .select()
-      .from(merchantDues)
-      .where(
-        and(
-          eq(merchantDues.shipmentId, after.id),
-          eq(merchantDues.kind, "delivery"),
-          isNull(merchantDues.voidAt),
-        ),
-      )
-      .orderBy(desc(merchantDues.id))
-      .limit(1);
-    return row;
-  });
+  const due = await holdDelivery(tx, after);
   if (due?.carrierId) return undoByCarrier(tx, happening, { ...due, carrierId: due.carrierId });
   if (!due?.courierId) throw new Error(`${after.number} has no delivery to undo`);
   // المعدود الآن حُسبت عمولته، فلا تتغير قبل أن يُثبَّت
@@ -178,6 +157,35 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     note: [happening.note, takenCommission(due.commission - commission)].filter(Boolean).join(". "),
   });
 }
+
+/** يقفل ما قُبض عنها وحق تاجرها، ثم يقرؤه. الزيادة التي لم تُحسم قضيتها تمنع كل تغيير فيه */
+export async function holdDelivery(tx: Tx, row: ShipmentRow) {
+  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
+  await lockMerchantMoney(tx, row.merchantId);
+  if (row.courierId) await holdCourier(tx, row.courierId);
+  if ((await openCasesOf(tx, row.id, ["cash_surplus"])).length > 0) {
+    const text = "منها أمانة للزبون لم تُحسم. تُحسم قضيتها أولاً";
+    throw new AppError(409, "deposit_open", text);
+  }
+  return deliveryDueOf(tx, row.id);
+}
+
+export const deliveryDueOf = (tx: Tx, shipmentId: number) =>
+  elevated(tx, async () => {
+    const [due] = await tx
+      .select()
+      .from(merchantDues)
+      .where(
+        and(
+          eq(merchantDues.shipmentId, shipmentId),
+          eq(merchantDues.kind, "delivery"),
+          isNull(merchantDues.voidAt),
+        ),
+      )
+      .orderBy(desc(merchantDues.id))
+      .limit(1);
+    return due;
+  });
 
 /** عكس قيدها تماماً، سُوّيت أم لم تُسوَّ: ما دفعته عنها يصير لها في التسوية القادمة */
 async function undoByCarrier(
@@ -242,7 +250,7 @@ async function unpaidCommission(
 }
 
 /** المندوب الذي قبض نقدها */
-const holderOf = async (tx: Tx, id: string) =>
+export const holderOf = async (tx: Tx, id: string) =>
   onlyRow(
     await elevated(tx, () =>
       tx.select({ id: users.id, name: users.fullName }).from(users).where(eq(users.id, id)),

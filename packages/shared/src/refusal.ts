@@ -70,6 +70,7 @@ const OURS_ONLY: readonly Operation[] = [
   "extend_keep",
   "force_deliver",
   "cancel_delivery",
+  "take_back",
 ];
 
 export const worksIn = ({ branchIds }: Operator, branchId: number | null): boolean =>

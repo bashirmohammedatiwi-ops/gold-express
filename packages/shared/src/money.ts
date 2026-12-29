@@ -71,6 +71,7 @@ export const ENTRY_KINDS = {
   collected_extra: "زيادة قبضها المندوب لصاحبها",
   delivery_undone: "إلغاء تسليم قبل إقفال النقد",
   delivery_cancelled: "إلغاء تسليم بعد إقفال النقد",
+  piece_taken_back: "رجعت قطعة بعد التسليم",
   return_fee: "أجرة راجع",
   courier_closing: "إقفال نقد مندوب",
   shortage: "نقص قيد التحقيق",
@@ -198,6 +199,21 @@ export const cancelledDeliveryLines = (d: Delivery): Line[] =>
     { account: "commission_expense", branchId: d.branchId, change: -d.commission },
     { account: "courier_commission", userId: d.courierId, change: -d.commission },
   ]);
+
+/** من يعيد للزبون ثمن قطعة رجعت: المندوب من نقد لم يُعدّ، أو الفرع بعد أن وصل صندوقه */
+export const REFUNDERS = ["courier", "branch"] as const;
+export type Refunder = (typeof REFUNDERS)[number];
+/** عكس ما قُبض عن القطعة وحدها. الأجرة والعمولة تبقيان، فالتوصيل تم. وعند الفرع أمانة حتى يستلمها الزبون */
+export const pieceRefundLines = (
+  { merchantId, courierId, branchId }: Pick<Delivery, "merchantId" | "courierId" | "branchId">,
+  refund: number,
+  by: Refunder,
+): Line[] => [
+  { account: "merchant_due", merchantId, change: -refund },
+  by === "courier"
+    ? { account: "courier_cash", userId: courierId, change: -refund }
+    : { account: "customer_deposit", branchId, change: refund },
+];
 
 /** ت1 مصروف على الفرع، وت5 أجرة تعود من الإيراد. السالب ت6: وُجدت واسترجعها التاجر */
 export const compensationLines = (
