@@ -306,7 +306,9 @@ export const processedRequests = pgTable(
     actorId: uuid("actor_id").references(() => users.id),
     memberId: integer("member_id").references(() => merchantMembers.id),
     /** إعادة الإرسال هي العملية نفسها. رقم مستعمل لعملية أخرى خطأ في التطبيق، ويُرفض */
-    operation: text("operation", { enum: ["create", "call", ...OPERATION_CODES] }).notNull(),
+    operation: text("operation", {
+      enum: ["create", "call", "assign", ...OPERATION_CODES],
+    }).notNull(),
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     at: instant("at").notNull().defaultNow(),
   },

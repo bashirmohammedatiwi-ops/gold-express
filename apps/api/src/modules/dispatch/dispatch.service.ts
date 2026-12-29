@@ -1,13 +1,6 @@
 /** توزيع ما في مخزن الفرع على مندوبيه: اقتراح حسب المنطقة، والقرار لمدير الفرع */
-import {
-  type assignBody,
-  type CourierRow,
-  type Dispatch,
-  type DispatchArea,
-  isoDayOf,
-  type suggestBody,
-} from "@dahab/shared";
-import { and, asc, eq, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import type { assignBody, CourierRow, Dispatch, DispatchArea, suggestBody } from "@dahab/shared";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { areas, branches, shipments } from "../../db/schema/index.ts";
@@ -17,24 +10,10 @@ import { branchesInScope } from "../../lib/scope.ts";
 import { courierRows } from "../courier-days/couriers.service.ts";
 import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 import { cashRooms, fitting } from "./cash-room.ts";
+import { assertNotPast, isWorking, lockPlan, readyIn, roomOf } from "./plan-rules.ts";
 
-/** كم يتسع له المندوب بعد ما يبقى معه وما وُزع عليه */
-const roomOf = ({ load, held, mustReturn, planned }: CourierRow): number =>
-  Math.max(0, load - (held - mustReturn) - planned);
-const isWorking = ({ isActive, onLeave }: CourierRow): boolean => isActive && !onLeave;
 const knows = ({ areas }: CourierRow, areaId: number): boolean =>
   areas.some(({ id }) => id === areaId);
-
-/** في المخزن، وتُسلَّم من هذا الفرع في هذا اليوم أو قبله، وليست في كيس */
-const readyIn = (branchId: number, day: string): SQL | undefined =>
-  and(
-    eq(shipments.currentBranchId, branchId),
-    eq(shipments.status, "at_warehouse"),
-    eq(shipments.direction, "forward"),
-    eq(shipments.destinationBranchId, branchId),
-    isNull(shipments.bagId),
-    or(isNull(shipments.postponedTo), lte(shipments.postponedTo, day)),
-  );
 
 const inPlan = (courierId: string | null) =>
   courierId === null
@@ -115,13 +94,6 @@ export class DispatchService {
       return { moved };
     });
   }
-}
-
-const lockPlan = (tx: Tx, branchId: number) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtext('dispatch'), ${branchId})`);
-
-function assertNotPast(day: string): void {
-  if (day < isoDayOf(new Date())) throw invalidField("day", "اختر اليوم أو يوماً قادماً");
 }
 
 async function assertBranch(tx: Tx, actor: Actor, id: number): Promise<void> {

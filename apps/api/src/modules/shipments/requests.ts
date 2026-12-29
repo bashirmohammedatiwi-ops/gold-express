@@ -19,7 +19,7 @@ export async function claimRequest(
     id,
     operation,
     number,
-  }: { id: string; operation: Operation | "create" | "call"; number?: string },
+  }: { id: string; operation: Operation | "create" | "call" | "assign"; number?: string },
 ): Promise<string | null> {
   const claimed = await tx
     .insert(processedRequests)
