@@ -115,22 +115,26 @@ export class OperationsService {
     this.#events = events;
   }
 
-  /** عملية واحدة طُلبت على شحنة. رقم الطلب يمنع تكرارها */
-  perform(
+  /** عملية واحدة طُلبت على شحنة، في معاملة وحدها */
+  perform(actor: Actor, number: string, request: z.output<typeof operationBody>) {
+    return this.#db.asActor(actor, (tx) => this.performIn(tx, actor, number, request));
+  }
+
+  /** العملية نفسها داخل معاملة من يطلبها. رقم الطلب يمنع تكرارها */
+  async performIn(
+    tx: Tx,
     actor: Actor,
     number: string,
     { requestId, courierId, ...input }: z.output<typeof operationBody>,
   ) {
-    return this.#db.asActor(actor, async (tx) => {
-      const { operation } = input;
-      if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
-        return resultOf(await lockShipment(tx, actor, number));
-      }
-      const row = await lockShipment(tx, actor, number);
-      const after = await this.apply(tx, actor, row, input, courierId);
-      await completeRequest(tx, requestId, row.id);
-      return resultOf(after);
-    });
+    const { operation } = input;
+    if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
+      return resultOf(await lockShipment(tx, actor, number));
+    }
+    const row = await lockShipment(tx, actor, number);
+    const after = await this.apply(tx, actor, row, input, courierId);
+    await completeRequest(tx, requestId, row.id);
+    return resultOf(after);
   }
 
   /** يُسأل عنها قبل أن تُنفذ، فيُرفض كما يُرفض تنفيذها */
