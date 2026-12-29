@@ -1,6 +1,7 @@
 /** الشحنة كما يقرؤها نظام التاجر */
 import {
   API_WARNINGS,
+  type ApiOrder,
   type ApiShipment,
   type ApiWarningCode,
   GOVERNORATES,
@@ -15,6 +16,8 @@ import { shipmentsOfMember } from "../../lib/scope.ts";
 import { waitingApproval } from "../handovers/high-value.ts";
 import { summaryFor, toOwnSummary } from "../merchant-shipments/own-shipment-view.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { type DoorFacts, doorFactsOf } from "../webhooks/door-facts.ts";
+import { orderOf } from "../webhooks/tell.ts";
 import { ApiProblem } from "./api-problem.ts";
 
 /** عناوين ما في الجواب من روابط */
@@ -54,15 +57,40 @@ export async function findApiShipments(
     tx,
     rows.map(({ row }) => row),
   );
+  const atDoor = await doorFactsOf(
+    tx,
+    rows.map(({ row }) => row),
+    links.api,
+  );
   return rows.map((found) => ({
     row: found.row,
     shipment: {
-      ...toApiShipment(member, found, links),
+      ...{ ...toApiShipment(member, found, links), ...atDoor(found.row) },
       pending_approval: waiting.has(found.row.id),
       warnings: warningsOf(warnings),
     },
   }));
 }
+/** الطلب من طروده، بأي ترتيب قُرئت */
+export function toApiOrder(
+  shipments: readonly ApiShipment[],
+  warnings: readonly ApiWarningCode[],
+): ApiOrder {
+  const parcels = shipments.toSorted((a, b) => (a.order?.parcel ?? 0) - (b.order?.parcel ?? 0));
+  const [first] = parcels;
+  if (!first?.order) throw new ApiProblem(404, "not_an_order");
+  const fees = parcels.map(({ fee }) => fee).filter((fee) => fee !== null);
+  return {
+    ...{ number: first.order.number, reference: first.reference, parcels },
+    // المنطقة لم تُعرف، أو المفتاح لا يرى الأجرة
+    fee: fees.length > 0 ? fees.reduce((sum, fee) => sum + fee, 0) : null,
+    cod_amount: parcels
+      .filter(({ status }) => status !== "cancelled")
+      .reduce((sum, { cod_amount: cod }) => sum + cod, 0),
+    warnings: warningsOf(warnings),
+  };
+}
+
 /** البحث برقم الطلب يعيد شحنة لكل متجر على الأكثر */
 const MOST = 50;
 
@@ -78,13 +106,14 @@ function toApiShipment(
   member: Member,
   found: Parameters<typeof toOwnSummary>[1],
   links: Links,
-): Omit<ApiShipment, "pending_approval" | "warnings"> {
+): Omit<ApiShipment, "pending_approval" | "warnings" | keyof DoorFacts> {
   const { row, areaName } = found;
   const summary = toOwnSummary(member, found);
   const failure = row.attemptFailedAt && row.failureReason;
   return {
     number: row.number,
     reference: row.reference,
+    order: orderOf(row),
     store_id: row.storeId,
     status: row.status,
     status_text: summary.title,

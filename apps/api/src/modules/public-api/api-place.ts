@@ -10,7 +10,7 @@ import { ApiProblem } from "./api-problem.ts";
 
 export const openStores = (tx: Tx, member: Member) =>
   tx
-    .select({ id: stores.id, name: stores.name })
+    .select({ id: stores.id, name: stores.name, address: stores.address })
     .from(stores)
     .where(
       and(
@@ -27,7 +27,11 @@ export async function storeFor(
   member: Member,
   asked: number | null,
 ): Promise<number | null> {
-  const open = await openStores(tx, member);
+  return storeAmong(await openStores(tx, member), asked);
+}
+
+/** المتجر الذي أرسله، أو الوحيد إذا لم يرسله */
+export function storeAmong(open: readonly { id: number }[], asked: number | null): number | null {
   if (asked !== null) {
     if (!open.some(({ id }) => id === asked))
       throw new ApiProblem(422, "unknown_store", "store_id");

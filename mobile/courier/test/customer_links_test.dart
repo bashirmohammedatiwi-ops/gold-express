@@ -21,6 +21,24 @@ void main() {
     expect(link.queryParameters['text'], contains('https://dahab.test/t/abc'));
   });
 
+  testWidgets('شاشة التوصيل تقول إن الطرد واحد من طلب', (tester) async {
+    await openDay(
+      tester,
+      day([
+        stop(
+          '1',
+          'سارة',
+          over: {
+            'parcel': {'order': '1', 'no': 2, 'of': 3},
+          },
+        ),
+      ]),
+    );
+    await tester.tap(find.text('سارة'));
+    await tester.pumpAndSettle();
+    expect(find.text('طرد 2 من 3 من طلب واحد'), findsOneWidget);
+  });
+
   testWidgets('شاشة التوصيل تقول إن موقعه وصل', (tester) async {
     await openDay(
       tester,

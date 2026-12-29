@@ -46,7 +46,7 @@ export async function splitOff(
           number: partNumber(row.number, order),
           trackingToken: newTrackingToken(),
           splitFromId: id,
-          reference: null,
+          ...{ reference: null, orderNumber: null, parcelNo: null, parcelCount: null },
           description: back.what,
           wholeAmount: null,
           pieces: back.pieces,

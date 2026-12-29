@@ -62,6 +62,10 @@ export const trackingSchema = z.object({
   /** ساعات التوصيل في ذلك اليوم */
   hours: z.object({ from: z.number(), to: z.number() }).nullable(),
   amount: z.number().int(),
+  /** ترتيبه في طلب من عدة طرود، ولكل طرد مبلغه */
+  parcel: z.object({ no: z.number().int(), of: z.number().int() }).nullable(),
+  /** بقية طرود طلبه، ولكل منها صفحته */
+  siblings: z.array(z.object({ no: z.number().int(), title: z.string(), token: z.string() })),
   /** null قبل التسليم */
   deliveredAt: instant.nullable(),
   /** null بعد انتهاء الشحنة */

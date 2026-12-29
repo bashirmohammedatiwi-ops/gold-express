@@ -1,11 +1,15 @@
 /** صفحة شحنة تجريبية: يرى المبرمج ما سيراه زبون متجره، ولا شيء يُطلب منها */
-import { isoDayOf, type Tracking, trackState, trackSteps } from "@dahab/shared";
+import { isoDayOf, type Tracking, trackParcel, trackState, trackSteps } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { merchants, stores, testShipments } from "../../db/schema/index.ts";
 import { notFound } from "../../lib/errors.ts";
+import { siblingsForPage, type TestRow } from "../public-api/test-orders.ts";
 
 export const TEST_NUMBER = /^TEST-/;
+
+const placeOf = ({ shipment: { order } }: TestRow) =>
+  order ? { no: order.parcel, of: order.parcels } : null;
 
 export const viewTest = (db: Db, number: string): Promise<Tracking> =>
   db.asSystem(async (tx) => {
@@ -49,6 +53,14 @@ export const viewTest = (db: Db, number: string): Promise<Tracking> =>
         askedDay: null,
         problems: [],
       },
+      parcel: placeOf(found.row),
+      siblings: (await siblingsForPage(tx, found.row)).map((row) => ({
+        ...{ no: placeOf(row)?.no ?? 0, token: row.number },
+        title: trackParcel({
+          ...{ status: row.shipment.status, direction: "forward" },
+          returnDecided: row.shipment.is_returning,
+        }),
+      })),
       ...{ hasReceipt: false, isStopped: false, helpPhone: null, reports: [] },
     };
   });

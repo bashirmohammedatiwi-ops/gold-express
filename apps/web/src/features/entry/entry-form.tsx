@@ -12,9 +12,11 @@ import { type RefObject, useEffect, useState } from "react";
 import { Button, FormError, Notice, Panel, TextArea, TextField, textLink } from "@/components/ui";
 import { ACCEPT_LABELS } from "@/features/bulk/bulk-answer";
 import { type GoodsPhoto, GoodsPhotos } from "@/features/shipments/goods-photos";
+import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
 import { ParcelFields } from "@/features/shipments/parcel-fields";
 import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf } from "@/features/shipments/shipment-input";
+import type { MoreParcels } from "@/features/shipments/use-more-parcels";
 import { api, queryString, RequestError } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { goodsAskedQuery } from "@/lib/queries";
@@ -36,6 +38,7 @@ export function EntryForm({
   written,
   photos,
   onPhotos,
+  more,
   pins,
   form,
   save,
@@ -45,6 +48,8 @@ export function EntryForm({
   written: Written;
   photos: readonly GoodsPhoto[];
   onPhotos: (photos: GoodsPhoto[]) => void;
+  /** طرود أخرى على الوصل نفسه */
+  more: MoreParcels;
   pins: Pins;
   form: RefObject<HTMLFormElement | null>;
   save: Save;
@@ -73,6 +78,7 @@ export function EntryForm({
     ...recipientOf(fields),
     ...parcelOf(fields),
     photoIds: photos.map(({ id }) => id),
+    moreParcels: more.body,
     internalNote: fields.internalNote,
     isHere: pins.isHere,
     courierId: pins.courierId || null,
@@ -144,6 +150,7 @@ export function EntryForm({
           )}
         </div>
       </Panel>
+      <MoreParcelsPanels more={more} asked={asked} errors={errors} />
       {question ? (
         <Notice tone="warn">
           <div className="flex flex-wrap items-center justify-between gap-3">

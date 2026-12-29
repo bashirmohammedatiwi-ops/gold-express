@@ -152,6 +152,7 @@ function recorded(query: Filters): Condition[] {
     given(
       query.sameAs,
       (number) => sql`(${status} <> 'cancelled' and ${shipments.splitFromId} is null and
+        coalesce(${shipments.parcelNo}, 1) = 1 and
         (${merchantId}, coalesce(${storeId}, 0), ${recipientPhone}, ${shipments.governorate}) = (
           select one.merchant_id, coalesce(one.store_id, 0), one.recipient_phone, one.governorate
           from ${shipments} one where one.number = ${number}))`,

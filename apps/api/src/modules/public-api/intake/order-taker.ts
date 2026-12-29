@@ -148,5 +148,5 @@ const inputOf = ({ governorate, ...shipment }: UploadedShipment): ApiShipmentInp
   ...{ phone2: shipment.recipientPhone2, province: governorate, area: shipment.area },
   ...{ area_id: null, address: shipment.address, cod_amount: shipment.codAmount },
   ...{ declared_value: shipment.declaredValue, pieces: shipment.pieces },
-  ...{ description: shipment.description, notes: shipment.notes },
+  ...{ description: shipment.description, notes: shipment.notes, location: null },
 });

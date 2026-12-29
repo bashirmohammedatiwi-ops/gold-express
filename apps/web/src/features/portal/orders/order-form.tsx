@@ -1,6 +1,6 @@
 "use client";
 
-import { type GoodsAsked, needsGoodsPhoto, PHOTO_LIMITS } from "@dahab/shared";
+import type { GoodsAsked } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
@@ -16,15 +16,18 @@ import {
   TextField,
 } from "@/components/ui";
 import { OwnCustomerCard } from "@/features/customers/customer-card";
+import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
+import { useMoreParcels } from "@/features/shipments/use-more-parcels";
 import { type RecipientFieldName, useRecipient } from "@/features/shipments/use-recipient";
 import { formObject, numberOrNull } from "@/lib/form";
 import { useIsWide } from "@/lib/use-is-wide";
-import { PhotoPicker, usePickedPhotos } from "../photos/photo-picker";
+import { usePickedPhotos } from "../photos/photo-picker";
 import { useGovernorates, useMember } from "../queries";
 import { AmountPanel, GoodsValue } from "./amount-panel";
 import { GoodsPanel } from "./goods-panel";
 import { MoneyLines, MoneyWarning } from "./money-lines";
 import { type Amounts, bodyOf, type GoodsLine, type OrderValues, useAmounts } from "./order-values";
+import { PhotoPanel } from "./photo-panel";
 import { ownAreasQuery } from "./queries";
 
 type Recipient = ReturnType<typeof useRecipient>;
@@ -42,6 +45,7 @@ export function OrderForm({
   below,
   looksUpCustomer = false,
   asked,
+  isNew = false,
   onSave,
 }: {
   start?: OrderValues;
@@ -53,7 +57,14 @@ export function OrderForm({
   looksUpCustomer?: boolean;
   /** ما يطلبه فرعنا من البضاعة، لطلب جديد */
   asked?: GoodsAsked | undefined;
-  onSave: (body: ReturnType<typeof bodyOf> & { photoIds?: number[] }) => void;
+  /** يُرسل في طرد أو أكثر. بعد حفظه لا يزيد طرد عليه */
+  isNew?: boolean;
+  onSave: (
+    body: ReturnType<typeof bodyOf> & {
+      photoIds?: number[];
+      moreParcels?: ReturnType<typeof useMoreParcels>["body"];
+    },
+  ) => void;
 }) {
   const { merchantId, stores } = useMember();
   const recipient = useRecipient(start.recipient, merchantId);
@@ -65,15 +76,10 @@ export function OrderForm({
   });
   const [goods, setGoods] = useState<readonly GoodsLine[]>(start.goods ?? []);
   const picked = usePickedPhotos();
+  const more = useMoreParcels();
   const errors = fieldErrors(save.error);
   const asksPhoto = asked !== undefined && asked.photo !== "off";
-  const needsPhoto =
-    asked !== undefined &&
-    amounts.isWritten &&
-    needsGoodsPhoto(asked, {
-      codAmount: amounts.codAmount,
-      declaredValue: numberOrNull(amounts.value),
-    });
+  const paid = amounts.codAmount + more.sum;
   return (
     <form
       onSubmit={(event) => {
@@ -82,6 +88,7 @@ export function OrderForm({
         onSave({
           ...bodyOf(fields, { codAmount: amounts.codAmount, goods }),
           ...(asksPhoto && { photoIds: picked.ids }),
+          ...(isNew && { moreParcels: more.body }),
         });
       }}
       className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]"
@@ -96,23 +103,13 @@ export function OrderForm({
             amounts.fill(sums);
           }}
         />
-        <AmountPanel amounts={amounts} errors={errors} />
-        {asksPhoto && (
-          <Panel className="grid gap-2 p-5">
-            <PhotoPicker
-              picked={picked}
-              label={`صورة البضاعة${needsPhoto ? "" : " (اختياري)"}`}
-              most={PHOTO_LIMITS.perParcel}
-            />
-            {errors.photoIds ? (
-              <p role="alert" className="text-sm text-bad">
-                {errors.photoIds}
-              </p>
-            ) : (
-              <p className="text-sm text-muted">تثبت حالها قبل أن نستلمها، فتحفظ حقك إذا تلفت</p>
-            )}
-          </Panel>
-        )}
+        <AmountPanel
+          amounts={amounts}
+          errors={errors}
+          title={more.parcels.length > 0 ? "مبلغ الطرد الأول" : "المبلغ"}
+        />
+        {isNew && <MoreParcelsPanels more={more} asked={asked} errors={errors} isOwn />}
+        {asksPhoto && <PhotoPanel {...{ asked, amounts, more, picked }} error={errors.photoIds} />}
         <Panel className="px-5 py-2">
           <More
             label="تفاصيل أخرى (اختياري)"
@@ -128,11 +125,11 @@ export function OrderForm({
       </div>
       <Panel className="grid gap-4 p-5 lg:sticky lg:top-5">
         <MoneyLines
-          paid={amounts.isWritten ? amounts.codAmount : undefined}
+          paid={amounts.isWritten ? paid : undefined}
           fee={amounts.seesFee ? amounts.fee : null}
         />
         {amounts.isWritten && (
-          <MoneyWarning paid={amounts.codAmount} fee={amounts.seesFee ? amounts.fee : null} />
+          <MoneyWarning paid={paid} fee={amounts.seesFee ? amounts.fee : null} />
         )}
         <FormError error={save.error} />
         <Button

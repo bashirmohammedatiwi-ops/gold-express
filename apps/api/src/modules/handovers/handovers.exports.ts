@@ -20,7 +20,7 @@ import {
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
 import type { Content } from "../../exports/definition.ts";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { BLANK, type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { MemberExporter } from "../../exports/member-exporter.ts";
@@ -86,8 +86,8 @@ const paper = (h: Handover | OwnHandover, more: [string, string | null][]): Cont
       ["المتجر", h.storeName],
       ["المندوب", h.courierName],
       ["أكده", confirmer(h)],
-      ["توقيع التاجر", null],
-      ["توقيع من سلّم أو استلم", null],
+      ["توقيع التاجر", BLANK],
+      ["توقيع من سلّم أو استلم", BLANK],
     ]),
     sheet("الشحنات", ITEMS, h.items),
   ],

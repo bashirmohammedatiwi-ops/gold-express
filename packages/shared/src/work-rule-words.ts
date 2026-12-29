@@ -182,6 +182,12 @@ export const RULE_WORDS: Partial<Record<WorkRule, RuleWords>> = {
     as: "hour",
     effect: "قبلها ننتظر أن يعود ويُعدّ نقده أمامه.",
   },
+  pickupPay: {
+    says: "يأخذ المندوب {n} عن كل شحنة يستلمها من التاجر",
+    as: "money",
+    effect: "يُحسب من العدد الذي يؤكده التاجر، ويأخذه مع عمولته. من له أجر خاص يبقى أجره.",
+    danger: "يُحسب لكل مندوب بلا أجر خاص، من الاستلام القادم.",
+  },
   returnFee: {
     says: "يدفع التاجر {n} عن كل شحنة رجعت",
     as: "money",
@@ -331,6 +337,14 @@ export const RULE_WORDS: Partial<Record<WorkRule, RuleWords>> = {
   goodsValue: {
     says: "قيمة البضاعة عند إضافة الشحنة: {n}",
     effect: "نعوّض التاجر بهذه القيمة إذا ضاعت.",
+  },
+  courierToStore: {
+    says: "هاتف المندوب لنظام التاجر عندما يخرج بشحنته: {n}",
+    effect: "يصل نظامَ من ربط متجره بنا وحده، فيخبر زبونه بمن سيتصل به.",
+  },
+  photoToStore: {
+    says: "صورة التسليم لنظام التاجر: {n}",
+    effect: "يفتحها من ربط متجره بنا إذا سأله زبونه أين طلبه.",
   },
   goodsPhoto: {
     says: "صورة البضاعة عند إضافة الشحنة: {n}",

@@ -11,14 +11,16 @@ const CHOICE =
 export function AmountPanel({
   amounts,
   errors,
+  title,
 }: {
   amounts: Amounts;
   errors: Record<string, string>;
+  title: string;
 }) {
   const { isPrepaid, addsFee, fee } = amounts;
   return (
     <Panel>
-      <PanelTitle>المبلغ</PanelTitle>
+      <PanelTitle>{title}</PanelTitle>
       <div className="grid gap-4 px-5 pb-5">
         {!isPrepaid && (
           <>

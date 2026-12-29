@@ -1,5 +1,5 @@
 /** ملف PDF للملصقات. الشكل في labels.typ، وهنا ما يُكتب عليها */
-import { formatNumber, type LabelPaper } from "@dahab/shared";
+import { formatNumber, type LabelPaper, parcelText } from "@dahab/shared";
 import bwipjs from "bwip-js/node";
 import { compileTypst } from "../../exports/typst.ts";
 import type { Label } from "./label-data.ts";
@@ -19,6 +19,7 @@ const printed = (label: Label, trackingBase: string) => ({
   notes: label.notes,
   qr: bwipjs.toSVG({ bcid: "qrcode", text: `${trackingBase}${label.trackingToken}` }),
   pieces: String(label.pieces),
+  parcel: label.parcel && parcelText(label.parcel),
   opening: label.allowOpen ? "يُسمح بالفتح" : "بلا فتح",
 });
 

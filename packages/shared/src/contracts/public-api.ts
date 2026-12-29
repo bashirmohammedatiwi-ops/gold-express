@@ -61,24 +61,47 @@ export function apiAmountsProblem({
   return { field: "declared_value", code };
 }
 
+/** حدود العراق. ما خرج عنها خطأ في نظام التاجر، كصفرين أو طول مكان عرض */
+const degrees = (from: number, to: number) => z.coerce.number().min(from).max(to);
+/**
+ * موقع الزبون إذا كان عند التاجر. يفيد المندوب ولا تتوقف عليه الشحنة، فما لا يصلح منه يُترك
+ * ومعه تنبيه. ومن كان يرسل حقلاً بهذا الاسم من قبل لا تُرفض شحنته.
+ */
+const apiLocation = z
+  .object({ lat: degrees(29, 37.5), lng: degrees(38.7, 48.7) })
+  .nullable()
+  .catch(null)
+  .default(null);
+export type ApiLocation = NonNullable<z.output<typeof apiLocation>>;
+
+/** ما يخص الزبون والطلب كله */
+export const apiSharedFields = {
+  /** رقم الطلب في نظام التاجر. إرساله مرتين يعيد الشحنة الأولى */
+  reference: text(60),
+  store_id: id.nullable().default(null),
+  name: changeable.name.default(null),
+  phone: changeable.phone,
+  phone2: changeable.phone2.default(null),
+  province,
+  area: apiPlace.area.default(null),
+  area_id: apiPlace.area_id.default(null),
+  address: changeable.address,
+  location: apiLocation,
+  notes: changeable.notes.default(null),
+  /** غيابه: قاعدة الحساب */
+  allow_open: changeable.allow_open.optional(),
+};
+/** ما يخص الطرد وحده */
+export const apiParcelFields = {
+  cod_amount: changeable.cod_amount,
+  declared_value: changeable.declared_value.default(null),
+  pieces: changeable.pieces.default(1),
+  description: changeable.description.default(null),
+};
+
 /** خمسة حقول تكفي: رقم الطلب والهاتف والمحافظة والعنوان والمبلغ */
 export const apiShipmentBody = z
-  .object({
-    /** رقم الطلب في نظام التاجر. إرساله مرتين يعيد الشحنة الأولى */
-    reference: text(60),
-    store_id: id.nullable().default(null),
-    ...changeable,
-    name: changeable.name.default(null),
-    phone2: changeable.phone2.default(null),
-    area: apiPlace.area.default(null),
-    area_id: apiPlace.area_id.default(null),
-    declared_value: changeable.declared_value.default(null),
-    pieces: changeable.pieces.default(1),
-    description: changeable.description.default(null),
-    notes: changeable.notes.default(null),
-    /** غيابه: قاعدة الحساب */
-    allow_open: changeable.allow_open.optional(),
-  })
+  .object({ ...apiSharedFields, ...apiParcelFields })
   .superRefine((shipment, ctx) => {
     const wrong = apiAmountsProblem(shipment);
     if (wrong) ctx.addIssue(apiProblem(wrong.code, [wrong.field]));
@@ -151,9 +174,18 @@ export const apiWebhookSchema = z.object({
 });
 export type ApiWebhook = z.infer<typeof apiWebhookSchema>;
 
+/** مكان الشحنة في طلب من عدة طرود. number رقم أول طرد */
+const apiOrderPlaceSchema = z.object({
+  number: z.string(),
+  parcel: z.number().int(),
+  parcels: z.number().int(),
+});
+
 export const apiShipmentSchema = z.object({
   number: z.string(),
   reference: z.string().nullable(),
+  /** null لما أُرسل وحده */
+  order: apiOrderPlaceSchema.nullable(),
   store_id: id.nullable(),
   status: z.enum(STATUSES),
   status_text: z.string(),
@@ -181,6 +213,10 @@ export const apiShipmentSchema = z.object({
   failure_reason: z.enum(FAILURE_REASON_CODES).nullable(),
   failure_text: z.string().nullable(),
   postponed_to: z.string().nullable(),
+  /** مندوبنا الذي خرج بها إلى الزبون الآن. phone يكون null إذا لا يُعطى رقمه للمتاجر */
+  courier: z.object({ name: z.string(), phone: z.string().nullable() }).nullable(),
+  /** صورة ما سُلّم، تُفتح بالمفتاح نفسه. null إذا لم يصوّر المندوب، أو لا تُعطى للمتاجر */
+  delivery_photo_url: z.string().nullable(),
   tracking_url: z.string(),
   label_url: z.string(),
   created_at: z.string(),
@@ -222,9 +258,10 @@ export const apiLabelsQuery = z.object({
 /** ما يصل عن الشحنة مع حدثها. بلا هاتف زبون ولا عنوانه */
 export const apiEventShipmentSchema = apiShipmentSchema
   .pick({
-    ...{ number: true, reference: true, store_id: true, status: true, status_text: true },
+    ...{ number: true, reference: true, order: true, store_id: true },
+    ...{ status: true, status_text: true },
     ...{ is_returning: true, cod_amount: true, failure_reason: true, failure_text: true },
-    postponed_to: true,
+    ...{ postponed_to: true, courier: true, delivery_photo_url: true },
   })
   .extend({
     /** لما أعاده الزبون عند التسليم: رقم الشحنة التي أخذ منها الباقي */

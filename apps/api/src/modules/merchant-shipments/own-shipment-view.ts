@@ -17,6 +17,7 @@ import {
   ownStage,
   ownState,
   PHOTO_LIMITS,
+  parcelOf,
 } from "@dahab/shared";
 import { and, asc, eq, gte, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
@@ -27,6 +28,7 @@ import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import { goodsOf } from "../merchant-shop/shipment-goods.ts";
+import { siblingsOf } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { isHeldBack, NEXT_FACTS, placedOf } from "./own-next.ts";
 import { parcelPhotosOf } from "./parcel-photos.ts";
@@ -66,15 +68,23 @@ interface Found {
   isPickupAsked: boolean;
 }
 
+const placeFacts = ({ status, direction, returnDecidedAt }: ShipmentRow) => ({
+  ...{ status, direction, returnDecided: returnDecidedAt !== null },
+});
+const stateOf = (row: ShipmentRow, need: OwnNeed | null) =>
+  ownState({
+    ...placeFacts(row),
+    failureReason: row.attemptFailedAt && row.failureReason,
+    reasonText: row.reasonText,
+    need,
+    isPostponed: row.postponedTo !== null,
+    isHeldBack: isHeldBack(row),
+  });
+
 export function toOwnSummary(
   member: Member,
   { row, areaName, need, ...facts }: Found,
 ): OwnShipmentSummary {
-  const place = {
-    status: row.status,
-    direction: row.direction,
-    returnDecided: row.returnDecidedAt !== null,
-  };
   const isWithCourier = row.status === "out_for_delivery" && row.returnDecidedAt === null;
   return {
     number: row.number,
@@ -86,19 +96,13 @@ export function toOwnSummary(
     areaName,
     storeName: row.storeName,
     codAmount: row.codAmount,
-    ...ownState({
-      ...place,
-      failureReason: row.attemptFailedAt && row.failureReason,
-      reasonText: row.reasonText,
-      need,
-      isPostponed: row.postponedTo !== null,
-      isHeldBack: isHeldBack(row),
-    }),
+    ...stateOf(row, need),
     ...placedOf(member, row, { ...facts, need }),
-    stage: ownStage(place),
+    stage: ownStage(placeFacts(row)),
     need,
     postponedTo: row.postponedTo,
     courierName: isWithCourier ? row.holderName : null,
+    parcel: parcelOf(row),
     createdAt: row.createdAt.toISOString(),
     statusChangedAt: row.statusChangedAt.toISOString(),
   };
@@ -111,9 +115,12 @@ export const mayEdit = (member: Member, row: ShipmentRow): boolean =>
   row.status === "new" && memberCan(member, "shipments.create");
 
 type EventRow = typeof shipmentEvents.$inferSelect;
-const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string>> = {
+const isFeeAlone = (details: EventRow["details"]): boolean =>
+  Object.keys(details?.after ?? {}).join() === "fee";
+const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string | null>> = {
   create: () => "أُنشئت",
-  edit: () => "عُدّلت بياناتها",
+  // أجرة الطلب انتقلت بين طروده، ولم يعدّل أحد شيئاً
+  edit: ({ details }) => (isFeeAlone(details) ? null : "عُدّلت بياناتها"),
   change: ({ details }) => changed(details),
   cancel: () => "أُلغيت",
   pick_up: () => "استلمناها منك",
@@ -201,6 +208,12 @@ export async function viewOwnShipment(
     allowOpen: row.allowOpen,
     fee,
     net: fee === null ? null : row.codAmount - fee,
+    siblings: (await siblingsOf(tx, row)).map((one) => ({
+      ...{ number: one.number, no: one.parcelNo ?? 0, status: one.status },
+      title: stateOf(one, null).title,
+      codAmount: one.codAmount,
+      fee: memberCan(member, "fee.read") ? one.fee : null,
+    })),
     steps: await stepsOf(tx, row),
     customerText: customerText({
       ...summary,

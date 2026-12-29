@@ -11,6 +11,7 @@ import { TODAY } from "../../lib/today.ts";
 import { giveTo, targetFor } from "../dispatch/assign-picked.ts";
 import { lockPlan } from "../dispatch/plan-rules.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { siblingsOf } from "../shipments/order-parcels.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import { lockShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { viewShipment } from "../shipments/shipment-view.ts";
@@ -44,9 +45,11 @@ export class QuickEntry {
     return this.#db.asActor(actor, async (tx) => {
       const { number, isNew } = await this.#writer.createIn(tx, actor, input);
       if (isNew && isHere) {
-        const row = await lockShipment(tx, actor, number);
-        const stored = await this.#operations.apply(tx, actor, row, { operation: "warehouse_in" });
-        if (courierId !== null) await plan(tx, actor, stored, { courierId, accepted }, meta);
+        for (const row of await orderOf(tx, actor, number)) {
+          const operation = { operation: "warehouse_in" } as const;
+          const stored = await this.#operations.apply(tx, actor, row, operation);
+          if (courierId !== null) await plan(tx, actor, stored, { courierId, accepted }, meta);
+        }
       }
       return viewShipment(tx, actor, number);
     });
@@ -63,28 +66,57 @@ export class QuickEntry {
           .where(mine),
       );
       const [last] = await tx
-        .select({ number: shipments.number, reference: shipments.reference })
-        .from(shipmentEntries)
-        .innerJoin(shipments, eq(shipments.id, shipmentEntries.shipmentId))
+        .select()
+        .from(shipments)
+        .innerJoin(shipmentEntries, eq(shipments.id, shipmentEntries.shipmentId))
         .where(mine)
         .orderBy(desc(shipments.id))
         .limit(1);
-      return { count, last: last ?? null };
+      return { count, last: last ? await entryOf(tx, last.shipments) : null };
     });
   }
 
-  /** لا يحتاج صلاحية الإلغاء: ما كتبه بيده اليوم ولم يلمسه أحد خطأ كتابة لا إلغاء شحنة */
+  /**
+   * لا يحتاج صلاحية الإلغاء: ما كتبه بيده اليوم ولم يلمسه أحد خطأ كتابة لا إلغاء شحنة. وطرود الطلب
+   * كُتبت بضغطة واحدة، فيتراجع عنها كلها أو يبقى كل شيء.
+   */
   undo(actor: Actor, number: string, requestId: string): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const claim = { id: requestId, operation: "cancel" as const, number };
       if (await claimRequest(tx, { actorId: actor.id }, claim)) return;
-      const row = await lockShipment(tx, actor, number);
-      await assertHis(tx, actor, row);
-      await assertUntouched(tx, row);
-      await this.#operations.takeEntryBack(tx, actor, row);
-      await completeRequest(tx, requestId, row.id);
+      const [asked, ...others] = await orderOf(tx, actor, number);
+      if (!asked) throw new Error("an order has no parcels");
+      const parcels = [asked, ...others];
+      for (const row of parcels) {
+        await assertHis(tx, actor, row);
+        await assertUntouched(tx, row);
+      }
+      // صاحب الأجرة آخرها، فلا تنتقل إلى طرد يذهب بعده
+      parcels.sort((a, b) => (a.fee ?? 0) - (b.fee ?? 0));
+      for (const row of parcels) await this.#operations.takeEntryBack(tx, actor, row);
+      await completeRequest(tx, requestId, asked.id);
     });
   }
+}
+
+/** الطرد وبقية طلبه، مقفلة كلها */
+async function orderOf(tx: Tx, actor: Actor, number: string): Promise<ShipmentRow[]> {
+  const row = await lockShipment(tx, actor, number);
+  const rows = [row];
+  for (const other of await siblingsOf(tx, row))
+    rows.push(await lockShipment(tx, actor, other.number));
+  return rows;
+}
+
+/** ما يعود إليه: رقم أول طرد، وملصق كل طرد لم يُلغَ */
+async function entryOf(tx: Tx, row: ShipmentRow): Promise<NonNullable<EntriesToday["last"]>> {
+  const others = (await siblingsOf(tx, row)).filter(({ status }) => status !== "cancelled");
+  const [first = row, ...more] = [...others, row].sort((a, b) => a.id - b.id);
+  return {
+    number: first.number,
+    reference: first.reference,
+    numbers: [first, ...more].map(({ number }) => number),
+  };
 }
 
 async function plan(

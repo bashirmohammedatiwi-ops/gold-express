@@ -2,14 +2,17 @@
 import {
   availableOperations,
   can,
+  type InOrder,
   maskPhone,
   type Operation,
   type Operator,
   type Pricing,
+  parcelOf,
   type Shipment,
   type ShipmentEvent,
   type ShipmentPart,
   type ShipmentSummary,
+  STATUS_LABELS,
   visitsProven,
   worksIn,
 } from "@dahab/shared";
@@ -29,6 +32,7 @@ import { isLinkStopped } from "../tracking/tracked.ts";
 import { internalNoteOf } from "./internal-note.ts";
 import { moneyAnswer } from "./money-answer.ts";
 import { operatorOf } from "./operator.ts";
+import { siblingsOf } from "./order-parcels.ts";
 import type { ShipmentRow } from "./shipment-row.ts";
 
 /** أعمدة القائمة. المبلغ يُضاف منها حسب من يقرأ */
@@ -57,18 +61,26 @@ const SUMMARY = {
   failureReason: shipments.failureReason,
   reasonText: shipments.reasonText,
   postponedTo: shipments.postponedTo,
+  orderNumber: shipments.orderNumber,
+  parcelNo: shipments.parcelNo,
+  parcelCount: shipments.parcelCount,
   createdAt: shipments.createdAt,
   statusChangedAt: shipments.statusChangedAt,
 };
 
 export const summaryFor = (actor: Actor) => ({ ...SUMMARY, codAmount: visibleAmount(actor) });
 
-type SummaryRow = Omit<ShipmentSummary, "createdAt" | "statusChangedAt"> & {
-  createdAt: Date;
-  statusChangedAt: Date;
-};
-export const toSummary = (actor: Actor, row: SummaryRow): ShipmentSummary => ({
+type SummaryRow = Omit<ShipmentSummary, "createdAt" | "statusChangedAt" | "parcel"> &
+  InOrder & {
+    createdAt: Date;
+    statusChangedAt: Date;
+  };
+export const toSummary = (
+  actor: Actor,
+  { orderNumber, parcelNo, parcelCount, ...row }: SummaryRow,
+): ShipmentSummary => ({
   ...row,
+  parcel: parcelOf({ orderNumber, parcelNo, parcelCount }),
   recipientPhone: actor.seesPhones ? row.recipientPhone : maskPhone(row.recipientPhone),
   createdAt: row.createdAt.toISOString(),
   statusChangedAt: row.statusChangedAt.toISOString(),
@@ -215,6 +227,9 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
     editable: editable(operator, row),
     splitFrom,
     parts: await partsOf(tx, row),
+    siblings: (await siblingsOf(tx, row)).map(({ number, parcelNo, status }) => ({
+      ...{ number, no: parcelNo ?? 0, status, title: STATUS_LABELS[status] },
+    })),
     carrier: await carrierOf(tx, row),
     money: await moneyAnswer(tx, actor, row.id),
   };

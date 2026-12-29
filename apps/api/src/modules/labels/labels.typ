@@ -35,11 +35,13 @@
     block(width: 100%, stroke: 0.6mm, inset: 2mm, align(center, text(20pt, notice)))
   },
   block(width: 100%, stroke: (bottom: 0.6mm), inset: (bottom: 3mm), grid(
-    columns: (auto, 1fr),
+    columns: (auto, 1fr, auto),
     column-gutter: 4mm,
     align: horizon,
     text(38pt, ltr(it.code)),
     stack(spacing: 2.5mm, text(16pt, it.governorate), text(14pt, it.area)),
+    // من يفرز يعرف أن للطلب بقية
+    if it.parcel != none { box(stroke: 0.6mm, inset: 2mm, text(14pt, it.parcel)) },
   )),
   align(center, stack(
     spacing: 2mm,

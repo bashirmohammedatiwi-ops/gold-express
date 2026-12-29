@@ -2,6 +2,7 @@
 import {
   counted,
   HANDOVER_KINDS,
+  type HandoverRow,
   OBJECTION_HOURS,
   type OwnHandover,
   type OwnHandoverAnswer,
@@ -42,6 +43,8 @@ const MAY_OBJECT = and(
   sql`${handovers.endedAt} > now() - make_interval(hours => ${OBJECTION_HOURS})`,
 );
 
+type Wanted = z.output<typeof ownHandoverListQuery> & { storeId?: number; id?: number };
+
 export class OwnHandoversService {
   readonly #db: Db;
   readonly #operations: OperationsService;
@@ -72,25 +75,32 @@ export class OwnHandoversService {
     });
   }
 
-  list(
+  async list(
     member: Member,
-    { kind, cursor }: z.output<typeof ownHandoverListQuery>,
+    query: z.output<typeof ownHandoverListQuery>,
     size = PAGE,
   ): Promise<OwnHandoverList> {
+    const { items, nextCursor } = await this.rows(member, query, size);
+    return { items: items.map(ownRow), nextCursor };
+  }
+
+  /** ما وصله من كشوف، الأحدث أولاً. storeId لنظامه الذي يعرف متاجره بأرقامها */
+  rows(
+    member: Member,
+    { kind, cursor, storeId, id }: Wanted,
+    size: number,
+  ): Promise<{ items: HandoverRow[]; nextCursor: number | null }> {
     const where = and(
       placesOf(member, handovers),
       REACHED_HIM,
       kind && eq(handovers.kind, kind),
+      storeId === undefined ? undefined : eq(handovers.storeId, storeId),
+      id === undefined ? undefined : eq(handovers.id, id),
       cursor === undefined ? undefined : lt(handovers.id, cursor),
     );
-    return this.#db.asMember(member, async (tx) => {
-      const { items, nextCursor } = pageOf(
-        await readHandovers(tx, where, size + 1),
-        ({ id }) => id,
-        size,
-      );
-      return { items: items.map(ownRow), nextCursor };
-    });
+    return this.#db.asMember(member, async (tx) =>
+      pageOf(await readHandovers(tx, where, size + 1), (row) => row.id, size),
+    );
   }
 
   get(member: Member, id: number): Promise<OwnHandover> {

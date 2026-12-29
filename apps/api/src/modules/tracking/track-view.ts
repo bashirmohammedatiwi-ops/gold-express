@@ -9,9 +9,11 @@ import {
   isoDayOf,
   isWorkDay,
   nextWorkDay,
+  parcelOf,
   problemsFor,
   TRACK_TRIES,
   type Tracking,
+  trackParcel,
   trackState,
   trackSteps,
   type Workplace,
@@ -30,6 +32,7 @@ import { workplaceOf } from "../../lib/workplace.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { type Situation, situationOf } from "../changes/change-facts.ts";
 import { type CourierAtWork, courierNow, isListed } from "../courier-days/held.ts";
+import { siblingsOf } from "../shipments/order-parcels.ts";
 import { hasResult, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { reportsOf } from "./track-reports.ts";
 
@@ -76,10 +79,16 @@ export async function viewTracked(
     comesOn,
     hours: comesOn ? { from: rules.opensAt, to: rules.closesAt } : null,
     amount: row.codAmount,
+    parcel: parcelOf(row),
+    siblings: (await siblingsOf(tx, row)).map((one) => ({
+      ...{ no: one.parcelNo ?? 0, token: one.trackingToken },
+      title: trackParcel({ ...one, returnDecided: one.returnDecidedAt !== null }),
+    })),
     deliveredAt: isHere ? row.statusChangedAt.toISOString() : null,
     mayOpen: isOnWay ? row.allowOpen : null,
     courier: courier && !isPutOff ? await contactOf(tx, courier) : null,
-    place: isOnWay ? (link?.placedAt ? "sent" : "ask") : null,
+    // موقع كتبه المتجر لا يمنعه أن يرسل موقعه
+    place: isOnWay ? (link?.placedAt && !link.fromMerchant ? "sent" : "ask") : null,
     days: mayChoose ? daysToChoose(await situationOf(tx, row), place, comesOn) : [],
     askedDay,
     problems: problemsFor({ status: row.status, hasCourier: row.courierId !== null, daysOver }),

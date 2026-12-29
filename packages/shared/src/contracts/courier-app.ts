@@ -12,6 +12,7 @@ import { CLOSING_NEED_CODES, COURIER_RESULTS, DAY_STATES } from "./couriers.ts";
 import { stopProofSchema } from "./delivery-proof.ts";
 import { amount, governorate, id, optionalText, phoneClock } from "./fields.ts";
 import { courierErrandsSchema } from "./handovers.ts";
+import { parcelPlaceSchema } from "./order-parcels.ts";
 
 /** أين الشحنة من يومه */
 export const STOP_STATES = {
@@ -56,6 +57,8 @@ export const courierStopSchema = z.object({
   notes: z.string().nullable(),
   description: z.string().nullable(),
   pieces: z.number().int(),
+  /** ترتيبها في طلب من عدة طرود، ورقمه order مشترك بينها فتُجمع به */
+  parcel: parcelPlaceSchema.nullable(),
   allowOpen: z.boolean(),
   codAmount: z.number().int(),
   /** ما يدفعه الزبون إذا رفضها ورضي أن يدفع أجرة التوصيل. null إذا لا تُقبض منها أجرة */

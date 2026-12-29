@@ -5,15 +5,12 @@ import {
   apiMerchantsQuery,
   apiMerchantsSchema,
 } from "@dahab/shared";
-import type { FastifyRequest } from "fastify";
 import type { Db } from "../../db/client.ts";
 import { metaOf } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
-import type { Member } from "../../lib/member.ts";
 import { toApiMerchant } from "../partners/link-end.ts";
 import { PartnerLinks } from "../partners/partner-links.ts";
-import { type ApiGuard, keyOf } from "./api-guard.ts";
-import { ApiProblem } from "./api-problem.ts";
+import { type ApiGuard, wholeAccount } from "./api-guard.ts";
 
 export function merchantRoutes(v1: App, liveOnly: ApiGuard, db: Db): void {
   const links = new PartnerLinks(db);
@@ -43,11 +40,4 @@ export function merchantRoutes(v1: App, liveOnly: ApiGuard, db: Db): void {
       return reply.status(isNew ? 201 : 200).send(toApiMerchant(link));
     },
   );
-}
-
-/** مفتاح متجر واحد لا يفتح حسابات */
-function wholeAccount(request: FastifyRequest): Member {
-  const { member } = keyOf(request);
-  if (!member.allStores) throw new ApiProblem(403, "key_not_allowed");
-  return member;
 }

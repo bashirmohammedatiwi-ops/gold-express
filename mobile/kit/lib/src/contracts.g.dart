@@ -79,7 +79,7 @@ enum KeyPower {
 }
 
 enum KeyWork {
-  store('store', 'متجر أو نظام طلبات', 'ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها', [KeyPower.moneyUse, KeyPower.amountApprove]),
+  store('store', 'متجر أو نظام طلبات', 'ينشئ الشحنات ويعدّلها ويطبع ملصقها، ويرى أجرتها وقضاياها. وإذا كان لكل متاجرك يفتح متجراً جديداً', [KeyPower.moneyUse, KeyPower.amountApprove]),
   accounts('accounts', 'محاسبة', 'يقرأ الكشوف والرصيد، ولا يرى الزبائن', []),
   view('view', 'متابعة فقط', 'يقرأ حال الشحنات، ولا ينشئ ولا يغيّر', [KeyPower.feeRead]),
   unknown('', '', '', []);
@@ -1231,8 +1231,20 @@ class OwnNext {
   final String text;
 }
 
+class OwnShipmentRowParcel {
+  const OwnShipmentRowParcel({required this.order, required this.no, required this.of});
+  factory OwnShipmentRowParcel.fromJson(Map<String, dynamic> json) => OwnShipmentRowParcel(
+    order: json['order'] as String,
+    no: (json['no'] as num).toInt(),
+    of: (json['of'] as num).toInt(),
+  );
+  final String order;
+  final int no;
+  final int of;
+}
+
 class OwnShipmentRow {
-  const OwnShipmentRow({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt});
+  const OwnShipmentRow({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt});
   factory OwnShipmentRow.fromJson(Map<String, dynamic> json) => OwnShipmentRow(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1254,6 +1266,7 @@ class OwnShipmentRow {
     need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    parcel: json['parcel'] == null ? null : OwnShipmentRowParcel.fromJson(json['parcel'] as Map<String, dynamic>),
     createdAt: json['createdAt'] as String,
     statusChangedAt: json['statusChangedAt'] as String,
   );
@@ -1277,6 +1290,7 @@ class OwnShipmentRow {
   final OwnNeed? need;
   final String? postponedTo;
   final String? courierName;
+  final OwnShipmentRowParcel? parcel;
   final String createdAt;
   final String statusChangedAt;
 }
@@ -1367,6 +1381,18 @@ class CodeSent {
   final String tail;
 }
 
+class OwnShipmentParcel {
+  const OwnShipmentParcel({required this.order, required this.no, required this.of});
+  factory OwnShipmentParcel.fromJson(Map<String, dynamic> json) => OwnShipmentParcel(
+    order: json['order'] as String,
+    no: (json['no'] as num).toInt(),
+    of: (json['of'] as num).toInt(),
+  );
+  final String order;
+  final int no;
+  final int of;
+}
+
 class OwnShipmentGood {
   const OwnShipmentGood({required this.goodId, required this.name, required this.count});
   factory OwnShipmentGood.fromJson(Map<String, dynamic> json) => OwnShipmentGood(
@@ -1379,8 +1405,43 @@ class OwnShipmentGood {
   final int count;
 }
 
+enum OwnShipmentSiblingStatus {
+  newValue('new'),
+  pickedUp('picked_up'),
+  atWarehouse('at_warehouse'),
+  inTransit('in_transit'),
+  outForDelivery('out_for_delivery'),
+  delivered('delivered'),
+  partiallyDelivered('partially_delivered'),
+  returned('returned'),
+  lost('lost'),
+  cancelled('cancelled'),
+  unknown('');
+  const OwnShipmentSiblingStatus(this.code);
+  final String code;
+  static OwnShipmentSiblingStatus of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
+class OwnShipmentSibling {
+  const OwnShipmentSibling({required this.number, required this.no, required this.status, required this.title, required this.codAmount, required this.fee});
+  factory OwnShipmentSibling.fromJson(Map<String, dynamic> json) => OwnShipmentSibling(
+    number: json['number'] as String,
+    no: (json['no'] as num).toInt(),
+    status: OwnShipmentSiblingStatus.of(json['status'] as String),
+    title: json['title'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+    fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
+  );
+  final String number;
+  final int no;
+  final OwnShipmentSiblingStatus status;
+  final String title;
+  final int codAmount;
+  final int? fee;
+}
+
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.siblings, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1402,6 +1463,7 @@ class OwnShipment {
     need: json['need'] == null ? null : OwnNeed.of(json['need'] as String),
     postponedTo: json['postponedTo'] == null ? null : json['postponedTo'] as String,
     courierName: json['courierName'] == null ? null : json['courierName'] as String,
+    parcel: json['parcel'] == null ? null : OwnShipmentParcel.fromJson(json['parcel'] as Map<String, dynamic>),
     createdAt: json['createdAt'] as String,
     statusChangedAt: json['statusChangedAt'] as String,
     storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
@@ -1416,6 +1478,7 @@ class OwnShipment {
     allowOpen: json['allowOpen'] as bool,
     fee: json['fee'] == null ? null : (json['fee'] as num).toInt(),
     net: json['net'] == null ? null : (json['net'] as num).toInt(),
+    siblings: [for (final one in json['siblings'] as List<dynamic>) OwnShipmentSibling.fromJson(one as Map<String, dynamic>)],
     steps: [for (final one in json['steps'] as List<dynamic>) OwnShipmentStep.fromJson(one as Map<String, dynamic>)],
     customerText: json['customerText'] == null ? null : json['customerText'] as String,
     mayEdit: json['mayEdit'] as bool,
@@ -1448,6 +1511,7 @@ class OwnShipment {
   final OwnNeed? need;
   final String? postponedTo;
   final String? courierName;
+  final OwnShipmentParcel? parcel;
   final String createdAt;
   final String statusChangedAt;
   final int? storeId;
@@ -1462,6 +1526,7 @@ class OwnShipment {
   final bool allowOpen;
   final int? fee;
   final int? net;
+  final List<OwnShipmentSibling> siblings;
   final List<OwnShipmentStep> steps;
   final String? customerText;
   final bool mayEdit;
@@ -2899,6 +2964,18 @@ class CourierStopCustomerPlace {
   final int accuracy;
 }
 
+class CourierStopParcel {
+  const CourierStopParcel({required this.order, required this.no, required this.of});
+  factory CourierStopParcel.fromJson(Map<String, dynamic> json) => CourierStopParcel(
+    order: json['order'] as String,
+    no: (json['no'] as num).toInt(),
+    of: (json['of'] as num).toInt(),
+  );
+  final String order;
+  final int no;
+  final int of;
+}
+
 class CourierStopAskedAmount {
   const CourierStopAskedAmount({required this.kind, required this.amount, required this.status, required this.dueAt});
   factory CourierStopAskedAmount.fromJson(Map<String, dynamic> json) => CourierStopAskedAmount(
@@ -2914,7 +2991,7 @@ class CourierStopAskedAmount {
 }
 
 class CourierStop {
-  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.allowOpen, required this.codAmount, required this.feeIfRefused, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.reasonText, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
+  const CourierStop({required this.number, required this.otherNumbers, required this.state, required this.merchantName, required this.storeName, required this.recipientName, required this.phone, required this.phone2, required this.governorate, required this.areaName, required this.address, required this.customerPlace, required this.trackingUrl, required this.notes, required this.description, required this.pieces, required this.parcel, required this.allowOpen, required this.codAmount, required this.feeIfRefused, required this.value, required this.proof, required this.visit, required this.isFromBefore, required this.dayNumber, required this.failureReason, required this.reasonText, required this.postponedTo, required this.postponeUntil, required this.returnReason, required this.needs, required this.isShown, required this.changes, required this.back, required this.askedAmount});
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     number: json['number'] as String,
     otherNumbers: [for (final one in json['otherNumbers'] as List<dynamic>) one as String],
@@ -2932,6 +3009,7 @@ class CourierStop {
     notes: json['notes'] == null ? null : json['notes'] as String,
     description: json['description'] == null ? null : json['description'] as String,
     pieces: (json['pieces'] as num).toInt(),
+    parcel: json['parcel'] == null ? null : CourierStopParcel.fromJson(json['parcel'] as Map<String, dynamic>),
     allowOpen: json['allowOpen'] as bool,
     codAmount: (json['codAmount'] as num).toInt(),
     feeIfRefused: json['feeIfRefused'] == null ? null : (json['feeIfRefused'] as num).toInt(),
@@ -2967,6 +3045,7 @@ class CourierStop {
   final String? notes;
   final String? description;
   final int pieces;
+  final CourierStopParcel? parcel;
   final bool allowOpen;
   final int codAmount;
   final int? feeIfRefused;

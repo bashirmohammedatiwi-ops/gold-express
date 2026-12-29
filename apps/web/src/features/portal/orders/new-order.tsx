@@ -93,6 +93,7 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
         storeId={numberOrNull(storeId)}
         looksUpCustomer={!customer}
         asked={asked}
+        isNew
         save={save}
         submitLabel="احفظ الطلب"
         below="لا يُرسل شيء الآن. بعد الحفظ تطبع ملصقه."

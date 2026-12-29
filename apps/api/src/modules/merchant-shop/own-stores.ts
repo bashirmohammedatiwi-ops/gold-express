@@ -9,7 +9,7 @@ import {
   type ownStoreBody,
   type ownStoreEditBody,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -208,6 +208,7 @@ async function openMain(
 /**
  * مفتاح يرسل بلا متجر يقف يوم يصير للحساب متجران. فيبقى على المتجر الذي كان يعمل فيه، وللجديد
  * مفتاح آخر. ومن يقرأ المال يرى الحساب كله دائماً، فيعود اسمه ليكتب صاحبه المتجر في نظامه.
+ * والمفتاح الذي أضاف المتجر بنفسه يعرف متاجره، فيبقى لها كلها.
  */
 const keepKeysAt = (tx: Tx, member: Member, storeId: number): Promise<string[]> =>
   elevated(tx, async () => {
@@ -226,6 +227,7 @@ const keepKeysAt = (tx: Tx, member: Member, storeId: number): Promise<string[]> 
           eq(merchantMembers.job, "store_manager"),
           eq(merchantMembers.allStores, true),
           isNull(merchantMembers.stoppedAt),
+          ne(merchantMembers.id, member.id),
         ),
       );
     const kept = keys.filter(({ seesMoney }) => !seesMoney).map(({ id }) => id);

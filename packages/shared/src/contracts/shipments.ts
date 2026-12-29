@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
+import { MOST_PARCELS } from "../order-parcels.ts";
 import {
   DIRECTIONS,
   ENTRY_SOURCES,
@@ -27,6 +28,7 @@ import {
   searchText,
   text,
 } from "./fields.ts";
+import { parcelPlaceSchema, siblingSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSentQuery } from "./photos.ts";
 import { pricingSchema } from "./prices.ts";
 import { automaticStepSchema } from "./reasons.ts";
@@ -50,6 +52,17 @@ const shipmentFields = {
   allowOpen: z.boolean(),
 };
 
+/** ما يخص الطرد وحده من طلب في عدة طرود. الزبون وعنوانه واحد لها كلها */
+export const parcelFields = {
+  codAmount: shipmentFields.codAmount,
+  declaredValue: shipmentFields.declaredValue,
+  pieces: shipmentFields.pieces,
+  description: shipmentFields.description,
+};
+const moreParcels = z
+  .array(z.object(parcelFields).strict())
+  .max(MOST_PARCELS - 1, `الطلب ${MOST_PARCELS} طرود أو أقل`);
+
 /** يولده التطبيق لكل عملية، فإذا أُرسلت مرتين لا تُنفذ مرتين */
 const requestId = z.uuid();
 
@@ -61,6 +74,8 @@ export const shipmentCreateBody = z.object({
   reference: optionalText(60),
   ...shipmentFields,
   photoIds: parcelPhotoIds.default([]),
+  /** بقية طرود الطلب بعد هذا، لكل منها رقمه ومبلغه */
+  moreParcels: moreParcels.default([]),
   /** بيننا وحدنا: لا يُطبع ولا يراه التاجر ولا المندوب */
   internalNote: optionalText(400).default(null),
 });
@@ -140,6 +155,8 @@ export const shipmentSummarySchema = z.object({
   /** كما كُتب لحظة تسجيله. للتأجيل أيضاً */
   reasonText: z.string().nullable(),
   postponedTo: z.string().nullable(),
+  /** ترتيبها في طلب من عدة طرود. null لما أُرسل وحده */
+  parcel: parcelPlaceSchema.nullable(),
   createdAt: z.string(),
   statusChangedAt: z.string(),
 });
@@ -219,6 +236,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** الشحنة التي رجعت هذه منها، وما رجع من هذه */
   splitFrom: z.string().nullable(),
   parts: z.array(shipmentPartSchema),
+  /** بقية طرود طلبها */
+  siblings: z.array(siblingSchema),
   /** شركة التوصيل التي هي عندها أو سلّمتها، ورقمها هناك */
   carrier: z.object({ id, name: z.string(), number: z.string().nullable() }).nullable(),
   money: shipmentMoneySchema,

@@ -43,11 +43,37 @@ export const API_ROUTES = {
     "أجّلها، أو اطلب رجوعها، أو أخبرنا بما قاله الزبون حين اتصلت به",
     "Postpone it, ask for it back, or tell us what the customer said when you called",
   ),
+  "GET /v1/shipments/{number}/photo": both(
+    "صورة التسليم، بصيغة WebP",
+    "Get the photo of the delivery, as WebP",
+  ),
+  "POST /v1/orders": both(
+    "طلب واحد في عدة طرود، بأجرة توصيل واحدة",
+    "Create one order in several parcels, with one delivery fee",
+  ),
+  "GET /v1/orders/{number}": both(
+    "الطلب بكل طروده، برقم أي طرد منه",
+    "Read an order with all its parcels, by the number of any of them",
+  ),
   "GET /v1/shipments/{number}/label": both("الملصق PDF للطباعة", "Get the label as a PDF"),
   "GET /v1/labels": both(
     "ملصقات حتى 100 شحنة في ملف: ?numbers=A,B",
     "Get up to 100 labels in one PDF: ?numbers=A,B",
   ),
+  "GET /v1/returns": both(
+    "ما يعود إليك الآن وأين هو، ومنه ما ينتظرك في مخزن فرعك",
+    "List what is coming back to you and where it is, such as what waits in your branch",
+  ),
+  "GET /v1/return-statements": both(
+    "كشوف الراجع الذي سُلّم إليك، والأحدث أولاً",
+    "List the statements of returns handed back to you, newest first",
+  ),
+  "GET /v1/return-statements/{id}": both(
+    "كشف واحد بشحناته برقم طلبك",
+    "Read one return statement with its shipments and your order numbers",
+  ),
+  "GET /v1/stores": both("متاجرك بأرقامها", "List your stores with their ids"),
+  "POST /v1/stores": both("افتح متجراً جديداً في حسابك", "Open a new store in your account"),
   "POST /v1/quotes": both("أجرة التوصيل قبل الإنشاء", "Get the delivery fee before creating"),
   "GET /v1/fees": both(
     "أجرتك إلى كل منطقة معاً، لتحفظها وتعرضها عند الدفع",

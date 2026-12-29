@@ -27,7 +27,7 @@ class StopTicket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CourierStop(:address, :notes, :customerPlace) = stop.stop;
+    final CourierStop(:address, :notes, :customerPlace, :parcel) = stop.stop;
     final amount = stop.amount;
     final muted = Texts.small.copyWith(color: context.palette.muted);
     return Ticket(
@@ -54,6 +54,9 @@ class StopTicket extends StatelessWidget {
         Text(stop.name, style: Texts.title.copyWith(fontSize: 27)),
         Text(address, style: Texts.body.copyWith(fontSize: 17)),
         StopPills(stop.stop, maxVisits: maxVisits),
+        // لا يخرج من عند الباب وبقية الطلب في سيارته
+        if (parcel != null)
+          _Remark(LucideIcons.package, 'طرد ${parcel.no} من ${parcel.of} من طلب واحد'),
         if (customerPlace != null)
           const _Remark(LucideIcons.locateFixed, 'أرسل موقعه، والخريطة تفتح عليه'),
         if (notes != null) _Remark(LucideIcons.stickyNote, notes),

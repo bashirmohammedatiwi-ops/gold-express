@@ -8,6 +8,7 @@ import { newTrackingToken } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { isServed, NOT_SERVED } from "../areas/open-areas.ts";
 import { priceShipment } from "../prices/pricing.ts";
+import type { OrderPlace } from "./order-parcels.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
 export interface Sender {
@@ -147,7 +148,7 @@ async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
 
 export type NewFields = Omit<
   z.output<typeof shipmentCreateBody>,
-  "requestId" | "merchantId" | "storeId" | "photoIds" | "internalNote"
+  "requestId" | "merchantId" | "storeId" | "photoIds" | "internalNote" | "moreParcels"
 > & {
   /** اسم المنطقة كما كتبه نظام التاجر، إذا لم نعرفها */
   areaText?: string | null;
@@ -167,6 +168,7 @@ export async function insertShipment(
   sender: Sender,
   fields: NewFields,
   { branchId, source, ...by }: Creator,
+  order?: OrderPlace,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
   if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
@@ -175,6 +177,7 @@ export async function insertShipment(
       ? {}
       : await placeOf(tx, sender, fields.areaId, fields.governorate, createdAt);
   const sequence = await tx.execute<{ n: string }>(sql`select nextval('shipment_number_seq') as n`);
+  const number = shipmentNumber(Number(onlyRow(sequence.rows).n));
   const row = onlyRow(
     await tx
       .insert(shipments)
@@ -182,7 +185,13 @@ export async function insertShipment(
         ...fields,
         ...placed,
         ...sender,
-        number: shipmentNumber(Number(onlyRow(sequence.rows).n)),
+        number,
+        ...(order && {
+          orderNumber: order.number ?? number,
+          parcelNo: order.no,
+          parcelCount: order.count,
+          ...(!order.hasFee && "fee" in placed && { fee: 0, destinationShare: 0 }),
+        }),
         trackingToken: newTrackingToken(),
         currentBranchId: sender.originBranchId,
         createdByMember: by.memberId ?? null,

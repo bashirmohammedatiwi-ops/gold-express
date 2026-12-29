@@ -6,6 +6,7 @@ import {
   FEE_SOURCES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
+  MOST_PARCELS,
   OPERATION_CODES,
   STATUSES,
 } from "@dahab/shared";
@@ -23,6 +24,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   uniqueIndex,
   uuid,
@@ -178,6 +180,11 @@ export const shipments = pgTable(
       (): AnyPgColumn => shipments.id,
     ),
 
+    /** رقم أول طرد في طلب من عدة طرود، وترتيبها فيه وعددها. فارغة لما أُرسل وحده */
+    orderNumber: text("order_number").references((): AnyPgColumn => shipments.number),
+    parcelNo: smallint("parcel_no"),
+    parcelCount: smallint("parcel_count"),
+
     /** أبقاها التاجر عنده: لا تدخل عدد المندوب ولا يمسحها حتى يعيدها */
     heldBackAt: instant("held_back_at"),
     /** قال التاجر إن ملصقها خرج من الطابعة. تمسحه القاعدة إذا تغير شيء مكتوب عليه */
@@ -199,12 +206,16 @@ export const shipments = pgTable(
       columns: [t.createdByMember, t.merchantId],
       foreignColumns: [merchantMembers.id, merchantMembers.merchantId],
     }),
-    // متجران لتاجر واحد قد يبدأ ترقيم طلباتهما من الرقم نفسه. بلا رقم لا قيد
+    // متجران لتاجر واحد قد يبدأ ترقيم طلباتهما من الرقم نفسه. بلا رقم لا قيد. وطرود الطلب الواحد برقم واحد
     uniqueIndex("shipments_merchant_reference").on(
       t.merchantId,
       sql`coalesce(${t.storeId}, 0)`,
       t.reference,
+      sql`coalesce(${t.parcelNo}, 1)`,
     ),
+    uniqueIndex("shipments_order_parcel")
+      .on(t.orderNumber, t.parcelNo)
+      .where(sql`${t.orderNumber} is not null`),
     uniqueIndex("shipments_tracking_token").on(t.trackingToken),
     index("shipments_reference_idx").on(t.reference),
     // دفعة نقل أُلغيت تُرفع من جديد بأرقامها
@@ -307,6 +318,11 @@ export const shipments = pgTable(
       .on(t.originBranchId, t.id)
       .where(sql`${t.direction} = 'return' and ${isOpen(t.status)}`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
+    check(
+      "shipments_parcel_of_order",
+      sql`num_nonnulls(${t.orderNumber}, ${t.parcelNo}, ${t.parcelCount}) in (0, 3)
+        and ${t.parcelNo} between 1 and ${t.parcelCount} and ${t.parcelCount} between 2 and ${sql.raw(String(MOST_PARCELS))}`,
+    ),
     check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(
       "shipments_fee_with_area",

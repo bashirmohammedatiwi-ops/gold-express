@@ -23,7 +23,7 @@ import {
   STATUS_LABELS,
 } from "@dahab/shared";
 import { z } from "zod";
-import { type Column, facts, sheet } from "../../exports/document.ts";
+import { BLANK, type Column, facts, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
@@ -194,8 +194,8 @@ export function carrierExports(
             ["سلّمها", batch.openedByName],
             ["استلمها من الشركة", batch.receiverName],
             ["وقت التسليم", batch.givenAt && formatDateTime(batch.givenAt)],
-            ["توقيع من سلّم", null],
-            ["توقيع مندوب الشركة", null],
+            ["توقيع من سلّم", BLANK],
+            ["توقيع مندوب الشركة", BLANK],
           ]),
           sheet("الشحنات", LISTED, batch.parcels),
         ],

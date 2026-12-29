@@ -50,6 +50,9 @@ export const repeatedReport = (
       columns: [id, status, merchantId, storeId, recipientPhone, governorate],
       where: and(
         wanted,
+        // طرود طلب واحد ليست تكراراً. تُفحص هنا وحده، فالطلبات بين من تكرر قليلة
+        sql`not exists (select 1 from ${shipments} parcel
+          where parcel.id = ${id} and parcel.parcel_no > 1)`,
         sql`${recipientPhone} = any (${sql.param(phones.map(({ phone }) => phone))}::text[])`,
       ),
     });

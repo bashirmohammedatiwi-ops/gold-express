@@ -16,7 +16,7 @@ import {
   STILL_WITH_HIM,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
-import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
+import { BLANK, type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
 import { actorOf, allow } from "../../http/guards.ts";
@@ -105,9 +105,6 @@ const OWN_ITEMS: Column<Item>[] = [
   { label: "المبلغ (د.ع)", kind: "number", value: (i) => i.codAmount },
   { label: "انتهت", value: endingText },
 ];
-
-/** مكان يُكتب فيه بالقلم */
-const BLANK = "…………………………";
 
 /** ما على رأس الورقة. رقمها ثابت، فمن طبعها ثانية رآه نفسه وكتب عليها «نسخة» */
 const headOf = (m: Manifest): [string, string | number | null][] => [

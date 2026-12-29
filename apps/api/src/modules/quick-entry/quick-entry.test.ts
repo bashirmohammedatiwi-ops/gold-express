@@ -36,6 +36,7 @@ const mustEnter = async (cookie: string, over: object = {}) =>
 const undo = (cookie: string, number: string, requestId: string = randomUUID()) =>
   w.call(cookie, "POST", `/api/shipments/${number}/undo-entry`, { requestId });
 const today = (cookie: string) => w.must<EntriesToday>(cookie, "GET", "/api/shipments/entries");
+const lastOf = (number: string, reference: string) => ({ number, reference, numbers: [number] });
 const listOfMine = async (cookie: string) =>
   (
     await w.must<ShipmentList>(
@@ -119,14 +120,14 @@ test("عدد اليوم لصاحبه وحده ويفتح القائمة نفسه
     ...{ reference: "ل-2", isHere: true, courierId: w.people.courier.id },
   });
   await mustEnter(store, { reference: "لغيره" });
-  expect(await today(cookie)).toEqual({ count: 2, last: { number: second, reference: "ل-2" } });
+  expect(await today(cookie)).toEqual({ count: 2, last: lastOf(second, "ل-2") });
   expect(await listOfMine(cookie)).toEqual([second, first]);
 
   const requestId = randomUUID();
   expect((await undo(cookie, second, requestId)).statusCode).toBe(200);
   expect((await undo(cookie, second, requestId)).statusCode).toBe(200);
   expect(await planOf(second)).toEqual({ status: "cancelled", courier: null });
-  expect(await today(cookie)).toEqual({ count: 1, last: { number: first, reference: "ل-1" } });
+  expect(await today(cookie)).toEqual({ count: 1, last: lastOf(first, "ل-1") });
   expect(await listOfMine(cookie)).toEqual([first]);
   const { events } = await w.get(second);
   expect(events.filter(({ type }) => type === "cancel")).toMatchObject([
@@ -161,6 +162,47 @@ test("لا يتراجع عما أدخله غيره، ولا عما أدخله أ
   const out = await mustEnter(supervisor, { isHere: true, courierId: w.people.courier.id });
   await w.goOut(w.people.courier, out);
   expect(await code(supervisor, out)).toEqual([409, "changed_since"]);
+});
+
+test("وصل بعدة طرود: تدخل المخزن وتُسند معاً، ويتراجع عنها كلها أو تبقى كلها", async () => {
+  const cookie = w.cookies.manager;
+  const courierId = w.people.courier.id;
+  const part = { declaredValue: null, pieces: 1, description: null };
+  const over = {
+    ...{ reference: "طرود-1", isHere: true, courierId },
+    moreParcels: [
+      { ...part, codAmount: 60_000 },
+      { ...part, codAmount: 20_000 },
+    ],
+  };
+  const before = (await today(cookie)).count;
+  const first = await mustEnter(cookie, over);
+  const { siblings } = await w.get(first);
+  const numbers = [first, ...siblings.map(({ number }) => number)];
+  expect(numbers).toHaveLength(3);
+  for (const number of numbers)
+    expect(await planOf(number)).toEqual({ status: "at_warehouse", courier: courierId });
+  expect(await today(cookie)).toEqual({
+    count: before + 3,
+    last: { number: first, reference: "طرود-1", numbers },
+  });
+
+  // ما ليس له لا يتراجع عنه من أي طرد، وما رُفض لا يذهب نصفه
+  expect((await undo(supervisor, numbers[1] ?? "")).json()).toMatchObject({ code: "not_yours" });
+  expect((await undo(cookie, first)).statusCode).toBe(200);
+  for (const number of numbers)
+    expect(await planOf(number)).toEqual({ status: "cancelled", courier: null });
+  const [, bearer] = numbers;
+  // لم تنتقل الأجرة إلى طرد يذهب بعد صاحبها
+  expect((await w.get(bearer ?? "")).events.map(({ type }) => type)).not.toContain("edit");
+  expect((await today(cookie)).count).toBe(before);
+
+  // الوصل صالح من جديد، وما خرج طرد منه لا يُتراجع عن بقيته
+  const again = await mustEnter(cookie, over);
+  const [second] = (await w.get(again)).siblings;
+  await w.goOut(w.people.courier, second?.number ?? "");
+  expect((await undo(cookie, again)).json()).toMatchObject({ code: "changed_since" });
+  expect(await planOf(again)).toMatchObject({ status: "at_warehouse" });
 });
 
 test("موظفان يكتبان الوصل نفسه معاً: يُحفظ لواحد، ويُقال للآخر إنه مستعمل", async () => {

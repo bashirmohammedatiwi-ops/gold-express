@@ -33,7 +33,11 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
   return (
     <DeveloperFrame language={language} title={words.title} text={words.text}>
       <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:px-7">
-        <nav aria-label={words.contents} className="lg:sticky lg:top-5 lg:self-start">
+        {/* أطول من شاشة صغيرة، فتمشي وحدها حتى آخر روابطها */}
+        <nav
+          aria-label={words.contents}
+          className="lg:sticky lg:top-5 lg:max-h-[calc(100dvh-2.5rem)] lg:self-start lg:overflow-y-auto"
+        >
           <Links title={words.contents}>
             {sections.map(({ id, title }) => (
               <a key={id} href={`#${id}`} className={textLink}>

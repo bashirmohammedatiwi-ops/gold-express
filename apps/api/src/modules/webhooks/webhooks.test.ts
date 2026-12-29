@@ -74,7 +74,7 @@ beforeEach(async () => {
 });
 
 describe("ما يصل نظام التاجر", () => {
-  test("كل حركة في رحلة الشحنة مرة واحدة، بلا هاتف ولا عنوان", async () => {
+  test("كل حركة في رحلة الشحنة مرة واحدة، بلا هاتف الزبون ولا عنوانه", async () => {
     const number = await b.stored({ reference: "A-1" });
     await b.goOut(b.people.courier, number);
     await b.accept(b.people.courier);
@@ -87,8 +87,11 @@ describe("ما يصل نظام التاجر", () => {
       ...{ number, reference: "A-1", store_id: null, status: "out_for_delivery" },
       ...{ status_text: "لم تُسلَّم: لا يرد", is_returning: false, cod_amount: 50_000 },
       ...{ failure_reason: "no_answer", failure_text: "لا يرد", postponed_to: null, part_of: null },
+      ...{ order: null, delivery_photo_url: null },
+      courier: { name: `courier ${b.people.courier.phone}`, phone: b.people.courier.phone },
     });
-    expect(out?.body).not.toContain("0770");
+    expect(out?.body).not.toContain("07701234567");
+    expect(out?.body).not.toContain("قرب الجسر");
     await send();
     expect(received).toHaveLength(3);
   });

@@ -16,6 +16,8 @@ import {
   type ExampleLanguage,
   VERIFY_EXAMPLE,
 } from "./examples.ts";
+import { LOCATION_EXAMPLE } from "./order-examples.ts";
+import { doorSection, ordersSection, returnsSection, storesSection } from "./order-section.ts";
 import { partnerSection } from "./partner-section.ts";
 import { readingSection } from "./reading-section.ts";
 import { readyWays } from "./ready-ways.ts";
@@ -123,6 +125,10 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             "إذا كان لحسابك أكثر من متجر أرسل store_id.",
             "If your account has several stores, send store_id.",
           ],
+          [
+            `إذا كنت تعرف موقع الزبون فأرسله: ${JSON.stringify(LOCATION_EXAMPLE).slice(1, -1)}. يراه المندوب وحده ولا يعود في الجواب، وإذا لم يصلح قُبلت الشحنة ومعها location_ignored.`,
+            `If you know where the customer is, send ${JSON.stringify(LOCATION_EXAMPLE).slice(1, -1)}. Only the courier sees it and no answer repeats it. If it is not usable, the shipment is accepted with location_ignored.`,
+          ],
         ),
       ],
     },
@@ -159,8 +165,8 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
             "An event can arrive twice or out of order. id always grows: skip what you already have and anything older than your latest for that shipment.",
           ],
           [
-            "الإشعار بلا هاتف ولا عنوان. إذا احتجتهما فاقرأ الشحنة برقمها.",
-            "Events carry no phone or address. Read the shipment by its number if you need them.",
+            "الإشعار بلا هاتف الزبون ولا عنوانه. إذا احتجتهما فاقرأ الشحنة برقمها.",
+            "Events carry no customer phone or address. Read the shipment by its number if you need them.",
           ],
           [
             `ما لم يصل نعيده عشر مرات في ثلاثة أيام. وإذا بقي سيرفرك متوقفاً ${OUTAGE_DAYS} أيام نتوقف ونخبر صاحب الحساب.`,
@@ -229,8 +235,12 @@ export function apiGuide(language: GuideLanguage, origin: string): GuideSection[
         ),
       ],
     },
+    ordersSection(write),
+    doorSection(write),
     readingSection(write),
     answerSection(write),
+    returnsSection(write),
+    storesSection(write),
     partnerSection(write, origin),
     carrierSection(write),
     {

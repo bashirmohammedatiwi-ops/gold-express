@@ -22,9 +22,10 @@ import { holdCourier } from "../courier-days/duty.ts";
 import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
+import { isVisitPaid, owedAtReturn } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
-import { feePaidBy, recordFeePaid, undoFeePaid } from "./fee-paid.ts";
+import { recordFeePaid, undoFeePaid } from "./fee-paid.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
 import { commissionOf } from "./pay-levels.ts";
 import { pickupPayAfter } from "./pickup-pay.ts";
@@ -93,7 +94,9 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     courierId,
     cash: after.codAmount,
     fee: after.fee,
-    commission: await commissionOf(tx, courierId, after),
+    commission: (await isVisitPaid(tx, after, { courierId, at: happening.at }))
+      ? 0
+      : await commissionOf(tx, courierId, after),
   };
   await postEntry(tx, { ...about(happening), kind: "delivery", lines: deliveryLines(delivery) });
   await addDue(tx, after, "delivery", {
@@ -304,7 +307,7 @@ async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void>
   // قسم من شحنة سُلّمت، وأجرتها دُفعت
   if (after.splitFromId !== null || (await wasReturnCharged(tx, after))) return;
   // ما دفعه الزبون من أجرتنا لا يُطلب من التاجر مرة ثانية
-  const fee = (await returnFeeOf(tx, after)) - (await feePaidBy(tx, after.id));
+  const fee = await owedAtReturn(tx, after, () => returnFeeOf(tx, after));
   if (fee <= 0) return;
   await lockMerchantMoney(tx, after.merchantId);
   await postEntry(tx, {

@@ -21,6 +21,7 @@ import {
   senderOf,
 } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
+import { insertParcels, type OrderPlace, pricedInOrder } from "./order-parcels.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
   forTimeline,
@@ -121,12 +122,16 @@ export class ShipmentWriter {
   async createIn(
     tx: Tx,
     actor: Actor,
-    { requestId, photoIds, internalNote, ...fields }: z.output<typeof shipmentCreateBody>,
+    input: z.output<typeof shipmentCreateBody>,
   ): Promise<{ number: string; isNew: boolean }> {
+    const { requestId, photoIds, internalNote, moreParcels, ...fields } = input;
     const claim = { id: requestId, operation: "create" as const };
     const existing = await claimRequest(tx, { actorId: actor.id }, claim);
     if (existing) return { number: existing, isNew: false };
-    const row = await this.insertIn(tx, actor, fields, { photoIds });
+    const [row] = await insertParcels(fields, moreParcels, (parcel, order) =>
+      this.insertIn(tx, actor, parcel, { photoIds, order }),
+    );
+    if (!row) throw new Error("an order has no parcels");
     await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
     if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
     await completeRequest(tx, requestId, row.id);
@@ -139,16 +144,26 @@ export class ShipmentWriter {
     actor: Actor,
     { merchantId, storeId, ...fields }: NewFields & Pick<Sender, "merchantId" | "storeId">,
     /** لسطر الملف مصدره، ولا صورة معه */
-    { photoIds, source }: { photoIds?: readonly number[]; source?: Creator["source"] },
+    {
+      photoIds,
+      source,
+      order,
+    }: {
+      photoIds?: readonly number[];
+      source?: Creator["source"];
+      order?: OrderPlace | undefined;
+    },
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, actor, { merchantId, storeId });
     await assertGoods(tx, sender.originBranchId, fields, photoIds);
-    const row = await insertShipment(tx, sender, fields, {
-      actorId: actor.id,
-      actorName: actor.fullName,
-      branchId: actor.branchId,
-      ...(source && { source }),
-    });
+    const by = { actorId: actor.id, actorName: actor.fullName, branchId: actor.branchId };
+    const row = await insertShipment(
+      tx,
+      sender,
+      fields,
+      { ...by, ...(source && { source }) },
+      order,
+    );
     await this.#events.shipment(tx, {
       type: "create",
       at: row.createdAt,
@@ -194,7 +209,8 @@ export class ShipmentWriter {
           );
         }
         // بأسعار لحظة الإنشاء، فلا يمس سعر جديد شحنة قديمة
-        const priced = await placeOf(tx, row, areaId, governorate, row.createdAt);
+        const own = await placeOf(tx, row, areaId, governorate, row.createdAt);
+        const priced = await pricedInOrder(tx, row, own);
         const fee = feeAfterMove(row, priced.fee, input.codAmount ?? row.codAmount, areaChange);
         Object.assign(patch, priced, { fee });
       }
