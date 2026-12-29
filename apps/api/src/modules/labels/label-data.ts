@@ -3,7 +3,7 @@
  * يُكتب ولو مخفياً: بجانبه رابط صفحة الزبون، وهي تتأكد منه بآخر أربعة أرقام. والثاني يُكتب إذا
  * اختار الفرع ذلك، فلا تقبله الصفحة بعدها
  */
-import { FINAL_STATUSES, GOVERNORATES } from "@dahab/shared";
+import { FINAL_STATUSES, GOVERNORATES, type ParcelPlace, parcelOf } from "@dahab/shared";
 import { asc, eq, type SQL } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -23,6 +23,8 @@ export interface Label {
   address: string;
   codAmount: number;
   pieces: number;
+  /** ترتيبه في طلب من عدة طرود */
+  parcel: Pick<ParcelPlace, "no" | "of"> | null;
   allowOpen: boolean;
   /** البضاعة، ليعرف من يغلّف ومن يوصّل ما في الطرد */
   goods: string | null;
@@ -59,6 +61,7 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
     address: row.address,
     codAmount: row.codAmount,
     pieces: row.pieces,
+    parcel: parcelOf(row),
     allowOpen: row.allowOpen,
     goods: row.description,
     notes: row.notes,

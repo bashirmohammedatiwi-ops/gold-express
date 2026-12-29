@@ -18,6 +18,7 @@ import {
   ne,
   notExists,
   notInArray,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -40,6 +41,7 @@ import { IS_MISSING } from "../cases/shipment-cases.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
 import { IS_ON_ITS_WAY_BACK } from "../handovers/handover-items.ts";
 import { HEADED_TO, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
+import { isOfOrderWith } from "./order-scan.ts";
 
 export type SessionRow = typeof scanSessions.$inferSelect;
 type Subject = Pick<SessionRow, "courierId" | "tripId" | "bagId" | "merchantId" | "subject">;
@@ -161,7 +163,13 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
     case "arrive":
       return sql`${shipments.tripId} = ${session.tripId}`;
     case "go_out":
-      return and(stored, sql`${shipments.plannedCourierId} = ${session.courierId}`);
+      return and(
+        stored,
+        or(
+          sql`${shipments.plannedCourierId} = ${session.courierId}`,
+          isOfOrderWith(session.courierId),
+        ),
+      );
     case "bag":
       return and(
         stored,

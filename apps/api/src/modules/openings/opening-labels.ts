@@ -82,7 +82,7 @@ async function labelsOf(tx: Tx, opening: OpeningRecord, pieces: Piece[]): Promis
       ...{ areaName: placeOf(one)?.name ?? null, destinationCode: placeOf(one)?.code ?? null },
       ...{ address: fields.address, codAmount: fields.cash, pieces: fields.pieces },
       allowOpen: one?.merchant.allowOpen ?? false,
-      goods: null,
+      ...{ goods: null, parcel: null },
       // من يلصقه يطابقه مع الملصق القديم
       notes: `رقمها القديم ${fields.oldNumber}`,
     };

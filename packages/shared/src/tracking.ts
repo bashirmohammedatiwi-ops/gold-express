@@ -76,6 +76,18 @@ export function trackState(s: TrackFacts): TrackState {
     ? { title: "المتجر يجهّز طلبك", note: "يبدأ التوصيل عندما نستلمه من المتجر" }
     : { title: "طلبك في الطريق إلى مدينتك", note: "يظهر هنا يوم وصوله إليك" };
 }
+/** طرد آخر من طلبه، في سطر واحد */
+export function trackParcel(s: Pick<TrackFacts, "status" | "direction" | "returnDecided">) {
+  if (s.status === "delivered" || s.status === "partially_delivered") return "وصلك";
+  if (s.status === "cancelled") return "أُلغي";
+  if (s.status === "lost") return "لم نستطع إيصاله";
+  if (s.status === "returned" || s.direction === "return" || s.returnDecided) {
+    return "راجع إلى المتجر";
+  }
+  if (s.status === "new") return "عند المتجر";
+  return s.status === "out_for_delivery" ? "مع المندوب" : "في الطريق إليك";
+}
+
 const ENDED: Partial<Record<Status, TrackState>> = {
   delivered: { title: "وصلك طلبك", note: null },
   partially_delivered: { title: "وصلك قسم من طلبك", note: "والباقي رجع إلى المتجر" },

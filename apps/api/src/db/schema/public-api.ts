@@ -75,6 +75,8 @@ export const testShipments = pgTable(
       t.merchantId,
       sql`coalesce(${t.storeId}, 0)`,
       t.reference,
+      // طرود الطلب الواحد برقم واحد
+      sql`coalesce((${t.shipment} -> 'order' ->> 'parcel')::int, 1)`,
     ),
     index("test_shipments_at_idx").on(t.createdAt),
   ],

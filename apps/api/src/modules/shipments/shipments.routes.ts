@@ -27,6 +27,7 @@ import { invalidField } from "../../lib/errors.ts";
 import { GoodsPhotos } from "./goods-photos.ts";
 import { writeNote } from "./internal-note.ts";
 import { OperationsService } from "./operations.service.ts";
+import { shareWithOrder } from "./order-parcels.ts";
 import { paperListExport } from "./paper-list.ts";
 import { ShipmentReader } from "./shipment-reader.service.ts";
 import { ShipmentWriter } from "./shipment-writer.service.ts";
@@ -38,6 +39,7 @@ export const shipmentsModule: Module = {
     const reader = new ShipmentReader(db);
     const writer = new ShipmentWriter(db, events);
     const operations = new OperationsService(db, events);
+    events.onShipment(shareWithOrder(events));
     shipmentExports(app, exporter, reader);
     paperListExport(app, exporter, db);
 

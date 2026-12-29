@@ -49,6 +49,7 @@ import {
 } from "./operation-effects.ts";
 import { assertInput, feePaidWith } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
+import { leaveOrderFee, takeOrderFee } from "./order-parcels.ts";
 import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -64,6 +65,8 @@ import {
 } from "./shipment-row.ts";
 
 const DELIVERS: readonly Operation[] = ["deliver", "force_deliver"];
+/** تنتهي بها بلا تسليم */
+const ENDS: readonly Operation[] = ["cancel", "declare_lost", "return_to_merchant"];
 const UNDOES_DELIVERY: readonly Operation[] = ["correct_delivery", "cancel_delivery"];
 const UNDELIVERED: readonly Operation[] = ["not_reached", "fail_attempt"];
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
@@ -88,6 +91,12 @@ const reasonFor = (tx: Tx, { operation, reason, reasonId }: OperationInput) =>
   operation === "fail_attempt"
     ? reasonOf(tx, "failure", reason ?? null, reasonId)
     : reasonOf(tx, "postpone", null, operation === "postpone" ? reasonId : undefined);
+
+/** أجرة الطلب على أول ما يستلمه الزبون من طروده، ولا تبقى على ما انتهى بلا تسليم */
+async function withOrderFee(tx: Tx, row: ShipmentRow, operation: Operation) {
+  if (DELIVERS.includes(operation)) return takeOrderFee(tx, row, new Date());
+  return ENDS.includes(operation) ? leaveOrderFee(tx, row, new Date()) : row;
+}
 
 /** مندوب يعمل في هذا الفرع الآن */
 export async function courierAt(tx: Tx, id: string, branchId: number) {
@@ -166,11 +175,12 @@ export class OperationsService {
   async apply(
     tx: Tx,
     actor: Actor,
-    row: ShipmentRow,
+    given: ShipmentRow,
     input: OperationInput,
     courierId?: string,
   ): Promise<ShipmentRow> {
     const { operation } = input;
+    const row = await withOrderFee(tx, given, operation);
     const trip = await tripFor(tx, row, input);
     const carrierId = operation === "load_transfer" ? trip?.driverId : courierId;
     await this.assertAllowed(tx, actor, row, operation, carrierId);
@@ -265,8 +275,9 @@ export class OperationsService {
   }
 
   /** من يناديها فحص أنه أدخلها ولم يلمسها أحد بعده، وأقفل الشحنة. رقم وصلها يبقى مكتوباً في خط سيرها */
-  async takeEntryBack(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
+  async takeEntryBack(tx: Tx, actor: Actor, given: ShipmentRow): Promise<void> {
     const at = new Date();
+    const row = await withOrderFee(tx, given, "cancel");
     const after = await this.#save(tx, row, NOT_ENTERED, at);
     const receipt = row.reference === null ? "" : `. كان رقم وصلها ${row.reference}`;
     const note = `أُدخلت خطأ، فتراجع عنها من أدخلها${receipt}`;
@@ -336,11 +347,12 @@ export class OperationsService {
   async carrierSaid(
     tx: Tx,
     by: CountedBy,
-    row: ShipmentRow,
+    given: ShipmentRow,
     said: CarrierSaid,
     { note, happenedAt }: { note: string | null; happenedAt: Date | null },
   ): Promise<ShipmentRow> {
     const now = new Date();
+    const row = await withOrderFee(tx, given, said.type);
     const place = said.type === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null;
     // بكلامها هي: معناه عندنا فقط، بلا تفصيل
     const reason =
@@ -393,8 +405,9 @@ export class OperationsService {
   }
 
   /** انتهت مدة البحث، فيعلنها النظام ولا ينتظر أحداً. من يناديها أقفل الشحنة وفحص حالتها */
-  async declareLost(tx: Tx, row: ShipmentRow, note: string): Promise<void> {
+  async declareLost(tx: Tx, given: ShipmentRow, note: string): Promise<void> {
     const at = new Date();
+    const row = await withOrderFee(tx, given, "declare_lost");
     const after = await this.#save(tx, row, { ...LOST }, at);
     await recordEvent(tx, after, {
       at,

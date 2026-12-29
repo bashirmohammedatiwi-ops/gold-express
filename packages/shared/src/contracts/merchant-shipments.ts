@@ -25,12 +25,13 @@ import {
   text,
 } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
+import { parcelPlaceSchema, siblingSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
 import { LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
 const fields = shipmentCreateBody.omit({
   ...{ requestId: true, merchantId: true, reference: true },
-  ...{ photoIds: true, internalNote: true },
+  ...{ photoIds: true, internalNote: true, moreParcels: true },
 });
 const ownFields = {
   ...fields.shape,
@@ -60,11 +61,18 @@ const checkWritten = (written: Written, ctx: z.RefinementCtx): void => {
   if (new Set(goods.map(({ goodId }) => goodId)).size < goods.length) {
     ctx.addIssue({ code: "custom", path: ["goods"], message: "بضاعة مكررة. اجمعها في سطر واحد" });
   }
-  const amount = amountProblem(codAmount);
-  if (amount) ctx.addIssue({ code: "custom", path: ["codAmount"], message: amount });
-  const value = amount ? null : valueProblem(codAmount, declaredValue);
-  if (value) ctx.addIssue({ code: "custom", path: ["declaredValue"], message: value });
+  checkAmounts({ codAmount, declaredValue }, ctx);
 };
+function checkAmounts(
+  { codAmount, declaredValue }: Pick<Written, "codAmount" | "declaredValue">,
+  ctx: z.RefinementCtx,
+  at: (string | number)[] = [],
+): void {
+  const amount = amountProblem(codAmount);
+  if (amount) ctx.addIssue({ code: "custom", path: [...at, "codAmount"], message: amount });
+  const value = amount ? null : valueProblem(codAmount, declaredValue);
+  if (value) ctx.addIssue({ code: "custom", path: [...at, "declaredValue"], message: value });
+}
 
 export const ownShipmentBody = z
   .object({
@@ -73,8 +81,14 @@ export const ownShipmentBody = z
     ...ownFields,
     /** تغيب من نسخة لا تعرفها، فتُقبل الشحنة بلا صورة ولو كانت لازمة */
     photoIds: parcelPhotoIds.optional(),
+    /** بقية طرود الطلب بعد هذا، لكل منها رقمه ومبلغه */
+    moreParcels: shipmentCreateBody.shape.moreParcels,
   })
-  .superRefine(checkWritten);
+  .superRefine((written, ctx) => {
+    checkWritten(written, ctx);
+    for (const [i, parcel] of written.moreParcels.entries())
+      checkAmounts(parcel, ctx, ["moreParcels", i]);
+  });
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
   /** writerPass من حساب كاتبها، كما كانت حين كتبها */
@@ -132,6 +146,8 @@ export const ownShipmentSummarySchema = z.object({
   postponedTo: z.string().nullable(),
   /** المندوب الذي هي معه في الطريق إلى الزبون */
   courierName: z.string().nullable(),
+  /** ترتيبها في طلب من عدة طرود. null لما أُرسل وحده */
+  parcel: parcelPlaceSchema.nullable(),
   createdAt: z.string(),
   statusChangedAt: z.string(),
 });
@@ -205,6 +221,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   /** null لمن لا يرى الأجرة. والصافي معها، لأن الفرق بين المبلغين يكشفها */
   fee: z.number().int().nullable(),
   net: z.number().int().nullable(),
+  /** بقية طرود طلبها */
+  siblings: z.array(siblingSchema),
   steps: z.array(ownShipmentStepSchema),
   /** رسالة جاهزة لزبونه بحال شحنته */
   customerText: z.string().nullable(),

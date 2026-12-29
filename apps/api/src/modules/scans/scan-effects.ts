@@ -1,11 +1,10 @@
 /** ما تفعله كل مسحة حسب العمل المفتوح. الرفض خطأ AppError، وتحفظه الخدمة مع المسحة */
-import { counted, formatDate, isBagCode, type Scan, targetBranch } from "@dahab/shared";
+import { counted, isBagCode, type Scan, targetBranch } from "@dahab/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
 import { receiveLost } from "../compensations/follow-loss.ts";
 import type { CourierDaysService } from "../courier-days/courier-days.service.ts";
@@ -15,6 +14,7 @@ import type { OperationsService } from "../shipments/operations.service.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { notOnAnyTrip, type Received, receivedFrom } from "./arrival.ts";
 import { findParcel, refuse } from "./find-parcel.ts";
+import { assertMayLeave, withParcel } from "./order-scan.ts";
 import type { SessionRow } from "./session.ts";
 
 export interface Accepted {
@@ -60,7 +60,7 @@ export async function effectOf(
     message:
       after.status === "lost"
         ? "وُجدت بعد تعويض تاجرها. ضعها جانباً، والمدير يسأله"
-        : (received.message ?? after.recipientName ?? after.merchantName),
+        : (received.message ?? (await withParcel(tx, after))),
     place: after.status === "at_warehouse" ? await placeOf(tx, after) : null,
   };
 }
@@ -111,9 +111,12 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       assertHeldBy(row, session);
       if (row.keptAt && row.keptAt >= session.openedAt) throw refuse("already_scanned");
       return days.keep(tx, actor, row, session.courierId ?? "");
-    case "go_out":
+    case "go_out": {
       await again(row.holderUserId === session.courierId);
-      return goOut(scanning, row, await apply({ operation: "go_out" }));
+      const after = await apply({ operation: "go_out" });
+      await assertMayLeave(tx, session, row);
+      return after;
+    }
     case "hand_over":
       await again(row.holderUserId === session.courierId);
       return apply({ operation: "hand_over" });
@@ -140,38 +143,6 @@ async function shipmentEffect(scanning: Scanning, row: ShipmentRow): Promise<Shi
       await closeMissing(tx, row.id);
       return row;
   }
-}
-
-/** قارئ يقرأ الملصق مرتين في لحظة واحدة لا يُعد مسحة ثانية */
-const SECOND_SCAN_MS = 2_000;
-
-/**
- * خروجها يمحو موعدها، فلا تخرج بالخطأ. من يقصد إخراجها يمسحها ثانية. يُسأل بعد الخروج لا قبله،
- * فما يمنعه سبب آخر يظهر سببه أولاً، والرفض هنا يلغيه.
- */
-async function goOut(
-  { tx, session }: Scanning,
-  row: ShipmentRow,
-  after: ShipmentRow,
-): Promise<ShipmentRow> {
-  const { today } = await workplaceOf(tx, session.branchId);
-  if (row.status !== "at_warehouse" || row.postponedTo === null || row.postponedTo <= today)
-    return after;
-  const [warned] = await tx
-    .select({ at: scans.at })
-    .from(scans)
-    .where(
-      and(
-        eq(scans.sessionId, session.id),
-        eq(scans.shipmentId, row.id),
-        eq(scans.refusal, "before_its_date"),
-      ),
-    )
-    .orderBy(asc(scans.id))
-    .limit(1);
-  if (warned && Date.now() - warned.at.getTime() >= SECOND_SCAN_MS) return after;
-  const text = `موعدها ${formatDate(row.postponedTo)}. إذا تخرج اليوم امسحها ثانية`;
-  throw refuse("before_its_date", text);
 }
 
 function assertHeldBy(row: ShipmentRow, { courierId }: SessionRow): void {

@@ -165,6 +165,17 @@ test("المكررة: الزبون نفسه من المتجر نفسه، بلا 
   expect(found).toMatchObject({ rows: 1, shipments: 2 });
   expect(found.items[0]).toMatchObject({ number: twice, count: 2, open: 2, phone: "0770•••4567" });
   expect(await listed(w.cookies.admin, repeatedList(DAYS, twice))).toBe(2);
+  // طرود طلب واحد ليست زبوناً تكرر
+  const parcel = { codAmount: 5000, declaredValue: null, pieces: 1, description: null };
+  const phone = { recipientPhone: "07709990001" };
+  const order = await w.create({ ...phone, moreParcels: [parcel, parcel] });
+  await w.owner.query(
+    "update shipments set created_at = '2026-03-03 10:00+03' where order_number = $1",
+    [order],
+  );
+  const same = await report<RepeatedReport>(w.cookies.admin, "repeated", DAYS);
+  expect(same).toMatchObject({ rows: 1, shipments: 2 });
+  expect(await listed(w.cookies.admin, { sameAs: order })).toBe(1);
   const none = await report<RepeatedReport>(w.cookies.mosulManager, "repeated", DAYS);
   expect(none).toEqual({ items: [], rows: 0, shipments: 0 });
 });

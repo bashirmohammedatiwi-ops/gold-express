@@ -49,6 +49,7 @@ export const viewTest = (db: Db, number: string): Promise<Tracking> =>
         askedDay: null,
         problems: [],
       },
+      ...{ parcel: null, siblings: [] },
       ...{ hasReceipt: false, isStopped: false, helpPhone: null, reports: [] },
     };
   });
