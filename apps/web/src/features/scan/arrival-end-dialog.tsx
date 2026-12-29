@@ -55,7 +55,7 @@ export function ArrivalEndDialog({
       <WaitingRows sessionId={id} />
       {aside.length > 0 && (
         <section className="pt-3">
-          <h3 className="font-semibold">رُفضت، فضعها جانباً</h3>
+          <h3 className="font-semibold">ضعها جانباً</h3>
           <div className="-mx-5">
             <Rows>
               {aside.map(({ code, message }) => (

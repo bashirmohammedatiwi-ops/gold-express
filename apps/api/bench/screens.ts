@@ -38,6 +38,16 @@ export async function measureScreens() {
   await measure("توزيع مخزن الفرع", PAGE, manager, [`/api/dispatch?branchId=100&day=${today}`]);
   await measure("تنبيهات الفرع", PAGE, manager, ["/api/branch-alerts?branchId=100"]);
   await measure("عمل المخزن", PAGE, manager, ["/api/store-work?branchId=100"]);
+  await measure("أعداد الراجع", PAGE, manager, ["/api/return-counts?branchId=100"]);
+  await measure("راجع لم يُسلَّم للتجار", PAGE, manager, [
+    "/api/returns?branchId=100&list=to_merchants",
+  ]);
+  await measure("مسحات الفرع اليوم", PAGE, manager, [
+    "/api/scans?branchId=100&from=today&to=today",
+  ]);
+  await measure("أسباب رفض 30 يوماً", PAGE, manager, [
+    "/api/scan-refusals?branchId=100&from=today-29&to=today",
+  ]);
   await measure("رحلات الفرع", PAGE, manager, ["/api/trips?branchId=100"]);
   await measure("آخر الشحنات، كل الشركة", PAGE, company, ["/api/shipments"]);
   await measure("آخر الشحنات، فرع واحد", PAGE, manager, ["/api/shipments"]);

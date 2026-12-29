@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowRight, ScanBarcode, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { useEffect } from "react";
-import { Button, ButtonLink, Headline, ListState } from "@/components/ui";
+import { Button, ButtonLink, Headline, ListState, Panel } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { lookOf } from "@/features/scan/scan-result";
 import { formatMoment, formatNumber } from "@/lib/format";
@@ -49,8 +49,9 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
   const { sound, toggle } = useMonitorSound(scans);
   const { label, icon: SoundIcon } = SOUNDS[sound];
   const [last, ...earlier] = scans ?? [];
-  // ما يُرى في القائمة لا يُعاد
-  const lastRefused = earlier.slice(IN_SIGHT).find(({ reason }) => outcomeOf(reason) === "refused");
+  // آخر رفض وحده، وما دام يُرى في القائمة لا يُعاد
+  const refusedAt = earlier.findIndex(({ reason }) => outcomeOf(reason) === "refused");
+  const lastRefused = refusedAt < IN_SIGHT ? undefined : earlier[refusedAt];
   return (
     <main className="flex min-h-dvh flex-col gap-4 bg-hero on-blue p-4 lg:h-dvh lg:p-6">
       <header className="flex flex-wrap items-center gap-3">
@@ -118,11 +119,13 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
       ) : (
         <div className="grid flex-1 place-content-center justify-items-center gap-4 text-center">
           <ScanBarcode aria-hidden className="size-24" />
-          <ListState
-            query={query}
-            empty
-            emptyText="لا مسحات اليوم بعد. كل مسحة في الفرع تظهر هنا لحظة حدوثها."
-          />
+          {query.isSuccess ? (
+            <p className="text-xl">لا مسحات اليوم بعد. كل مسحة في الفرع تظهر هنا لحظة حدوثها.</p>
+          ) : (
+            <Panel className="px-6">
+              <ListState query={query} empty={false} emptyText="" />
+            </Panel>
+          )}
         </div>
       )}
     </main>

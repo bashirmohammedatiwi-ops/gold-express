@@ -24,7 +24,10 @@ export function ScanTable({ scans }: { scans: ScanRow[] }) {
                   <bdi dir="ltr">{scan.code}</bdi>
                 </Link>
               ) : (
-                <bdi dir="ltr" className="inline-block font-semibold break-all sm:min-w-28">
+                <bdi
+                  dir="ltr"
+                  className="inline-block text-end font-semibold break-all sm:min-w-28"
+                >
                   {scan.code}
                 </bdi>
               )}
