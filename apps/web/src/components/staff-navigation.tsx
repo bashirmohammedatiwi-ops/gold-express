@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { PanelRight, PanelTop } from "lucide-react";
+import { ListCollapse, PanelRight, PanelTop } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { useMe } from "@/lib/queries";
@@ -21,24 +21,26 @@ export function StaffNavigation({ children }: { children: ReactNode }) {
 
 function Navigation({ setting, children }: { setting: string; children: ReactNode }) {
   const inMenu = usePathname() === "/menu";
-  const [top, setTop] = useState(() => {
-    try {
-      return localStorage.getItem(setting) === "top";
-    } catch {
-      return false;
-    }
-  });
-  const change = () => {
-    setTop(!top);
-    try {
-      localStorage.setItem(setting, top ? "side" : "top");
-    } catch {
-      // يبقى الاختيار حتى يغادر اللوحة إذا منع المتصفح الحفظ
-    }
-  };
-  const button = <PositionButton top={top} change={change} />;
+  const [top, change] = usePreference(setting, "top", "side");
+  const [compact, toggle] = usePreference(`${setting}:density`, "compact", "normal");
+  const label = compact ? "استخدم العرض المريح" : "استخدم العرض المكثف";
+  const button = (
+    <div className={clsx("flex gap-2", !top && "lg:folded:flex-col")}>
+      <PositionButton top={top} change={change} />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={label}
+        title={label}
+        className="hidden size-11 shrink-0 place-items-center rounded-field border border-white/15 text-on-brand-muted hover:bg-white/10 hover:text-white lg:grid"
+      >
+        <ListCollapse aria-hidden className="size-5" />
+      </button>
+    </div>
+  );
   return (
     <div
+      data-density={compact ? "compact" : "normal"}
       data-navigation={top ? "top" : "side"}
       className={clsx(
         "min-h-dvh",
@@ -70,7 +72,7 @@ function PositionButton({ top, change }: { top: boolean; change: () => void }) {
       onClick={change}
       className={clsx(
         "flex h-11 shrink-0 items-center justify-center gap-2 rounded-field border border-white/15 text-on-brand-muted transition-colors hover:bg-white/10 hover:text-white",
-        top ? "px-3 max-sm:w-11" : "w-full",
+        top ? "px-3 max-sm:w-11" : "min-w-0 flex-1 lg:folded:flex-none",
       )}
     >
       <Icon aria-hidden className="size-4.5 shrink-0" />
@@ -79,4 +81,23 @@ function PositionButton({ top, change }: { top: boolean; change: () => void }) {
       </span>
     </button>
   );
+}
+
+function usePreference(key: string, on: string, off: string) {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(key) === on;
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setEnabled(!enabled);
+    try {
+      localStorage.setItem(key, enabled ? off : on);
+    } catch {
+      // يبقى الاختيار حتى يغادر اللوحة إذا منع المتصفح الحفظ
+    }
+  };
+  return [enabled, toggle] as const;
 }

@@ -89,7 +89,7 @@ function TopSection({
       <Link
         href={href}
         aria-current={pathname === href ? "page" : undefined}
-        className="flex min-h-11 items-center gap-2 rounded-field px-3 hover:bg-white/10 hover:text-white"
+        className="flex min-h-11 items-center gap-1.5 rounded-field px-2 hover:bg-white/10 hover:text-white"
       >
         <Icon aria-hidden className={clsx("size-4.5", active && "text-gold")} />
         {label}
@@ -111,7 +111,7 @@ function SectionMenu({ section, current }: { section: Section; current: Tab | un
     <DropdownMenu.Root dir="rtl" modal={false}>
       <DropdownMenu.Trigger
         aria-label={`شاشات ${section.label}`}
-        className="grid h-11 w-9 place-items-center rounded-field hover:bg-white/15 aria-expanded:bg-white/15 aria-expanded:text-gold pointer-coarse:w-11"
+        className="grid h-11 w-8 place-items-center rounded-field hover:bg-white/15 aria-expanded:bg-white/15 aria-expanded:text-gold pointer-coarse:w-11"
       >
         <ChevronDown aria-hidden className="size-4.5" />
       </DropdownMenu.Trigger>

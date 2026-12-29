@@ -40,7 +40,7 @@ export function AccountBar({ horizontal = false }: { horizontal?: boolean }) {
         <span
           className={clsx("min-w-0 leading-snug", horizontal ? "w-28 xl:w-36" : "lg:folded:hidden")}
         >
-          <b className="block truncate font-semibold">{me.fullName}</b>
+          <b className="line-clamp-2 text-sm font-semibold">{me.fullName}</b>
           <span className="block truncate text-xs text-on-brand-muted">{me.roleLabel}</span>
           <span
             className={

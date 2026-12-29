@@ -36,7 +36,7 @@ export function PageFrame({
     <div className="min-h-full">
       {/* من يفتح خمس شاشات في خمسة ألسنة يعرفها من أسمائها */}
       <title>{typeof title === "string" ? `${title} · ذهب اكسبرس` : "ذهب اكسبرس"}</title>
-      <header className="edge flex flex-col gap-4 bg-hero on-blue px-4 pt-4.5 lg:px-6.5">
+      <header className="workspace-head relative z-20 flex flex-col gap-4 bg-hero on-blue px-4 py-4 lg:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {/* البحث يضيق أولاً، ثم ينزل تحت الاسم. والاسم لا يُكسر في عمود ضيق */}
           <div className="flex min-w-0 flex-1 items-center gap-3 sm:basis-72">
@@ -50,7 +50,7 @@ export function PageFrame({
               </Link>
             )}
             <div className="min-w-0">
-              <h1 className="text-2xl leading-snug">{title}</h1>
+              <h1 className="text-xl leading-snug sm:text-2xl">{title}</h1>
               <div className="flex flex-wrap items-center gap-x-4 text-on-brand-muted">
                 {description && <p>{description}</p>}
                 {tools}
@@ -66,9 +66,7 @@ export function PageFrame({
         </div>
         {header}
       </header>
-      <div
-        className={clsx("flex flex-col gap-4.5 px-4 pt-4 pb-6 lg:px-6.5", narrow && "max-w-4xl")}
-      >
+      <div className={clsx("flex flex-col gap-4 px-4 pt-4 pb-6 lg:px-6", narrow && "max-w-4xl")}>
         {children}
       </div>
     </div>

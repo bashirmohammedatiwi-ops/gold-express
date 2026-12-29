@@ -31,7 +31,7 @@ export function ScreenFinder({
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         className={clsx(
-          "flex h-11 w-full items-center gap-2.5 rounded-control border px-3",
+          "flex h-11 w-full items-center gap-2 rounded-control border px-2.5",
           className,
         )}
       >

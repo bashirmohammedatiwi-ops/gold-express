@@ -20,7 +20,7 @@ export function SideMenu({ switcher }: { switcher: ReactNode }) {
   const sections = useSections();
   const { section: open, screen } = useOpenSection(sections);
   return (
-    <aside className="sticky top-0 flex h-dvh w-58 flex-col bg-side on-blue folded:w-19 max-lg:hidden print:hidden">
+    <aside className="sticky top-0 flex h-dvh w-60 flex-col xl:w-64 bg-side on-blue folded:w-19! max-lg:hidden print:hidden">
       <div className="flex items-center justify-between gap-2 py-2.5 ps-5 pe-3 folded:justify-center folded:px-0">
         <Link href="/" aria-label="ذهب اكسبرس، الرئيسية" className="folded:hidden">
           <Brand onBrand className="h-6!" />

@@ -82,7 +82,7 @@ export function ShipmentSearch() {
             const number = toLatinDigits(text).replace(/[\s-]/g, "");
             void open(text, number);
           }}
-          className="flex h-11 w-full items-center gap-2.5 rounded-control bg-brand-deep px-3.5 text-on-brand-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
+          className="flex h-11 w-full items-center gap-2.5 rounded-control border border-white/30 bg-white px-3.5 text-brand-deep focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold"
         >
           <Search aria-hidden className="size-4.5 shrink-0" />
           <input
@@ -99,9 +99,12 @@ export function ShipmentSearch() {
             }}
             aria-label="البحث عن شحنة"
             placeholder="رقم، هاتف، تاجر، أو: راجعة البصرة منذ 3 أيام"
-            className="h-full min-w-0 flex-1 bg-transparent text-ellipsis text-white placeholder:text-on-brand-muted focus-visible:outline-none"
+            className="h-full min-w-0 flex-1 bg-transparent text-ellipsis text-brand-deep scheme-light placeholder:text-brand-deep/70 focus-visible:outline-none"
           />
-          <kbd aria-hidden className="rounded-sm border px-1.5 font-sans text-xs max-lg:hidden">
+          <kbd
+            aria-hidden
+            className="rounded-md border border-brand-deep/15 bg-brand-deep/5 px-1.5 font-sans text-xs max-lg:hidden"
+          >
             /
           </kbd>
         </form>

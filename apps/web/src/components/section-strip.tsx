@@ -74,7 +74,7 @@ export function SectionStrip({
       )}
       <div
         ref={track}
-        className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+        className="relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
       >
         <ul className="flex w-max items-center gap-1 p-1.5">{children}</ul>
       </div>

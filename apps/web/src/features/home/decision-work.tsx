@@ -27,6 +27,11 @@ export function DecisionWork({ items }: { items: Decision[] }) {
   const sorted = byWeight(items);
   const chosen = sorted.find((item) => item.key === key) ?? sorted.find(hasItems);
   if (!isWide || !chosen) return <DecisionList items={items} />;
+  // لا نطوي الخطر أو الفرع الذي بلا مدير ولو كثرت التنبيهات.
+  const visible = sorted.filter(
+    (item, index) => index < NOW || item.tone === "bad" || item.key === "manager",
+  );
+  const rest = sorted.filter((item) => !visible.includes(item));
   const picks = (some: Decision[]) =>
     some.map((item) => (
       <Pick
@@ -42,12 +47,12 @@ export function DecisionWork({ items }: { items: Decision[] }) {
   return (
     <>
       <div className="grid grid-cols-2 items-start gap-1.5 pe-5 pb-5 ps-2.5">
-        <Picks label="تحتاج قرارك">{picks(sorted.slice(0, NOW))}</Picks>
+        <Picks label="تحتاج قرارك">{picks(visible)}</Picks>
         <Detail key={chosen.key} decision={chosen} />
       </div>
-      <RestOf count={sorted.length - NOW}>
+      <RestOf count={rest.length}>
         <ul aria-label="تحتاج قرارك أيضاً" className="grid grid-cols-2 gap-1.5 pb-3">
-          {picks(sorted.slice(NOW))}
+          {picks(rest)}
         </ul>
       </RestOf>
     </>
