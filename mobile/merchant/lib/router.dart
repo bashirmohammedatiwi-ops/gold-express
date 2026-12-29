@@ -35,6 +35,7 @@ import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
 import 'money/withdraw_screen.dart';
 import 'new_shipment/new_shipment_screen.dart';
+import 'notices/notices_screen.dart';
 import 'scan/count_screens.dart';
 import 'scan/find_screen.dart';
 import 'session/gate.dart';
@@ -80,6 +81,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(path: '/notices', builder: (context, state) => const NoticesScreen()),
           GoRoute(path: '/scan', builder: (context, state) => const FindScreen()),
           GoRoute(
             path: '/handovers',

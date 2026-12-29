@@ -9,6 +9,7 @@ import '../handovers/work_screen.dart';
 import '../money/hero_amount.dart';
 import '../money/money_data.dart';
 import '../money/withdrawal.dart';
+import '../notices/notice_bell.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
 import '../shipments/orders_screen.dart';
@@ -33,6 +34,7 @@ class HomeScreen extends ConsumerWidget {
       title: now.merchantName,
       subtitle: storesText(now.allStores, now.stores),
       actions: [
+        const NoticeBell(),
         HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
         HeaderAction(
           LucideIcons.search,

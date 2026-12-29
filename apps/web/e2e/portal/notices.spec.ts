@@ -10,6 +10,17 @@ test("إعلان الإدارة يصل تنبيهاته، ويقرؤه كله ف
   const row = page.getByRole("button", { name: /الاستلام صباح الخميس/ });
   await expect(row).toContainText("ومن يحتاج وقتاً آخر يطلب الاستلام من التطبيق.");
   await shotAll(page, "portal-announcement");
+  await page.getByLabel("حالة القراءة").selectOption("unread");
+  await page.getByLabel("نوع التنبيه").selectOption({ label: "الإعلانات" });
+  const search = page.getByRole("searchbox", { name: "ابحث في التنبيهات" });
+  await search.fill("ليس موضوع الإعلان");
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("لا تنبيه مطابق في القائمة المحمّلة.")).toBeVisible();
+  await search.fill("صباح الخميس");
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "قرأتها كلها" })).toHaveCount(0);
+  await shotAll(page, "merchant-notices");
+  await page.getByRole("button", { name: "امسح التصفية" }).click();
   await row.click();
   // قُرئ، ولم يخرج من شاشته
   await expect(row).toHaveCount(0);

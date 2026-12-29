@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notices/notice_bell.dart';
 import '../session/me.dart';
 import '../session/place_screen.dart';
 import '../session/sign_out.dart';
@@ -53,6 +54,7 @@ class AccountScreen extends ConsumerWidget {
     ];
     return AppScreen(
       title: now.fullName,
+      actions: const [NoticeBell()],
       subtitle: now.job == MemberJob.owner
           ? now.job.label
           : '${now.job.label} عند ${now.merchantName}',

@@ -1,11 +1,21 @@
 "use client";
 
-import { inOrderWords, type NoticeList } from "@dahab/shared";
+import { inOrderWords, type NoticeList, normalizeCode } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CheckCheck } from "lucide-react";
 import Link from "next/link";
-import { Button, Dot, FormError, ListState, LoadMore, Panel } from "@/components/ui";
+import { useState } from "react";
+import {
+  Button,
+  Dot,
+  FilterSelect,
+  FormError,
+  ListState,
+  LoadMore,
+  Panel,
+  SearchInput,
+} from "@/components/ui";
 import { formatMoment, isoDate } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
@@ -14,10 +24,38 @@ import { noticesQuery } from "./queries";
 
 type Notice = NoticeList["items"][number];
 
+const topic: Record<Notice["opens"]["what"], string> = {
+  shipment: "الطلبات",
+  needs: "الطلبات",
+  arrived_today: "الطلبات",
+  handover: "الاستلام والتسليم",
+  pickups: "الاستلام والتسليم",
+  payout: "المال والتعويضات",
+  compensation: "المال والتعويضات",
+  ticket: "التذاكر",
+  announcement: "الإعلانات",
+  reports: "التقارير",
+};
+
 /** ما حدث ويخصه. الضغطة تفتح ما يتحدث عنه التنبيه وتقرؤه */
 export function NoticesPage() {
   const query = useInfiniteQuery(noticesQuery);
   const notices = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const [text, search] = useState("");
+  const [status, setStatus] = useState("");
+  const [kind, setKind] = useState("");
+  const term = normalizeCode(text);
+  const filtered = Boolean(term || status || kind);
+  const shown = notices.filter(({ isRead, opens, title, text: message }) => {
+    if (status && isRead !== (status === "read")) return false;
+    if (kind && topic[opens.what] !== kind) return false;
+    const words = `${title} ${message} ${opens.id}`;
+    return (
+      !term ||
+      normalizeCode(words).includes(term) ||
+      normalizeCode(inOrderWords(words)).includes(term)
+    );
+  });
   const newest = notices[0];
   const read = useSave((body: { id: number; andOlder: boolean }) => send("/notices/read", body));
   return (
@@ -25,6 +63,7 @@ export function NoticesPage() {
       narrow
       title="التنبيهات"
       actions={
+        !filtered &&
         newest &&
         notices.some(({ isRead }) => !isRead) && (
           <Button
@@ -40,9 +79,55 @@ export function NoticesPage() {
     >
       <FormError error={read.error} />
       <Panel>
-        {notices.length > 0 && (
+        {(notices.length > 0 || filtered) && (
+          <div className="grid gap-2 border-b border-line p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput label="ابحث في التنبيهات" value={text} onChange={search} />
+              <FilterSelect
+                label="حالة القراءة"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">الكل</option>
+                <option value="unread">غير مقروء</option>
+                <option value="read">مقروء</option>
+              </FilterSelect>
+              <FilterSelect
+                label="نوع التنبيه"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                <option value="">كل الأنواع</option>
+                {[...new Set(Object.values(topic))]
+                  .filter((label) => label !== topic.reports)
+                  .map((label) => (
+                    <option key={label}>{label}</option>
+                  ))}
+              </FilterSelect>
+            </div>
+            {filtered && (
+              <div className="flex flex-wrap items-center justify-between text-sm text-muted">
+                <span role="status">
+                  {shown.length} من {notices.length} تنبيهاً محمّلاً
+                  {query.hasNextPage && " · حمّل المزيد للبحث في الأقدم"}
+                </span>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    search("");
+                    setKind("");
+                    setStatus("");
+                  }}
+                >
+                  امسح التصفية
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {shown.length > 0 && (
           <ul className="divide-y divide-line">
-            {notices.map((notice) => (
+            {shown.map((notice) => (
               <li key={notice.id}>
                 <NoticeRow
                   notice={notice}
@@ -54,8 +139,12 @@ export function NoticesPage() {
         )}
         <ListState
           query={query}
-          empty={notices.length === 0}
-          emptyText="لا تنبيه بعد. إذا احتجنا إليك أو وصل مالك أخبرناك هنا."
+          empty={shown.length === 0}
+          emptyText={
+            filtered
+              ? "لا تنبيه مطابق في القائمة المحمّلة."
+              : "لا تنبيه بعد. إذا احتجنا إليك أو وصل مالك أخبرناك هنا."
+          }
         />
         <LoadMore query={query} />
       </Panel>
