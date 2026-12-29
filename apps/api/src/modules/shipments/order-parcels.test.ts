@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { CourierAppDay, CourierResultAnswer, Shipment } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
-import { balances, resetMoney } from "../../../test/money.ts";
+import { balances, countCash, resetMoney } from "../../../test/money.ts";
 
 /** طلب في عدة طرود. كل قاعدة في docs/decisions.md لها اختبار هنا */
 
@@ -265,9 +265,108 @@ describe("الأجرة والعمولة", () => {
     await deliver(one, 60_000);
     await deliver(two, 10_000);
     await w.mustAct(w.cookies.manager, one, "correct_delivery", { note: "سلّمه لجاره بالخطأ" });
-    expect(await dues(one, two)).toEqual([{ kind: "delivery", amount: 10_000, commission: 0 }]);
+    expect(await dues(one, two)).toEqual([{ kind: "delivery", amount: 10_000, commission: 700 }]);
+    expect(await balances(w)).toEqual({
+      courier_cash: 10_000,
+      merchant_due: 10_000,
+      courier_commission: 700,
+      commission_expense: 700,
+    });
+    const moved = await w.owner.query(
+      "select before, after from audit_log where action = 'shipment.commission_moved' and entity_id = $1",
+      [one],
+    );
+    expect(moved.rows).toEqual([{ before: { number: one }, after: { number: two } }]);
     await giveBack(one);
     expect((await dues(one, two)).reduce((sum, { amount }) => sum + amount, 0)).toBe(5000);
+  });
+
+  test("يعود الطرد في الزيارة نفسها، ثم يُصحّح الآخر: عمولة واحدة حتى يرجعا معاً", async () => {
+    const [one = "", two = ""] = await out([60_000, 10_000]);
+    await deliver(one, 60_000);
+    await deliver(two, 10_000);
+    const correct = (number: string) =>
+      w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "لم يستلم الطرد" });
+    await correct(one);
+    expect((await deliver(one, 60_000)).statusCode).toBe(200);
+    expect((await dues(one, two)).map((d) => d.commission)).toEqual([700, 0]);
+    expect(await balances(w)).toMatchObject({ courier_commission: 700, commission_expense: 700 });
+    await correct(two);
+    expect((await dues(one)).map((d) => d.commission)).toEqual([700]);
+    await correct(one);
+    expect(await balances(w)).toEqual({});
+  });
+
+  test("أُلغي الأول بعد العدّ: تبقى عمولة الزيارة مع الثاني ولا يُسترد ما أخذه", async () => {
+    const [one = "", two = ""] = await out([60_000, 10_200]);
+    await deliver(one, 60_000);
+    await deliver(two, 10_200);
+    await countCash(w, w.people.courier, courier);
+    await w.mustAct(w.cookies.manager, one, "cancel_delivery", { note: "لم يستلم الطرد" });
+    expect(await dues(one, two)).toEqual([{ kind: "delivery", amount: 10_200, commission: 700 }]);
+    expect(await balances(w)).toEqual({
+      cash_box: 69_500,
+      customer_deposit: 60_000,
+      merchant_due: 10_200,
+      commission_expense: 700,
+    });
+  });
+
+  test("سلّمهما مندوبان: تصحيح أحدهما لا ينقل عمولته للآخر", async () => {
+    const [one = "", two = ""] = await arrived([60_000, 10_000]);
+    await w.goOut(w.people.courier, one);
+    await w.accept(w.people.courier);
+    await deliver(one, 60_000);
+    await w.goOut(w.people.courier2, two);
+    await w.accept(w.people.courier2);
+    await w.mustAct(w.cookies.courier2, two, "deliver", { collected: 10_000 });
+    expect(await balances(w)).toMatchObject({ courier_commission: 1400 });
+    await w.mustAct(w.cookies.manager, one, "correct_delivery", { note: "لم يستلم الطرد" });
+    expect(await dues(one, two)).toEqual([{ kind: "delivery", amount: 10_000, commission: 700 }]);
+    expect(await balances(w)).toMatchObject({ courier_commission: 700, commission_expense: 700 });
+  });
+
+  test("يوم آخر للمندوب نفسه زيارة أخرى ولو صار أجره صفراً", async () => {
+    const [one = "", two = ""] = await out([60_000, 10_000]);
+    await deliver(one, 60_000);
+    await w.owner.query("update merchant_dues set at = at - interval '1 day'");
+    await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
+      branchId: null, daysOff: null, rules: { courierCommission: 0 },
+    });
+    expect((await deliver(two, 10_000)).statusCode).toBe(200);
+    await w.mustAct(w.cookies.manager, one, "correct_delivery", { note: "لم يستلم الطرد" });
+    expect(await balances(w)).toEqual({ courier_cash: 10_000, merchant_due: 10_000 });
+  });
+
+  test("تصحيح طردين معاً يترك العمولة مرة واحدة على الطرد المدفوع مسبقاً", async () => {
+    const [one = "", two = "", three = ""] = await out([60_000, 10_000, 0]);
+    await deliver(one, 60_000);
+    await deliver(two, 10_000);
+    await w.proveDoor(three);
+    await w.mustAct(courier, three, "deliver", { collected: 0 });
+    await Promise.all([one, two].map((number) =>
+      w.mustAct(w.cookies.manager, number, "correct_delivery", { note: "لم يستلم الطرد" }),
+    ));
+    expect(await dues(one, two, three)).toEqual([{ kind: "delivery", amount: 0, commission: 700 }]);
+    expect(await balances(w)).toEqual({ courier_commission: 700, commission_expense: 700 });
+    await w.mustAct(w.cookies.manager, three, "correct_delivery", { note: "لم يستلم شيئاً" });
+    expect(await balances(w)).toEqual({});
+  });
+
+  test("عمولة لم تُدفع عند العد تبقى حتى إلغاء آخر طرد", async () => {
+    await w.must(w.cookies.manager, "PUT", `/api/couriers/${w.people.courier.id}/pay`, {
+      commission: null, takesAtClosing: false, cashLimit: null,
+    });
+    const [one = "", two = ""] = await out([60_000, 10_000]);
+    await deliver(one, 60_000);
+    await deliver(two, 10_000);
+    await countCash(w, w.people.courier, courier);
+    const cancel = (number: string) =>
+      w.mustAct(w.cookies.manager, number, "cancel_delivery", { note: "لم يستلم الطرد" });
+    await cancel(one);
+    expect(await balances(w)).toMatchObject({ courier_commission: 700, commission_expense: 700 });
+    await cancel(two);
+    expect(await balances(w)).toEqual({ cash_box: 70_000, customer_deposit: 70_000 });
   });
 
   test("رفض طرداً ودفع أجرته وأخذ الآخر: الأجرة دُفعت، فلا تُطلب من التاجر", async () => {
