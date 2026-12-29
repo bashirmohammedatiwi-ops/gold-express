@@ -55,6 +55,9 @@ export const cashTransfers = pgTable(
     index("cash_transfers_remit_idx")
       .on(t.branchId, t.sentAt)
       .where(sql`${t.kind} = 'remit' and ${t.sentAt} is not null`),
+    index("cash_transfers_on_way_idx")
+      .on(t.branchId, t.sentAt)
+      .where(sql`${t.kind} = 'remit' and ${t.sentAt} is not null and ${t.receivedAt} is null`),
     index("cash_transfers_open_idx")
       .on(t.status, t.id)
       .where(sql`${t.status} in ('approved', 'counted', 'sent')`),

@@ -14,7 +14,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { shipments, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { branchIdsOfRegion, escapeLike, IS_OPEN } from "../../lib/scope.ts";
-import { ofUnfinishedMoney, unfinishedMoney } from "./money-place.ts";
+import { pathToMoney } from "./money-place.ts";
 import { onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
@@ -141,6 +141,9 @@ export function someAt(places: Place[], where: SQL | undefined, depth: number): 
     limit ${depth * places.length})`;
 }
 
+const isOfOneBranch = (actor: Actor, { atBranchId, branchId }: Filters): boolean =>
+  actor.scope === "branch" || atBranchId !== undefined || branchId !== undefined;
+
 /** طريق يبدأ من فلتر له فهرسه. ما فحصه بنفسه لا يبقى في left، فلا يُفحص مرتين */
 interface Path {
   left: Filters;
@@ -156,14 +159,14 @@ const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
  * ما مالُه لم ينته أمره، ثم ما سُلّم أو تحرك أو دخل المخزن في أيام قليلة.
  * جمع الصفر في الترتيب يمنع القاعدة من المرور بالأرقام على كل ما أُضيف بعد هذه الأيام.
  */
-export function pathOf(filters: Filters): Path | undefined {
+export function pathOf(actor: Actor, filters: Filters): Path | undefined {
   const { money, storedFrom, storedTo, ...others } = filters;
-  const is = unfinishedMoney(money);
-  if (is) {
-    return {
-      left: { ...filters, money: undefined },
-      latest: (where, depth) => ofUnfinishedMoney(is, where, depth),
-    };
+  const toMoney =
+    money && pathToMoney(money, { inOneBranch: isBroad(filters) && isOfOneBranch(actor, filters) });
+  if (toMoney) {
+    // شحنة لها حقان لا تكون «دُفع» إلا بدفعهما، فيبقى شرطها
+    const left = money === "paid" ? filters : { ...filters, money: undefined };
+    return { left, latest: toMoney };
   }
   if (
     isShort(others.deliveredFrom, others.deliveredTo) ||

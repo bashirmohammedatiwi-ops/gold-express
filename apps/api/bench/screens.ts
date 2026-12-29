@@ -172,6 +172,12 @@ async function measureFilters(people: Record<string, string>) {
     "مالها في صندوق الإدارة": "money=company",
     "لم يُدفع للتاجر": "money=owed",
     "دُفع للتاجر": "money=paid",
+    // قد لا يكون فيها شيء اليوم، وكل ما لم يُدفع بعدها يُسأل عنها
+    "مالها مع شركة توصيل": "money=carrier",
+    "مالها في صندوق الفرع": "money=branch",
+    "مالها في الطريق إلى الإدارة": "money=to_company",
+    "مالها خرج إلى التاجر": "money=to_merchant",
+    "مالها موقوف": "money=held",
   };
   for (const [who, cookie] of Object.entries(people)) {
     for (const [name, query] of Object.entries(filters)) {
