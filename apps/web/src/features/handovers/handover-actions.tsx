@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useMe, useSave } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
-import { CourierField } from "./courier-field";
+import { usePickupCourier } from "./pickup-time-field";
 
 type Asked = "courier" | "receiver" | "call_off";
 
@@ -24,9 +24,11 @@ export function HandoverActions({ handover }: { handover: Handover }) {
   const isReturn = kind === "return";
   return (
     <div className="flex flex-wrap gap-2.5">
-      <Button variant="gold" onClick={() => setAsked("receiver")}>
-        {isReturn ? "استلمه التاجر بلا تطبيق" : "أكده التاجر بلا تطبيق"}
-      </Button>
+      {(!isReturn || handover.courierId !== me.id) && (
+        <Button variant="gold" onClick={() => setAsked("receiver")}>
+          {isReturn ? "استلمه التاجر بلا تطبيق" : "أكده التاجر بلا تطبيق"}
+        </Button>
+      )}
       {stores && isReturn && (
         <Button variant="secondary" onClick={() => setAsked("courier")}>
           {courierName ? "غيّر المندوب" : "أرسله مع مندوب"}
@@ -66,6 +68,7 @@ function CourierDialog({ handover: { id, branchId, courierId, count }, onClose }
   const save = useSave((body: object) =>
     api(`/handovers/${id}/courier`, { method: "PUT", body: { ...body } }),
   );
+  const choice = usePickupCourier(branchId, courierId, fieldErrors(save.error).courierId);
   return (
     <Dialog
       title="من يوصل الراجع؟"
@@ -73,15 +76,15 @@ function CourierDialog({ handover: { id, branchId, courierId, count }, onClose }
       onClose={onClose}
     >
       <form
-        onSubmit={(event) => save.mutate(formObject(event), { onSuccess: onClose })}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (choice.courierId && !save.isPending)
+            save.mutate({ courierId: choice.courierId }, { onSuccess: onClose });
+        }}
         className="grid gap-4"
       >
-        <CourierField
-          branchId={branchId}
-          defaultValue={courierId}
-          error={fieldErrors(save.error).courierId}
-        />
-        <FormActions save={save} label="أعطه له" onCancel={onClose} />
+        {choice.field}
+        <FormActions disabled={!choice.courierId} save={save} label="أعطه له" onCancel={onClose} />
       </form>
     </Dialog>
   );

@@ -1,5 +1,6 @@
 /** الاستلام من التجار وتسليم رواجعهم: الطلب، والعد، وتأكيد التاجر */
 import {
+  courierRowsQuery,
   handoverBackBody,
   handoverCodeBody,
   handoverListQuery,
@@ -71,6 +72,24 @@ function branchRoutes(app: App, db: Db, pickups: PickupsService, handovers: Hand
       schema: { querystring: pickupListQuery, response: { 200: pickupListSchema } },
     },
     async (request) => listPickups(db, actorOf(request), request.query),
+  );
+  app.get(
+    "/api/pickups/options",
+    {
+      onRequest: works,
+      schema: {
+        querystring: courierRowsQuery.extend({ day: z.iso.date().optional() }),
+        response: {
+          200: z.object({
+            times: z.array(pickupTimeBody),
+            couriers: z.array(
+              z.object({ courierId: z.uuid(), courierName: z.string(), onLeave: z.boolean() }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => pickups.options(actorOf(request), request.query.branchId, request.query.day),
   );
   app.post(
     "/api/pickups",

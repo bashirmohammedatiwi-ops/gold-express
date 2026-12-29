@@ -1,16 +1,19 @@
 "use client";
 
-import { type HandoverItem, RETURN_FLAWS } from "@dahab/shared";
+import { can, type HandoverItem, RETURN_FLAWS } from "@dahab/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge, Pages, Panel, PanelTitle, Table, textLink } from "@/components/ui";
 import { amountText } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 const PAGE_SIZE = 50;
 
 /** ما فيه خلاف أولاً، لأنه ما يُبحث عنه */
 export function HandoverItems({ title, items }: { title: string; items: HandoverItem[] }) {
-  const [page, setPage] = useState(1);
+  const [requested, setPage] = useState(1);
+  const page = Math.max(1, Math.min(requested, Math.ceil(items.length / PAGE_SIZE)));
+  const readable = can(useMe(), "shipments.read");
   const hasAnswers = items.some(({ flaw, note }) => flaw ?? note);
   const sorted = items.toSorted((a, b) => Number(b.flaw !== null) - Number(a.flaw !== null));
   return (
@@ -28,9 +31,13 @@ export function HandoverItems({ title, items }: { title: string; items: Handover
         {sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
           <tr key={item.number}>
             <td>
-              <Link href={`/shipments/${item.number}`} className={textLink}>
+              {readable ? (
+                <Link prefetch={false} href={`/shipments/${item.number}`} className={textLink}>
+                  <bdi dir="ltr">{item.number}</bdi>
+                </Link>
+              ) : (
                 <bdi dir="ltr">{item.number}</bdi>
-              </Link>
+              )}
             </td>
             <td>{item.recipientName}</td>
             <td>{item.areaName}</td>
