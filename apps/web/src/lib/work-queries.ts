@@ -1,5 +1,6 @@
 /** قراءات عمل الفرع: المخزن والرحلات والمندوبون. تتجدد وحدها لأن أكثر من شخص يعمل معاً */
 import type {
+  AreaCouriersList,
   Bag,
   BranchAlert,
   BranchName,
@@ -290,6 +291,11 @@ export const dispatchQuery = (branchId: number, day: string) =>
     queryKey: ["dispatch", branchId, day],
     queryFn: () => api<Dispatch>(`/dispatch${queryString({ branchId, day })}`),
     ...LIVE,
+  });
+export const areaCouriersQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["area-couriers", branchId],
+    queryFn: () => api<AreaCouriersList>(`/dispatch/areas${queryString({ branchId })}`),
   });
 export const branchAlertsQuery = (branchId: number) =>
   queryOptions({

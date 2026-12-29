@@ -5,7 +5,15 @@ import { useQuery } from "@tanstack/react-query";
 import { ScanBarcode } from "lucide-react";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { Button, FilterDate, FormError, Headline, ListState, Panel } from "@/components/ui";
+import {
+  Button,
+  ButtonLink,
+  FilterDate,
+  FormError,
+  Headline,
+  ListState,
+  Panel,
+} from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { api } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
@@ -69,6 +77,8 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
               أسند بالمسح
             </Button>
           )}
+          {/* مدير الفرع يفتحها من شريط القسم */}
+          {back && <ButtonLink href={`/dispatch/areas?branchId=${id}`}>من يأخذ المناطق</ButtonLink>}
           <FilterDate
             label="يوم التوزيع"
             min={isoDate()}

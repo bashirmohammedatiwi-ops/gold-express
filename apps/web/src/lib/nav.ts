@@ -25,6 +25,7 @@ import {
   BRANCH_TABS,
   CASE_TABS,
   CHANGE_TAB,
+  DISPATCH_TABS,
   FOLLOW_TABS,
   FOLLOW_WORK_TABS,
   MERCHANT_TABS,
@@ -175,7 +176,13 @@ const BRANCH: readonly MenuItem[] = [
     needsAny: ["dashboard.use"],
     covers: ["/couriers"],
   },
-  { href: "/dispatch", label: "التوزيع", icon: Route, needsAny: ["couriers.supervise"] },
+  {
+    href: "/dispatch",
+    label: "التوزيع",
+    icon: Route,
+    needsAny: ["couriers.supervise"],
+    tabs: DISPATCH_TABS,
+  },
   shipments,
   {
     href: "/store",

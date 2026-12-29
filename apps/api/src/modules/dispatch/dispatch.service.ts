@@ -12,8 +12,12 @@ import { SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 import { cashRooms, fitting } from "./cash-room.ts";
 import { assertNotPast, isWorking, lockPlan, readyIn, roomOf } from "./plan-rules.ts";
 
-const knows = ({ areas }: CourierRow, areaId: number): boolean =>
-  areas.some(({ id }) => id === areaId);
+/** ترتيبه في المنطقة. undefined لا يعرفها، وnull يعرفها بلا ترتيب */
+const priorityOf = ({ areas }: CourierRow, areaId: number): number | null | undefined =>
+  areas.find(({ id }) => id === areaId)?.priority;
+/** المرتبون بترتيبهم، ثم من لا ترتيب له */
+const byPriority = (a: { priority: number | null }, b: { priority: number | null }): number =>
+  (a.priority ?? Number.MAX_SAFE_INTEGER) - (b.priority ?? Number.MAX_SAFE_INTEGER);
 
 const inPlan = (courierId: string | null) =>
   courierId === null
@@ -34,7 +38,7 @@ export class DispatchService {
     });
   }
 
-  /** يوزع غير الموزع على من يعرف منطقته، وتتسع له حمولته ونقده. الباقي يقرره المدير */
+  /** يوزع غير الموزع على من يعرف منطقته بترتيبهم فيها، وتتسع له حمولته ونقده. الباقي يقرره المدير */
   suggest(actor: Actor, { branchId, day }: z.output<typeof suggestBody>) {
     return this.#db.asActor(actor, async (tx) => {
       assertNotPast(day);
@@ -49,7 +53,10 @@ export class DispatchService {
         let left = waiting.get(areaId) ?? [];
         const able = candidates
           .filter(({ knowsArea }) => knowsArea)
-          .sort((a, b) => (room.get(b.courierId) ?? 0) - (room.get(a.courierId) ?? 0));
+          .sort(
+            (a, b) =>
+              byPriority(a, b) || (room.get(b.courierId) ?? 0) - (room.get(a.courierId) ?? 0),
+          );
         for (const { courierId } of able) {
           const cashRoom = cash.get(courierId) ?? 0;
           const count = Math.min(fitting(left, cashRoom), room.get(courierId) ?? 0);
@@ -96,7 +103,7 @@ export class DispatchService {
   }
 }
 
-async function assertBranch(tx: Tx, actor: Actor, id: number): Promise<void> {
+export async function assertBranch(tx: Tx, actor: Actor, id: number): Promise<void> {
   const [branch] = await tx
     .select({ id: branches.id })
     .from(branches)
@@ -197,7 +204,7 @@ async function read(tx: Tx, branchId: number, day: string): Promise<Plan> {
   return { plan, waiting, cash };
 }
 
-/** من يتسع لها حمله ونقده أولاً، ثم من يعرف المنطقة، ثم الأوسع. والأول هو المقترح */
+/** من يتسع لها حمله ونقده أولاً، ثم من يعرف المنطقة بترتيبهم فيها، ثم الأوسع. والأول هو المقترح */
 const candidatesFor = (
   couriers: CourierRow[],
   areaId: number,
@@ -210,12 +217,14 @@ const candidatesFor = (
       courierName: courier.courierName,
       room: roomOf(courier),
       cashFull: fitting([amounts[0] ?? 1], cash.get(courier.courierId) ?? 0) === 0,
-      knowsArea: knows(courier, areaId),
+      knowsArea: priorityOf(courier, areaId) !== undefined,
+      priority: priorityOf(courier, areaId) ?? null,
     }))
     .sort(
       (a, b) =>
         Number(fits(b)) - Number(fits(a)) ||
         Number(b.knowsArea) - Number(a.knowsArea) ||
+        byPriority(a, b) ||
         b.room - a.room,
     );
 const fits = ({ room, cashFull }: DispatchArea["candidates"][number]): boolean =>

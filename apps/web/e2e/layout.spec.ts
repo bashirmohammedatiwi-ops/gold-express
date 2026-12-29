@@ -63,6 +63,7 @@ const BRANCH_PAGES = {
   store: "/store",
   bags: "/bags",
   dispatch: "/dispatch",
+  "dispatch-areas": "/dispatch/areas",
   couriers: "/couriers",
   closing: "/closing",
   "branch-money": "/money",

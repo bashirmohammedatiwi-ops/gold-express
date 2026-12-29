@@ -97,6 +97,10 @@ const SEES_PICKUPS: readonly Permission[] = [
   "couriers.supervise",
   "branches.read",
 ];
+export const DISPATCH_TABS: readonly Tab[] = [
+  { href: "/dispatch", label: "التوزيع", needsAny: ["couriers.supervise"] },
+  { href: "/dispatch/areas", label: "من يأخذ المناطق", needsAny: ["couriers.supervise"] },
+];
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read"] },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
