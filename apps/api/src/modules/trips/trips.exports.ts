@@ -75,7 +75,7 @@ export function tripExports(
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await trips.list(actor, query, maxRows);
       return {
-        title: "الرحلات بين الفروع",
+        title: "الرحلات",
         sheets: [sheet("الرحلات", TRIPS, items)],
         complete: nextCursor === null,
       };
@@ -89,7 +89,7 @@ export function tripExports(
     read: async (actor, { id }) => {
       const trip = await trips.get(actor, id);
       return {
-        title: `منفيست الرحلة ${id}`,
+        title: `شحنات الرحلة ${id}`,
         stamp: stampOf(trip.status),
         sheets: [
           facts("الرحلة", [

@@ -74,11 +74,11 @@ function aboutClosing({ unclosed }: Overview, regionId: string): Decision[] {
       tone: "bad",
       ...(count === 1
         ? {
-            title: `${branch.name} لم يُقفل ${when}`,
+            title: `${branch.name} لم ينتهِ يومه ${when}`,
             detail: "عمل فيه المندوبون، ونقده لم يُجرد ولم يُعتمد",
           }
         : {
-            title: `فروع لم تُقفل ${when}: ${formatNumber(count)}`,
+            title: `فروع لم ينتهِ يومها ${when}: ${formatNumber(count)}`,
             detail: count > first.length ? `${names}، وغيرها` : names,
             branches: { show: "unclosed", regionId },
           }),

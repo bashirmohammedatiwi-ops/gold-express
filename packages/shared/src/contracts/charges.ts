@@ -41,7 +41,7 @@ export const chargeStepBody = z.discriminatedUnion("step", [
 export type ChargeStepBody = z.infer<typeof chargeStepBody>;
 
 export const CHARGE_EVENTS = {
-  opened: "بدأ الإجراء",
+  opened: "اقتُرح الخصم",
   no_reply: "انتهت مهلة الرد ولم يرد",
   accepted: "انتهت مهلة الاعتراض",
   relieved: "سقط عنه ما وُجد",

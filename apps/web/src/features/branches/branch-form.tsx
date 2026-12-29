@@ -44,7 +44,7 @@ const INTAKES: Record<Intake, string> = {
 };
 const INTAKE_HINTS: Record<Intake, string> = {
   open: "منه وإلى مناطقه.",
-  paused: "المفتوح يكتمل كالمعتاد: توصيل وإرجاع وإقفال ودفع.",
+  paused: "المفتوح يكتمل كالمعتاد: توصيل وإرجاع واستلام نقد ودفع.",
   stopped: "يخرج موظفوه من النظام فوراً حتى يعود للعمل.",
 };
 function intakeOf(branch: Branch | null): Intake {

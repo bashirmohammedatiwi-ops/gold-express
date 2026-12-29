@@ -48,7 +48,7 @@ export function FollowUpBoardView() {
   const shown = showsAll ? tasks : tasks.slice(0, FIRST);
   return (
     <Page
-      title="المتابعة"
+      title="مهام المتابعة"
       header={board && <BoardHeadline board={board} />}
       download={{ name: "follow-ups", filters: { branchId, kind } }}
       actions={
@@ -157,7 +157,7 @@ function whoOrWhen({ holderName, nextAt }: FollowUp): string {
 
 const TeamPanel = ({ team }: { team: FollowUpBoard["team"] }) => (
   <Panel>
-    <PanelTitle>الفريق اليوم</PanelTitle>
+    <PanelTitle>الموظفون اليوم</PanelTitle>
     {team.length === 0 ? (
       <p className="px-5 pb-5 text-muted">لم يسجل أحد اتصالاً اليوم.</p>
     ) : (

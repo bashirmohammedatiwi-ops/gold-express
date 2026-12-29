@@ -32,7 +32,7 @@ export default function BranchDaysPage() {
   const inBranch: Record<string, number> = branchId === null ? {} : { branchId };
   return (
     <Page
-      title="إقفال اليوم"
+      title="إنهاء يوم الفرع"
       download={{ name: "branch-days", filters: inBranch }}
       actions={
         <BranchFilter
@@ -58,13 +58,13 @@ export default function BranchDaysPage() {
 
 const PARTS = Object.keys(DAY_SUM_LABELS) as (keyof DaySums)[];
 
-/** أيام الفرع بجانب إقفال يومه، ويُفتح كل يوم في مكانه */
+/** أيام الفرع بجانب إنهاء يومه، ويُفتح كل يوم في مكانه */
 function BranchDays({ branchId }: { branchId: number }) {
   const query = useInfiniteQuery(branchDaysQuery({ branchId }));
   const days = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Panel className="bg-sand!">
-      <PanelTitle>أيام أُقفلت</PanelTitle>
+      <PanelTitle>أيام انتهت</PanelTitle>
       <div className="divide-y divide-line px-5 pb-2">
         {days.map((day) => (
           <More
@@ -75,7 +75,7 @@ function BranchDays({ branchId }: { branchId: number }) {
           </More>
         ))}
       </div>
-      <ListState query={query} empty={days.length === 0} emptyText="لم يُقفل يوم بعد." />
+      <ListState query={query} empty={days.length === 0} emptyText="لم ينتهِ يوم بعد." />
       <LoadMore query={query} />
     </Panel>
   );
@@ -90,7 +90,7 @@ function CompanyDays() {
   if (!chosen) {
     return (
       <Panel>
-        <ListState query={query} empty emptyText="لم يُقفل يوم بعد." />
+        <ListState query={query} empty emptyText="لم ينتهِ يوم بعد." />
       </Panel>
     );
   }
@@ -100,7 +100,7 @@ function CompanyDays() {
       current={nameOf(chosen)}
       list={
         <Panel>
-          <Picks label="أيام أُقفلت">
+          <Picks label="أيام انتهت">
             {days.map((day) => (
               <Pick
                 key={day.id}
@@ -137,7 +137,7 @@ const DaySheet = ({ day }: { day: BranchDay }) => (
       ])}
     />
     <p className="pb-3 text-muted">
-      أقفله {day.closedByName}، {formatMoment(day.closedAt)}
+      أنهاه {day.closedByName}، {formatMoment(day.closedAt)}
       {day.absent > 0 && `. مندوبون منقطعون: ${formatNumber(day.absent)}`}
       {day.note && `. ${day.note}`}
     </p>

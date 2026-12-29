@@ -101,7 +101,7 @@ export function BoxesPanel({ opening }: { opening: Opening }) {
 
 function stateOf({ isCourier, isWritten, witnessName, booked, commission, isBooked }: Box): string {
   const count = isCourier
-    ? "مندوب لم يُقفل قبل النقل"
+    ? "مندوب لم ينتهِ يومه قبل النقل"
     : witnessName
       ? `عُدّ، وشهد ${witnessName}`
       : isWritten

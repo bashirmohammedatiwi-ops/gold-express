@@ -57,8 +57,8 @@ export function followUpExports(
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await queue.list(actor, query, maxRows);
       return {
-        title: "قائمة المتابعة",
-        sheets: [sheet("قائمة المتابعة", TASKS, items)],
+        title: "مهام المتابعة",
+        sheets: [sheet("مهام المتابعة", TASKS, items)],
         complete: nextCursor === null,
       };
     },
@@ -80,7 +80,7 @@ export function followUpExports(
             ["مواعيد آخر 7 أيام", board.promises.total],
             ["سُلّمت في موعدها", board.promises.kept],
           ]),
-          sheet("الفريق", TEAM, board.team),
+          sheet("الموظفون", TEAM, board.team),
         ],
       };
     },

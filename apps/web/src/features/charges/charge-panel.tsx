@@ -22,7 +22,7 @@ import { stateOf } from "./charge-state";
 /** ما ينتظره الإجراء من صاحب الشاشة، لا ما يستطيعه فقط */
 const PRESSING: readonly ChargeStep[] = ["reply", "decide", "review", "agree", "pay", "refund"];
 
-/** إجراء تحميل واحد: على كم، وأين وصل، وما يحق لصاحب الشاشة. isMine إذا كان عليه هو */
+/** خصم واحد على موظف: على كم، وأين وصل، وما يحق لصاحب الشاشة. isMine إذا كان عليه هو */
 export function ChargePanel({ charge, isMine = false }: { charge: Charge; isMine?: boolean }) {
   const [asked, setAsked] = useState<ChargeStep>();
   const { steps, stage, reason } = charge;
@@ -60,11 +60,11 @@ export function ChargePanel({ charge, isMine = false }: { charge: Charge; isMine
       <Lines items={linesOf(charge)} />
       {charge.deposits > 0 && !isMine && (
         <Notice tone="warn">
-          في الإقفال نفسه تسليم أُلغي، ونقده {formatNumber(charge.deposits)} د.ع لم يُحسم. إذا ثبت أنه
-          لم يُقبض صغر هذا النقص، فاحسمه أولاً.
+          في الاستلام نفسه تسليم أُلغي، ونقده {formatNumber(charge.deposits)} د.ع لم يُحسم. إذا ثبت
+          أنه لم يُقبض صغر هذا النقص، فاحسمه أولاً.
         </Notice>
       )}
-      <More label="ما حدث في الإجراء">
+      <More label="ما حدث حتى الآن">
         <ChargeEvents id={charge.id} />
       </More>
       {asked && (
@@ -126,7 +126,7 @@ function linesOf(charge: Charge): [string, string][] {
   if (paid > 0) lines.push(["سدد", formatNumber(paid)]);
   if (dueAt) lines.push(["الموعد", stateOf(charge)]);
   if (decidedByName) lines.push(["قرر", decidedByName]);
-  lines.push(["بدأ الإجراء", `${charge.openedByName}، ${formatMoment(charge.openedAt)}`]);
+  lines.push(["بدأه", `${charge.openedByName}، ${formatMoment(charge.openedAt)}`]);
   return lines;
 }
 
@@ -134,7 +134,7 @@ function ChargeEvents({ id }: { id: number }) {
   const events = useQuery(chargeQuery(id)).data?.events ?? [];
   return (
     <EventList
-      label="ما حدث في الإجراء"
+      label="ما حدث حتى الآن"
       events={events.map((event) => ({ ...event, title: titleOf(event) }))}
     />
   );

@@ -5,6 +5,6 @@ import { ClosingQueue } from "@/features/couriers/closing-queue";
 
 export default function ClosingPage() {
   return (
-    <WithBranch title="تأكيد الإقفال">{(branch) => <ClosingQueue branch={branch} />}</WithBranch>
+    <WithBranch title="رجوع المندوبين">{(branch) => <ClosingQueue branch={branch} />}</WithBranch>
   );
 }

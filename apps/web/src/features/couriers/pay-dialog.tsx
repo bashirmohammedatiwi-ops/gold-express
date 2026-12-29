@@ -60,7 +60,7 @@ function PayForm({
         error={fieldErrors(save.error).commission}
       />
       <CheckLine checked={takesAtClosing} onChange={setTakesAtClosing}>
-        يأخذها من نقده عند الإقفال
+        يأخذها من نقده حين نستلمه
       </CheckLine>
       <TextField
         label="حد نقده"

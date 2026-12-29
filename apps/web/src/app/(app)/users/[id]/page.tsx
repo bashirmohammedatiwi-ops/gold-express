@@ -11,7 +11,7 @@ import { AccountRecovery } from "@/features/users/account-recovery";
 import { UserDialog } from "@/features/users/user-dialog";
 import { rolesQuery, usersQuery } from "@/lib/queries";
 
-const BACK = { href: "/users", label: "رجوع إلى الفريق" };
+const BACK = { href: "/users", label: "رجوع إلى الموظفين" };
 const placeOf = (user: User) => user.branchName ?? user.regionName ?? SCOPE_LABELS.company;
 
 /** ملف موظف: عمله، ودخوله، وما يستطيع فعله */

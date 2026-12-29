@@ -78,7 +78,7 @@ async function neverCollected(tx: Tx, actor: Actor, row: CaseRow, part: number, 
     const most = left + commission;
     throw invalidField(
       "amount",
-      `نقص إقفاله وعمولته ${most.toLocaleString("en")} د.ع فقط، فالباقي قُبض ووصل`,
+      `نقص نقده وعمولته ${most.toLocaleString("en")} د.ع فقط، فالباقي قُبض ووصل`,
     );
   }
   if (shortage && fromShortage > 0) {
@@ -113,7 +113,7 @@ export async function coverShortage(
 async function cutShortage(tx: Tx, actor: Actor, row: CaseRow, part: number, note: string) {
   if (part < row.value) {
     if (isBeingCharged(row)) {
-      throw new AppError(409, "being_charged", "بدأ إجراء تحميل بهذا النقص. احسمه أولاً");
+      throw new AppError(409, "being_charged", "اقتُرح خصم على موظف بهذا النقص. احسمه أولاً");
     }
     await saveCase(tx, row.id, { value: row.value - part });
     await addEvent(tx, row.id, "decided", actor, note);

@@ -33,7 +33,7 @@ export function ChangeListPage() {
   const changes = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      title="تغييرات الشحنات"
+      title="طلبات التغيير"
       description="طلبها التاجر أو الزبون، ولا تخرج الشحنة قبل تأكيدها"
       {...(inStore && { back: BACK })}
       download={{ name: "changes", filters: { view, branchId } }}

@@ -153,7 +153,7 @@ function AgreeDialog({ charge, isMine, onClose }: Props) {
         {!isMine && (
           <TextField
             label="رقم الورقة التي وقّعها"
-            hint="نزّل ورقة الإجراء PDF ليوقّعها"
+            hint="نزّل ورقة الخصم PDF ليوقّعها"
             name="paper"
             required
             error={fieldErrors(save.error).paper}

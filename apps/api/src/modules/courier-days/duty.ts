@@ -42,7 +42,7 @@ export async function isDaySettled(tx: Tx, courierId: string, deliveredAt: Date)
 
 export async function assertDayNotSettled(tx: Tx, courierId: string, deliveredAt: Date) {
   if (await isDaySettled(tx, courierId, deliveredAt)) {
-    throw new AppError(409, "day_closed", "أُقفل يوم المندوب بعد هذا التسليم، فلا يُصحح من هنا");
+    throw new AppError(409, "day_closed", "انتهى يوم المندوب بعد هذا التسليم، فلا يُصحح من هنا");
   }
 }
 
@@ -59,7 +59,7 @@ export async function assertHoldsNothing(tx: Tx, courierId: string): Promise<voi
     );
   }
   if ((await tx.$count(courierDays, isOpenDayOf(courierId))) > 0) {
-    throw new AppError(409, "day_open", "يومه مفتوح. أقفله أولاً");
+    throw new AppError(409, "day_open", "يومه مفتوح. أنهِه أولاً");
   }
   await assertHoldsNoCash(tx, courierId);
 }
@@ -98,7 +98,7 @@ export async function holdDesk(tx: Tx, { id, role, branchId }: Actor): Promise<v
 }
 
 const HOLDS_CASH = {
-  courier_cash: "عليه نقد لم يُعدّ. أقفل نقده أولاً",
+  courier_cash: "عليه نقد لم يُعدّ. استلمه أولاً",
   cash_box: "في صندوقه نقد. يسلّمه لزميل، أو يورّده أولاً",
   old_cash: "عنده نقد من النظام القديم. يُضم إلى صندوقه أولاً",
   cash_in_transit: "باسمه نقد في الطريق. ينتظر وصوله أولاً",

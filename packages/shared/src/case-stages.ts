@@ -17,7 +17,7 @@ export const isBeingCharged = ({ kind, stage }: { kind: CaseKind; stage: CaseSta
 
 /** ما يُكتب عن حال قضية مفتوحة */
 export const stageLabel = (about: { kind: CaseKind; stage: CaseStage }): string =>
-  isBeingCharged(about) ? "تنتظر نهاية إجراء التحميل" : CASE_STAGES[about.stage];
+  isBeingCharged(about) ? "تنتظر قرار الخصم على موظف" : CASE_STAGES[about.stage];
 export const CASE_STAGE_CODES = Object.keys(CASE_STAGES) as [CaseStage, ...CaseStage[]];
 
 export const WAITING_FOR = {

@@ -114,7 +114,7 @@ export class ClosingsService {
   witness(actor: Actor, id: number, note: string | null, meta: RequestMeta): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) => {
       const closing = await lockClosing(tx, actor, id);
-      if (!isWitness(actor, closing)) throw forbidden("يحضر الإقفال مشرف غير المحاسب والمندوب");
+      if (!isWitness(actor, closing)) throw forbidden("يحضر الاستلام مشرف غير المحاسب والمندوب");
       const counts = await countsOf(tx, id);
       const last = lastOf(counts);
       if (closing.answer === "recount" && counts.length === 1) {
@@ -165,10 +165,10 @@ async function lockClosing(tx: Tx, actor: Actor, id: number): Promise<ClosingRec
     .select()
     .from(cashClosings)
     .where(and(eq(cashClosings.id, id), inBranches(actor, cashClosings.branchId)));
-  if (!known) throw notFound("الإقفال");
+  if (!known) throw notFound("استلام النقد");
   await lockCourier(tx, known.courierId);
   const open = await openClosing(tx, known.courierId);
-  if (open?.id !== id) throw new AppError(409, "already_closed", "أُقفل نقد المندوب");
+  if (open?.id !== id) throw new AppError(409, "already_closed", "استُلم نقد المندوب");
   return open;
 }
 

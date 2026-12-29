@@ -52,7 +52,7 @@ export async function waitsOf(
     rows.map((row) => {
       if (row.isObjected) return [row.id, "اعتراض تاجرها لم يُحسم بعد"];
       if (row.isInCase) return [row.id, "لها قضية مفتوحة، والبضاعة دليل فيها"];
-      if (row.isCharging) return [row.id, "إجراء تحميل موظف قيمتها ما زال مفتوحاً"];
+      if (row.isCharging) return [row.id, "خصم قيمتها على موظف لم يُحسم بعد"];
       if (row.isEarly && row.freeAt) {
         return [row.id, `لتاجرها أن يعترض حتى ${formatDate(row.freeAt.toISOString())}`];
       }

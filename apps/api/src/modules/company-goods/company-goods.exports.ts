@@ -66,7 +66,7 @@ export function companyGoodsExports(app: App, exporter: Exporter, db: Db): void 
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await listCompanyGoods(db, actor, query, maxRows);
       return {
-        title: "بضاعة صارت للشركة",
+        title: "بضاعة الشركة",
         sheets: [sheet("البضاعة", COLUMNS, items)],
         complete: nextCursor === null,
       };

@@ -58,7 +58,7 @@ export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCh
       {shown ? (
         <Result check={shown} />
       ) : (
-        <Said title="لم تجرد صندوقك بعد">اجرده آخر اليوم، قبل أن يُقفل المدير يوم الفرع.</Said>
+        <Said title="لم تجرد صندوقك بعد">اجرده آخر اليوم، قبل أن ينهي المدير يوم الفرع.</Said>
       )}
       {work === "accept" && open && (
         <NoteDialog

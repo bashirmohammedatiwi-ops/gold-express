@@ -58,7 +58,7 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
         can(actor, "branches.read") ? undefined : eq(cashClosings.courierId, actor.id),
       ),
     );
-  if (!found) throw notFound("الإقفال");
+  if (!found) throw notFound("استلام النقد");
   const { closing, branchName } = found;
   const counts = await countsOf(tx, id);
   const [opened] = await tx.select({ id: cases.id }).from(cases).where(eq(cases.closingId, id));

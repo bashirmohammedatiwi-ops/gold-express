@@ -36,8 +36,8 @@ export function userExports(app: App, exporter: Exporter, users: UsersService): 
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await users.list(actor, query, maxRows);
       return {
-        title: "الفريق",
-        sheets: [sheet("الفريق", LIST, items)],
+        title: "الموظفون",
+        sheets: [sheet("الموظفون", LIST, items)],
         complete: nextCursor === null,
       };
     },

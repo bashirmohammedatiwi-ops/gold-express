@@ -142,7 +142,7 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
   // المعدود الآن حُسبت عمولته، فلا تتغير قبل أن يُثبَّت
   const isBeingCounted = (await openClosing(tx, due.courierId)) !== undefined;
   if (isBeingCounted || (happening.type === "cancel_delivery" && due.cashAt === null)) {
-    throw new AppError(409, "cash_waiting", "ينتظر إقفال نقد المندوب، ثم يُلغى التسليم");
+    throw new AppError(409, "cash_waiting", "ينتظر استلام نقد المندوب، ثم يُلغى التسليم");
   }
   await takeBackDue(tx, happening, due);
   if (happening.type === "cancel_delivery") await pauseAfterCancels(tx, after.merchantId);

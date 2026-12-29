@@ -74,7 +74,7 @@ export const myCharges = (db: Db, actor: Actor): Promise<Charge[]> =>
 export const readCharge = (db: Db, actor: Actor, id: number): Promise<ChargeDetail> =>
   db.asActor(actor, async (tx) => {
     const [charge] = await chargesWhere(tx, actor, eq(charges.id, id), 1);
-    if (!charge) throw notFound("الإجراء");
+    if (!charge) throw notFound("الخصم");
     const events = await tx
       .select()
       .from(chargeEvents)

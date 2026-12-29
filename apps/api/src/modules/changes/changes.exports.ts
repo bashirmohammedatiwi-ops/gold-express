@@ -51,8 +51,8 @@ export function changeExports(app: App, exporter: Exporter, changes: ChangeViewS
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await changes.list(actor, query, maxRows);
       return {
-        title: "تغييرات الشحنات",
-        sheets: [sheet("التغييرات", COLUMNS, items)],
+        title: "طلبات التغيير",
+        sheets: [sheet("طلبات التغيير", COLUMNS, items)],
         complete: nextCursor === null,
       };
     },

@@ -28,7 +28,7 @@ export function ShipmentChangesPanel({ number }: { number: string }) {
           )
         }
       >
-        التغييرات
+        طلبات التغيير
       </PanelTitle>
       {open.length > 0 && (
         <ChangeCards label="لم تنتهِ">

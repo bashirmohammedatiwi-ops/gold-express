@@ -16,11 +16,11 @@ export function ChargeWork({ id }: { id: number }) {
   const isMine = charge?.userId === me.id;
   const back = isMine
     ? { href: "/", label: "رجوع إلى الرئيسية" }
-    : { href: "/charges", label: "رجوع إلى تحميل الموظفين" };
+    : { href: "/charges", label: "رجوع إلى قائمة الخصم على موظف" };
   return (
     <Page
       narrow
-      title={isMine ? "إجراء يخصك" : "تحميل موظف"}
+      title={isMine ? "خصم مقترح عليك" : "خصم على موظف"}
       description={charge && `القضية ${charge.caseId}، ${charge.branchName ?? "الإدارة العامة"}`}
       back={back}
       {...(charge ? { download: { name: "charge", filters: { id } } } : {})}

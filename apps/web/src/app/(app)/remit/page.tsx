@@ -28,7 +28,7 @@ export default function RemitPage() {
   return (
     <Page
       narrow={branchId !== null}
-      title="توريد اليوم"
+      title="التوريد"
       download={{ name: "cash-transfers", filters: inBranch }}
       header={branchId === null && <RemitTotals />}
       actions={

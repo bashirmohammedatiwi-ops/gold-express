@@ -21,7 +21,7 @@ const CLOSINGS: Column<ClosingRow>[] = [
   { label: "المندوب", value: (c) => c.courierName },
   { label: "الفرع", width: 14, value: (c) => c.branchName },
   { label: "المحاسب", value: (c) => c.cashierName },
-  { label: "أُقفل في", kind: "moment", value: (c) => c.closedAt },
+  { label: "استُلم في", kind: "moment", value: (c) => c.closedAt },
   { label: "شحنات", kind: "number", value: (c) => c.shipments, total: true },
   { label: "قبض (د.ع)", kind: "number", value: (c) => c.owed, total: true },
   { label: "عمولته", kind: "number", value: (c) => c.commission, total: true },
@@ -31,7 +31,7 @@ const CLOSINGS: Column<ClosingRow>[] = [
 const DESK: Column<DeskRow>[] = [
   { label: "المندوب", value: (c) => c.courierName },
   { label: "حالته", value: (c) => DESK_STATE_LABELS[c.state] },
-  { label: "أُقفل في", kind: "moment", value: (c) => c.closedAt },
+  { label: "استُلم في", kind: "moment", value: (c) => c.closedAt },
   { label: "المعدود (د.ع)", kind: "number", value: (c) => c.counted, total: true },
   { label: "الفرق (د.ع)", kind: "number", value: (c) => c.difference, total: true },
 ];
@@ -43,7 +43,7 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
     query: deskQuery,
     filters: ({ branchId }) => [["الفرع", named("branch", branchId)]],
     read: async (actor, { branchId }) => ({
-      title: "نقد المندوبين اليوم",
+      title: "استلام نقد المندوبين",
       sheets: [sheet("المندوبون", DESK, await cashDesk(db, actor, branchId))],
       complete: true,
     }),
@@ -59,8 +59,8 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await closings.list(actor, query, maxRows);
       return {
-        title: "إقفال نقد المندوبين",
-        sheets: [sheet("الإقفالات", CLOSINGS, items)],
+        title: "سجل استلام نقد المندوبين",
+        sheets: [sheet("ما استُلم", CLOSINGS, items)],
         complete: nextCursor === null,
       };
     },
@@ -75,10 +75,10 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
     read: async (actor, { id }) => {
       const c = await closings.get(actor, id);
       return {
-        title: `إقفال نقد ${c.courierName} رقم ${id}`,
+        title: `استلام نقد ${c.courierName} رقم ${id}`,
         stamp: c.closedAt === null ? "مسودة" : null,
         sheets: [
-          facts("الإقفال", [
+          facts("الاستلام", [
             ["المندوب", c.courierName],
             ["الفرع", c.branchName],
             ["المحاسب", c.cashierName],
@@ -89,7 +89,7 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
             ["المعدود (د.ع)", c.counted],
             ["الفرق (د.ع)", c.difference],
             ["جواب المندوب", c.answer && CLOSING_ANSWER_LABELS[c.answer]],
-            ["حضر الإقفال", c.witnessName],
+            ["حضر الاستلام", c.witnessName],
             ["ملاحظة", c.note],
           ]),
           countsSheet("العدّ", c.counts),

@@ -25,7 +25,7 @@ import type { DashboardService } from "./dashboard.service.ts";
 const SHOWN = {
   all: undefined,
   late: "فيها شحنات متأخرة",
-  unclosed: "لم تُقفل",
+  unclosed: "لم ينتهِ يومها",
   headless: "بلا مدير",
   stopped: "متوقفة",
 };
@@ -107,7 +107,13 @@ const branchesOf = (closingDay: string): Column<BranchBoard["items"][number]>[] 
   { label: "الرمز", kind: "code", width: 8, value: (branch) => branch.code },
   { label: "الإقليم", width: 14, value: (branch) => branch.regionName },
   { label: "المدير", value: (branch) => branch.managerName ?? "بلا مدير" },
-  { label: "الفريق", kind: "number", width: 8, value: (branch) => branch.staffCount, total: true },
+  {
+    label: "الموظفون",
+    kind: "number",
+    width: 8,
+    value: (branch) => branch.staffCount,
+    total: true,
+  },
   { label: "متأخرة", kind: "number", width: 9, value: (branch) => branch.late, total: true },
   { label: "في المخزن", kind: "number", value: (branch) => branch.atWarehouse, total: true },
   { label: "عند المندوبين", kind: "number", value: (branch) => branch.outNow, total: true },
@@ -139,10 +145,10 @@ const branchesOf = (closingDay: string): Column<BranchBoard["items"][number]>[] 
     total: true,
   },
   {
-    label: `إقفال ${formatDate(closingDay)}`,
+    label: `يوم ${formatDate(closingDay)}`,
     width: 14,
     value: ({ isYesterdayClosed }) =>
-      isYesterdayClosed === null ? null : isYesterdayClosed ? "مقفل" : "لم يُقفل",
+      isYesterdayClosed === null ? null : isYesterdayClosed ? "انتهى" : "لم ينتهِ",
   },
   {
     label: "الحالة",

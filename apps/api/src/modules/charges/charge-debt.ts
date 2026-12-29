@@ -179,7 +179,7 @@ export async function repayFromDeposit(
 export async function assertNotCounting(tx: Tx, userId: string): Promise<void> {
   await holdCourier(tx, userId);
   if (await openClosing(tx, userId)) {
-    throw new AppError(409, "counting_open", "نقده يُعدّ الآن وعمولته محسوبة فيه. انتظر حتى يُقفل");
+    throw new AppError(409, "counting_open", "نقده يُعدّ الآن وعمولته محسوبة فيه. انتظر حتى يُستلم");
   }
 }
 

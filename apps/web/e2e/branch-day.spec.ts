@@ -149,9 +149,9 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   await expect(waiting).toHaveCount(0);
 });
 
-test("يوم المندوب يُقفل بعد مسح ما يبقى معه", async ({ page }) => {
+test("يوم المندوب ينتهي بعد مسح ما يبقى معه", async ({ page }) => {
   await page.goto("/");
-  await openSection(page, "تأكيد الإقفال");
+  await openSection(page, "رجوع المندوبين");
   await page.getByRole("button", { name: /ميثم رزاق الحسناوي/ }).click();
   await expect(page.getByText("ما معه الآن")).toBeVisible();
   await page.getByRole("button", { name: "وافق أمامي" }).click();
@@ -170,7 +170,7 @@ test("يوم المندوب يُقفل بعد مسح ما يبقى معه", asyn
   await expect(page.getByRole("status")).toContainText("اكتملت");
   await page.getByRole("button", { name: "إنهاء" }).click();
   await page.getByRole("button", { name: /^أؤكد: \d+ أمامي$/ }).click();
-  await expect(page.getByText(/^أُقفل يوم/)).toBeVisible();
+  await expect(page.getByText(/^انتهى يوم/)).toBeVisible();
   await shot(page, "courier-closed");
 });
 

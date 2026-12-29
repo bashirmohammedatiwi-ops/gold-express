@@ -36,7 +36,7 @@ const BOX_DOTS: Record<BoxState, DotTone> = {
 type Box = BranchDayNow["boxes"][number];
 type Courier = BranchDayNow["couriers"][number];
 
-/** ما يلزم قبل إقفال اليوم: نقد كل مندوب، ثم جرد كل صندوق، ثم اعتماد المدير */
+/** ما يلزم قبل إنهاء يوم الفرع: نقد كل مندوب، ثم جرد كل صندوق، ثم اعتماد المدير */
 export function DayClose({ branchId }: { branchId: number }) {
   const me = useMe();
   const query = useQuery(branchDayQuery(branchId));
@@ -56,7 +56,7 @@ export function DayClose({ branchId }: { branchId: number }) {
   if (day.closedAt) {
     return (
       <WorkPanel>
-        <b className="text-lg">أُقفل يوم {formatDate(day.day)}</b>
+        <b className="text-lg">انتهى يوم {formatDate(day.day)}</b>
         <p className="text-muted">{formatMoment(day.closedAt)}. ما يتحرك بعده يدخل في الغد.</p>
       </WorkPanel>
     );
@@ -76,12 +76,12 @@ export function DayClose({ branchId }: { branchId: number }) {
             busy={close.isPending}
             onClick={() => close.mutate(undefined)}
           >
-            أقفل يوم {formatDate(day.day)}
+            أنهِ يوم {formatDate(day.day)}
           </Button>
         )
       }
     >
-      <b className="text-lg">{isReady ? "كل شيء جاهز للإقفال" : "ينتظر الإقفال ما يلي"}</b>
+      <b className="text-lg">{isReady ? "كل شيء جاهز لإنهاء اليوم" : "لا ينتهي اليوم قبل هذا"}</b>
       <div className="-mx-5">
         <Rows>
           {day.couriers.map((courier) => (
@@ -92,7 +92,7 @@ export function DayClose({ branchId }: { branchId: number }) {
               detail={
                 courier.absentCaseId === null
                   ? `نقد مندوب: ${DESK_STATE_LABELS[courier.state]}`
-                  : `انقطع، القضية ${courier.absentCaseId}. لا يوقف الإقفال`
+                  : `انقطع، القضية ${courier.absentCaseId}. لا يوقف إنهاء اليوم`
               }
               aside={
                 courier.absentCaseId === null &&

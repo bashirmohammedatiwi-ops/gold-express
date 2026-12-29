@@ -55,7 +55,7 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await scans.list(actor, query, maxRows);
       return {
-        title: "أعمال المسح",
+        title: "سجل المسح",
         sheets: [sheet("الأعمال", SESSIONS, items)],
         complete: nextCursor === null,
       };

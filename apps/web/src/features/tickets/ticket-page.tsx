@@ -9,7 +9,7 @@ import { CustomerRequests } from "./customer-requests";
 import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
 
-const BACK = { href: "/tickets", label: "رجوع إلى التذاكر" };
+const BACK = { href: "/tickets", label: "رجوع إلى تذاكر الدعم" };
 
 export function TicketPage({ id }: { id: number }) {
   const query = useQuery(ticketQuery(id));

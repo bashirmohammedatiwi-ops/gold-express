@@ -9,7 +9,7 @@ import { formatNumber } from "@/lib/format";
 import { cashLineQuery } from "@/lib/money-queries";
 
 const ABOUT: Record<CashStopCode, { note: string; bar: string }> = {
-  couriers: { note: "يُسلّم عند إقفال اليوم", bar: "bg-link" },
+  couriers: { note: "يُسلّم حين ينتهي يومهم", bar: "bg-link" },
   branches: { note: "عند المحاسبين في الفروع", bar: "bg-link" },
   on_the_way: { note: "أُرسل ولم يؤكَّد وصوله", bar: "bg-gold" },
   company: { note: "وصل إلى الإدارة العامة", bar: "bg-good" },

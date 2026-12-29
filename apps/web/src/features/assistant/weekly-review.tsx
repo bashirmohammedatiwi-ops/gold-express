@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { assistantReviewsQuery, useSave } from "@/lib/queries";
 
-const BACK = { href: "/tickets", label: "رجوع إلى التذاكر" };
+const BACK = { href: "/tickets", label: "رجوع إلى تذاكر الدعم" };
 
 /** عينة الأسبوع واحدة بعد واحدة: هل فهم المساعد وأجاب صحيحاً؟ */
 export function WeeklyReview() {

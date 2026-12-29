@@ -24,7 +24,7 @@ export function DaySteps({ branchId, flow }: { branchId: number; flow: Overview[
     { label: "الوارد", href: `/trips${at}&heading=in`, ...incoming(work) },
     { label: "الخروج", href: `/couriers${at}`, ...leaving(couriers) },
     { label: "التوصيل", href: `/couriers${at}`, ...delivering(flow) },
-    { label: "الإقفال", href: `/couriers${at}`, ...closing(couriers) },
+    { label: "رجوع المندوبين", href: `/closing${at}`, ...closing(couriers) },
     {
       label: "الجرد",
       href: `/scans${at}&kind=stocktake`,

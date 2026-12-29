@@ -86,7 +86,7 @@ const LOOKS = {
   charges: {
     icon: UserX,
     tone: "warn",
-    title: "إجراءات تحميل موظف تنتظر قرارك",
+    title: "خصم على موظف ينتظر قرارك",
     detail: "لا يقرر من بدأها، ولا يُخصم شيء قبل موافقته",
     action: "افتحها",
     href: (at) => `/charges?view=deciding${at}`,
@@ -103,7 +103,7 @@ const LOOKS = {
     icon: Wallet,
     tone: "warn",
     title: "نقد ينتظر شهادتك",
-    detail: "لا يخرج الكيس ولا يُقفل الفرق قبلها",
+    detail: "لا يخرج الكيس ولا يُحسم الفرق قبلها",
     action: "افتحه",
     href: (at) => `/remit?show=open${at}`,
   },

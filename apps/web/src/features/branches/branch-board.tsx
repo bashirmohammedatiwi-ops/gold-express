@@ -75,7 +75,7 @@ const describe = (b: Branch) =>
   [
     b.regionName,
     b.managerName ? `المدير ${b.managerName}` : "بلا مدير",
-    `${formatNumber(b.staffCount)} في الفريق`,
+    `الموظفون ${formatNumber(b.staffCount)}`,
     isPlainlyWorking(b) ? null : branchStateLabel(b),
   ]
     .filter(Boolean)

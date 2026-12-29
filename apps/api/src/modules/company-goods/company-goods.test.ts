@@ -390,7 +390,7 @@ describe("ثمنها", () => {
     await g.settle(number);
     await g.photograph(number);
     await g.propose(number);
-    expect((await g.step(g.judge, number, "approve")).json().message).toContain("تحميل");
+    expect((await g.step(g.judge, number, "approve")).json().message).toContain("خصم قيمتها");
     await g.mustStep(g.support, number, "cancel");
     await g.propose(number, { isPerishable: true });
     await g.mustStep(g.judge, number, "approve");

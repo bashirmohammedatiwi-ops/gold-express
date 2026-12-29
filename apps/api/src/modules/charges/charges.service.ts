@@ -62,7 +62,7 @@ export class ChargesService {
       const about = await lockCase(tx, caseId);
       const possible = await chargeableOf(tx, actor, about);
       if (!possible) {
-        throw new AppError(409, "not_chargeable", "لا يمكن تحميل موظف بسبب هذه القضية الآن");
+        throw new AppError(409, "not_chargeable", "لا يمكن الخصم على موظف بسبب هذه القضية الآن");
       }
       const { fullName: userName, isManager: isAboutManager } = await employeeFor(
         tx,
@@ -102,13 +102,13 @@ export class ChargesService {
         .select({ caseId: charges.caseId, userId: charges.userId })
         .from(charges)
         .where(eq(charges.id, id));
-      if (!seen) throw notFound("الإجراء");
+      if (!seen) throw notFound("الخصم");
       if (body.step === "deduct") await assertNotCounting(tx, seen.userId);
       const about = await lockCase(tx, seen.caseId);
       const row = await lockCharge(tx, eq(charges.id, id));
-      if (!row) throw notFound("الإجراء");
+      if (!row) throw notFound("الخصم");
       if (!chargeStepsFor(actor, row).includes(body.step)) {
-        throw forbidden("هذه الخطوة ليست لك في هذا الإجراء الآن");
+        throw forbidden("هذه الخطوة ليست لك في هذا الخصم الآن");
       }
       await take(tx, actor, about, row, body);
       const { step: _, ...written } = body;
@@ -179,7 +179,7 @@ async function employeeFor(tx: Tx, actor: Actor, about: CaseRow, userId: string)
   if (about.kind === "cash_shortage" && userId !== about.heldById) {
     throw invalidField("userId", "النقص مسجل على شخص آخر");
   }
-  if (userId === actor.id) throw forbidden("لا تفتح إجراء على نفسك");
+  if (userId === actor.id) throw forbidden("لا تقترح خصماً على نفسك");
   const person = await findPerson(tx, userId, undefined);
   if (!person) throw invalidField("userId", "اختر موظفاً من فرعك");
   return person;

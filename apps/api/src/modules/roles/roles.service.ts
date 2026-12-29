@@ -95,7 +95,7 @@ export class RolesService {
         .limit(1),
     );
     if (holder) {
-      throw invalidField("permissions", `${holder.fullName} بعهدته شحنات أو نقد. أقفل يومه أولاً`);
+      throw invalidField("permissions", `${holder.fullName} بعهدته شحنات أو نقد. أنهِ يومه أولاً`);
     }
   }
 

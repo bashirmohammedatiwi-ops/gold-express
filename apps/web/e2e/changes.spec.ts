@@ -56,7 +56,7 @@ test.describe("المدير والمخزن", () => {
     const stuck = page.getByRole("listitem").filter({ hasText: "سوق الصفارين" });
     await expect(stuck).toContainText("تحتاج سؤال التاجر");
     await stuck.getByRole("link").click();
-    await expect(page.getByRole("heading", { name: "التغييرات" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "طلبات التغيير" })).toBeVisible();
     await shot(page, "change-shipment", true);
   });
 

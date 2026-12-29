@@ -142,13 +142,13 @@ export async function objectToShortage(
       .innerJoin(cases, eq(cases.closingId, cashClosings.id))
       .where(his),
   );
-  if (!found) throw notFound("الإقفال");
+  if (!found) throw notFound("استلام النقد");
   const about = await lockCase(tx, found.caseId);
   // قُرئ قبل القفل، وقد يكون اعتراضه وصل من ضغطة أخرى
   const [closing] = await tx.select().from(cashClosings).where(his);
   if (!closing || closing.objectedAt !== null) return;
   if (!canObject(closing, about)) {
-    throw new AppError(409, "case_settled", "حُسم هذا النقص، أو بدأ إجراء له رد واعتراض فيه");
+    throw new AppError(409, "case_settled", "حُسم هذا النقص، أو اقتُرح خصم لك فيه رد واعتراض");
   }
   await elevated(tx, () =>
     tx.update(cashClosings).set({ objectedAt: new Date() }).where(eq(cashClosings.id, closingId)),

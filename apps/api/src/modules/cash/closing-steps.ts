@@ -141,7 +141,7 @@ export async function endClosing(
     difference,
     holder: { id: courierId, name: closing.courierName },
     actor,
-    note: note ?? "فرق في إقفال النقد",
+    note: note ?? "فرق في استلام النقد",
   });
   await closeLostCash(tx, actor, courierId, difference < 0);
   await closeAbsence(tx, actor, courierId, "came_back");

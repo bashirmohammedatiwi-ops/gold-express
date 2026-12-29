@@ -13,7 +13,7 @@ test.describe("الإدارة العامة", () => {
 
     // المتابعة والقضايا قسمان عند الإدارة، ولكل واحد شاشاته
     await openSection(page, "المتابعة");
-    await expect(page.getByRole("heading", { name: "المتابعة", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "مهام المتابعة", level: 1 })).toBeVisible();
     await openSection(page, "القضايا");
     await expect(page.getByRole("heading", { name: "القضايا", level: 1 })).toBeVisible();
     await expect(page.getByRole("list", { name: "شاشات القضايا" })).not.toContainText("الدعم");
@@ -22,7 +22,7 @@ test.describe("الإدارة العامة", () => {
     await openSection(page, "الفروع");
     await expect(page.locator("tbody tr")).toHaveCount(18);
     // عددها يتبع ساعة التشغيل: قبل السادسة صباحاً يُسأل عن يوم قبل أمس
-    const unclosed = page.getByRole("button", { name: /^لم تُقفل/ });
+    const unclosed = page.getByRole("button", { name: /^لم ينتهِ يومها/ });
     const count = Number((await unclosed.innerText()).replace(/\D/g, ""));
     expect(count).toBeGreaterThan(0);
     expect(count).toBeLessThan(18);
@@ -73,9 +73,9 @@ test.describe("مدير الفرع", () => {
 
   test("يصل إلى الشاشات والأفعال القليلة من قوائمها", async ({ page }) => {
     await page.goto("/money");
-    await page.getByRole("link", { name: "إقفال اليوم" }).click();
+    await page.getByRole("link", { name: "إنهاء يوم الفرع" }).click();
     await expect(page).toHaveURL(/\/branch-days$/);
-    await expect(page.getByRole("heading", { name: "إقفال اليوم", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "إنهاء يوم الفرع", level: 1 })).toBeVisible();
 
     await page.goto("/couriers");
     await page
@@ -93,7 +93,7 @@ test.describe("مدير الفرع", () => {
     await expect(page.getByRole("link", { name: "الفروع", exact: true })).toHaveCount(0);
     await shot(page, "home-branch", true);
 
-    await openSection(page, "الفريق");
+    await openSection(page, "الموظفون");
     await expect(page.locator("tbody tr").first()).toBeVisible();
     for (const row of await page.locator("tbody tr").all()) {
       await expect(row).toContainText("فرع النجف");
@@ -113,7 +113,7 @@ test.describe("مدير الفرع", () => {
     expect(temporary).toMatch(/^\w{4}-\w{4}-\w{4}$/);
     await page.getByRole("button", { name: "سلّمتها، إغلاق" }).click();
 
-    // الموظفة من جهازها: كلمة مؤقتة ثم كلمة خاصة، ولا ترى الفريق
+    // الموظفة من جهازها: كلمة مؤقتة ثم كلمة خاصة، ولا ترى الموظفين
     const device = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const staff = await device.newPage();
     await enterPassword(staff, "07805550011", temporary);
@@ -121,7 +121,7 @@ test.describe("مدير الفرع", () => {
     await staff.getByLabel("كلمة السر الجديدة").fill("huda-najaf-2026");
     await staff.getByRole("button", { name: "حفظ كلمة السر" }).click();
     await expect(staff.getByRole("navigation", { name: "الأقسام" })).toBeVisible();
-    await expect(staff.getByRole("link", { name: "الفريق" })).toHaveCount(0);
+    await expect(staff.getByRole("link", { name: "الموظفون" })).toHaveCount(0);
 
     await page.getByLabel("الاسم أو رقم الموبايل").fill("هدى سالم");
     await expect(page.locator("tbody tr")).toHaveCount(1);

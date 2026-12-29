@@ -67,7 +67,7 @@ test("رقم موظف عندنا طُلب في فريق تاجر ينتظر ال
   const context = await browser.newContext({ storageState: ADMIN.session });
   const page = await context.newPage();
   await page.goto("/");
-  await openSection(page, "الفريق");
+  await openSection(page, "الموظفون");
   await page.getByRole("link", { name: "أرقام عند التجار" }).click();
   await expect(page.getByText("فريق التاجر أزياء ليان النجف")).toBeVisible();
   await shot(page, "shared-phones");

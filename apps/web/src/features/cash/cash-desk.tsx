@@ -41,7 +41,7 @@ const DOTS: Record<DeskState, DotTone> = {
 };
 const isReady = ({ state }: DeskRow) => state === "counted" || state === "waiting";
 
-/** نقد المندوبين اليوم: الأول في القائمة مفتوح، وبعد إقفاله يُفتح التالي بضغطة */
+/** نقد المندوبين اليوم: الأول في القائمة مفتوح، وبعد استلام نقده يُفتح التالي بضغطة */
 export function CashDesk({ branch: { id: branchId, name, back } }: { branch: WorkBranch }) {
   const query = useQuery(deskQuery(branchId));
   const [{ courierId }, setFilters] = useFilters("courierId", "branchId");
@@ -60,10 +60,10 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
   const open = (id: string) => setFilters({ courierId: id });
   return (
     <Page
-      title="نقد المندوبين"
+      title="استلام نقد المندوبين"
       description={
         rows.length > 0
-          ? `${name}، أُقفل ${formatNumber(closed)} من ${formatNumber(rows.length)}`
+          ? `${name}، استُلم نقد ${formatNumber(closed)} من ${formatNumber(rows.length)}`
           : name
       }
       {...(back && { back })}
@@ -197,7 +197,7 @@ function Closing({ id, next }: { id: number; next: ReactNode }) {
     >
       <p className="font-semibold">أعد العدّ أمام {closing.courierName}</p>
       <p className="text-muted">
-        العدّ السابق {formatNumber(closing.counted)} محفوظ، ويراه المدير. بدأ الإقفال{" "}
+        العدّ السابق {formatNumber(closing.counted)} محفوظ، ويراه المدير. بدأ العدّ{" "}
         {formatMoment(closing.startedAt)}
       </p>
     </CountPanel>

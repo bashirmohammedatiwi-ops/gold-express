@@ -100,7 +100,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
     key: "supervisor",
     label: "مشرف عمليات",
-    hint: "يوزع الشحنات على المندوبين، ويشهد على إقفالهم، ويدير المخزن.",
+    hint: "يوزع الشحنات على المندوبين، ويشهد على رجوعهم، ويدير المخزن.",
     scopes: ["branch"],
     permissions: [
       ...EVERY_STAFF,

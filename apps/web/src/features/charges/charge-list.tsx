@@ -11,13 +11,13 @@ import { chargesQuery } from "@/lib/work-queries";
 import { dotOf, stateOf } from "./charge-state";
 
 const EMPTY: Record<ChargeView, string> = {
-  deciding: "لا موظف في إجراء تحميل.",
+  deciding: "لا خصم ينتظر قراراً.",
   consent: "لا قرار ينتظر موافقة موظف.",
   paying: "لا موظف يسدد أقساطاً.",
-  done: "لم ينته أي إجراء بعد.",
+  done: "لم ينتهِ أي خصم بعد.",
 };
 
-/** كل موظف عليه إجراء أو دين، من إبلاغه حتى آخر قسط */
+/** كل موظف عليه خصم أو دين، من إبلاغه حتى آخر قسط */
 export function ChargeList() {
   const [filters, setFilters] = useFilters("view", "branchId");
   const view = CHARGE_VIEW_CODES.find((code) => code === filters.view) ?? "deciding";
@@ -26,7 +26,7 @@ export function ChargeList() {
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      title="تحميل الموظفين"
+      title="خصم على موظف"
       description="الأصل أن الشركة تتحمل. لا يُخصم شيء قبل موافقة مكتوبة"
       download={{ name: "charges", filters: shown }}
     >

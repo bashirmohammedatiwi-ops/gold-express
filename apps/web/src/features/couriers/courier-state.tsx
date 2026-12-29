@@ -17,7 +17,7 @@ const TONES: Record<CourierRow["state"], Tone> = {
 };
 
 export function CourierBadge({ courier }: { courier: State }) {
-  if (isOverdue(courier)) return <Badge tone="bad">لم يُقفل يومه السابق</Badge>;
+  if (isOverdue(courier)) return <Badge tone="bad">لم ينتهِ يومه السابق</Badge>;
   if (!courier.isActive) return <Badge tone="bad">متوقف</Badge>;
   if (courier.onLeave) return <Badge tone="warn">في إجازة</Badge>;
   if (courier.state === "not_started" && courier.day === null) return <Badge>لم يبدأ</Badge>;

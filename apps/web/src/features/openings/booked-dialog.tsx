@@ -46,7 +46,7 @@ export function BookedDialog({
         )}
         {isCourier && (
           <Notice tone="neutral">
-            مندوب لم يُقفل قبل النقل. ما بذمته يصير فرقاً باسمه، وعمولته تبقى له.
+            مندوب لم ينتهِ يومه قبل النقل. ما بذمته يصير فرقاً باسمه، وعمولته تبقى له.
           </Notice>
         )}
         <AmountField

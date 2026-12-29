@@ -48,7 +48,7 @@ export class OldCashService {
       });
       if (!drawer || drawer.branchId === null) throw notFound("نقد القديم");
       if (!drawer.isSettled) {
-        throw new AppError(409, "not_settled", "يُضم بعد أول إقفال ليوم الفرع. قبله يبقى وحده");
+        throw new AppError(409, "not_settled", "يُضم بعد أن ينتهي أول يوم للفرع. قبله يبقى وحده");
       }
       const { branchId, amount, ownerName } = drawer;
       await postEntry(tx, {

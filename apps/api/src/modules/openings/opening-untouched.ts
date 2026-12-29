@@ -70,7 +70,7 @@ export async function assertUntouched(
         then 'عُمل على قضية فتحها النقل'
       when exists (select 1 from branch_closings where branch_id = ${branchId}
           and closed_at > ${since})
-        then 'أُقفل يوم الفرع بعده'
+        then 'انتهى يوم الفرع بعده'
     end as what`);
   const { what } = onlyRow(rows);
   if (what === null) return;
@@ -109,7 +109,7 @@ const touchedOnly = ({ since, his }: About): SQL => sql`
   when exists (select 1 from later join accounts a on a.id = later.account_id
       where a.kind = 'courier_cash' and later.kind = 'courier_closing'
         and a.user_id in (select user_id from touched))
-    then 'أُقفل مندوب له في الدفعة ذمة أو عمولة'
+    then 'استُلم نقد مندوب له في الدفعة ذمة أو عمولة'
   when exists (select 1 from audit_log l where l.at > ${since} and l.action !~ ${HARMLESS}
       and l.entity_id = any(array(select s.number from shipments s join moved m on m.id = s.id)))
     then 'تغيّرت شحنة من الدفعة'`;

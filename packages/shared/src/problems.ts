@@ -277,7 +277,7 @@ export const PROBLEMS = {
     desk: "manager",
     allowance: work(2),
     about: "courier",
-    guide: "أوقف حسابه واطلبه. بعد 24 ساعة يُقفل حسابه إدارياً، ولا ينتظره التجار.",
+    guide: "أوقف حسابه واطلبه. بعد 24 ساعة يُنهى حسابه إدارياً، ولا ينتظره التجار.",
     automatic: true,
   },
   cash_lost: {

@@ -35,7 +35,7 @@ import { branchBoardQuery, overviewQuery, useMe } from "@/lib/queries";
 
 const SHOW: Record<BranchFilter, string> = {
   all: "الكل",
-  unclosed: "لم تُقفل",
+  unclosed: "لم ينتهِ يومها",
   late: "فيها متأخر",
   headless: "بلا مدير",
   stopped: "متوقفة",
@@ -128,7 +128,7 @@ export default function BranchesPage() {
               head={[
                 "الفرع",
                 "المدير",
-                "الفريق",
+                "الموظفون",
                 ATTEMPT_SUCCESS_LABEL,
                 "متأخرة",
                 "المقبوض اليوم (د.ع)",

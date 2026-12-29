@@ -72,7 +72,7 @@ const shipments: MenuItem = {
 };
 const closing: MenuItem = {
   href: "/closing",
-  label: "تأكيد الإقفال",
+  label: "رجوع المندوبين",
   icon: UserCheck,
   needsAny: ["couriers.witness"],
 };
@@ -85,7 +85,7 @@ const merchants: MenuItem = {
 };
 const team: MenuItem = {
   href: "/users",
-  label: "الفريق",
+  label: "الموظفون",
   icon: Users,
   needsAny: ["users.read"],
   tabs: TEAM_TABS,
@@ -194,7 +194,7 @@ const BRANCH: readonly MenuItem[] = [
 const STORE: readonly MenuItem[] = [
   {
     href: "/store",
-    label: "العمل",
+    label: "المخزن",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
     tabs: STORE_TABS,
@@ -207,8 +207,8 @@ const STORE: readonly MenuItem[] = [
 const CASHIER: readonly MenuItem[] = [
   {
     href: "/cash",
-    label: "إقفال المندوبين",
-    short: "المندوبون",
+    label: "استلام نقد المندوبين",
+    short: "استلام النقد",
     icon: Banknote,
     needsAny: ["cash.receive"],
   },
@@ -221,7 +221,7 @@ const CASHIER: readonly MenuItem[] = [
   },
   {
     href: "/remit",
-    label: "توريد اليوم",
+    label: "التوريد",
     icon: Truck,
     needsAny: ["cash.receive"],
     tabs: BOX_TABS,

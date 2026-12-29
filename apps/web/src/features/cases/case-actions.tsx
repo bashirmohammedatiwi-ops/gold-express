@@ -94,7 +94,7 @@ export function useCaseActions(item: CaseDetail, withGold: boolean) {
 
 function labelOf(action: Action, { decisions }: CaseDetail): string {
   if (action === "propose") return "اقترح تعويضاً";
-  if (action === "charge") return "ابدأ تحميل موظف";
+  if (action === "charge") return "اقترح خصماً على موظف";
   if (action === "late_cash") return "وصل نقدها";
   if (action !== "decide") return CASE_STEPS[action];
   const [only, ...more] = decisions;

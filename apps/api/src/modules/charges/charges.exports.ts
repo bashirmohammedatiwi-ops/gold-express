@@ -55,8 +55,8 @@ export function chargeExports(app: App, exporter: Exporter, db: Db): void {
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await listCharges(db, actor, query, maxRows);
       return {
-        title: "تحميل الموظفين",
-        sheets: [sheet("التحميل", CHARGES, items)],
+        title: "خصم على موظف",
+        sheets: [sheet("الخصم", CHARGES, items)],
         complete: nextCursor === null,
       };
     },
@@ -71,7 +71,7 @@ export function chargeExports(app: App, exporter: Exporter, db: Db): void {
       const charge = await readCharge(db, actor, id);
       const { amount, instalment, dueAt } = charge;
       return {
-        title: `إجراء تحميل ${charge.userName}`,
+        title: `خصم على ${charge.userName}`,
         sheets: [
           facts("القرار", [
             ["الموظف", charge.userName],

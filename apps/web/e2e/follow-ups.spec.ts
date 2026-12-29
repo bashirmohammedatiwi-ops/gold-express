@@ -73,8 +73,8 @@ test.describe("المدير", () => {
   test("يرى ما ينتظر ومن يعمل، ويطلب اتصالاً من صفحة الشحنة", async ({ page }) => {
     await page.goto("/");
     await openSection(page, "المشاكل");
-    await page.getByRole("link", { name: "المتابعة" }).click();
-    await expect(page.getByRole("heading", { name: "الفريق اليوم" })).toBeVisible();
+    await page.getByRole("link", { name: "مهام المتابعة" }).click();
+    await expect(page.getByRole("heading", { name: "الموظفون اليوم" })).toBeVisible();
     await shot(page, "follow-board", true);
 
     const number = await createShipment(page);

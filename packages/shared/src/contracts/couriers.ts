@@ -11,7 +11,7 @@ export type DayState = (typeof DAY_STATES)[number];
 export const DAY_STATE_LABELS: Record<DayState, string> = {
   not_started: "لم يوافق على قائمته",
   working: "يعمل الآن",
-  closed: "أقفل يومه",
+  closed: "انتهى يومه",
 };
 
 /** ما ينقص الشحنة حتى يُقفل يوم المندوب */

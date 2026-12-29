@@ -239,7 +239,7 @@ export const WORK_RULES = {
   },
   absenceHours: {
     group: "cash",
-    label: "مندوب انقطع قبل إقفال حسابه إدارياً",
+    label: "مندوب انقطع قبل إنهاء حسابه إدارياً",
     unit: "ساعة",
     initial: 24,
     min: 1,

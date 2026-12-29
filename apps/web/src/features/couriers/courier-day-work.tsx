@@ -37,7 +37,7 @@ function Closed({ day, mayReopen }: { day: CourierDay; mayReopen: boolean }) {
     <Panel className="flex flex-wrap items-center gap-4 p-5">
       <CircleCheck aria-hidden className="size-9 text-good" />
       <p className="flex-1">
-        <span className="block text-lg font-bold">أُقفل يومه، وبقي معه ما أمام الشاهد</span>
+        <span className="block text-lg font-bold">انتهى يومه، وبقي معه ما أمام الشاهد</span>
         <span className="text-muted">
           شهد {day.witnessName}
           {day.closedAt && `، ${formatMoment(day.closedAt)}`}
@@ -111,7 +111,7 @@ function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
     <Panel className="flex flex-col gap-5 p-5">
       {/* من أُقفل يومه السابق بعد منتصف الليل يظهر يومه الجديد مكانه */}
       {closedDay && closedDay !== day.day && (
-        <Notice tone="good">أُقفل يوم {formatDay(new Date(closedDay))}، وهذا يومه الجديد.</Notice>
+        <Notice tone="good">انتهى يوم {formatDay(new Date(closedDay))}، وهذا يومه الجديد.</Notice>
       )}
       <div className="grid grid-cols-2 gap-3">
         <Count value={blockers.return} label="تعود إلى المخزن" note="يمسحها المخزن" />
@@ -128,7 +128,7 @@ function Closing({ day, back, onClosed }: { day: CourierDay } & Return) {
       )}
       {blockers.taken > 0 && (
         <Notice tone="warn">
-          معه {formatNumber(blockers.taken)} من التجار. يمسحها المخزن قبل أن يُقفل يومه.
+          معه {formatNumber(blockers.taken)} من التجار. يمسحها المخزن قبل أن ينتهي يومه.
         </Notice>
       )}
       {day.withoutPlace > 0 && (

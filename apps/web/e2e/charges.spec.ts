@@ -33,7 +33,7 @@ test.describe("الإدارة العامة", () => {
 test("من نُسبت إليه الخسارة يرى السبب ويرد", async ({ page }) => {
   await enterPassword(page, SUPERVISOR_PHONE);
   await page.getByRole("link", { name: /نُسبت إليك خسارة/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("إجراء يخصك");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("خصم مقترح عليك");
   await shot(page, "charge-mine");
   await page.getByRole("button", { name: "اكتب ردي" }).click();
   await dialog(page).getByLabel("ردّك على ما نُسب إليك").fill("استلمته مفتوحاً من المحطة، وكتبت ذلك");
@@ -60,13 +60,13 @@ test.describe("المحاسب", () => {
 test.describe("مدير الفرع", () => {
   test.use({ storageState: MANAGER.session });
 
-  test("نقص النقد يبدأ منه الإجراء، ثم ينتظر رد صاحبه", async ({ page }) => {
+  test("نقص النقد يبدأ منه الخصم، ثم ينتظر رد صاحبه", async ({ page }) => {
     await page.goto("/cases");
     await page
       .getByRole("link", { name: /نقص في النقد/ })
       .first()
       .click();
-    await page.getByRole("button", { name: "ابدأ تحميل موظف" }).click();
+    await page.getByRole("button", { name: "اقترح خصماً على موظف" }).click();
     await dialog(page).getByLabel("ماذا ثبت عليه؟").selectOption({ label: "إهمال جسيم" });
     await dialog(page)
       .getByLabel("ما حدث، ودليله")

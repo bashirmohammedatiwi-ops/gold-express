@@ -104,7 +104,7 @@ export function branchCashExports(app: App, exporter: Exporter, services: Servic
     query: branchDayListQuery.omit({ cursor: true }),
     filters: (query) => [["الفرع", named("branch", query.branchId)]],
     read: async (actor, query, maxRows) =>
-      listed("إقفال أيام الفروع", DAYS, await days.list(actor, query, maxRows)),
+      listed("أيام الفروع المنتهية", DAYS, await days.list(actor, query, maxRows)),
   });
 }
 

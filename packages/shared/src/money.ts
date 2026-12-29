@@ -69,10 +69,10 @@ export const reversed = (lines: readonly Line[]): Line[] =>
 export const ENTRY_KINDS = {
   delivery: "تسليم",
   collected_extra: "زيادة قبضها المندوب لصاحبها",
-  delivery_undone: "إلغاء تسليم قبل إقفال النقد",
-  delivery_cancelled: "إلغاء تسليم بعد إقفال النقد",
+  delivery_undone: "إلغاء تسليم قبل استلام النقد",
+  delivery_cancelled: "إلغاء تسليم بعد استلام النقد",
   return_fee: "أجرة راجع",
-  courier_closing: "إقفال نقد مندوب",
+  courier_closing: "استلام نقد مندوب",
   shortage: "نقص قيد التحقيق",
   surplus: "زيادة محفوظة لصاحبها",
   shortage_by_company: "نقص تحملته الشركة",

@@ -11,7 +11,7 @@ import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { courierDayQuery } from "@/lib/work-queries";
 
-/** يوم مندوب واحد: ما معه، وما ينقص إقفاله، ثم تأكيد الشاهد */
+/** يوم مندوب واحد: ما معه، وما ينقص حتى ينتهي، ثم تأكيد الشاهد */
 export default function CourierDayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const me = useMe();
@@ -20,7 +20,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
   const back =
     day && !worksAt(me, day.branchId, "couriers.witness")
       ? { href: `/couriers?branchId=${day.branchId}`, label: "رجوع إلى المندوبين" }
-      : { href: "/closing", label: "رجوع إلى تأكيد الإقفال" };
+      : { href: "/closing", label: "رجوع إلى شاشة رجوع المندوبين" };
   if (!day) {
     return (
       <Page narrow title="يوم المندوب" back={back}>

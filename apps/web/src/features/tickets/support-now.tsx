@@ -44,7 +44,7 @@ export function SupportNow() {
         <WorkPanel
           actions={
             <ButtonLink href="/tickets" size="main" variant="secondary">
-              كل التذاكر
+              تذاكر الدعم
             </ButtonLink>
           }
         >

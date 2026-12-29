@@ -243,7 +243,7 @@ export const OPERATIONS: Record<Operation, OperationRule> = {
     needs: "note",
   },
   cancel_delivery: {
-    label: "إلغاء تسليم بعد الإقفال",
+    label: "إلغاء تسليم بعد انتهاء اليوم",
     permissions: ["shipments.resolve"],
     from: DELIVERED_STATUSES,
     position: "current",

@@ -27,7 +27,7 @@ export const reportAbsent = (
     const cash = await cashOn(tx, courierId);
     const isOut = courier.day !== null && courier.day.closedAt === null;
     if (cash === 0 && !isOut) {
-      throw new AppError(409, "nothing_open", "يومه مقفل ولا نقد عليه");
+      throw new AppError(409, "nothing_open", "انتهى يومه ولا نقد عليه");
     }
     const [open] = await tx.select({ id: cases.id }).from(cases).where(isAbsenceOf(courierId));
     if (open) throw new AppError(409, "already_reported", "سُجل انقطاعه");

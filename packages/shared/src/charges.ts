@@ -27,7 +27,7 @@ export const CHARGE_STAGES = {
   instalments: "يسدد أقساطه",
   refund: "له مال عندنا",
   settled: "انتهى",
-  dropped: "لم يُحمَّل شيئاً",
+  dropped: "لم يُخصم منه شيء",
 } as const;
 export type ChargeStage = keyof typeof CHARGE_STAGES;
 export const CHARGE_STAGE_CODES = Object.keys(CHARGE_STAGES) as [ChargeStage, ...ChargeStage[]];

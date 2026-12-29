@@ -59,7 +59,7 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
   day_not_closed: {
     icon: CalendarX,
     tone: "bad",
-    action: "أقفلهم",
+    action: "أنهِ أيامهم",
     href: (branchId) => `/closing?branchId=${branchId}`,
     one: courier,
   },
@@ -115,7 +115,7 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
   branch_day_open: {
     icon: CalendarX,
     tone: "bad",
-    action: "أقفله",
+    action: "أنهِه",
     href: (branchId) => `/branch-days?branchId=${branchId}`,
   },
   cash_over_limit: {

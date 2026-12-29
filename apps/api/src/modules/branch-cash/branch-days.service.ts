@@ -102,10 +102,10 @@ export class BranchDaysService {
       const locked = await lockBoxes(tx, eq(accounts.branchId, branchId));
       const state = await stateOf(tx, branchId);
       const day = workingDay();
-      if (state.last?.day === day) throw new AppError(409, "day_closed", "أُقفل هذا اليوم");
+      if (state.last?.day === day) throw new AppError(409, "day_closed", "انتهى هذا اليوم");
       const blocker = blockerOf(state);
       if (blocker) throw new AppError(409, "not_ready", blocker);
-      if (!mayClose(actor, state)) throw forbidden("يعتمد الإقفال غير من جرد الصندوق");
+      if (!mayClose(actor, state)) throw forbidden("ينهي اليوم غير من جرد الصندوق");
       const balance = locked.reduce((sum, box) => sum + box.balance, 0);
       const absent = state.couriers.length;
       const row = await elevated(tx, async () => {
@@ -227,7 +227,7 @@ const boxesOf = (tx: Tx, branchId: number, since: number): Promise<State["boxes"
 
 function blockerOf({ couriers, boxes }: State): string | null {
   const courier = couriers.find(({ absentCaseId }) => absentCaseId === null);
-  if (courier) return `${courier.courierName} لم يُقفل. أقفله أو سجّل انقطاعه`;
+  if (courier) return `${courier.courierName} لم ينتهِ يومه. استلم نقده أو سجّل انقطاعه`;
   const box = boxes.find(({ state }) => state !== "checked");
   return box ? `صندوق ${box.ownerName} ينتظر الجرد` : null;
 }

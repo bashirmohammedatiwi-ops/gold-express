@@ -44,7 +44,7 @@ export default function StationsPage() {
           <BranchFilter value={branchId} onChange={(next) => setFilters({ branchId: next })} />
         </div>
         {stations.length > 0 && (
-          <Table head={["المحطة", "النوع", "الفرع", "شحنات فيها الآن", "الفريق", "الحالة", ""]}>
+          <Table head={["المحطة", "النوع", "الفرع", "شحنات فيها الآن", "الموظفون", "الحالة", ""]}>
             {stations.map((station) => (
               <tr key={station.id}>
                 <td>

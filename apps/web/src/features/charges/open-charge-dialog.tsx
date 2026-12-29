@@ -25,7 +25,7 @@ export function OpenChargeDialog({ item, onClose }: { item: CaseDetail; onClose:
   const errors = fieldErrors(save.error);
   return (
     <Dialog
-      title="ابدأ تحميل موظف"
+      title="خصم على موظف"
       description={[isFixed && heldByName, `${formatNumber(chargeable.value)} د.ع`]
         .filter(Boolean)
         .join("، ")}
@@ -36,7 +36,7 @@ export function OpenChargeDialog({ item, onClose }: { item: CaseDetail; onClose:
         className="grid gap-4"
       >
         <Notice tone="neutral">
-          الأصل أن الشركة تتحمل. الخطأ البسيط وما لا يُعرف سببه لا يُحمّل لأحد.
+          الأصل أن الشركة تتحمل. الخطأ البسيط وما لا يُعرف سببه لا يُخصم من أحد.
         </Notice>
         {!isFixed && (
           <PersonPicker label="على من؟" value={person} onChange={setPerson} error={errors.userId} />

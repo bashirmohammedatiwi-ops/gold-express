@@ -142,10 +142,10 @@ export class CourierDaysService {
         const text = `وصلت من هاتفه ${unplaced} نتيجة لم تُقبل. يحسمها المشرف أولاً`;
         throw new AppError(409, "day_not_ready", text);
       }
-      await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل الإقفال");
+      await assertNoOpenCount(tx, courierId, "ينهيه أو يعيده إلى المخزن قبل أن ينتهي يومه");
       const taken = await takenBy(tx, courierId);
       if (taken > 0) {
-        const text = `معه ${counted(taken, "shipment")} من التجار. يمسحها المخزن قبل الإقفال`;
+        const text = `معه ${counted(taken, "shipment")} من التجار. يمسحها المخزن قبل أن ينتهي يومه`;
         throw new AppError(409, "day_not_ready", text);
       }
       const kept = keptSoFar(rows, courier);
@@ -230,7 +230,7 @@ export class CourierDaysService {
 
 const today = () => isoDayOf(new Date());
 const previousDayOpen = (day: string) =>
-  new AppError(409, "previous_day_open", `لم يُقفل يومه السابق (${day}). أقفله أولاً`);
+  new AppError(409, "previous_day_open", `لم ينتهِ يومه السابق (${day}). أنهِه أولاً`);
 
 function assertMayRead(actor: Actor, courierId: string): void {
   if (

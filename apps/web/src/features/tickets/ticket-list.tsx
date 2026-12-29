@@ -56,7 +56,7 @@ export function TicketList() {
   const tickets = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Page
-      title="الدعم"
+      title="تذاكر الدعم"
       description={counts && summaryOf(counts)}
       download={{ name: "tickets", filters: shown }}
       actions={

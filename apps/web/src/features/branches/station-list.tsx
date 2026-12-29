@@ -41,8 +41,8 @@ export function StationList({ branchId }: { branchId: number }) {
                 </Link>
                 <span className="block text-xs text-muted">
                   {STATION_KIND_LABELS[station.kind]}، فيها{" "}
-                  {counted(station.shipmentCount, "shipment")} و{formatNumber(station.staffCount)}{" "}
-                  من الفريق
+                  {counted(station.shipmentCount, "shipment")}. الموظفون{" "}
+                  {formatNumber(station.staffCount)}
                 </span>
               </span>
               <Badge tone={station.isActive ? "good" : "bad"}>

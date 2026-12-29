@@ -9,7 +9,7 @@ import { formatMoment, formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
 
-/** بعد تثبيت العدّ يظهر المطلوب. الفرق ينتظر جواب المندوب أو حضور المشرف قبل أن يُقفل */
+/** بعد تثبيت العدّ يظهر المطلوب. الفرق ينتظر جواب المندوب أو حضور المشرف قبل أن يُستلم */
 export function ClosingResult({
   closing,
   onRecount,
@@ -17,7 +17,7 @@ export function ClosingResult({
 }: {
   closing: CashClosing;
   onRecount: () => void;
-  /** زر المندوب التالي بعد الإقفال */
+  /** زر المندوب التالي بعد الاستلام */
   next?: ReactNode;
 }) {
   const { canRecount, canWitness, closedAt } = closing;
@@ -60,7 +60,7 @@ function State({ closing }: { closing: CashClosing }) {
   if (closedAt) {
     return (
       <p className="text-muted">
-        أُقفل {formatMoment(closedAt)}، عدّه {closing.cashierName}
+        استُلم {formatMoment(closedAt)}، عدّه {closing.cashierName}
         {witnessName && `، وحضر ${witnessName}`}
         {caseId !== null && ". فُتحت قضية بالفرق"}
         {note && `. ${note}`}
@@ -71,7 +71,7 @@ function State({ closing }: { closing: CashClosing }) {
   return (
     <Notice tone="warn">
       وصل العدّ {closing.courierName} على هاتفه، وننتظر جوابه
-      {answerUntil && ` حتى ${formatMoment(answerUntil)}`}. بعدها يُقفله المشرف بحضوره.
+      {answerUntil && ` حتى ${formatMoment(answerUntil)}`}. بعدها ينهيه المشرف بحضوره.
     </Notice>
   );
 }
@@ -90,15 +90,15 @@ function WitnessButton({ closing: { id, answer, answerUntil } }: { closing: Cash
         busy={save.isPending}
         onClick={() => (isEarly ? setAsking(true) : save.mutate(undefined))}
       >
-        أقفله بحضوري
+        استلمه بحضوري
       </Button>
       <FormError error={save.error} />
       {asking && (
         <NoteDialog
           path={path}
-          title="إقفال قبل جواب المندوب"
+          title="استلام قبل جواب المندوب"
           label="لماذا لم تنتظروا جوابه؟"
-          action="أقفله"
+          action="استلمه"
           onClose={() => setAsking(false)}
         />
       )}

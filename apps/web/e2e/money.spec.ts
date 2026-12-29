@@ -22,7 +22,7 @@ async function writeNotes(page: Page, amount: number): Promise<void> {
 }
 
 /**
- * ما معه عند الإقفال يختلف باختلاف الساعة التي بدأت فيها بيانات التجربة: بلا نتيجة صباحاً،
+ * ما معه عند رجوعه يختلف باختلاف الساعة التي بدأت فيها بيانات التجربة: بلا نتيجة صباحاً،
  * وتنتظر المسح مساءً. فيُسلَّم ما لا يحتاج إثباتاً، ويُمسح الباقي كما يفعل الشاهد
  */
 async function closeDay({ request }: Page, courierId: string): Promise<void> {
@@ -58,7 +58,7 @@ async function closeDay({ request }: Page, courierId: string): Promise<void> {
   await post(`/couriers/${courierId}/day/close`, { note: null, kept });
 }
 
-/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد تُقفل الأيام واحداً بعد واحد حتى يوجد */
+/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد تنتهي الأيام واحداً بعد واحد حتى يوجد */
 async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
   const desk = async (): Promise<DeskRow[]> =>
     (await cashier.request.get(`/api/cash-desk?branchId=${NAJAF}`)).json();
@@ -74,7 +74,7 @@ async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
   return row;
 }
 
-test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُقفل بحضور المدير", async ({ page, browser }) => {
+test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُحسم بحضور المدير", async ({ page, browser }) => {
   const manager = await openAs(browser, MANAGER.session, "/");
   const { courierId, courierName } = await waitingCourier(page, manager);
   await page.goto(`/cash?courierId=${courierId}`);
@@ -97,10 +97,10 @@ test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق �
   await expect(page.getByRole("status").getByText("5,000")).toBeVisible();
 
   await manager.goto(`/cash?courierId=${courierId}`);
-  await manager.getByRole("button", { name: "أقفله بحضوري" }).click();
+  await manager.getByRole("button", { name: "استلمه بحضوري" }).click();
   const dialog = manager.getByRole("dialog");
   await dialog.getByLabel("لماذا لم تنتظروا جوابه؟").fill("هاتفه مطفأ");
-  await dialog.getByRole("button", { name: "أقفله" }).click();
+  await dialog.getByRole("button", { name: "استلمه" }).click();
   await expect(manager.getByText(/فُتحت قضية بالفرق/)).toBeVisible();
   await shot(manager, "cash-closed");
 });

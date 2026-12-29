@@ -132,7 +132,7 @@ describe("يعمل بالنظامين", () => {
     ]);
     expect(await merge(n.cookies.accountant)).toBe(409);
     await closeBranchDay(0);
-    expect(await cancel(id)).toEqual([409, expect.stringContaining("أُقفل يوم الفرع")]);
+    expect(await cancel(id)).toEqual([409, expect.stringContaining("انتهى يوم الفرع")]);
 
     // درج غيره لا يراه إلا من يعتمد الإقفال، ولا يراه فرع آخر
     expect(await drawers(n.cookies.approver)).toHaveLength(1);

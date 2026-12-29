@@ -57,14 +57,14 @@ export const BOX_TABS: readonly Tab[] = [
   { href: "/remit", label: "التوريد", needsAny: SEES_CASH },
   { href: "/box", label: "جرد الصندوق", needsAny: SEES_CASH },
   { href: "/expenses", label: "المصروفات", needsAny: SEES_CASH },
-  { href: "/branch-days", label: "إقفال اليوم", needsAny: SEES_CASH },
+  { href: "/branch-days", label: "إنهاء يوم الفرع", needsAny: SEES_CASH },
   { href: "/old-balances", label: "الرصيد القديم", needsAny: MOVES_BRANCHES },
 ];
 export const MONEY_TABS: readonly Tab[] = [
   { href: "/money", label: "أين النقد", needsAny: ["money.read"] },
   {
     href: "/cash",
-    label: "المندوبون",
+    label: "استلام نقد المندوبين",
     needsAny: ["cash.receive", "couriers.supervise", "money.read"],
   },
   {
@@ -74,7 +74,7 @@ export const MONEY_TABS: readonly Tab[] = [
   },
   ...BOX_TABS,
   { href: "/early-pay", label: "الدفع عند التسليم", needsAny: ["early_pay.decide"] },
-  { href: "/advances", label: "السلف", needsAny: ["advances.decide"] },
+  { href: "/advances", label: "سلف التجار", needsAny: ["advances.decide"] },
   {
     href: "/ledger-checks",
     label: "الفحص الليلي",
@@ -116,23 +116,23 @@ export const STORE_TABS: readonly Tab[] = [
 export const OPERATION_TABS = STORE_TABS.filter(({ href }) => href !== "/carriers");
 export const CHANGE_TAB: Tab = {
   href: "/changes",
-  label: "التغييرات",
+  label: "طلبات التغيير",
   needsAny: ["shipments.follow_up", "shipments.store", "audit.read"],
 };
 /** عند الإدارة قسمان، وفي الفرع قسم واحد اسمه «المشاكل» */
 export const FOLLOW_TABS: readonly Tab[] = [
-  { href: "/follow-ups", label: "المتابعة", needsAny: ["shipments.follow_up"] },
-  { href: "/tickets", label: "الدعم", needsAny: ["tickets.work", "audit.read"] },
+  { href: "/follow-ups", label: "مهام المتابعة", needsAny: ["shipments.follow_up"] },
+  { href: "/tickets", label: "تذاكر الدعم", needsAny: ["tickets.work", "audit.read"] },
   CHANGE_TAB,
 ];
 /** من عمله المتابعة وحدها: مهمة بعد مهمة، والقائمة لمن يريد غير التالية */
 export const FOLLOW_WORK_TABS: readonly Tab[] = [
   { href: "/follow-ups/task", label: "المهمة الآن", needsAny: ["shipments.follow_up"] },
-  { href: "/follow-ups", label: "كل المهام", needsAny: ["shipments.follow_up"] },
+  { href: "/follow-ups", label: "مهام المتابعة", needsAny: ["shipments.follow_up"] },
 ];
 export const SUPPORT_WORK_TABS: readonly Tab[] = [
   { href: "/support", label: "الدعم الآن", needsAny: ["tickets.work"] },
-  { href: "/tickets", label: "كل التذاكر", needsAny: ["tickets.work"] },
+  { href: "/tickets", label: "تذاكر الدعم", needsAny: ["tickets.work"] },
 ];
 export const CASE_TABS: readonly Tab[] = [
   { href: "/cases", label: "القضايا", needsAny: ["shipments.read"] },
@@ -154,14 +154,14 @@ export const CASE_TABS: readonly Tab[] = [
   },
   {
     href: "/charges",
-    label: "تحميل الموظفين",
+    label: "خصم على موظف",
     needsAny: ["differences.decide", "cash.receive", "money.read"],
   },
 ];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },
   { href: "/agreements", label: "الأسعار المتفق عليها", needsAny: ["prices.read"] },
-  { href: "/merchants/approvals", label: "ينتظرون اتصالنا", needsAny: ["merchants.write"] },
+  { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
 export const SETTINGS_TABS: readonly Tab[] = [
   {

@@ -17,7 +17,7 @@ export function MyChargeNotice() {
       href={`/charges/${waiting.id}`}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-gold-wash px-4 py-2.5 text-gold-text lg:px-7"
     >
-      <span className="font-semibold">{WORDS[waiting.stage] ?? "إجراء يخصك"}</span>
+      <span className="font-semibold">{WORDS[waiting.stage] ?? "خصم مقترح عليك"}</span>
       <span className="underline underline-offset-4">
         {waiting.dueAt ? `افتحه، ${formatDeadline(waiting.dueAt)}` : "افتحه"}
       </span>

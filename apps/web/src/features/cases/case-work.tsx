@@ -26,7 +26,7 @@ import { useCaseActions } from "./case-actions";
 import { CaseEvents, CaseFacts } from "./case-facts";
 import { isLate, stateOf } from "./case-state";
 
-const BACK = { href: "/cases", label: "رجوع إلى المشاكل" };
+const BACK = { href: "/cases", label: "رجوع إلى القضايا" };
 /** ما ينتظر هذا المستخدم الآن. الاعتراض وحده ممكن، لا منتظر */
 const PRESSING: readonly CompensationStep[] = ["approve", "accept", "take_back", "revise"];
 

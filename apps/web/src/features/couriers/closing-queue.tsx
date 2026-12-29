@@ -24,7 +24,7 @@ function heldText({ held, mustReturn }: CourierRow): string {
   return mustReturn === 0 ? all : `${all}، منها ${formatNumber(mustReturn)} تعود إلى المخزن`;
 }
 
-/** من لم يُقفل يومه بعد، المتأخر من أمس أولاً. يوم المختار بجانب القائمة، وعلى الهاتف في شاشته */
+/** من لم ينتهِ يومه بعد، المتأخر من أمس أولاً. يوم المختار بجانب القائمة، وعلى الهاتف في شاشته */
 export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranch }) {
   const isWide = useIsWide();
   const query = useQuery(courierRowsQuery(id));
@@ -35,7 +35,7 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
     .filter(awaitsClosing)
     .toSorted((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)));
   const shown = open.filter(({ courierName }) => courierName.includes(search.trim()));
-  // من أُقفل يومه الآن يخرج من القائمة، ويبقى جوابه أمام الشاهد حتى يفتح التالي
+  // من انتهى يومه الآن يخرج من القائمة، ويبقى جوابه أمام الشاهد حتى يفتح التالي
   const chosen = useChosen({
     asked: courierId || undefined,
     list: String(id),
@@ -49,7 +49,7 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
         </div>
       )}
       {shown.length > 0 && (
-        <Picks label="لم يُقفل يومهم">
+        <Picks label="لم ينتهِ يومهم">
           {shown.map((courier) => (
             <Pick
               key={courier.courierId}
@@ -68,13 +68,13 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
       <ListState
         query={query}
         empty={shown.length === 0}
-        emptyText={search ? "لا يوجد مندوب بهذا الاسم هنا." : "أُقفل يوم كل المندوبين."}
+        emptyText={search ? "لا يوجد مندوب بهذا الاسم هنا." : "انتهى يوم كل المندوبين."}
       />
     </Panel>
   );
   return (
     <Page
-      title="تأكيد الإقفال"
+      title="رجوع المندوبين"
       description={name}
       {...(back && { back })}
       download={{ name: "couriers", filters: { branchId: id } }}
@@ -120,10 +120,10 @@ function ChosenDay({ courierId, onClosed }: { courierId: string; onClosed: () =>
 const Totals = ({ couriers, open }: { couriers: CourierRow[]; open: CourierRow[] }) => (
   <Headline
     value={formatNumber(open.length)}
-    label="لم يُقفل يومهم"
+    label="لم ينتهِ يومهم"
     figures={[
       {
-        label: "أُقفل اليوم",
+        label: "انتهى يومهم",
         value: formatNumber(couriers.filter(({ state }) => state === "closed").length),
       },
       {

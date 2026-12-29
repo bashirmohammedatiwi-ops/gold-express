@@ -42,7 +42,7 @@ export default function UsersPage() {
 
   return (
     <Page
-      title="الفريق"
+      title="الموظفون"
       description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه."
       download={{ name: "users", filters: { ...filters, q: search.settled } }}
       actions={

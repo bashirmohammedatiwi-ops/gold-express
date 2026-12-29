@@ -128,7 +128,7 @@ async function enterCash(
     if (isCourier) {
       const entry = openingCourier(branchId, userId, { owed: booked, commission });
       if (entry.lines.length > 0) await post(entry);
-      const note = "مندوب لم يُقفل يومه قبل نقل الفرع";
+      const note = "مندوب لم ينتهِ يومه قبل نقل الفرع";
       await openCashCase(tx, { ...about, difference: -booked, note });
       continue;
     }

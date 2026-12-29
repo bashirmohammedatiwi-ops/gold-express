@@ -40,7 +40,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
         الفروع، الأكثر حاجة للتدخل أولاً
       </PanelTitle>
       <p className="-mt-1 px-5 pb-3 text-muted">
-        {data && `من لم يُقفل ${pastDay(data.closingDay)}، ثم الأكثر شحنات متأخرة`}
+        {data && `من لم ينتهِ يومه ${pastDay(data.closingDay)}، ثم الأكثر شحنات متأخرة`}
       </p>
       <ListState query={query} empty={data?.total === 0} emptyText="لا توجد فروع هنا." />
       {data && data.total > 0 && (
@@ -53,7 +53,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
               "في المخزن",
               "عند المندوبين",
               "المقبوض (د.ع)",
-              `إقفال ${pastDay(data.closingDay)}`,
+              `يوم ${pastDay(data.closingDay)}`,
               "",
             ]}
           >
@@ -74,7 +74,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
                 <td>
                   {branch.isYesterdayClosed !== null && (
                     <Badge tone={branch.isYesterdayClosed ? "good" : "bad"}>
-                      {branch.isYesterdayClosed ? "مقفل" : "لم يُقفل"}
+                      {branch.isYesterdayClosed ? "انتهى" : "لم ينتهِ"}
                     </Badge>
                   )}
                 </td>

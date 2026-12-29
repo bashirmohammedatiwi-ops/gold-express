@@ -31,7 +31,7 @@ async function listed<Item>(
 test.describe("الشاهد", () => {
   test.use({ storageState: MANAGER.session });
 
-  test("المندوب المفتوح في تأكيد الإقفال يبقى ولو صار غيره متأخراً من أمس", async ({ page }) => {
+  test("المندوب المفتوح في رجوع المندوبين يبقى ولو صار غيره متأخراً من أمس", async ({ page }) => {
     await page.clock.install();
     const overdue = (last: boolean) => (rows: CourierRow[]) =>
       rows.map((row, index) => ({
@@ -41,13 +41,13 @@ test.describe("الشاهد", () => {
       }));
     const list = await listed(page, /\/api\/couriers\?/, overdue(false), overdue(true));
     await page.goto("/closing");
-    const picks = page.getByRole("list", { name: "لم يُقفل يومهم" });
+    const picks = page.getByRole("list", { name: "لم ينتهِ يومهم" });
     const open = page.locator("[aria-current=true]").and(picks.getByRole("button"));
     const name = await page.getByRole("heading", { level: 2 }).first().textContent();
     await list.change();
-    await expect(picks.getByText("لم يُقفل يومه السابق")).toBeVisible();
+    await expect(picks.getByText("لم ينتهِ يومه السابق")).toBeVisible();
     await expect(open).toContainText(name ?? "بلا اسم");
-    await expect(open).not.toContainText("لم يُقفل يومه السابق");
+    await expect(open).not.toContainText("لم ينتهِ يومه السابق");
   });
 });
 

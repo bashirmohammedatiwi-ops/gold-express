@@ -24,8 +24,8 @@ export type DeskState = (typeof DESK_STATES)[number];
 export const DESK_STATE_LABELS: Record<DeskState, string> = {
   counted: "عليه فرق",
   waiting: "ينتظر العدّ",
-  out: "لم يُقفل يومه",
-  closed: "أُقفل",
+  out: "لم ينتهِ يومه",
+  closed: "استُلم نقده",
 };
 
 /** سطر في قائمة اليوم. لا مبلغ فيه قبل الإقفال */

@@ -76,7 +76,7 @@ export class OpeningCounts {
       const user = await userIn(tx, row.branchId, userId);
       const known = await countOf(tx, id, userId);
       if (known && known.isCourier !== isCourier && known.counted !== null) {
-        throw invalidField("isCourier", "عدّ صندوقه، فليس مندوباً بلا إقفال");
+        throw invalidField("isCourier", "عدّ صندوقه، فليس مندوباً لم ينتهِ يومه");
       }
       // من رأى الفرق لا يغيّر رقم الدفتر ليخفيه
       if (known && known.counted !== null && seesCount(actor, row, known)) {

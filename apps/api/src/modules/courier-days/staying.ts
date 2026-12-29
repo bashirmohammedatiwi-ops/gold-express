@@ -35,7 +35,7 @@ import {
 export const allHeld = (tx: Tx, courier: CourierAtWork) =>
   heldBy(tx, eq(shipments.holderUserId, courier.id));
 
-export const dayClosed = () => new AppError(409, "day_closed", "أقفل المندوب يومه");
+export const dayClosed = () => new AppError(409, "day_closed", "انتهى يوم المندوب");
 const notWithYou = () => new AppError(409, "not_holder", "هذه الشحنة ليست بعهدتك");
 
 export async function assertMayStay(
