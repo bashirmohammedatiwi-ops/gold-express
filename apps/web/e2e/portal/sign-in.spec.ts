@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { ADMIN, shotAll } from "../helpers.ts";
-import { ACCOUNTANT, codeAfter, enter, firstTime, OWNER, PACKING, signIn } from "./merchant.ts";
+import {
+  ACCOUNTANT,
+  codeAfter,
+  enter,
+  firstTime,
+  OWNER,
+  openSection,
+  PACKING,
+  PARTNER,
+  signIn,
+} from "./merchant.ts";
 
 /** لوحة الموظفين على المنفذ نفسه باسم آخر */
 const staffSite = (baseURL: string | undefined) => (baseURL ?? "").replace("portal.", "");
@@ -34,6 +44,13 @@ test("ويدخل موظفوه، ومن نسي كلمته يختار غيرها �
   // تسجيل الخروج يعيده إلى الدخول
   await page.getByRole("button", { name: "خروج" }).first().click();
   await expect(page.getByRole("heading", { name: "بوابة التاجر" })).toBeVisible();
+});
+
+test("وصاحب المنصة الشريكة يدخل البوابة نفسها، وفيها تجاره", async ({ page }) => {
+  await firstTime(page, PARTNER.phone);
+  await openSection(page, "التجار");
+  await expect(page.getByRole("link", { name: "عطور الياسمين" })).toBeVisible();
+  await page.context().storageState({ path: PARTNER.session });
 });
 
 test("لا تختلط الجلستان، ولا تُفتح شاشة على غير اسمها", async ({ browser, baseURL }) => {

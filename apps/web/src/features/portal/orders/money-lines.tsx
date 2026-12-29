@@ -1,10 +1,12 @@
 import { Lines } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { asIs, type Say } from "./where";
 
 /** ثلاثة أسطر بالترتيب نفسه في كل شاشة: يدفع الزبون، ثم أجرة التوصيل، ثم الصافي لك */
 export function MoneyLines({
   paid,
   fee,
+  say = asIs,
   net = paid === undefined || fee === undefined || fee === null ? undefined : paid - fee,
 }: {
   /** undefined قبل أن يُكتب */
@@ -12,6 +14,7 @@ export function MoneyLines({
   /** null لمن لا يرى الأجرة، وundefined قبل أن تُعرف المنطقة */
   fee: number | null | undefined;
   net?: number | null | undefined;
+  say?: Say;
 }) {
   const money = (amount: number) => (
     <>
@@ -28,7 +31,7 @@ export function MoneyLines({
               ["أجرة التوصيل", fee === undefined ? "بعد اختيار المنطقة" : money(fee)],
               [
                 <b key="net" className="text-ink">
-                  الصافي لك
+                  {say("الصافي لك")}
                 </b>,
                 net === undefined || net === null ? (
                   "…"
@@ -45,13 +48,23 @@ export function MoneyLines({
 }
 
 /** ما يفاجئ التاجر إذا لم نقله قبل الحفظ */
-export function MoneyWarning({ paid, fee }: { paid: number; fee: number | null | undefined }) {
+export function MoneyWarning({
+  paid,
+  fee,
+  say = asIs,
+}: {
+  paid: number;
+  fee: number | null | undefined;
+  say?: Say;
+}) {
   if (!fee || paid >= fee) return null;
   return (
     <p className="rounded-control bg-gold-wash px-4 py-3 text-gold-text">
-      {paid === 0
-        ? `أجرة التوصيل ${formatNumber(fee)} تُحسب عليك، لأن الزبون لا يدفع شيئاً.`
-        : `أقل من أجرة التوصيل ${formatNumber(fee)}. الفرق ${formatNumber(fee - paid)} يُحسب عليك.`}
+      {say(
+        paid === 0
+          ? `أجرة التوصيل ${formatNumber(fee)} تُحسب عليك، لأن الزبون لا يدفع شيئاً.`
+          : `أقل من أجرة التوصيل ${formatNumber(fee)}. الفرق ${formatNumber(fee - paid)} يُحسب عليك.`,
+      )}
     </p>
   );
 }

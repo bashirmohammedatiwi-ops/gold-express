@@ -80,7 +80,7 @@ await addGoodsScenes(db, photos, company, parcels);
 await addCustomerScenes(db, first.id, mainStore.id, company);
 await addAppScene(parcels, mine);
 await addPickupCheckScene(db, photos, company, parcels);
-await addPartnerScene(db, company, agreed);
+await addPartnerScene(db, company, parcels, agreed, PASSWORD);
 await addCarrierScene(db, config, company, parcels);
 await addLinkHistory(db);
 await addReportScene(db, parcels.courier);

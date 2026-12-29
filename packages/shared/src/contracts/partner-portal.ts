@@ -11,7 +11,7 @@ const count = z.number().int();
 /** من يعمل، ومن ينتظر جواب صاحبه، ومن رفض أو خرج */
 export const OWN_MERCHANT_VIEWS = {
   active: "يعملون معك",
-  waiting: "ينتظرون موافقة صاحبهم",
+  waiting: "ينتظرون الموافقة",
   past: "رفضوا أو خرجوا",
 } as const;
 export type OwnMerchantView = keyof typeof OWN_MERCHANT_VIEWS;
@@ -79,7 +79,7 @@ export const ownMerchantFileSchema = z.object({
 export type OwnMerchantFile = z.infer<typeof ownMerchantFileSchema>;
 
 export const merchantOrdersQuery = ownShipmentListQuery.pick({
-  ...{ view: true, place: true, q: true, cursor: true },
+  ...{ view: true, place: true, mark: true, q: true, cursor: true },
 });
 
 /** تاجر جديد من الشاشة. رقمه عند الشريك اختياري: من لا نظام له يكفيه هاتفه */

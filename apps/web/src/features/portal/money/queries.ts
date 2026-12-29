@@ -19,12 +19,14 @@ export const ownMoneyQuery = queryOptions({
 });
 
 /** أسطر المال طلباً طلباً: في مكان من الرصيد، أو في كشف، أو من النظام القديم */
-export type DueFilter = { place: DuePlace } | { payoutId: number } | { kind: "opening" };
-export const ownDuesQuery = (filter: DueFilter) =>
+export type DueFilter =
+  { place?: DuePlace | undefined } | { payoutId: number } | { kind: "opening" };
+/** of: ماله هو، أو مال واحد من تجاره إذا كان شريكاً */
+export const ownDuesQuery = (filter: DueFilter, of = "") =>
   infiniteQueryOptions({
-    queryKey: ["own-dues", filter],
+    queryKey: ["own-dues", of, filter],
     queryFn: ({ pageParam }) =>
-      own<OwnDueList>(`/dues${queryString({ ...filter, cursor: pageParam })}`),
+      own<OwnDueList>(`${of}/dues${queryString({ ...filter, cursor: pageParam })}`),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });

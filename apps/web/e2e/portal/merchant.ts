@@ -7,6 +7,8 @@ import { PASSWORD } from "../helpers.ts";
 export const OWNER = { phone: "07821000030", session: "e2e/.auth/portal-owner.json" };
 export const PACKING = { phone: "07700000023", session: "e2e/.auth/portal-packing.json" };
 export const ACCOUNTANT = { phone: "07700000024", session: "e2e/.auth/portal-accountant.json" };
+/** منصة شريكة، راجع apps/api/src/cli/demo/partner-scene.ts */
+export const PARTNER = { phone: "07829000003", session: "e2e/.auth/portal-partner.json" };
 
 /** سجل السيرفر، وفيه الرسائل التي كانت ستصل الهواتف */
 export const MESSAGES_FILE = resolve(import.meta.dirname, "../.auth/messages.txt");

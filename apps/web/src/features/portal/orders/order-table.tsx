@@ -4,20 +4,24 @@ import { GOVERNORATES, OWN_PLACES, type OwnShipmentSummary } from "@dahab/shared
 import Link from "next/link";
 import { Dot, Table, textLink } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
-import { nextHref, PLACE_TONES, whereIs } from "./where";
+import { aboutHim, asIs, nextHref, PLACE_TONES, whereIs } from "./where";
 
 /** كل طلب بجملة تقول أين هو، وبجانبها ما على التاجر أن يفعله. بلا شيء عليه تبقى خانته فارغة */
 export function OrderTable({
   orders,
   selected,
   onSelect,
+  base,
 }: {
   orders: readonly OwnShipmentSummary[];
   /** بدونه لا تحديد */
   selected?: ReadonlySet<string> | undefined;
   onSelect?: (numbers: string[], on: boolean) => void;
+  /** طلبات تاجر آخر يقرؤها شريكه: هنا تُفتح، ولا شيء عليه فيها */
+  base?: string;
 }) {
-  const head = ["الزبون", "أين هو", "إلى", "المبلغ", "عليك الآن"];
+  const head = ["الزبون", "أين هو", "إلى", "المبلغ", ...(base ? [] : ["عليك الآن"])];
+  const say = base ? aboutHim : asIs;
   return (
     <Table head={selected ? ["", ...head] : head}>
       {orders.map((order) => (
@@ -36,7 +40,7 @@ export function OrderTable({
             </td>
           )}
           <td className="max-md:flex-1">
-            <Link href={`/orders/${order.number}`} className={textLink}>
+            <Link href={`${base ?? "/orders"}/${order.number}`} className={textLink}>
               {order.recipientName ?? order.recipientPhone}
             </Link>
             <span className="block text-xs text-muted">
@@ -50,8 +54,8 @@ export function OrderTable({
                 <Dot tone={order.need ? "bad" : PLACE_TONES[order.place]} />
               </span>
               <span>
-                <b className="block font-semibold">{OWN_PLACES[order.place]}</b>
-                <span className="block text-xs text-muted">{whereIs(order)}</span>
+                <b className="block font-semibold">{say(OWN_PLACES[order.place])}</b>
+                <span className="block text-xs text-muted">{say(whereIs(order))}</span>
               </span>
             </span>
           </td>
@@ -62,13 +66,15 @@ export function OrderTable({
           <td data-beside className="font-semibold whitespace-nowrap tabular-nums">
             {order.codAmount === 0 ? "مدفوع" : formatMoney(order.codAmount)}
           </td>
-          <td className="empty:hidden md:empty:table-cell">
-            {order.next && (
-              <Link href={nextHref(order)} className={textLink}>
-                {order.next.text}
-              </Link>
-            )}
-          </td>
+          {!base && (
+            <td className="empty:hidden md:empty:table-cell">
+              {order.next && (
+                <Link href={nextHref(order)} className={textLink}>
+                  {order.next.text}
+                </Link>
+              )}
+            </td>
+          )}
         </tr>
       ))}
     </Table>

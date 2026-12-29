@@ -4,6 +4,7 @@ import {
   Bell,
   ChartColumn,
   Contact,
+  Handshake,
   House,
   LifeBuoy,
   type LucideIcon,
@@ -26,6 +27,8 @@ export interface PortalSection {
   icon: LucideIcon;
   /** تكفي واحدة منها. بلا شيء: لكل من دخل */
   needsAny?: readonly MemberPower[];
+  /** لحساب الشريك وحده */
+  partnerOnly?: true;
 }
 
 /** يومه بترتيبه: يجهّز، يسلّم المندوب، يتابع، ثم يقبض */
@@ -39,6 +42,7 @@ const DAY: readonly PortalSection[] = [
 ];
 /** ما يعرفه عن عمله */
 const BUSINESS: readonly PortalSection[] = [
+  { href: "/partner", label: "التجار", icon: Handshake, partnerOnly: true },
   { href: "/customers", label: "الزبائن", icon: Contact, needsAny: ["shipments.read"] },
   { href: "/goods", label: "البضاعة", icon: Shirt, needsAny: ["shipments.create"] },
   { href: "/prices", label: "أسعار التوصيل", icon: Tags, needsAny: ["fee.read"] },
@@ -61,8 +65,8 @@ const SECTIONS = GROUPS.flat();
 
 export const NEW_ORDER = "/orders/new";
 
-const isFor = (me: MemberNow, { needsAny }: PortalSection): boolean =>
-  !needsAny || needsAny.some((power) => memberCan(me, power));
+const isFor = (me: MemberNow, { needsAny, partnerOnly }: PortalSection): boolean =>
+  (!partnerOnly || me.isPartner) && (!needsAny || needsAny.some((power) => memberCan(me, power)));
 
 export const sectionsFor = (me: MemberNow): readonly PortalSection[] =>
   SECTIONS.filter((section) => isFor(me, section));

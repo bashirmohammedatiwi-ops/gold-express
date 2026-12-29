@@ -1,8 +1,8 @@
 /** الشريك في بوابته: من تجاره، ثم طلبات واحد منهم وماله كما يراها نظامه باسمه */
 import {
   isShipmentNumber,
-  type merchantOrdersQuery,
   memberCan,
+  type merchantOrdersQuery,
   normalizeIraqiMobile,
   type OwnDueList,
   type OwnMerchant,
@@ -17,7 +17,7 @@ import {
   type PartnerOverview,
   toLatinDigits,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -48,6 +48,12 @@ const IN_VIEW: Record<OwnMerchantView, readonly PartnerLinkStatus[]> = {
   waiting: ["waiting"],
   past: ["refused", "ended"],
 };
+
+/** ما يفعله التاجر أو نظام الشريك بالطلب ليس من هذه الشاشات، وصوره تُفتح من حساب صاحبها */
+const READ_ONLY = {
+  ...{ mayEdit: false, mayPrint: false, mayReport: false, mayPhoto: false },
+  ...{ next: null, options: [], customerText: null, photos: [] },
+} satisfies Partial<OwnShipment>;
 
 export class PartnerPortal {
   readonly #db: Db;
@@ -87,9 +93,7 @@ export class PartnerPortal {
         .where(
           and(
             eq(partnerLinks.partnerId, member.merchantId),
-            q
-              ? await found(tx, q)
-              : inArray(partnerLinks.status, [...IN_VIEW[view ?? "active"]]),
+            q ? await found(tx, q) : inArray(partnerLinks.status, [...IN_VIEW[view ?? "active"]]),
             cursor === undefined ? undefined : lt(partnerLinks.id, cursor),
           ),
         )
@@ -134,7 +138,8 @@ export class PartnerPortal {
   }
 
   async order(member: Member, merchantId: number, number: string): Promise<OwnShipment> {
-    return this.#orders.get(await actFor(this.#db, member, merchantId), number);
+    const order = await this.#orders.get(await actFor(this.#db, member, merchantId), number);
+    return { ...order, ...READ_ONLY };
   }
 
   async dues(

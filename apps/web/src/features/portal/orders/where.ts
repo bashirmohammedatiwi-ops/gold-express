@@ -46,6 +46,22 @@ type Order = Pick<
   | "statusChangedAt"
 >;
 
+/** كلامنا كله للتاجر عن طلباته. والشريك يقرأ طلبات غيره، فلا يُقال له «عندك» والطرد ليس عنده */
+export type Say = (text: string) => string;
+export const asIs: Say = (text) => text;
+const HIS: readonly [string, string][] = [
+  ["عندك", "عنده"],
+  ["إليك", "إليه"],
+  ["منك", "منه"],
+  ["الصافي لك", "الصافي له"],
+  ["عليك", "عليه"],
+  ["أبقيته", "أبقاه"],
+  ["ولم تطلب", "ولم يطلب"],
+  ["تأكيدك", "تأكيده"],
+];
+export const aboutHim: Say = (text) =>
+  HIS.reduce((said, [his, other]) => said.replaceAll(his, other), text);
+
 export function whereIs(order: Order): string {
   const title = inOrderWords(order.title);
   // ما ينتظر جوابه يُقال قبل المكان: «رقم الهاتف خطأ»

@@ -11,31 +11,32 @@ import { own } from "../api";
 import { IMAGES, OWN_PHOTOS } from "../photos/photo-picker";
 import { shrinkPhoto } from "../photos/shrink";
 import { MoneyLines, MoneyWarning } from "./money-lines";
+import { asIs, type Say } from "./where";
 
 /** كم منه، كما في شاشة الإضافة. ما لا يمشي إلى الزبون لا يُوعد صاحبه بمال منه */
-export function OrderMoney({ order }: { order: OwnShipment }) {
+export function OrderMoney({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
   const isGoing = order.place !== "back" && order.place !== "ended";
   return (
     <Ticket>
       <h2 className="mb-2 text-lg">{isGoing ? "المال" : "كان على الزبون"}</h2>
       {isGoing ? (
         <>
-          <MoneyLines paid={order.codAmount} fee={order.fee} net={order.net} />
-          <MoneyWarning paid={order.codAmount} fee={order.fee} />
+          <MoneyLines paid={order.codAmount} fee={order.fee} net={order.net} say={say} />
+          <MoneyWarning paid={order.codAmount} fee={order.fee} say={say} />
         </>
       ) : (
         <p className="figure text-2xl text-muted">{formatMoney(order.codAmount)}</p>
       )}
       {order.amount.text && !order.amount.ask && (
         <p className={order.amount.tone === "bad" ? "mt-2 text-bad" : "mt-2 text-muted"}>
-          {inOrderWords(order.amount.text)}
+          {say(inOrderWords(order.amount.text))}
         </p>
       )}
     </Ticket>
   );
 }
 
-export function OrderFacts({ order }: { order: OwnShipment }) {
+export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
   return (
     <Panel>
       <PanelTitle>الزبون والطرد</PanelTitle>
@@ -66,7 +67,9 @@ export function OrderFacts({ order }: { order: OwnShipment }) {
           ...(order.declaredValue === null
             ? []
             : ([["قيمة البضاعة", formatMoney(order.declaredValue)]] as [string, string][])),
-          ...(order.reference ? ([["رقم الوصل عندك", order.reference]] as [string, string][]) : []),
+          ...(order.reference
+            ? ([[say("رقم الوصل عندك"), order.reference]] as [string, string][])
+            : []),
           ...(order.storeName ? ([["المتجر", order.storeName]] as [string, string][]) : []),
           ...(order.oldNumber
             ? ([["رقمه في النظام القديم", order.oldNumber]] as [string, string][])
@@ -107,14 +110,14 @@ function ParcelPhotos({ order }: { order: OwnShipment }) {
   );
 }
 
-export const OrderMoves = ({ order: { steps } }: { order: OwnShipment }) => (
+export const OrderMoves = ({ order: { steps }, say = asIs }: { order: OwnShipment; say?: Say }) => (
   <Panel className="px-5 py-2">
     <More label={`كل ما حدث له (${formatNumber(steps.length)})`}>
       <ol className="divide-y divide-line pb-3">
         {steps.map(({ at, title, by }) => (
           <li key={`${at}${title}`} className="flex flex-wrap justify-between gap-x-6 py-2.5">
             <span>
-              <b className="font-semibold">{inOrderWords(title)}</b>
+              <b className="font-semibold">{say(inOrderWords(title))}</b>
               {by && <span className="block text-xs text-muted">{by}</span>}
             </span>
             <time dateTime={at} className="text-xs text-muted">
