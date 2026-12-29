@@ -63,7 +63,8 @@ export const organizationModule: Module = {
     app.get(
       "/api/branch-names",
       {
-        onRequest: allow("shipments.store"),
+        // جملة البحث في رأس كل شاشة تعرف الفروع بأسمائها
+        onRequest: allow("shipments.read", "shipments.store"),
         schema: { response: { 200: z.array(branchNameSchema) } },
       },
       async (request) => branches.names(actorOf(request)),

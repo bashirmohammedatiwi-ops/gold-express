@@ -179,3 +179,11 @@ describe("المبلغ والمجموع", () => {
     expect((await totals(`q=${number}`, w.cookies.witness)).amount).toBe(71_000);
   });
 });
+
+test("كل من يبحث يقرأ أسماء الفروع كلها، فتفهم جملته «الموصل» ولو كان في فرع آخر", async () => {
+  const { admin, witness, mosulManager } = w.cookies;
+  for (const cookie of [admin, witness, mosulManager]) {
+    const names = await w.must<{ name: string }[]>(cookie, "GET", "/api/branch-names");
+    expect(names.map(({ name }) => name)).toEqual(expect.arrayContaining(["النجف", "الموصل"]));
+  }
+});
