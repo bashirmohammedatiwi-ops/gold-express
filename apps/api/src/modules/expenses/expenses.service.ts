@@ -137,6 +137,8 @@ export class ExpensesService {
       const branchId = actor.branchId ?? input.branchId;
       if (branchId === null && actor.scope !== "company") throw forbidden("اختر الفرع");
       if (branchId !== null) await branchName(tx, branchId);
+      const again = await sentBefore(tx, actor, { ...input, branchId });
+      if (again !== null) return view(tx, actor, again);
       const row = await elevated(tx, async () =>
         onlyRow(
           await tx
@@ -227,6 +229,37 @@ export class ExpensesService {
       return view(tx, actor, id);
     });
   }
+}
+
+/**
+ * تأخر الجواب فأعاد الإرسال: ما كتبه بنفسه قبل دقيقة بكل حقوله، وما زال ينتظر، هو المصروف نفسه.
+ * لو كُتب مرتين لوافق مديره على الاثنين ودُفع مرتين.
+ */
+async function sentBefore(
+  tx: Tx,
+  actor: Actor,
+  { branchId, category, amount, description, receipt, spentOn }: z.output<typeof expenseBody>,
+): Promise<number | null> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext('expense_by'), hashtext(${actor.id}))`,
+  );
+  const [same] = await tx
+    .select({ id: expenses.id })
+    .from(expenses)
+    .where(
+      and(
+        eq(expenses.preparedBy, actor.id),
+        eq(expenses.status, "requested"),
+        sql`${expenses.createdAt} > now() - interval '1 minute'`,
+        sql`${expenses.branchId} is not distinct from ${branchId}`,
+        sql`${expenses.receipt} is not distinct from ${receipt}`,
+        eq(expenses.category, category),
+        eq(expenses.amount, amount),
+        eq(expenses.description, description),
+        eq(expenses.spentOn, spentOn),
+      ),
+    );
+  return same?.id ?? null;
 }
 
 const limitOf = async (tx: Tx, branchId: number | null) =>

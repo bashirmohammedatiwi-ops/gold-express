@@ -306,6 +306,16 @@ describe("التمويل وتسليم الصندوق", () => {
     expect((await cancel(id)).statusCode).toBe(403);
   });
 
+  test("فرع أُغلق لا يُؤمر له بنقد ولا منه", async () => {
+    await w.owner.query("update branches set is_active = false where id = $1", [w.mosul.id]);
+    for (const over of [{ kind: "fund", amount: 100_000 }, { kind: "remit" }]) {
+      const order = { branchId: w.mosul.id, amount: null, ...over };
+      const refused = await post(w.cookies.admin, "cash-transfers", order);
+      expect(refused.json(), over.kind).toMatchObject({ fields: { branchId: "الفرع مغلق" } });
+    }
+    await w.owner.query("update branches set is_active = true where id = $1", [w.mosul.id]);
+  });
+
   test("ضغطتان معاً ترسلان مرة واحدة", async () => {
     await putInBox(w, cashier.id, w.basra.id, 1_500_000);
     const { id } = await approveRemit();

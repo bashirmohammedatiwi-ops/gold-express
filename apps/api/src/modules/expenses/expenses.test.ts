@@ -77,6 +77,25 @@ test("مصروف الإدارة لا يراه الفرع، ولا يُدفع م�
   expect((await post(treasurerCookie, `/${hq.id}/pay`)).statusCode).toBe(200);
 });
 
+test("الطلب نفسه مرتين مصروف واحد، وموافقتان أو دفعتان معاً تتم واحدة منهما", async () => {
+  await putInBox(w, cashier.id, w.basra.id, 200_000);
+  const [first, again] = await Promise.all([
+    ask(cashierCookie, 60_000),
+    ask(cashierCookie, 60_000),
+  ]);
+  expect(again.id).toBe(first.id);
+  // إيصال آخر مصروف آخر، ولو تساوى كل ما عداه
+  const other = await ask(cashierCookie, 60_000, { receipt: "222" });
+  expect(other.id).not.toBe(first.id);
+  const together = async (cookies: string[], step: string) => {
+    const sent = cookies.map((cookie) => post(cookie, `/${first.id}/${step}`));
+    return (await Promise.all(sent)).map(({ statusCode }) => statusCode).sort();
+  };
+  expect(await together([w.cookies.manager, regionManager], "approve")).toEqual([200, 403]);
+  expect(await together([cashierCookie, cashierCookie], "pay")).toEqual([200, 403]);
+  expect(await balances(w)).toMatchObject({ cash_box: 140_000, operating_expense: 60_000 });
+});
+
 test("الرفض والإلغاء بسبب مكتوب", async () => {
   const first = await ask(cashierCookie, 5000);
   expect((await post(w.cookies.manager, `/${first.id}/reject`, { note: "" })).statusCode).toBe(422);

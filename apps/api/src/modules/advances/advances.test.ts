@@ -9,7 +9,7 @@ import {
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
-import { putInBox, resetMoney } from "../../../test/money.ts";
+import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { checksSince } from "../ledger-checks/checks.ts";
 
@@ -509,6 +509,23 @@ describe("التسديد", () => {
       });
       expect(await step(cashier, id, ready)).toMatchObject({ remaining: 255_000 });
       expect(await available()).toBe(0);
+      expect(await failures()).toEqual([]);
+    });
+
+    test("ضغطتان معاً: تُصرف مرة واحدة، ويُسجل تسديدها مرة واحدة", async () => {
+      await open();
+      ({ id } = await ask(400_000));
+      await approve(id, 400_000);
+      await putInBox(w, accountant.id, w.basra.id, 10_000_000);
+      const twice = async (body: object) => {
+        const sent = [1, 2].map(() => post(cashier, `advances/${id}/steps`, body));
+        return (await Promise.all(sent)).map(({ statusCode }) => statusCode).sort();
+      };
+      expect(await twice({ step: "pay", amount: 400_000, ...PAPER })).toEqual([200, 403]);
+      const cash = { step: "repay", amount: 100_000, remaining: 400_000 };
+      expect(await twice(cash)).toEqual([200, 409]);
+      expect((await advance(id)).remaining).toBe(300_000);
+      expect(await balances(w)).toMatchObject({ cash_box: 9_700_000, merchant_advance: 300_000 });
       expect(await failures()).toEqual([]);
     });
 
