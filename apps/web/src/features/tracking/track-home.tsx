@@ -78,7 +78,7 @@ function TrackingNumber({ number }: Pick<Tracking, "number">) {
   return (
     <div className="on-blue flex flex-wrap items-center justify-between gap-2 rounded-control border border-white/15 bg-side/35 px-3.5 py-2">
       <p className="text-sm text-on-brand-muted">
-        رقم الطلب
+        رقم الشحنة
         <bdi dir="ltr" className="block font-display text-base font-bold text-white select-all">
           {number}
         </bdi>
