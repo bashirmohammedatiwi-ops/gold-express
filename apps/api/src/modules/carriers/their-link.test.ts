@@ -1,10 +1,12 @@
 /** شركة نظامها يتصل بنا: تقرأ ما سلّمناها بمفتاحها، وترسل ما حدث له */
 import { randomUUID } from "node:crypto";
-import type {
-  ApiCarrierParcels,
-  ApiCarrierResults,
-  CarrierStatuses,
-  ShipmentAmounts,
+import {
+  type ApiCarrierParcels,
+  type ApiCarrierResults,
+  type ApiCarrierStatement,
+  addDays,
+  type CarrierStatuses,
+  type ShipmentAmounts,
 } from "@dahab/shared";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type ApiWorld, createApiWorld } from "../../../test/api-world.ts";
@@ -98,6 +100,31 @@ describe("تؤكد العدد من نظامها", () => {
       [id],
     );
     expect(rows).toEqual([{ said_cash: "45000", is_disputed: true }]);
+  });
+
+  test("كشفها قبل التسوية: ما لا يتطابق يعود بسببه، وإرساله مرتين كشف واحد", async () => {
+    const [same, less] = [await given(), await given()];
+    for (const number of [same, less]) await say(number, "delivered", { amount: 50_000 });
+    const today = new Date().toISOString().slice(0, 10);
+    const from = addDays(today, -3);
+    const statement = {
+      ...{ id: randomUUID(), from, to: addDays(today, 1) },
+      items: [
+        { number: same, status: "delivered", amount: 50_000, fee: 4000 },
+        { number: less, status: "delivered", amount: 40_000, fee: 4000 },
+      ],
+    };
+    const send = () => a.call<ApiCarrierStatement>("POST", "carrier/statements", statement, key);
+    const [first, second] = await Promise.all([send(), send()]);
+    expect(first.status).toBe(200);
+    expect(second.body.id).toBe(first.body.id);
+    expect(first.body.matched).toBe(1);
+    expect(first.body.differences).toContainEqual({
+      ...{ number: less, outcome: "different", reasons: ["قبضتم غير المبلغ المكتوب عليها"] },
+    });
+    // مفتاح تاجر عادي ليس لشركة توصيل
+    const other = await a.call("POST", "carrier/statements", statement, shopKey);
+    expect(other.status).toBe(403);
   });
 
   test("تعذر بسبب من الدليل، ثم خبر مستحيل، ثم حالة لا نعرفها", async () => {

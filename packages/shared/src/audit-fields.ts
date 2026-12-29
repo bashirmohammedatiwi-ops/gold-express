@@ -157,6 +157,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   missingHere: "عندها وليست عندنا",
   missingThere: "عندنا وليست عندها",
   reconciliation: "رقم المطابقة",
+  gapStep: "حال الفرق",
   // التجار ومفاتيحهم
   method: "كيف يستلم ماله",
   receivers: "من يستلم عنه",

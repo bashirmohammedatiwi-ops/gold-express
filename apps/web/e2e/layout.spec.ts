@@ -1,4 +1,4 @@
-import type { ShipmentList } from "@dahab/shared";
+import type { CarrierRow, ShipmentList } from "@dahab/shared";
 import { type Page, test } from "@playwright/test";
 import { ADMIN, CASHIER, MANAGER } from "./helpers.ts";
 import { LOOKS, lookAt } from "./looks.ts";
@@ -8,6 +8,20 @@ async function lastClosing(page: Page): Promise<string> {
   const list = await page.request.get("/api/shipments?money=branch");
   const { items } = (await list.json()) as ShipmentList;
   return `/cash/${items[0]?.money.closingId}`;
+}
+
+/** الشركة التي تعمل من بوابتها، وما طُوبق معها */
+async function reconciliations(page: Page): Promise<string> {
+  const { items } = (await (await page.request.get("/api/carriers")).json()) as {
+    items: CarrierRow[];
+  };
+  return `/carriers/${items.find(({ link }) => link === "portal")?.id}/reconciliation`;
+}
+async function lastReconciliation(page: Page): Promise<string> {
+  const path = await reconciliations(page);
+  const list = await page.request.get(`/api${path}s`);
+  const { items } = (await list.json()) as { items: { id: number }[] };
+  return `${path}/${items[0]?.id}`;
 }
 
 const COMPANY_PAGES = {
@@ -21,6 +35,8 @@ const COMPANY_PAGES = {
   "carrier-setup": "/carriers/95/setup",
   "carrier-statuses": "/carriers/97/statuses",
   "carrier-account": "/carriers/97/account",
+  "carrier-reconciliations": reconciliations,
+  "carrier-reconciliation": lastReconciliation,
   shipments: "/shipments",
   "shipment-new": "/shipments/new",
   "shipment-entry": "/shipments/entry",

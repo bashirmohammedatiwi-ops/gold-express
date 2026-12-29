@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { Actor } from "../lib/actor.ts";
+import type { CarrierUser } from "../lib/carrier-user.ts";
 import type { Member } from "../lib/member.ts";
 import { RememberingClient } from "./remembering-client.ts";
 import * as schema from "./schema/index.ts";
@@ -18,6 +19,7 @@ interface Identity {
   branchId?: number | null;
   merchantId?: number;
   memberId?: number;
+  carrierId?: number;
   trackingToken?: string;
   coverId?: number;
 }
@@ -55,6 +57,14 @@ export class Db {
   /** موظف عند تاجر. بلا دور في الشركة، فلا تفتح له القاعدة إلا ما يخص تاجره */
   asMember<T>({ id, merchantId }: Member, run: (tx: Tx) => Promise<T>): Promise<T> {
     return this.#scoped({ scope: "merchant", memberId: id, merchantId }, run);
+  }
+
+  /** من بوابة شركة توصيل. القاعدة لا تفتح له إلا شحنات شركته وحسابها */
+  asCarrier<T>(
+    { carrierId }: Pick<CarrierUser, "carrierId">,
+    run: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    return this.#scoped({ scope: "carrier", carrierId }, run);
   }
 
   /** زبون فتح رابط شحنته. القاعدة تريه هذه الشحنة وحدها */
@@ -111,7 +121,7 @@ export class Db {
 
   #scoped<T>(identity: Identity, run: (tx: Tx) => Promise<T>): Promise<T> {
     const { scope, role, userId, regionId, branchId, merchantId, memberId } = identity;
-    const { trackingToken, coverId } = identity;
+    const { carrierId, trackingToken, coverId } = identity;
     return this.#db.transaction(async (tx) => {
       await tx.execute(sql`select
         set_config('app.scope', ${scope}, true),
@@ -121,6 +131,7 @@ export class Db {
         set_config('app.branch_id', ${branchId?.toString() ?? ""}, true),
         set_config('app.merchant_id', ${merchantId?.toString() ?? ""}, true),
         set_config('app.member_id', ${memberId?.toString() ?? ""}, true),
+        set_config('app.carrier_id', ${carrierId?.toString() ?? ""}, true),
         set_config('app.tracking_token', ${trackingToken ?? ""}, true),
         set_config('app.cover_id', ${coverId?.toString() ?? ""}, true)`);
       return run(tx);

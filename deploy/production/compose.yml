@@ -12,6 +12,7 @@ x-common: &common
 x-settings: &settings
   WEB_ORIGIN: https://${DASHBOARD}
   PORTAL_ORIGIN: https://${PORTAL}
+  CARRIERS_ORIGIN: ${CARRIERS:+https://${CARRIERS}}
   MERCHANT_ORIGIN: https://${MERCHANT}
   COURIER_ORIGIN: https://${COURIER}
   # الشبكة الداخلية لا يدخلها غير هذه الحاويات
@@ -169,6 +170,7 @@ services:
     cap_drop: [ALL]
     environment:
       PORTAL_ORIGIN: https://${PORTAL}
+      CARRIERS_ORIGIN: ${CARRIERS:+https://${CARRIERS}}
     networks: [front]
 
   gateway:
@@ -180,6 +182,8 @@ services:
     environment:
       DASHBOARD: ${DASHBOARD}
       PORTAL: ${PORTAL}
+      # بلا http يطلب Caddy شهادة لاسم لا وجود له
+      CARRIERS: ${CARRIERS:-http://carriers.invalid}
       MERCHANT: ${MERCHANT}
       COURIER: ${COURIER}
       API_SERVERS: api-a:4000 api-b:4000

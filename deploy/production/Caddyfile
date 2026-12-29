@@ -35,7 +35,7 @@
 	}
 }
 
-# الواجهة نفسها للاسمين. هي تعرف اسم البوابة من PORTAL_ORIGIN، ولا تفتح به إلا صفحات التاجر
+# الواجهة نفسها للأسماء الثلاثة. تعرف البوابتين من PORTAL_ORIGIN وCARRIERS_ORIGIN، ولا تفتح باسم إلا صفحاته
 (web) {
 	import api
 	handle {
@@ -51,6 +51,10 @@
 }
 
 {$PORTAL} {
+	import web
+}
+
+{$CARRIERS} {
 	import web
 }
 

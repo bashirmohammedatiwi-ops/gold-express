@@ -19,14 +19,14 @@ export interface Result {
 
 /** مفتوحة عمداً: دخول، وصفحة زبون يحمل رمزها، ووثيقة، وفحص السيرفر */
 const OPEN =
-  /^GET \/(api\/health(\/alarms)?|api\/merchant-app\/auth|v1\/status)$|^\w+ \/api\/((merchant-app\/)?auth\/(log|code$|password$)|track\/)/;
+  /^GET \/(api\/health(\/alarms)?|api\/(merchant|carrier)-app\/auth|v1\/status)$|^\w+ \/api\/(((merchant|carrier)-app\/)?auth\/(log|code$|password$)|track\/)/;
 /** ما كتبه هاتف التاجر بلا إنترنت ثم انتهت جلسته: يصل بإثبات الجلسة القديمة في جسمه */
 const PROVES_ITSELF = "POST /api/merchant-app/late-shipments";
 const isOpen = (operation: Operation) =>
   OPEN.test(nameOf(operation)) || nameOf(operation) === PROVES_ITSELF;
 /** لكل من دخل ولو بلا صلاحية: حسابه، ومكان عمله، وتنبيهاته، وملفات نزّلها، وإجراء يخصه هو، وأسماء الأسباب */
 const FOR_ANYONE =
-  /^(GET \/api\/reasons$|\w+ \/api\/(auth\/|merchant-app\/((me|place|invites\/accept|push-device)$|notices)|export-files|my-charges$|charges\/\{|exports\/charge$))/;
+  /^(\w+ \/api\/carrier-app\/(me$|home$|parcels)|GET \/api\/reasons$|\w+ \/api\/(auth\/|merchant-app\/((me|place|invites\/accept|push-device)$|notices)|export-files|my-charges$|charges\/\{|exports\/charge$))/;
 const LEAVES = /\/log-?out$/;
 
 const isDenied = (status: number) => status === 401 || status === 403 || status === 404;
@@ -48,9 +48,7 @@ export async function strangers(): Promise<Result> {
   const closed = operations.filter((operation) => !isOpen(operation));
   for (const operation of closed) {
     const [url = operation.path] = await urlsOf(operation);
-    const others = [insider.staff, insider.merchant, insider.key].filter(
-      (one) => one !== insider[operation.door],
-    );
+    const others = Object.values(insider).filter((one) => one !== insider[operation.door]);
     for (const visitor of [stranger, ...others]) {
       const { statusCode } = await ask(visitor, await asked(operation, url));
       if (statusCode === 401) continue;

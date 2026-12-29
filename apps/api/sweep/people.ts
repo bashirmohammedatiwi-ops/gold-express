@@ -1,7 +1,7 @@
 /** من يطرق الأبواب. الجلسات تُكتب في القاعدة مباشرة، فلا يقف حد الدخول في الطريق */
 import { newToken, sha256 } from "../src/lib/crypto.ts";
 import { newSecret } from "../src/modules/merchant-keys/key-auth.ts";
-import { app, MERCHANT_ORIGIN, owner, STAFF_ORIGIN } from "./company.ts";
+import { app, CARRIERS_ORIGIN, MERCHANT_ORIGIN, owner, STAFF_ORIGIN } from "./company.ts";
 import type { Operation } from "./paths.ts";
 
 /** ما يحمله الطلب ليدخل */
@@ -120,18 +120,53 @@ export const busiest = await one(
   `select merchant_id as id from shipments group by merchant_id order by count(*) desc limit 1`,
 );
 
+async function carrierUser(name: string, job: string, carrierId: string): Promise<Visitor> {
+  const token = newToken();
+  const userId = await one(
+    `insert into carrier_users (carrier_id, full_name, phone, job, password_hash, added_by_name, joined_at)
+     values ($1, 'زائر الفحص', $2, $3, 'x', 'الفحص', now()) returning id`,
+    [carrierId, newPhone(), job],
+  );
+  const deviceId = await one(
+    "insert into carrier_devices (user_id, token_hash) values ($1, $2) returning id",
+    [userId, sha256(newToken())],
+  );
+  await owner.query(
+    `insert into carrier_sessions (user_id, device_id, token_hash, expires_at)
+     values ($1, $2, $3, now() + interval '1 day')`,
+    [userId, deviceId, sha256(token)],
+  );
+  return { name, cookies: { dahab_carrier: token } };
+}
+/** شركة توصيل لم نسلّمها شيئاً، ومن يعمل من بوابته وعنده شحنات */
+const emptyCarrier = await one(
+  `insert into merchants (name, phone, branch_id) values ('توصيل الفحص', $1, $2) returning id`,
+  [newPhone(), emptyBranch],
+);
+await owner.query(
+  `insert into carriers (merchant_id, link, started_at, created_by)
+     select $1, 'portal', now(), created_by from carriers limit 1`,
+  [emptyCarrier],
+);
+export const busiestCarrier = await one(
+  `select p.carrier_id as id from carrier_parcels p join carriers c on c.merchant_id = p.carrier_id
+   where c.link = 'portal' group by p.carrier_id order by count(*) desc limit 1`,
+);
+
 type Doors = Record<Operation["door"], Visitor>;
 export const stranger: Visitor = { name: "بلا دخول" };
 /** دخل ولا يملك شيئاً */
 export const powerless: Doors = {
   staff: await staff("موظف بلا صلاحية", await hire("sweep_none", "branch", emptyBranch)),
   merchant: await member("موظف تاجر بلا صلاحية", await memberOf("accountant", "{}")),
+  carrier: await carrierUser("موظف شركة بلا إدارة", "worker", emptyCarrier),
   key: await key("مفتاح بلا صلاحية", "accountant", "{}"),
 };
 /** يملك كل شيء، في مكان فارغ */
 export const outsider: Doors = {
   staff: await staff("مدير فرع آخر", await hire("sweep_all", "branch", emptyBranch)),
   merchant: await member("صاحب حساب آخر", await memberOf("owner", ALL_POWERS)),
+  carrier: await carrierUser("مدير شركة أخرى", "manager", emptyCarrier),
   key: await key("مفتاح تاجر آخر", "store_manager", ALL_POWERS),
 };
 /** صاحب المكان نفسه، به نتأكد أن ما نطلبه موجود */
@@ -146,6 +181,7 @@ export const insider: Doors = {
       busiest,
     ]),
   ),
+  carrier: await carrierUser("مدير الشركة", "manager", busiestCarrier),
   key: await key("مفتاح التاجر نفسه", "store_manager", ALL_POWERS, busiest),
 };
 
@@ -171,12 +207,16 @@ export interface Asked {
   url: string;
   payload?: unknown;
 }
+const originOf = (url: string): string => {
+  if (url.startsWith("/api/merchant-app/")) return MERCHANT_ORIGIN;
+  return url.startsWith("/api/carrier-app/") ? CARRIERS_ORIGIN : STAFF_ORIGIN;
+};
 export async function ask(visitor: Visitor, { method, url, payload }: Asked) {
   await owner.query("delete from rate_counters");
   return app.inject({
     ...{ method, url },
     headers: {
-      origin: url.startsWith("/api/merchant-app/") ? MERCHANT_ORIGIN : STAFF_ORIGIN,
+      origin: originOf(url),
       ...(visitor.key && { authorization: `Bearer ${visitor.key}` }),
       ...(payload !== undefined && { "content-type": "application/json" }),
     },

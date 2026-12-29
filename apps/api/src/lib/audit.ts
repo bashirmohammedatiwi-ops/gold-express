@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { elevated, type Tx } from "../db/client.ts";
 import { auditLog } from "../db/schema/index.ts";
 import type { Actor, RequestMeta } from "./actor.ts";
+import type { CarrierUser } from "./carrier-user.ts";
 import type { Member } from "./member.ts";
 
 /** لما يفعله النظام وحده، بلا طلب من أحد */
@@ -12,6 +13,8 @@ export interface AuditEvent {
   actor: { id: string; fullName: string } | null;
   /** موظف تاجر فعل هذا، بدل actor */
   member?: Pick<Member, "id" | "fullName">;
+  /** من بوابة شركة توصيل. يُكتب معه اسم شركته، فلا يُظن موظفاً عندنا */
+  carrierUser?: Pick<CarrierUser, "fullName" | "carrierName">;
   /** الزبون من صفحة شحنته، ولا حساب له */
   customerName?: string;
   /** يظهر في سجل فريق هذا التاجر */
@@ -32,7 +35,7 @@ export interface AuditEvent {
 export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): Promise<void> {
   const values = {
     actorId: event.actor?.id ?? null,
-    actorName: (event.actor ?? event.member)?.fullName ?? event.customerName ?? null,
+    actorName: nameIn(event),
     memberId: event.member?.id ?? null,
     merchantId: event.merchantId ?? null,
     action: event.action,
@@ -48,6 +51,10 @@ export async function writeAudit(tx: Tx, meta: RequestMeta, event: AuditEvent): 
   const write = () => tx.insert(auditLog).values(values);
   await (event.isPrivate ? elevated(tx, write) : write());
 }
+
+const nameIn = ({ actor, member, carrierUser, customerName }: AuditEvent): string | null =>
+  (actor ?? member)?.fullName ??
+  (carrierUser ? `${carrierUser.fullName}، ${carrierUser.carrierName}` : (customerName ?? null));
 
 /** قد يعمل الموظف على شحنة صارت خارج نطاقه، فيُكتب ما فعله في سجل فرعه أو إقليمه */
 function placeOf({ isPrivate, branchId, regionId = null }: AuditEvent) {

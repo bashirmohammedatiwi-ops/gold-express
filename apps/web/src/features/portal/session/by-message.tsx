@@ -7,17 +7,25 @@ import { Button, FormError, fieldErrors, Notice, TextField } from "@/components/
 import { CodeField } from "@/features/session/code-field";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
+import type { LoginDoor } from "./use-member-login";
 
 /** أول مرة، أو نسي كلمته: رمز إلى هاتفه، ثم كلمة جديدة */
-export function ByMessage({ phone: known, onIn }: { phone: string; onIn: () => void }) {
+export function ByMessage({
+  phone: known,
+  onIn,
+  door = "merchant-app",
+}: {
+  phone: string;
+  onIn: () => void;
+  door?: LoginDoor;
+}) {
   const [phone, setPhone] = useState<string>();
   const ask = useMutation({
-    mutationFn: (to: string) =>
-      api("/merchant-app/auth/code", { method: "POST", body: { phone: to } }),
+    mutationFn: (to: string) => api(`/${door}/auth/code`, { method: "POST", body: { phone: to } }),
     onSuccess: (_, to) => setPhone(to),
   });
   const choose = useMutation({
-    mutationFn: (body: object) => api("/merchant-app/auth/password", { method: "POST", body }),
+    mutationFn: (body: object) => api(`/${door}/auth/password`, { method: "POST", body }),
     onSuccess: onIn,
   });
   if (phone === undefined) {

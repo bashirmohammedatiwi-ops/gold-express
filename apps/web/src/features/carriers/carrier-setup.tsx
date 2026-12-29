@@ -1,6 +1,8 @@
 "use client";
 
 import { CARRIER_NEEDS, type CarrierFile } from "@dahab/shared";
+import { UserPlus } from "lucide-react";
+import { useState } from "react";
 import { Page } from "@/components/page";
 import { StepsLine } from "@/components/steps-line";
 import {
@@ -18,6 +20,7 @@ import { formObject, numberOrNull } from "@/lib/form";
 import { useSave } from "@/lib/queries";
 import { CarrierLinkForm } from "./carrier-link-form";
 import { CarrierPrices } from "./carrier-prices";
+import { CarrierUserList } from "./carrier-users";
 import { setupSteps } from "./setup-steps";
 import { backToFile } from "./with-carrier";
 
@@ -39,13 +42,40 @@ export function CarrierSetup({ carrier }: { carrier: CarrierFile }) {
     >
       <CarrierPrices carrier={carrier} />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <CarrierLinkForm carrier={carrier} />
+        <div className="flex min-w-0 flex-col gap-5">
+          <CarrierLinkForm carrier={carrier} />
+          <Users carrier={carrier} />
+        </div>
         <div className="flex min-w-0 flex-col gap-5">
           <Ceiling carrier={carrier} />
           <Working carrier={carrier} />
         </div>
       </div>
     </Page>
+  );
+}
+
+/** أول من يدخل يضيفه موظفنا، ثم يضيف مديرها من يعمل معه */
+function Users({ carrier: { id } }: { carrier: CarrierFile }) {
+  const [isAdding, setAdding] = useState(false);
+  return (
+    <Panel id="users">
+      <PanelTitle
+        aside={
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            <UserPlus aria-hidden className="size-4.5" />
+            مستخدم جديد
+          </Button>
+        }
+      >
+        من يدخل بوابتها
+      </PanelTitle>
+      <CarrierUserList
+        path={`/carriers/${id}/users`}
+        isAdding={isAdding}
+        onAddingClose={() => setAdding(false)}
+      />
+    </Panel>
   );
 }
 

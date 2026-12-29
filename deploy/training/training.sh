@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 readonly PROJECT=dahab-training
-readonly SETTINGS=(DASHBOARD PORTAL MERCHANT COURIER PORT OWNER_PASSWORD APP_PASSWORD SECRETS_KEY TRAINING_PASSWORD)
+readonly SETTINGS=(DASHBOARD PORTAL CARRIERS MERCHANT COURIER PORT OWNER_PASSWORD APP_PASSWORD SECRETS_KEY TRAINING_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب ملفاتنا عند Docker: مشروع آخر، أو منفذ غير الذي في .env
 unset "${!COMPOSE_@}" "${SETTINGS[@]}"

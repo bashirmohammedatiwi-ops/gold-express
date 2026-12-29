@@ -25,8 +25,8 @@ export async function startCarrier(b: BranchWork, link: CarrierLink, over: objec
   return id;
 }
 
-/** يمسحها ويسلّمها، وتؤكد الشركة عددها */
-export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
+/** يمسحها ويسلّمها لمندوب الشركة. تبقى بعهدتنا حتى تؤكدها */
+export async function handTo(b: BranchWork, id: number, ...numbers: string[]): Promise<number> {
   const { store } = b.cookies;
   let batchId = 0;
   for (const code of numbers) {
@@ -36,7 +36,12 @@ export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
     ({ batchId } = scanned);
   }
   await b.must(store, "POST", `/api/carrier-batches/${batchId}/give`, { receiverName: "كرار" });
-  return b.must<CarrierBatch>(store, "POST", `/api/carrier-batches/${batchId}/confirm`, {
+  return batchId;
+}
+/** ومعها ورقة موقعة بالعدد */
+export async function giveTo(b: BranchWork, id: number, ...numbers: string[]) {
+  const batchId = await handTo(b, id, ...numbers);
+  return b.must<CarrierBatch>(b.cookies.store, "POST", `/api/carrier-batches/${batchId}/confirm`, {
     ...{ numbers: null, confirmedBy: "كرار" },
   });
 }
@@ -50,6 +55,7 @@ interface FakeParcel {
   failure_reason: string | null;
   postponed_to: string | null;
   status_changed_at: string;
+  fee: number | null;
 }
 export async function fakeCompany() {
   const parcels = new Map<string, FakeParcel>();
@@ -69,6 +75,9 @@ export async function fakeCompany() {
       const items = events.slice(after);
       return answer(200, { items, next: `1.${events.length}`, has_more: false });
     }
+    if (request.method === "GET" && !number) {
+      return answer(200, { items: [...parcels.values()], next: null });
+    }
     if (request.method === "POST" && !number) {
       const message = "المنطقة غير معروفة";
       const error = { code: "unknown_area", message, message_en: "unknown", fields: [] };
@@ -80,7 +89,7 @@ export async function fakeCompany() {
       const parcel = {
         ...{ number: `CO-${parcels.size + 1}`, reference: body.reference, status: "new" },
         ...{ cod_amount: body.cod_amount, is_returning: false, failure_reason: null },
-        ...{ postponed_to: null, status_changed_at: new Date().toISOString() },
+        ...{ postponed_to: null, status_changed_at: new Date().toISOString(), fee: 4000 },
       };
       parcels.set(parcel.number, parcel);
       return answer(201, parcel);

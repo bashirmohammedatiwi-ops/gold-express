@@ -25,6 +25,7 @@ import { carrierParcelsQuery } from "@/lib/carrier-queries";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { CarrierResultDialog } from "./carrier-result-dialog";
+import { saidText } from "./carrier-words";
 import { backToFile } from "./with-carrier";
 
 const FILTERS = Object.keys(CARRIER_PARCEL_FILTERS) as CarrierParcelFilter[];
@@ -86,7 +87,7 @@ export function CarrierParcels({ carrier }: { carrier: CarrierFile }) {
                   {parcel.heardAt ? formatMoment(parcel.heardAt) : "لا خبر بعد"}
                   {parcel.lastCode && (
                     <span className="block text-xs text-muted">
-                      قالت: <bdi>{parcel.lastCode}</bdi>
+                      قالت: <bdi>{saidText(carrier.link, parcel.lastCode)}</bdi>
                     </span>
                   )}
                 </td>

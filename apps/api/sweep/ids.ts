@@ -1,7 +1,7 @@
 /** أرقام حقيقية من الشركة التجريبية لكل ما يُطلب برقمه */
 import { owner } from "./company.ts";
 import type { Operation } from "./paths.ts";
-import { busiest, emptyBranch, emptyMerchant } from "./people.ts";
+import { busiest, busiestCarrier, emptyBranch, emptyMerchant } from "./people.ts";
 
 /** ما نجربه منها حتى نجد واحداً يفتحه صاحبه */
 const TRIES = 12;
@@ -20,6 +20,8 @@ const TABLES: Record<string, string> = {
   "box-flags": "box_flags",
   "carrier-batches": "carrier_batches",
   "carrier-lines": "carrier_lines",
+  "carrier-reconciliations": "carrier_reconciliations",
+  "carrier-reconciliation-rows": "carrier_reconciliation_rows",
   "carrier-updates": "carrier_updates",
   cases: "cases",
   closings: "cash_closings",
@@ -75,6 +77,17 @@ const QUERIES: Record<string, string> = {
   roles: "select key as id from roles where key not like 'sweep%'",
 };
 
+/** ما تطلبه شركة التوصيل من بوابتها برقمه، وهو لها */
+const HERS = (table: string) => `select * from ${table} where carrier_id = ${busiestCarrier}`;
+Object.assign(QUERIES, {
+  "her-parcels": `select s.number as id from carrier_parcels p join shipments s on s.id = p.shipment_id
+    where p.carrier_id = ${busiestCarrier}`,
+  "her-reconciliations": HERS("carrier_reconciliations"),
+  "her-reconciliation-rows": `select r.* from carrier_reconciliation_rows r
+    join carrier_reconciliations c on c.id = r.reconciliation_id where c.carrier_id = ${busiestCarrier}`,
+  "her-users": HERS("carrier_users"),
+});
+
 const known = new Map<string, string[]>();
 /** ما يخص أكثر التجار شحنات أولاً، فتجده جلسة صاحبه */
 async function idsAfter(word: string): Promise<string[]> {
@@ -98,7 +111,7 @@ async function idsAfter(word: string): Promise<string[]> {
 export async function urlsOf({ path }: Operation): Promise<string[]> {
   let urls = [path];
   for (const [, before = "", name] of path.matchAll(/([\w-]+)\/\{(\w+)\}/g)) {
-    const ids = await idsAfter(before);
+    const ids = await idsAfter(path.startsWith("/api/carrier-app/") ? `her-${before}` : before);
     urls = urls.flatMap((url) => ids.map((id) => url.replace(`{${name}}`, id))).slice(0, TRIES * 3);
   }
   return urls;

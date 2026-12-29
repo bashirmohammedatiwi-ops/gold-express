@@ -17,6 +17,7 @@ x-settings: &settings
   ASSISTANT: rehearsal
   WEB_ORIGIN: https://${DASHBOARD}
   PORTAL_ORIGIN: ${PORTAL:+https://${PORTAL}}
+  CARRIERS_ORIGIN: ${CARRIERS:+https://${CARRIERS}}
   MERCHANT_ORIGIN: https://${MERCHANT}
   COURIER_ORIGIN: https://${COURIER}
   # الشبكة الداخلية لا يدخلها غير هذه الحاويات
@@ -91,6 +92,7 @@ services:
     cap_drop: [ALL]
     environment:
       PORTAL_ORIGIN: ${PORTAL:+https://${PORTAL}}
+      CARRIERS_ORIGIN: ${CARRIERS:+https://${CARRIERS}}
     networks: [inside]
     mem_limit: 768m
     cpus: 1
@@ -109,6 +111,7 @@ services:
     environment:
       DASHBOARD: ${DASHBOARD}
       PORTAL: ${PORTAL:-portal.invalid}
+      CARRIERS: ${CARRIERS:-carriers.invalid}
       MERCHANT: ${MERCHANT}
       COURIER: ${COURIER}
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]

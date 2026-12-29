@@ -2,7 +2,7 @@
  * نظام الشركة من جهتنا: نرسل إليه شحنة، ونسأله عن واحدة، ونقرأ ما حدث منذ آخر مرة.
  * شركة بنظام مختلف: ملف يطبق Connector، وسطر في systems.ts وفي CARRIER_SYSTEMS.
  */
-import type { CarrierMeaning, FailureReason, Governorate } from "@dahab/shared";
+import type { CarrierMeaning, FailureReason, Governorate, ReconcileCovers } from "@dahab/shared";
 import type { CarrierNews } from "../carrier-news.ts";
 
 export interface OutgoingParcel {
@@ -29,6 +29,18 @@ export interface NewsPage {
   hasMore: boolean;
 }
 
+/** شحنة في كشف نظامها */
+export interface SystemLine {
+  /** رقمها عند الشركة، ورقمنا كما أرسلناه */
+  number: string;
+  reference: string | null;
+  state: string;
+  /** ما قبضته، أو ما ستقبضه لما لم ينتهِ */
+  cash: number | null;
+  fee: number | null;
+  day: string;
+}
+
 export interface Connector {
   /** رقمها عند الشركة */
   send(parcel: OutgoingParcel): Promise<string>;
@@ -37,6 +49,10 @@ export interface Connector {
   /** حالها الآن، والمبلغ الذي ستقبضه. null إذا لا تعرفها */
   read(number: string): Promise<(CarrierNews & { expects: number }) | null>;
   news(cursor: string | null): Promise<NewsPage>;
+  /** ما انتهى عندها في هذه الأيام. وما لم ينتهِ معه إذا طُلب */
+  statement(period: { from: string; to: string; covers: ReconcileCovers }): Promise<SystemLine[]>;
+  /** سطر شحنة واحدة في كشفها. null إذا لا تعرفها */
+  line(number: string): Promise<SystemLine | null>;
 }
 /** ما لم تقبله الشركة ولن تقبله بإعادة الإرسال كما هو */
 export class LinkRefused extends Error {}

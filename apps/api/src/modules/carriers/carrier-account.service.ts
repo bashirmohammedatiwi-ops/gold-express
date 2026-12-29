@@ -1,5 +1,6 @@
 /** حساب الشركة: بنوده، وحسم المختلف عليه، وما ضاع عندها، والتسوية بالصافي */
 import type {
+  CarrierLine,
   CarrierLineFilter,
   CarrierSettlement,
   carrierLinesQuery,
@@ -30,11 +31,17 @@ import { assertOffice, charges, decides, seesMoney, settles } from "./carrier-ri
 import { settleCarrier, settlementView } from "./carrier-settlement.ts";
 import { judgeLine } from "./carrier-verdict.ts";
 
-const FILTERS: Record<CarrierLineFilter, SQL | undefined> = {
+export const LINES_IN: Record<CarrierLineFilter, SQL | undefined> = {
   open: and(IS_UNSETTLED, eq(carrierLines.isDisputed, false)),
   disputed: and(IS_UNSETTLED, eq(carrierLines.isDisputed, true)),
   settled: isNotNull(carrierLines.settlementId),
 };
+
+export const lineView = ({ line, number }: { line: LineRow; number: string }): CarrierLine => ({
+  ...{ id: line.id, at: line.at.toISOString(), kind: line.kind, number },
+  ...{ cash: line.cash, fee: line.fee, amount: line.amount, saidCash: line.saidCash },
+  ...{ isDisputed: line.isDisputed, settlementId: line.settlementId },
+});
 
 export class CarrierAccountService {
   readonly #db: Db;
@@ -60,7 +67,7 @@ export class CarrierAccountService {
           .where(
             and(
               eq(carrierLines.carrierId, carrierId),
-              FILTERS[filter],
+              LINES_IN[filter],
               settlementId ? eq(carrierLines.settlementId, settlementId) : undefined,
               cursor ? lt(carrierLines.id, cursor) : undefined,
             ),
@@ -71,11 +78,7 @@ export class CarrierAccountService {
       const page = pageOf(rows, ({ line }) => line.id, size);
       return {
         nextCursor: page.nextCursor,
-        items: page.items.map(({ line, number }) => ({
-          ...{ id: line.id, at: line.at.toISOString(), kind: line.kind, number },
-          ...{ cash: line.cash, fee: line.fee, amount: line.amount, saidCash: line.saidCash },
-          ...{ isDisputed: line.isDisputed, settlementId: line.settlementId },
-        })),
+        items: page.items.map(lineView),
       };
     });
   }

@@ -8,9 +8,13 @@ import type { FailureReason } from "./shipment.ts";
 export const CARRIER_LINKS = {
   api: { label: "لها نظام نتصل به", about: "نرسل إليها الشحنة ونأخذ حالاتها وحدنا" },
   theirs: { label: "نظامها يتصل بنا", about: "نعطيها مفتاحاً ودليلاً، وترسل حالاتها" },
+  portal: { label: "تعمل من بوابتها", about: "بلا نظام. تستلم وتسجل ما يحدث من بوابتها عندنا" },
   manual: { label: "بلا نظام", about: "نؤكد معها العدد بالورق، ونسجل ما تخبرنا به" },
 } as const;
 export type CarrierLink = keyof typeof CARRIER_LINKS;
+/** أخبارها بكلماتنا كما هي، فلا يحدد أحد معاني حالاتها */
+export const speaksOurWords = (link: CarrierLink): boolean =>
+  link === "theirs" || link === "portal";
 export const CARRIER_LINK_CODES = Object.keys(CARRIER_LINKS) as [CarrierLink, ...CarrierLink[]];
 
 /** شكل نظام الشركة. كل شركة بنظام مختلف سطر هنا وموصّل في السيرفر */

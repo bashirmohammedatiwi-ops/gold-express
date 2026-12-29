@@ -7,6 +7,7 @@ import {
   type carrierCreateBody,
   type carrierPricesBody,
   type carrierUpdateBody,
+  speaksOurWords,
 } from "@dahab/shared";
 import { asc, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -80,7 +81,7 @@ export class CarriersService {
       await elevated(tx, () =>
         tx.insert(carriers).values({ merchantId: id, link, createdBy: actor.id }),
       );
-      if (link === "theirs") await saveMeanings(tx, id, [...CARRIER_API_STATUSES]);
+      if (speaksOurWords(link)) await saveMeanings(tx, id, [...CARRIER_API_STATUSES]);
       await log(
         tx,
         actor,
@@ -103,6 +104,7 @@ export class CarriersService {
     if (problem) throw invalidField("baseUrl", problem);
     return this.#db.asActor(actor, async (tx) => {
       const before = await lockCarrier(tx, id);
+      if (Object.keys(input).length === 0) return fileOf(tx, actor, id);
       const { secret, ...open } = input;
       const isElsewhere = input.baseUrl !== undefined && input.baseUrl !== before.baseUrl;
       if (isElsewhere && before.secret !== null && secret === undefined) {
@@ -119,7 +121,7 @@ export class CarriersService {
       if (input.system && input.system !== before.system) {
         await saveMeanings(tx, id, MEANINGS_OF[input.system]);
       }
-      if (input.link === "theirs" && before.link !== "theirs") {
+      if (input.link && speaksOurWords(input.link) && !speaksOurWords(before.link)) {
         await saveMeanings(tx, id, [...CARRIER_API_STATUSES]);
       }
       const after = await carrierOf(tx, id);

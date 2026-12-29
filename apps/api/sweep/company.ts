@@ -25,6 +25,7 @@ const FILES = join(tmpdir(), "dahab-sweep-files");
 const KEY = randomBytes(32);
 export const STAFF_ORIGIN = "http://localhost:3000";
 export const MERCHANT_ORIGIN = "http://localhost:3200";
+export const CARRIERS_ORIGIN = "http://localhost:3300";
 Object.assign(process.env, {
   NODE_ENV: "development",
   DATABASE_URL: APP_URL,
@@ -46,6 +47,7 @@ export const app = await buildApp({
   SECRETS_KEYS: [KEY],
   WEB_ORIGIN: STAFF_ORIGIN,
   MERCHANT_ORIGIN,
+  CARRIERS_ORIGIN,
   PORT: 0,
   DB_POOL_SIZE: 20,
   HOST: "127.0.0.1",

@@ -1,6 +1,6 @@
 "use client";
 
-import { CARRIER_SYSTEMS, type CarrierFile, type CarrierLink } from "@dahab/shared";
+import { CARRIER_SYSTEMS, type CarrierFile, type CarrierLink, speaksOurWords } from "@dahab/shared";
 import { useState } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { RadioCards } from "@/components/radio-cards";
@@ -49,6 +49,12 @@ export function CarrierLinkForm({ carrier }: { carrier: CarrierFile }) {
             «شركات التوصيل» في صفحة المطورين.
           </Notice>
         )}
+        {link === "portal" && (
+          <Notice tone="neutral">
+            تؤكد الشركة ما استلمته وتسجل ما يحدث من بوابتها، فلا تسجله المتابعة عنها. أضف من يدخلها
+            من «من يدخل بوابتها».
+          </Notice>
+        )}
         {link === "manual" && (
           <Notice tone="neutral">
             يوقّع مندوبها على قائمة التسليم، وتسجل المتابعة ما تقوله بالهاتف.
@@ -59,7 +65,7 @@ export function CarrierLinkForm({ carrier }: { carrier: CarrierFile }) {
           <Button type="submit" variant="secondary" busy={save.isPending}>
             احفظ الربط
           </Button>
-          {carrier.link !== "manual" && (
+          {carrier.link !== "manual" && !speaksOurWords(carrier.link) && (
             <ButtonLink href={`/carriers/${carrier.id}/statuses`} variant="quiet">
               معاني حالاتها
             </ButtonLink>

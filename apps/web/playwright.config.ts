@@ -9,6 +9,7 @@ const slot = Number(process.env.E2E_SLOT ?? 0);
 const web = `http://localhost:${3100 + slot}`;
 /** المتصفح يفتح كل اسم ينتهي بـlocalhost على الجهاز نفسه */
 const portal = `http://portal.localhost:${3100 + slot}`;
+const carriers = `http://carriers.localhost:${3100 + slot}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -29,12 +30,12 @@ export default defineConfig({
       ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
     },
   },
-  // الدخول أولاً، ثم تستعمل بقية الاختبارات جلستي المدير العام ومدير الفرع، وللتاجر جلسته
+  // الدخول أولاً، ثم تستعمل بقية الاختبارات جلستي المدير العام ومدير الفرع، وللتاجر ولشركة التوصيل جلستاهما
   projects: [
     { name: "sign-in", testMatch: /e2e\/sign-in\.spec\.ts$/ },
     {
       name: "screens",
-      testIgnore: ["sign-in.spec.ts", "without-messages/**", /e2e\/portal\//],
+      testIgnore: ["sign-in.spec.ts", "without-messages/**", /e2e\/(carrier-)?portal\//],
       dependencies: ["sign-in"],
     },
     {
@@ -50,6 +51,19 @@ export default defineConfig({
       use: { baseURL: portal },
       dependencies: ["portal-sign-in"],
     },
+    {
+      name: "carrier-portal-sign-in",
+      testMatch: "carrier-portal/sign-in.spec.ts",
+      use: { baseURL: carriers },
+      dependencies: ["sign-in"],
+    },
+    {
+      name: "carrier-portal",
+      testMatch: "carrier-portal/*.spec.ts",
+      testIgnore: "carrier-portal/sign-in.spec.ts",
+      use: { baseURL: carriers },
+      dependencies: ["carrier-portal-sign-in"],
+    },
   ],
   webServer: [
     {
@@ -59,7 +73,7 @@ export default defineConfig({
     },
     {
       command: `pnpm exec next start --port ${3100 + slot}`,
-      env: { PORTAL_ORIGIN: portal },
+      env: { PORTAL_ORIGIN: portal, CARRIERS_ORIGIN: carriers },
       url: `${web}/login`,
     },
   ],

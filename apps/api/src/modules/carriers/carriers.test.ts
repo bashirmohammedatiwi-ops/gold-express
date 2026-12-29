@@ -82,6 +82,12 @@ describe("التسليم إلى الشركة", () => {
     expect(emptied.json().code).toBe("carrier_setup");
   });
 
+  test("حفظ بلا تغيير يعيد الملف كما هو", async () => {
+    const same = await b.call(b.cookies.admin, "PATCH", `/api/carriers/${id}`, {});
+    expect(same.statusCode).toBe(200);
+    expect(same.json()).toEqual(await file());
+  });
+
   test("ليست في قائمة التجار، وحسابها حساب تاجر", async () => {
     const { items } = await b.must<{ items: { id: number }[] }>(
       b.cookies.admin,

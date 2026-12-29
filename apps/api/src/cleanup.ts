@@ -18,6 +18,7 @@ import {
 } from "./db/schema/index.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { DEVICE_DAYS } from "./modules/auth/devices.ts";
+import { deleteOldCarrierSessions } from "./modules/carrier-portal/carrier-sessions.ts";
 import { followDebts } from "./modules/early-pay/debts.ts";
 import { checkLedgerNightly } from "./modules/ledger-checks/nightly.ts";
 import { deleteOldMemberSessions } from "./modules/merchant-team/member-sessions.ts";
@@ -67,6 +68,7 @@ function deleteOld(db: Db): Promise<void> {
     await tx.delete(exportFiles).where(lt(exportFiles.createdAt, before(DOWNLOAD_DAYS)));
     await tx.delete(scans).where(lt(scans.at, before(SCAN_DAYS)));
     await deleteOldMemberSessions(tx);
+    await deleteOldCarrierSessions(tx);
     await tx.delete(phoneCodes).where(lt(phoneCodes.expiresAt, before(1)));
     await tx
       .update(trackingLinks)
