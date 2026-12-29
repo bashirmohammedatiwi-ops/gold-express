@@ -78,9 +78,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
             />
           )}
         </Panel>
-        <Panel className="p-5">
-          <FormActions save={save} label="حفظ التعديل" onCancel={leave} />
-        </Panel>
+        <FormActions save={save} label="حفظ التعديل" onCancel={leave} />
       </form>
     </Page>
   );
