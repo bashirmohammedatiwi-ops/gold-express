@@ -30,7 +30,7 @@ const given = <T>(value: T | undefined, condition: (value: T) => Condition): Con
 /** بداية هذا اليوم في بغداد */
 const startOf = (day: string) => sql`(${day}::date::timestamp at time zone 'Asia/Baghdad')`;
 const endOf = (day: string) => startOf(addDays(day, 1));
-const onDays = (column: PgColumn, from: string | undefined, to: string | undefined) => [
+export const onDays = (column: PgColumn, from: string | undefined, to: string | undefined) => [
   given(from, (day) => gte(column, startOf(day))),
   given(to, (day) => lt(column, endOf(day))),
 ];
@@ -106,8 +106,14 @@ export function wanted(actor: Actor, query: Filters): Condition[] {
  * القائمة بترتيب الأرقام، والأيام بلا هذا تُبحث بالمرور على كل ما جاء بعدها.
  * الشحنة أُنشئت قبل تسليمها، فآخر يوم للتسليم حد لأرقامها أيضاً.
  */
-export async function numbersOfDays(tx: Tx, query: Filters): Promise<Condition[]> {
-  const { createdFrom, createdTo, deliveredTo } = query;
+export async function numbersOfDays(
+  tx: Tx,
+  {
+    createdFrom,
+    createdTo,
+    deliveredTo,
+  }: Pick<Filters, "createdFrom" | "createdTo" | "deliveredTo">,
+): Promise<Condition[]> {
   const last = [createdTo, deliveredTo].filter((day) => day !== undefined).sort()[0];
   if (createdFrom === undefined && last === undefined) return [];
   const { rows } = await tx.execute<{ after: string | null; before: string | null }>(

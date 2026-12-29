@@ -22,8 +22,12 @@ export const API_ROUTES = {
     "Create a shipment, or up to 100 at once in shipments",
   ),
   "GET /v1/shipments": both(
-    "ابحث برقم طلبك: ?reference=1001",
-    "Find by your order number: ?reference=1001",
+    "شحناتك، والأحدث أولاً. صفِّها برقم طلبك أو هاتف الزبون أو الحالة أو الأيام",
+    "List your shipments, newest first. Filter by order number, customer phone, status or days",
+  ),
+  "GET /v1/shipments/counts": both(
+    "كم شحنة في كل حالة، مما أنشأته في مدة",
+    "Count the shipments created in a period, status by status",
   ),
   "GET /v1/shipments/{number}": both("الشحنة وما مرت به", "Read a shipment with its timeline"),
   "PATCH /v1/shipments/{number}": both(

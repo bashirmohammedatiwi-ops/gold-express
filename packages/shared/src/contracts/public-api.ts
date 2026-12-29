@@ -15,13 +15,13 @@ import { id, optionalText, text } from "./fields.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
 /** خطأ برمزه. النص بلغتيه من API_ERRORS */
-const problem = (code: ApiErrorCode, path: string[] = []) =>
+export const apiProblem = (code: ApiErrorCode, path: string[] = []) =>
   ({ code: "custom", message: code, params: { api: code }, path }) as const;
 
 const province = z.string().transform((name, ctx) => {
   const code = governorateNamed(name);
   if (code) return code;
-  ctx.addIssue(problem("unknown_province"));
+  ctx.addIssue(apiProblem("unknown_province"));
   return z.NEVER;
 });
 
@@ -81,7 +81,7 @@ export const apiShipmentBody = z
   })
   .superRefine((shipment, ctx) => {
     const wrong = apiAmountsProblem(shipment);
-    if (wrong) ctx.addIssue(problem(wrong.code, [wrong.field]));
+    if (wrong) ctx.addIssue(apiProblem(wrong.code, [wrong.field]));
   });
 export type ApiShipmentInput = z.output<typeof apiShipmentBody>;
 
@@ -218,9 +218,6 @@ export const apiLabelsQuery = z.object({
     .transform((list) => [...new Set(list.split(","))])
     .pipe(z.array(apiNumber).min(1).max(API_BATCH)),
 });
-
-export const apiSearchQuery = z.object({ reference: text(60) });
-export const apiSearchSchema = z.object({ items: z.array(apiShipmentSchema) });
 
 /** ما يصل عن الشحنة مع حدثها. بلا هاتف زبون ولا عنوانه */
 export const apiEventShipmentSchema = apiShipmentSchema

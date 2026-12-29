@@ -1,9 +1,13 @@
 /** ما تفعله الواجهة بالشحنات. للمفتاح الحقيقي تنفيذ وللتجريبي آخر، والمسارات لا تعرف الفرق */
 import type {
+  ApiCounts,
+  ApiCountsQuery,
   ApiShipment,
   ApiShipmentEdit,
   ApiShipmentInput,
+  ApiShipmentList,
   ApiShipmentPage,
+  ApiShipmentsQuery,
 } from "@dahab/shared";
 import type { RequestMeta } from "../../lib/actor.ts";
 import type { Member } from "../../lib/member.ts";
@@ -17,7 +21,8 @@ export interface ApiShipments {
     meta: RequestMeta,
   ) => Promise<{ isNew: boolean; shipment: ApiShipment }>;
   get: (member: Member, number: string) => Promise<ApiShipmentPage>;
-  search: (member: Member, reference: string) => Promise<ApiShipment[]>;
+  list: (member: Member, query: ApiShipmentsQuery) => Promise<ApiShipmentList>;
+  counts: (member: Member, query: ApiCountsQuery) => Promise<ApiCounts>;
   edit: (
     member: Member,
     number: string,
