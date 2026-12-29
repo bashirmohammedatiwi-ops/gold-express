@@ -1,14 +1,13 @@
 import { CASH_STOPS, type CashStop, type CashStopCode } from "@dahab/shared";
 import clsx from "clsx";
-import { Bike, Building2, Landmark, type LucideIcon, Truck } from "lucide-react";
-import { Headline, IconTile, Panel, PanelTitle, type TileTone } from "@/components/ui";
-import { amountText, formatMoment, formatNumber } from "@/lib/format";
+import { Headline, Panel } from "@/components/ui";
+import { amountText, formatNumber } from "@/lib/format";
 
-const LOOKS: Record<CashStopCode, { icon: LucideIcon; tone: TileTone; bar: string }> = {
-  couriers: { icon: Bike, tone: "warn", bar: "bg-gold" },
-  branches: { icon: Building2, tone: "brand", bar: "bg-brand" },
-  on_the_way: { icon: Truck, tone: "brand", bar: "bg-return" },
-  company: { icon: Landmark, tone: "brand", bar: "bg-good" },
+const COLORS: Record<CashStopCode, string> = {
+  couriers: "bg-gold",
+  branches: "bg-brand",
+  on_the_way: "bg-return",
+  company: "bg-good",
 };
 
 /** كل النقد في رقم واحد. المجموع يكشف ما أُخفي منه، فلا يظهر معه */
@@ -24,46 +23,36 @@ export function CashTotal({ stops }: { stops: readonly CashStop[] }) {
   );
 }
 
-/** خط النقد من يد المندوب إلى الإدارة، وتحت كل محطة من يحمل الأقدم، ثم حصة كل محطة */
+/** خط النقد من يد المندوب إلى الإدارة: حصة كل محطة بطولها في الشريط، ورقمها تحته. ما أُخفي لا شريط له */
 export function CashLine({ stops }: { stops: readonly CashStop[] }) {
+  const isWhole = stops.every(({ amount }) => amount !== null);
   return (
-    <>
-      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4.5">
-        {stops.map(({ code, amount, holders: [oldest] }) => (
-          <li key={code} className="card flex min-w-0 flex-col gap-2 p-4 sm:p-5">
-            <IconTile {...LOOKS[code]} />
-            <span className="text-muted">{CASH_STOPS[code]}</span>
+    <Panel className="p-5">
+      {isWhole && (
+        <div aria-hidden className="mb-4 flex h-3 gap-0.5 max-sm:mb-2">
+          {stops.map(({ code, amount }) => (
+            <span
+              key={code}
+              className={clsx("rounded-sm", COLORS[code])}
+              style={{ flexGrow: amount ?? 0 }}
+            />
+          ))}
+        </div>
+      )}
+      <ol className="flex justify-between gap-5 max-sm:flex-col max-sm:gap-0 max-sm:divide-y max-sm:divide-line">
+        {stops.map(({ code, amount }) => (
+          <li
+            key={code}
+            className="flex min-w-0 flex-1 max-sm:items-center max-sm:justify-between max-sm:py-2.5 sm:flex-col"
+          >
+            <span className="flex items-center gap-2 text-muted">
+              <span aria-hidden className={clsx("size-2 shrink-0 rotate-45", COLORS[code])} />
+              {CASH_STOPS[code]}
+            </span>
             <span className="figure text-xl sm:text-2xl">{amountText(amount)}</span>
-            {oldest?.since && (
-              <span className="text-xs text-muted">
-                الأقدم {oldest.name}، {formatMoment(oldest.since)}
-              </span>
-            )}
           </li>
         ))}
       </ol>
-      {stops.every(({ amount }) => amount !== null) && (
-        <Panel>
-          <PanelTitle>حصة كل مكان</PanelTitle>
-          <div aria-hidden className="mx-5 flex h-2.5 gap-0.5">
-            {stops.map(({ code, amount }) => (
-              <span
-                key={code}
-                className={clsx("rounded-sm", LOOKS[code].bar)}
-                style={{ flexGrow: amount ?? 0 }}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 px-5 pt-3 pb-5 text-xs text-muted">
-            {stops.map(({ code }) => (
-              <li key={code} className="flex items-center gap-1.5">
-                <span aria-hidden className={clsx("size-2 rotate-45", LOOKS[code].bar)} />
-                {CASH_STOPS[code]}
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
-    </>
+    </Panel>
   );
 }
