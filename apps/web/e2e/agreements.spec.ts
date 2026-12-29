@@ -5,7 +5,7 @@ test("مدير الفرع يقترح سعراً تحت الحد، ولا يسر�
   const branch = await browser.newContext({ storageState: MANAGER.session });
   const manager = await branch.newPage();
   await manager.goto("/");
-  await openSection(manager, "التجار");
+  await openSection(manager, "إدارة التجار");
   await manager.getByRole("link", { name: "الأسعار المتفق عليها" }).click();
   await manager.getByRole("link", { name: "سعر جديد" }).click();
   await manager.getByLabel("التاجر", { exact: true }).fill("إلكترونيات المدى");

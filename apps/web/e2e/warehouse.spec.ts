@@ -116,7 +116,7 @@ test("شاشة المراقبة: تظهر المسحة وحدها، ويُكتم
 
 test("أسباب الرفض: كل سبب وكل عدد يفتح مسحاته", async ({ page }) => {
   const session = await openWork(page, { kind: "receive" });
-  await send(page, session, "777000111");
+  for (let i = 0; i < 3; i++) await send(page, session, "777000111");
   await page.goto("/scans");
   await page.getByRole("link", { name: "أسباب رفض المسح" }).click();
   await expect(page.getByText("من المسحات نجحت")).toBeVisible();
@@ -137,7 +137,13 @@ test("أسباب الرفض: كل سبب وكل عدد يفتح مسحاته", a
     await shot(page, `ware-refusals-${look}`, true);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("link", { name: /777000111.*مرات الرفض/ }).click();
+  await expect(page).toHaveURL(/code=777000111/);
+  await expect(page).not.toHaveURL(/reason=/);
+  await expect(list.getByRole("heading")).toContainText("777000111");
+  await expect(list.locator("tbody").getByText("777000111", { exact: true }).nth(2)).toBeVisible();
   await page.getByRole("link", { name: /^قُبلت/ }).click();
+  await expect(page).not.toHaveURL(/code=/);
   await expect(list.getByRole("heading")).toHaveText("قُبلت");
   await page.getByRole("button", { name: "30 يوماً" }).click();
   await expect(page).toHaveURL(/from=today-29/);

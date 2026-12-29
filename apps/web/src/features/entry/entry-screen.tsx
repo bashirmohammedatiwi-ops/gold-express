@@ -67,7 +67,7 @@ export function EntryScreen() {
 
   return (
     <Page
-      title="إدخال متتابع"
+      title="إدخال الطلبات"
       search={false}
       header={
         <Headline

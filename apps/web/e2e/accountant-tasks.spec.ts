@@ -51,7 +51,7 @@ test.describe("المدير", () => {
   test.use({ storageState: MANAGER.session });
   test("يبقى استلام الفرع للمدير من دون مهام المحاسب الشخصية", async ({ page }) => {
     await page.goto("/cash");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("استلام نقد المندوبين");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("حسابات المندوبين");
     await expect(page.getByRole("navigation", { name: "مهام المحاسب" })).toHaveCount(0);
   });
 });

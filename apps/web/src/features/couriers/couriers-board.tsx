@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { queryString } from "@/lib/api";
+import { useFilters } from "@/lib/filters";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { couriersQuery, useMe } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
@@ -30,8 +31,16 @@ import { NewPhones } from "./new-phones";
 import { PayDialog } from "./pay-dialog";
 import { SetupDialog } from "./setup-dialog";
 
-/** تُرى كلها بنظرة، فلا يلزم بحث */
-const FEW = 12;
+const focusOptions = [
+  { key: "", label: "الكل", matches: (_row: CourierRow) => true },
+  { key: "long", label: "عهد متأخرة", matches: (row: CourierRow) => row.heldLong > 0 },
+  { key: "return", label: "إرجاع اليوم", matches: (row: CourierRow) => row.mustReturn > 0 },
+  {
+    key: "unassigned",
+    label: "بلا مناطق",
+    matches: (row: CourierRow) => row.areas.length === 0 && row.isActive,
+  },
+] as const;
 
 /** مندوبو الفرع: ما مع كل واحد الآن وعمره، وحمولته ومناطقه، وإجازاتهم */
 export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBranch }) {
@@ -45,7 +54,19 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
   const [paying, setPaying] = useState<CourierRow>();
   const [placing, setPlacing] = useState<CourierRow>();
   const couriers = query.data ?? [];
-  const shown = couriers.filter(({ courierName }) => courierName.includes(search.trim()));
+  const [{ focus }, setFilters] = useFilters("branchId", "focus");
+  const active = focusOptions.find((item) => item.key === focus) ?? focusOptions[0];
+  const term = search.trim().toLowerCase();
+  const matching = couriers.filter(
+    (row) =>
+      !term ||
+      [row.courierName, row.main?.name, ...row.areas.map((area) => area.name)].some((text) =>
+        text?.toLowerCase().includes(term),
+      ),
+  );
+  const shown = matching.filter(active.matches);
+  if (active.key === "long") shown.sort((a, b) => b.heldLong - a.heldLong);
+  if (active.key === "return") shown.sort((a, b) => b.mustReturn - a.mustReturn);
   const longHours = couriers[0]?.longHours ?? 0;
   const total = (pick: (row: CourierRow) => number) =>
     couriers.reduce((sum, row) => sum + pick(row), 0);
@@ -78,9 +99,54 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
       {(mayManage || can(me, "cases.decide")) && <WaitingReports branchId={id} />}
       <NewPhones branchId={id} />
       <Panel>
-        {couriers.length > FEW && (
-          <div className="p-4">
-            <SearchInput label="اسم المندوب" value={search} onChange={setSearch} />
+        {couriers.length > 0 && (
+          <div className="grid grid-cols-1 gap-2 border-b border-line p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <fieldset
+                className="flex min-w-0 flex-wrap gap-1 rounded-control bg-sand p-1"
+                aria-label="متابعة المندوبين"
+              >
+                {focusOptions.map(({ key, label, matches }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active.key === key}
+                    onClick={() => setFilters({ focus: key })}
+                    className="min-h-11 flex-auto rounded-field px-3 text-sm font-semibold text-muted aria-pressed:bg-panel aria-pressed:text-link aria-pressed:shadow-sm"
+                  >
+                    {label}{" "}
+                    <span className="tabular-nums">
+                      {formatNumber(matching.filter(matches).length)}
+                    </span>
+                  </button>
+                ))}
+              </fieldset>
+              <SearchInput
+                label="اسم المندوب أو الرئيسي أو المنطقة"
+                value={search}
+                onChange={setSearch}
+              />
+            </div>
+            {(term || active.key) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+                <p>
+                  {active.key === "long" && (
+                    <>معهم شحنات لأكثر من {counted(longHours, "hour", "object")}، الأكثر أولاً. </>
+                  )}
+                  التصفية للجدول فقط، والتنزيل يشمل الفرع.
+                </p>
+                <button
+                  className={textLink}
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setFilters({ focus: "" });
+                  }}
+                >
+                  مسح التصفية
+                </button>
+              </div>
+            )}
           </div>
         )}
         {shown.length > 0 && (
@@ -103,6 +169,11 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
                   <b>{formatNumber(row.held)}</b>
                   <span className="block text-xs text-muted">{formatMoney(row.heldValue)}</span>
                   <Older ages={row.ages} />
+                  {row.mustReturn > 0 && (
+                    <span className="block text-xs text-muted">
+                      تعود اليوم · {formatNumber(row.mustReturn)}
+                    </span>
+                  )}
                   {row.heldLong > 0 && (
                     <Link
                       href={heldLongHref({ courierId: row.courierId }, row.longHours)}
@@ -152,7 +223,9 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
         <ListState
           query={query}
           empty={shown.length === 0}
-          emptyText={search ? "لا يوجد مندوب بهذا الاسم." : "لا يوجد مندوب في هذا الفرع بعد."}
+          emptyText={
+            couriers.length ? "لا يوجد مندوب يطابق التصفية." : "لا يوجد مندوب في هذا الفرع بعد."
+          }
         />
       </Panel>
       <LeavesPanel branchId={id} couriers={couriers} mayManage={mayManage} />

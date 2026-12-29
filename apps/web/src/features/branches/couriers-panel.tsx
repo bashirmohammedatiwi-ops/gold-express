@@ -13,6 +13,7 @@ const SHOWN = 6;
 export function CouriersPanel({ branchId }: { branchId: number }) {
   const query = useQuery(courierRowsQuery(branchId));
   const couriers = query.data ?? [];
+  const long = couriers.filter((courier) => courier.heldLong > 0);
   const first = couriers
     .toSorted(
       (a, b) =>
@@ -32,6 +33,23 @@ export function CouriersPanel({ branchId }: { branchId: number }) {
       >
         المندوبون
       </PanelTitle>
+      {long.length > 0 && (
+        <div className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-sand p-3">
+          <div>
+            <b className="block">
+              {counted(
+                long.reduce((sum, c) => sum + c.heldLong, 0),
+                "shipment",
+              )}{" "}
+              تجاوزت {counted(couriers[0]?.longHours ?? 0, "hour", "object")}
+            </b>
+            <span className="text-sm text-muted">عدد المندوبين · {formatNumber(long.length)}</span>
+          </div>
+          <ButtonLink href={`/couriers?branchId=${branchId}&focus=long`}>
+            متابعة العهد المتأخرة
+          </ButtonLink>
+        </div>
+      )}
       <Rows>
         {first.map((courier) => (
           <Row

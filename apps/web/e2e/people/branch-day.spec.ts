@@ -53,7 +53,7 @@ test("المخزن: يفتح على قائمة عمله، ويُدخل ما جل
 test("المشرف: يختار من يأخذ المنطقة، ثم يوزع شحنات اليوم بضغطة", async ({ browser }) => {
   const page = await arrive(browser, "supervisor");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(branch.name);
-  await openSection(page, "التوزيع");
+  await openSection(page, "الأسطول");
   await page.getByRole("link", { name: "من يأخذ المناطق" }).click();
   await page.getByRole("button", { name: `رتّب ${branch.area}` }).click();
   const dialog = page.getByRole("dialog");
@@ -61,7 +61,7 @@ test("المشرف: يختار من يأخذ المنطقة، ثم يوزع شح
   await dialog.getByRole("button", { name: "حفظ" }).click();
   await expect(page.getByRole("button", { name: /^بلا مندوب 0/ })).toBeVisible();
 
-  await openSection(page, "التوزيع");
+  await openSection(page, "الأسطول");
   await page
     .getByLabel("يوم التوزيع")
     .fill(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" }));
@@ -132,7 +132,7 @@ test("المحاسب: يعدّ نقد المندوب قبل أن يرى المط
   await expect(page.getByText("مطابق").first()).toBeVisible();
   await expect(page.getByText(`عدّه ${NAMES.accountant}`)).toBeVisible();
 
-  await openSection(page, "دفع التجار");
+  await openSection(page, "حسابات التاجر");
   await page.getByRole("button", { name: "دفعة جديدة" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /مكتبة الجسر/ }).click();
@@ -152,7 +152,7 @@ test("مدير الفرع: يوافق على الدفعة، ويسلّمها ا�
   await expect(manager.getByRole("button", { name: /^وافق على دفع/ })).toHaveCount(0);
 
   const accountant = await arrive(browser, "accountant");
-  await openSection(accountant, "دفع التجار");
+  await openSection(accountant, "حسابات التاجر");
   await accountant.getByRole("button", { name: /مكتبة الجسر/ }).click();
   await accountant.getByRole("button", { name: /^سلّمت/ }).click();
   const paid = accountant.getByRole("dialog");
@@ -167,7 +167,7 @@ test("مدير الفرع: يوافق على الدفعة، ويسلّمها ا�
   await accountant.getByRole("button", { name: "ثبّت العدّ" }).click();
   await expect(accountant.getByText(/^آخر جرد،/)).toBeVisible();
 
-  await openSection(manager, "المال");
+  await openSection(manager, "القسم المالي");
   await manager.getByRole("link", { name: "إنهاء يوم الفرع" }).first().click();
   await expect(manager.getByText("كل شيء جاهز لإنهاء اليوم")).toBeVisible();
   await manager.getByRole("button", { name: /^أنهِ يوم/ }).click();

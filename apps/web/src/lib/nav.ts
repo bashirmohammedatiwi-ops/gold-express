@@ -75,10 +75,24 @@ export const seesMerchantMoney = (me: Me["user"]): boolean =>
 
 const shipments: MenuItem = {
   href: "/shipments",
-  label: "الشحنات",
+  label: "إدارة الطلبات",
+  short: "الطلبات",
   icon: Package,
   needsAny: ["shipments.read"],
   tabs: SHIPMENT_TABS,
+};
+/** تفصل الكتابة عن البحث لمن لديه الشاشتان. تسبق إدارة الطلبات لأن مسار الكتابة متفرع منها. */
+const dataEntry: MenuItem = {
+  href: "/shipments/entry",
+  label: "إدخال البيانات",
+  short: "إدخال",
+  icon: FileSpreadsheet,
+  needsAny: ["shipments.write"],
+  tabs: SHIPMENT_TABS.filter((tab) => tab.href !== "/shipments"),
+};
+const orders: MenuItem = {
+  ...shipments,
+  tabs: SHIPMENT_TABS.filter((tab) => tab.href === "/shipments"),
 };
 const closing: MenuItem = {
   href: "/closing",
@@ -88,7 +102,8 @@ const closing: MenuItem = {
 };
 const merchants: MenuItem = {
   href: "/merchants",
-  label: "التجار",
+  label: "إدارة التجار",
+  short: "التجار",
   icon: Store,
   needsAny: ["merchants.read"],
   tabs: MERCHANT_TABS,
@@ -128,7 +143,8 @@ const moving: MenuItem = {
 
 const problems: MenuItem = {
   href: "/cases",
-  label: "المشاكل",
+  label: "المتابعة والقضايا",
+  short: "المتابعة",
   icon: Headset,
   needsAny: ["shipments.read"],
   tabs: [...FOLLOW_TABS, ...CASE_TABS],
@@ -136,7 +152,8 @@ const problems: MenuItem = {
 };
 const money: MenuItem = {
   href: "/money",
-  label: "المال",
+  label: "القسم المالي",
+  short: "المالية",
   icon: Wallet,
   needsAny: [...SEES_CASH, "couriers.supervise"],
   tabs: MONEY_TABS,
@@ -172,7 +189,8 @@ const COMPANY: readonly MenuItem[] = [
     tabs: BRANCH_TABS,
     covers: ["/dispatch"],
   },
-  shipments,
+  dataEntry,
+  orders,
   {
     href: "/trips",
     label: "العمليات",
@@ -191,25 +209,25 @@ const COMPANY: readonly MenuItem[] = [
 const BRANCH: readonly MenuItem[] = [
   {
     href: "/",
-    label: "يوم الفرع",
+    label: "الرئيسية",
     icon: House,
     needsAny: ["dashboard.use"],
-    covers: ["/couriers"],
   },
-  {
-    href: "/dispatch",
-    label: "التوزيع",
-    icon: Route,
-    needsAny: ["couriers.supervise"],
-    tabs: DISPATCH_TABS,
-  },
-  shipments,
+  dataEntry,
+  orders,
   {
     href: "/store",
-    label: "المخزن",
+    label: "العمليات",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
     tabs: STORE_TABS,
+  },
+  {
+    href: "/dispatch",
+    label: "الأسطول",
+    icon: Route,
+    needsAny: ["couriers.supervise"],
+    tabs: DISPATCH_TABS,
   },
   closing,
   money,
@@ -222,7 +240,7 @@ const BRANCH: readonly MenuItem[] = [
 const STORE: readonly MenuItem[] = [
   {
     href: "/store",
-    label: "المخزن",
+    label: "العمليات",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
     tabs: STORE_TABS,
@@ -235,14 +253,15 @@ const STORE: readonly MenuItem[] = [
 const CASHIER: readonly MenuItem[] = [
   {
     href: "/cash",
-    label: "استلام نقد المندوبين",
+    label: "حسابات المندوبين",
     short: "استلام النقد",
     icon: Banknote,
     needsAny: ["cash.receive"],
   },
   {
     href: "/payouts",
-    label: "دفع التجار",
+    label: "حسابات التاجر",
+    short: "التاجر",
     icon: HandCoins,
     needsAny: ["payouts.prepare"],
     covers: ["/merchants"],
@@ -316,19 +335,20 @@ const WATCH: readonly MenuItem[] = [
 const ENTRY: readonly MenuItem[] = [
   {
     href: "/shipments/entry",
-    label: "إدخال متتابع",
+    label: "إدخال البيانات",
+    tabs: SHIPMENT_TABS.filter((tab) => tab.href === "/shipments/entry"),
     short: "إدخال",
     icon: ScanBarcode,
     needsAny: ["shipments.write"],
   },
   {
     href: "/shipments/files",
-    label: "شحنات من ملف",
-    short: "من ملف",
+    label: "إدخال أكسل",
+    short: "أكسل",
     icon: FileSpreadsheet,
     needsAny: ["shipments.write"],
   },
-  { ...shipments, tabs: [] },
+  orders,
   merchants,
 ];
 

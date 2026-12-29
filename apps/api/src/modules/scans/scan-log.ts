@@ -1,6 +1,8 @@
 /** مسحات الفرع كلها، من أي عمل كانت: قائمتها لحظة بلحظة، ولماذا رُفض ما رُفض */
 import {
+  MIN_SCAN_REFUSALS,
   outcomeOf,
+  REFUSAL_PAGE_SIZE,
   SCAN_DAYS,
   SCAN_OUTCOMES,
   SCAN_QUESTIONS,
@@ -12,6 +14,7 @@ import {
 } from "@dahab/shared";
 import {
   and,
+  count,
   desc,
   eq,
   gt,
@@ -88,6 +91,7 @@ export async function listScans(
   const wanted = and(
     during(query),
     outcome && OUTCOMES[outcome],
+    query.code ? eq(scans.code, query.code) : undefined,
     reason ? eq(scans.refusal, reason) : undefined,
     after === undefined ? undefined : gt(scans.id, after),
     cursor ? lt(scans.id, cursor) : undefined,
@@ -131,7 +135,12 @@ export async function listScans(
   };
 }
 
-export async function countRefusals(tx: Tx, actor: Actor, query: Period): Promise<ScanRefusals> {
+export async function countRefusals(
+  tx: Tx,
+  actor: Actor,
+  query: Period,
+  size = REFUSAL_PAGE_SIZE,
+): Promise<ScanRefusals> {
   await assertReadable(tx, actor, query);
   const work = await workDuring(tx, query);
   // عملاً عملاً من فهرسه وحده: فيه السبب والوقت، فلا تُقرأ المسحات نفسها
@@ -150,8 +159,28 @@ export async function countRefusals(tx: Tx, actor: Actor, query: Period): Promis
         .reduce((sum, { count }) => sum + count, 0),
     ]),
   ) as ScanRefusals["outcomes"];
+  // نقرأ الرموز بصلاحية الموظف نفسه، وفقط إن بلغ مجموع الرفض عتبة التكرار.
+  const latest = sql`max(${scans.at})`.mapWith(scans.at);
+  const codes =
+    outcomes.refused < MIN_SCAN_REFUSALS
+      ? []
+      : await tx
+          .select({ code: scans.code, count: count(), lastAt: latest })
+          .from(scans)
+          .where(and(sql`${scans.sessionId} = any(${work})`, during(query), OUTCOMES.refused))
+          .groupBy(scans.code)
+          .having(gte(count(), MIN_SCAN_REFUSALS))
+          .orderBy(desc(count()), desc(latest), scans.code)
+          .limit(size + 1)
+          .offset(((query.codePage ?? 1) - 1) * REFUSAL_PAGE_SIZE);
   return {
     outcomes,
+    recurring: codes.slice(0, size).map(({ code, count, lastAt }) => ({
+      code,
+      count,
+      lastAt: lastAt.toISOString(),
+    })),
+    hasMoreCodes: codes.length > size,
     reasons: rows
       .flatMap(({ reason, count }) =>
         reason !== null && outcomeOf(reason) === "refused" ? [{ reason, count }] : [],

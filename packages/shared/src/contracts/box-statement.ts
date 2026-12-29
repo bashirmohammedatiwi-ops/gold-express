@@ -35,6 +35,16 @@ export const boxStatementSchema = z.object({
   in: money,
   out: money,
   closing: money,
+  /** الحركات المسموح بها في الفترة كلها قبل تقسيمها إلى صفحات */
+  byKind: z.array(
+    z.object({
+      kind: z.enum(ENTRY_KIND_CODES),
+      count: z.number().int(),
+      in: money,
+      out: money,
+      net: money,
+    }),
+  ),
   items: z.array(
     z.object({
       entryId: id,

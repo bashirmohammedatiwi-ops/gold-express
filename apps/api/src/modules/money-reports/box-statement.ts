@@ -113,6 +113,7 @@ export const boxStatement = (
         ownerName: box.ownerName,
         branchName: box.branchName,
         opening,
+        byKind: sums.byKind,
         in: sums.in,
         out: sums.out,
         closing: opening + sums.in - sums.out,
@@ -178,46 +179,65 @@ async function linesOf(
   opening: number,
   size: number,
 ) {
-  const amount = ledgerLines.amount;
-  const byTime = sql`${ledgerLines.at}, ${ledgerLines.entryId}, ${ledgerLines.position}`;
+  // الكشف وتفصيله من الأسطر نفسها وفي لقطة واحدة، حتى لو وصل نقد أثناء القراءة.
+  const visible = tx.$with("visible_box_lines").as(
+    tx
+      .select({
+        entryId: ledgerLines.entryId,
+        at: ledgerLines.at,
+        position: ledgerLines.position,
+        amount: ledgerLines.amount,
+      })
+      .from(ledgerLines)
+      .where(
+        and(
+          eq(ledgerLines.accountId, accountId),
+          limit === null ? undefined : lte(ledgerLines.entryId, limit),
+          ...onDays(ledgerLines.at, from, to),
+        ),
+      ),
+  );
+  const { amount, at, entryId, position } = visible;
+  const grouped = tx.$with("kind_totals").as(
+    tx
+      .select({
+        kind: ledgerEntries.kind,
+        count: sql<number>`count(*)::int`.as("count"),
+        in: sql<number>`sum(greatest(${amount}, 0))`.as("in"),
+        out: sql<number>`-sum(least(${amount}, 0))`.as("out"),
+        net: sql<number>`sum(${amount})`.as("net"),
+      })
+      .from(visible)
+      .innerJoin(ledgerEntries, and(eq(ledgerEntries.id, entryId), eq(ledgerEntries.at, at)))
+      .groupBy(ledgerEntries.kind),
+  );
+  const byTime = sql`${at}, ${entryId}, ${position}`;
   const lines = tx
     .select({
-      entryId: ledgerLines.entryId,
-      at: ledgerLines.at,
-      position: ledgerLines.position,
+      entryId,
+      at,
+      position,
       amount,
       moved: sql<number>`sum(${amount}) over (order by ${byTime})`.mapWith(Number).as("moved"),
-      came: sql<number>`coalesce(sum(${amount}) filter (where ${amount} > 0) over (), 0)`
-        .mapWith(Number)
-        .as("came"),
-      went: sql<number>`coalesce(-sum(${amount}) filter (where ${amount} < 0) over (), 0)`
-        .mapWith(Number)
-        .as("went"),
-      count: sql<number>`(count(*) over ())::int`.as("lines_count"),
     })
-    .from(ledgerLines)
-    .where(
-      and(
-        eq(ledgerLines.accountId, accountId),
-        limit === null ? undefined : lte(ledgerLines.entryId, limit),
-        ...onDays(ledgerLines.at, from, to),
-      ),
-    )
+    .from(visible)
     .orderBy(byTime)
     .limit(size)
     .offset((page - 1) * size)
     .as("box_lines");
   const other = otherSide(tx, lines, accountId);
   const rows = await tx
+    .with(visible, grouped)
     .select({
       line: {
+        // مرة واحدة في الصفحة ولو كان التنزيل آلاف الأسطر.
+        byKind: sql<BoxStatement["byKind"] | null>`case when row_number() over (
+          order by ${lines.at}, ${lines.entryId}, ${lines.position}
+        ) = 1 then (select json_agg(k order by k.count desc, k.kind) from kind_totals k) end`,
         entryId: lines.entryId,
         at: lines.at,
         amount: lines.amount,
         moved: lines.moved,
-        came: lines.came,
-        went: lines.went,
-        count: lines.count,
       },
       kind: ledgerEntries.kind,
       documentId: ledgerEntries.documentId,
@@ -236,11 +256,12 @@ async function linesOf(
     .leftJoin(shipments, eq(shipments.id, ledgerEntries.shipmentId))
     .leftJoinLateral(other, sql`true`)
     .orderBy(asc(lines.at), asc(lines.entryId), asc(lines.position));
-  const first = rows[0]?.line;
+  const byKind = rows[0]?.line.byKind ?? [];
   return {
-    in: first?.came ?? 0,
-    out: first?.went ?? 0,
-    count: first?.count ?? 0,
+    byKind,
+    in: byKind.reduce((sum, row) => sum + row.in, 0),
+    out: byKind.reduce((sum, row) => sum + row.out, 0),
+    count: byKind.reduce((sum, row) => sum + row.count, 0),
     items: rows.map(({ line, actorName, otherName, note, ...about }) => ({
       entryId: line.entryId,
       at: line.at.toISOString(),

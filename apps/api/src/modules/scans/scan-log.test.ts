@@ -92,3 +92,25 @@ test("فرع آخر لا يقرأ مسحات هذا الفرع، ولا المن
     expect((await w.call(w.cookies.courier, "GET", url)).statusCode, path).toBe(403);
   }
 });
+
+test("ثلاث حالات رفض لنفس الرمز عبر أعمال الفرع تفتح محاولاته وحدها ضمن الأيام المختارة", async () => {
+  const code = "777000111";
+  const first = await w.openSession(store, "receive");
+  const second = await w.openSession(store, "stocktake");
+  // المكررة والمقبولة تُعرض في السجل، ولا تجعل رقم الشحنة ضمن تكرار الرفض.
+  await w.scan(store, second, ok);
+  await w.scan(store, second, ok);
+  await w.scan(store, first, code);
+  await w.scan(store, second, code);
+  expect((await refusals()).recurring).toEqual([]);
+  const { scan } = await w.scan(store, first, code);
+  const report = await refusals();
+  expect(report.recurring).toEqual([{ code, count: 3, lastAt: scan.at }]);
+  expect(report.hasMoreCodes).toBe(false);
+  expect((await refusals({ codePage: 2 })).recurring).toEqual([]);
+  const opened = await list({ code, outcome: "refused" });
+  expect(opened.items.map((row) => row.code)).toEqual([code, code, code]);
+  await w.owner.query("update scans set at = at - interval '1 day' where id = $1", [scan.id]);
+  expect((await refusals()).recurring).toEqual([]);
+  expect((await refusals({ from: "today-1" })).recurring).toMatchObject([{ code, count: 3 }]);
+});

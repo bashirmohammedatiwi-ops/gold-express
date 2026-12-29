@@ -71,10 +71,10 @@ test("المحاسب العام يستلم توريد فرع، ثم يقرأ م�
   await shotAll(page, "accounts-home");
   expect(await sectionsOf(page)).toEqual([
     "الرئيسية",
-    "المال",
+    "القسم المالي",
     "التقارير",
-    "الشحنات",
-    "التجار",
+    "إدارة الطلبات",
+    "إدارة التجار",
     "التعويضات والخصم",
   ]);
 
@@ -120,7 +120,12 @@ test("كاتب الشحنات يفتح على الوصل، ويكتب ويرفع
   const page = await context.newPage();
   await page.goto("/");
   await page.waitForURL(/\/shipments\/entry$/);
-  expect(await sectionsOf(page)).toEqual(["إدخال متتابع", "شحنات من ملف", "الشحنات", "التجار"]);
+  expect(await sectionsOf(page)).toEqual([
+    "إدخال البيانات",
+    "إدخال أكسل",
+    "إدارة الطلبات",
+    "إدارة التجار",
+  ]);
   // لا يخزن ولا يوزع، فلا يُسأل عن مندوب ولا مخزن
   await expect(page.getByLabel("تُسند إلى المندوب")).toHaveCount(0);
   await expect(page.getByLabel("الطرود أمامي، وتدخل المخزن مع حفظها")).toHaveCount(0);
@@ -149,7 +154,7 @@ test("كاتب الشحنات يفتح على الوصل، ويكتب ويرفع
   expect(entry.status(), await entry.text()).toBe(201);
   await expect(count).toHaveText(String(before + 1));
 
-  await openSection(page, "شحنات من ملف");
+  await openSection(page, "إدخال أكسل");
   await page.getByLabel("التاجر", { exact: true }).fill("عطور الشرق");
   await page.getByRole("button", { name: "عطور الشرق النجف" }).click();
   await page.getByLabel("ملف الشحنات", { exact: true }).setInputFiles({
@@ -203,8 +208,8 @@ test("الإدارة العليا تتابع كل شيء على الحاسوب �
     "الرئيسية",
     "خريطة العمل",
     "التقارير",
-    "الشحنات",
-    "التجار",
+    "إدارة الطلبات",
+    "إدارة التجار",
   ]);
 
   await openSection(page, "خريطة العمل");
@@ -213,7 +218,7 @@ test("الإدارة العليا تتابع كل شيء على الحاسوب �
   await openSection(page, "التقارير");
   await shotAll(page, "executive-reports");
 
-  await openSection(page, "الشحنات");
+  await openSection(page, "إدارة الطلبات");
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const found: Record<string, string[]> = { list: await buttonsOf(page) };
   await shotAll(page, "executive-list");
@@ -222,7 +227,7 @@ test("الإدارة العليا تتابع كل شيء على الحاسوب �
   await page.waitForLoadState("networkidle");
   found.shipment = await buttonsOf(page);
   await shotAll(page, "executive-shipment");
-  await openSection(page, "التجار");
+  await openSection(page, "إدارة التجار");
   await page.locator("tbody tr a").first().click();
   await expect(page.getByText("بيانات التاجر")).toBeVisible();
   await page.waitForLoadState("networkidle");

@@ -54,7 +54,7 @@ export default function ShipmentsPage() {
 
   return (
     <Page
-      title="الشحنات"
+      title="جميع الطلبات"
       download={{
         name: "shipments",
         filters: { ...filters, columns: columns.join(",") },

@@ -35,7 +35,7 @@ test("إعلان يكتبه موظف، ويرى كم يصل، ولا يخرج ح
   baseURL,
 }) => {
   await page.goto("/");
-  await openSection(page, "التجار");
+  await openSection(page, "إدارة التجار");
   await page.getByRole("link", { name: "إعلانات للتجار" }).click();
   await expect(cardOf(page, "الاستلام صباح الخميس").getByText("أُرسل")).toBeVisible();
   await shotAll(page, "announcements");

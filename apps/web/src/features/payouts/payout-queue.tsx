@@ -70,7 +70,7 @@ export function PayoutQueue() {
   const many = me.scope !== "branch";
   return (
     <Page
-      title="دفع التجار"
+      title="حسابات التاجر"
       download={{ name: "payouts", filters: shown }}
       actions={
         can(me, "payouts.prepare") && (

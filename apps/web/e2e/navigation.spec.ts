@@ -15,12 +15,12 @@ test("الموظف يغيّر موضع الأقسام وتبقى شاشة الع
   const side = page.getByRole("button", { name: "استخدم الشريط الجانبي" });
   await expect(side).toBeVisible();
   const sections = page.getByRole("navigation", { name: "الأقسام", exact: true });
-  await sections.getByRole("button", { name: "شاشات الشحنات" }).click();
+  await sections.getByRole("button", { name: "شاشات إدخال البيانات" }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+k");
   const finder = page.getByRole("dialog");
   await finder.locator("input").fill("الشحنات");
-  await expect(finder.getByRole("option").first()).toContainText("الشحنات");
+  await expect(finder.getByRole("option").filter({ hasText: "جميع الطلبات" })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(finder).toBeHidden();
   await side.click();
@@ -71,4 +71,39 @@ test("الموظف يكثّف جدول الشحنات ويثبّت عنوانه 
   await page.reload();
   await page.getByRole("button", { name: "استخدم العرض المريح" }).click();
   await expect(page.locator("main thead").first()).toHaveCSS("position", "static");
+});
+
+test.describe("أسماء أقسام الفرع", () => {
+  test.use({ storageState: MANAGER.session });
+  test("يفصل إدخال البيانات عن إدارة الطلبات ويجد الشاشة باسمها السابق", async ({ page }) => {
+    await page.goto("/");
+    const menu = page.getByRole("navigation", { name: "الأقسام", exact: true });
+    for (const name of [
+      "الرئيسية",
+      "إدخال البيانات",
+      "إدارة الطلبات",
+      "العمليات",
+      "الأسطول",
+      "القسم المالي",
+      "التقارير",
+      "إدارة التجار",
+      "الإعدادات",
+    ]) {
+      await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) }).first()).toBeVisible();
+    }
+    await menu.getByRole("link", { name: "إدخال البيانات" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("إدخال الطلبات");
+    await menu.getByRole("link", { name: "إدخال أكسل" }).click();
+    await expect(page).toHaveURL(/shipments\/files$/);
+    await expect(menu.getByRole("link", { name: "إدخال البيانات" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await menu.getByRole("link", { name: "إدارة الطلبات" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("جميع الطلبات");
+    await page.keyboard.press("Control+k");
+    const finder = page.getByRole("dialog");
+    await finder.getByRole("combobox").fill("شحنات من ملف");
+    await expect(finder.getByRole("option").first()).toHaveAttribute("href", "/shipments/files");
+  });
 });

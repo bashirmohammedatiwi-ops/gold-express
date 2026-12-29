@@ -33,7 +33,7 @@ async function waitingNumbers(page: Page): Promise<string[]> {
 
 test("التاجر يجلب شحنته، فيُدخلها المخزن بالمسح، والرقم الغريب يُرفض", async ({ page }) => {
   const number = await createShipment(page);
-  await openSection(page, "المخزن");
+  await openSection(page, "العمليات");
   await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
 
@@ -58,7 +58,7 @@ test("التاجر يجلب شحنته، فيُدخلها المخزن بالم�
 
 test("المتصفح البطيء لا يحوّل المسحة إلى كتابة باليد، والكتابة تحتاج سبباً", async ({ page }) => {
   const number = await createShipment(page);
-  await openSection(page, "المخزن");
+  await openSection(page, "العمليات");
   await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
   const scanner = page.getByLabel("الماسح");
   await expect(scanner).toBeFocused();
@@ -93,7 +93,7 @@ test("المتصفح البطيء لا يحوّل المسحة إلى كتابة
 
 test("انقطع الاتصال وأُغلقت الصفحة: المسحة محفوظة في الجهاز وتُرسل عند الرجوع", async ({ page }) => {
   const number = await createShipment(page);
-  await openSection(page, "المخزن");
+  await openSection(page, "العمليات");
   await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
   const counter = page.locator("footer .figure");
@@ -138,7 +138,7 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
 
 test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async ({ page }) => {
   await page.goto("/");
-  await openSection(page, "التوزيع");
+  await openSection(page, "الأسطول");
   await shot(page, "dispatch", true);
   await page.getByRole("button", { name: "وزّعها حسب المناطق" }).click();
   await expect(page.getByRole("button", { name: /^غيّر توزيع/ }).first()).toBeVisible();

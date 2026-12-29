@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatShare,
   idParam,
+  MIN_SCAN_REFUSALS,
   type MissingItem,
   outcomeOf,
   SCAN_KIND_LABELS,
@@ -57,6 +58,11 @@ const REASONS: Column<ScanRefusals["reasons"][number]>[] = [
   { label: "سبب الرفض", width: 44, value: ({ reason }) => scanReasonLabel(reason) },
   { label: "المسحات", kind: "number", value: ({ count }) => count, total: true },
 ];
+const RECURRING: Column<ScanRefusals["recurring"][number]>[] = [
+  { label: "الرمز الممسوح", kind: "code", value: (s) => s.code },
+  { label: "مرات الرفض", kind: "number", value: (s) => s.count, total: true },
+  { label: "آخر رفض", kind: "moment", value: (s) => s.lastAt },
+];
 const daysOf = ({ from, to }: { from: string; to: string }): Filter[] => [
   ["من يوم", formatDate(from)],
   ["إلى يوم", formatDate(to)],
@@ -96,6 +102,7 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
       ["الفرع", named("branch", query.branchId)],
       ...daysOf(query),
       ["النتيجة", query.outcome && SCAN_OUTCOME_LABELS[query.outcome]],
+      ["الرمز", query.code],
       ["السبب", query.reason && scanReasonLabel(query.reason)],
       ["عمل المسح", query.sessionId ? String(query.sessionId) : undefined],
     ],
@@ -111,13 +118,18 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
   exporter.route(app, {
     name: "scan-refusals",
     permissions: ["branches.read", "shipments.store", "couriers.witness"],
-    query: scanRefusalsQuery,
+    query: scanRefusalsQuery.omit({ codePage: true }),
     filters: (query) => [["الفرع", named("branch", query.branchId)], ...daysOf(query)],
-    read: async (actor, query) => {
-      const { outcomes, reasons } = await scans.refusals(actor, query);
+    read: async (actor, query, maxRows) => {
+      const { outcomes, reasons, recurring, hasMoreCodes } = await scans.refusals(
+        actor,
+        query,
+        maxRows,
+      );
       const success = scanSuccess(outcomes);
       return {
         title: "أسباب رفض المسح",
+        complete: !hasMoreCodes,
         sheets: [
           facts("الخلاصة", [
             ["نسبة النجاح", success === null ? "لا مسح في هذه الأيام" : formatShare(success)],
@@ -126,6 +138,7 @@ export function scanExports(app: App, exporter: Exporter, scans: ScansService): 
             ),
           ]),
           sheet("الأسباب", REASONS, reasons),
+          sheet(`رُفضت ${MIN_SCAN_REFUSALS} مرات أو أكثر`, RECURRING, recurring),
         ],
       };
     },

@@ -21,7 +21,7 @@ const dialog = (page: Page) => page.getByRole("dialog");
 
 test("قضية: سؤال المندوب يوقف مهلتها، وجوابه يعيدها، ثم تُغلق", async ({ page }) => {
   await openAsSupport(page, "/");
-  await openSection(page, "المشاكل");
+  await openSection(page, "المتابعة والقضايا");
   await page.getByRole("link", { name: /زبون دفع أكثر من المبلغ/ }).click();
   await page.getByRole("link", { name: /^القضية \d+ وحدها/ }).click();
   await page.waitForURL(/\/cases\/\d+$/);

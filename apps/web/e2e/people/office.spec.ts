@@ -67,7 +67,7 @@ test("مدير الشركة: يرى أين النقد، ويعتمد توريد 
   const branch = branches.find(
     ({ required, open, branchName }) => required && !open && !branchName.includes("الكرخ"),
   );
-  await openSection(page, "المال");
+  await openSection(page, "القسم المالي");
   await page.getByRole("link", { name: "التوريد" }).first().click();
   await page.getByRole("link", { name: `توريد ${branch?.branchName}` }).click();
   await page.getByRole("button", { name: "اعتمد التوريد" }).click();

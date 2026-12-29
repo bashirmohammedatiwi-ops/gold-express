@@ -4,6 +4,7 @@ import {
   ENTRY_KINDS,
   toLatinDigits,
 } from "@dahab/shared";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { PaperLink } from "@/components/paper-link";
 import { Badge, Panel, SearchInput, Table } from "@/components/ui";
@@ -48,7 +49,40 @@ export function PeriodSummary({ statement, offset }: { statement: BoxStatement; 
           </span>
         )}
       </div>
+      {statement.byKind?.length > 0 && <Breakdown rows={statement.byKind} />}
     </Panel>
+  );
+}
+
+/** يبقى التفصيل للفترة حتى عند البحث في حركات صفحة واحدة. */
+function Breakdown({ rows }: { rows: BoxStatement["byKind"] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="w-full min-w-0 border-t border-line">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className="group flex min-h-11 w-full flex-wrap items-center gap-2 pt-2 text-start text-sm font-bold text-link"
+      >
+        تفصيل الفترة حسب نوع الحركة
+        <span className="text-xs font-normal text-muted">كل الصفحات · د.ع</span>
+        <ChevronDown aria-hidden className="ms-auto size-4 group-aria-expanded:rotate-180" />
+      </button>
+      {expanded && (
+        <Table head={["نوع الحركة", "العدد", "الوارد", "الصادر", "الصافي"]}>
+          {rows.map((row) => (
+            <tr key={row.kind} className="tabular-nums">
+              <td className="font-bold">{ENTRY_KINDS[row.kind]}</td>
+              <td>{formatNumber(row.count)}</td>
+              <td className="text-good">{formatNumber(row.in)}</td>
+              <td className="text-bad">{formatNumber(row.out)}</td>
+              <td className="font-bold">{signed(row.net)}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </div>
   );
 }
 

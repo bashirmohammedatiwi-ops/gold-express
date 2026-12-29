@@ -101,12 +101,12 @@ export const BOX_TABS: readonly Tab[] = [...DAILY_BOX_TABS, ...REVIEW_BOX_TABS];
 export const MONEY_TABS: readonly Tab[] = [
   {
     href: "/cash",
-    label: "استلام نقد المندوبين",
+    label: "حسابات المندوبين",
     needsAny: ["cash.receive", "couriers.supervise", "money.read"],
     part: DAILY,
   },
   ...DAILY_BOX_TABS,
-  { href: "/payouts", label: "دفع التجار", needsAny: SEES_PAYOUTS, part: MERCHANTS },
+  { href: "/payouts", label: "حسابات التاجر", needsAny: SEES_PAYOUTS, part: MERCHANTS },
   {
     href: "/early-pay",
     label: "الدفع عند التسليم",
@@ -143,6 +143,7 @@ const SEES_PICKUPS: readonly Permission[] = [
 ];
 export const DISPATCH_TABS: readonly Tab[] = [
   { href: "/dispatch", label: "التوزيع", needsAny: ["couriers.supervise"] },
+  { href: "/couriers", label: "المندوبون", needsAny: ["branches.read"] },
   { href: "/dispatch/areas", label: "من يأخذ المناطق", needsAny: ["couriers.supervise"] },
 ];
 export const STORE_TABS: readonly Tab[] = [
@@ -221,9 +222,9 @@ export const CASE_TABS: readonly Tab[] = [
   },
 ];
 export const SHIPMENT_TABS: readonly Tab[] = [
-  { href: "/shipments", label: "الشحنات", needsAny: ["shipments.read"] },
-  { href: "/shipments/entry", label: "إدخال متتابع", needsAny: ["shipments.write"] },
-  { href: "/shipments/files", label: "شحنات من ملف", needsAny: ["shipments.write"] },
+  { href: "/shipments", label: "جميع الطلبات", needsAny: ["shipments.read"] },
+  { href: "/shipments/entry", label: "إدخال الطلبات", needsAny: ["shipments.write"] },
+  { href: "/shipments/files", label: "إدخال أكسل", needsAny: ["shipments.write"] },
 ];
 export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants", label: "التجار", needsAny: ["merchants.read"] },

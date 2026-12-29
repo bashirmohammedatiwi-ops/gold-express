@@ -65,7 +65,7 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
   const open = (id: string) => setFilters({ courierId: id });
   return (
     <Page
-      title="استلام نقد المندوبين"
+      title="حسابات المندوبين"
       description={
         rows.length > 0
           ? `${name}، استُلم نقد ${formatNumber(closed)} من ${formatNumber(rows.length)}`

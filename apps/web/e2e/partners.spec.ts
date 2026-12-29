@@ -8,7 +8,7 @@ const SECOND_ADMIN = "07700000016";
 
 async function openMerchant(page: Page, name: string) {
   await page.goto("/");
-  await openSection(page, "التجار");
+  await openSection(page, "إدارة التجار");
   await page.getByRole("searchbox").first().fill(name);
   await page
     .getByRole("link", { name: new RegExp(name) })

@@ -80,7 +80,7 @@ test("تفعيل حساب تاجر من الفرع حتى موافقة الإد�
   await office.getByRole("button", { name: "وافق وافتح ماله" }).click();
   await expect(office.getByText("لا تاجر ينتظر اتصالاً.")).toBeVisible();
 
-  await openSection(office, "التجار");
+  await openSection(office, "إدارة التجار");
   await branch.reload();
   await expect(panel.getByText("مفعّل", { exact: true })).toBeVisible();
   await shot(branch, "activation-done", true);

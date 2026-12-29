@@ -11,7 +11,7 @@ import {
   SYSTEM_PERMISSION,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Pencil, Plus } from "lucide-react";
+import { Check, Columns2, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
@@ -29,6 +29,7 @@ import {
   WorkPanel,
 } from "@/components/ui";
 import { RoleAccess } from "@/features/roles/role-access";
+import { RoleComparison } from "@/features/roles/role-comparison";
 import { RoleDialog } from "@/features/roles/role-dialog";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
@@ -40,6 +41,7 @@ export default function RolesPage() {
   const canWrite = can(useMe(), SYSTEM_PERMISSION);
   const query = useQuery(rolesQuery);
   const [filters, setFilters] = useFilters("role", "permission");
+  const [comparing, setComparing] = useState(false);
   const [open, setOpen] = useState<Role | "new">();
   const roles = query.data;
   if (!roles) {
@@ -65,12 +67,27 @@ export default function RolesPage() {
           <LabelOptions labels={PERMISSION_LABELS} />
         </FilterSelect>
         {canWrite && (
-          <Button onClick={() => setOpen("new")}>
-            <Plus aria-hidden className="size-4" />
-            دور جديد
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {roles.length > 1 && (
+              <Button
+                variant="secondary"
+                aria-expanded={comparing}
+                onClick={() => setComparing(!comparing)}
+              >
+                <Columns2 aria-hidden className="size-4" />
+                {comparing ? "إغلاق المقارنة" : "مقارنة دورين"}
+              </Button>
+            )}
+            <Button onClick={() => setOpen("new")}>
+              <Plus aria-hidden className="size-4" />
+              دور جديد
+            </Button>
+          </div>
         )}
       </div>
+      {canWrite && comparing && roles[0] && (
+        <RoleComparison initial={chosen ?? roles[0]} roles={roles} />
+      )}
       {canWrite && <RoleReview roles={roles} onReview={setOpen} />}
       {!chosen && (
         <Panel className="p-5">

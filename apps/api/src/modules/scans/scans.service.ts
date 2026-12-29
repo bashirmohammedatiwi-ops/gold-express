@@ -69,8 +69,8 @@ export class ScansService {
     return this.#db.asActor(actor, (tx) => listScans(tx, actor, query, size));
   }
 
-  refusals(actor: Actor, query: z.output<typeof scanRefusalsQuery>) {
-    return this.#db.asActor(actor, (tx) => countRefusals(tx, actor, query));
+  refusals(actor: Actor, query: z.output<typeof scanRefusalsQuery>, size?: number) {
+    return this.#db.asActor(actor, (tx) => countRefusals(tx, actor, query, size));
   }
 
   /** يفتح عملاً جديداً، أو يكمل المفتوح نفسه إذا بدأه غيره */

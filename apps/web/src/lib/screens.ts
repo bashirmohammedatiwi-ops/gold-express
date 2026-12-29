@@ -20,6 +20,24 @@ export interface Screen {
 /** التشكيل لا يكتبه أحد، والكلمة تُكتب بأكثر من شكل */
 const plain = (text: string): string => simplify(text.replaceAll(/[ً-ْ]/g, "")).toLowerCase();
 
+/** تُبحث الشاشة أيضاً بالأسماء التي اعتاد عليها موظفو الفروع. */
+const aliases: Record<string, string> = {
+  "/shipments": "الشحنات شحناتي إدارة الطلبات",
+  "/shipments/entry": "إدخال البيانات إدخال متتابع",
+  "/shipments/files": "إدخال البيانات شحنات من ملف اكسل إكسل Excel CSV",
+  "/cash": "استلام نقد المندوبين حسابات مندوب التوصيل محاسبة المندوب",
+  "/payouts": "دفع التجار حسابات التجار",
+  "/box/statement": "حسابات المحاسب الصناديق المالية",
+  "/remit": "تحويلات بين الصناديق التوريد",
+  "/dispatch": "الأسطول التوزيع",
+  "/dispatch/areas": "توزيع المندوبين على المناطق",
+  "/store": "العمليات المخزن",
+  "/manifests": "المنفيستات منفيست",
+  "/scans": "سجل فحص الباركود لوغ فحص الباركود",
+  "/users": "موظفو الفرع",
+  "/settings/roles": "مراتب مستخدمي النظام الصلاحيات",
+};
+
 /** كل شاشة تحق لصاحب الحساب، بترتيب قائمته. ما ليس له لا يُذكر */
 export function useScreens(): Screen[] {
   const me = useMe();
@@ -40,7 +58,7 @@ export function useScreens(): Screen[] {
   for (const { href, label, section, icon } of [...inMenu, ...offMenu.filter(isOn)]) {
     if (once.has(href)) continue;
     const help = helpAt(href);
-    const words = plain([label, section, help?.also].join(" "));
+    const words = plain([label, section, aliases[href], help?.also].join(" "));
     once.set(href, {
       href,
       label,

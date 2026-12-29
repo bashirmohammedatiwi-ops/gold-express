@@ -452,6 +452,28 @@ describe("كشف الصندوق", () => {
     expect(await box(w.cookies.manager, id, old)).toMatchObject({ opening: 0, closing: 100_000 });
   });
 
+  test("تفصيل الفترة ثابت في الصفحتين ويستبعد ما قبلها", async () => {
+    await putBefore(9, cashier.id, 50_000);
+    for (let index = 0; index < 50; index++) await putInBox(w, cashier.id, w.basra.id, 1_000);
+    await spend(3_000);
+    const { id } = (await boxOf(w.cookies.manager, cashier.phone)) ?? {};
+    const first = await box(w.cookies.manager, id);
+    const second = await box(w.cookies.manager, id, "page=2");
+    expect(first.items).toHaveLength(50);
+    expect(second.items).toHaveLength(1);
+    expect(first.byKind).toEqual([
+      { kind: "transfer_received", count: 50, in: 50_000, out: 0, net: 50_000 },
+      { kind: "expense", count: 1, in: 0, out: 3_000, net: -3_000 },
+    ]);
+    expect(second).toMatchObject({
+      byKind: first.byKind,
+      count: 51,
+      in: 50_000,
+      out: 3_000,
+      closing: 97_000,
+    });
+  });
+
   test("نقد المندوب باسمه وورقته، وورقة الجرد غير ورقة الاستلام", async () => {
     const closing = await deliverAndCount(w, w.people.courier, 4_000);
     const { id } = (await boxOf(w.cookies.manager, "accountant")) ?? {};
@@ -469,6 +491,7 @@ describe("كشف الصندوق", () => {
     expect(await box(as.cashier, id)).toMatchObject({
       isOwn: true,
       untilCheck: null,
+      byKind: [],
       opening: 0,
       closing: 0,
       items: [],
@@ -479,13 +502,21 @@ describe("كشف الصندوق", () => {
     await putInBox(w, cashier.id, w.basra.id, 11_000);
     const seen = await box(as.cashier, id);
     expect(seen).toMatchObject({ opening: 0, in: 80_000, out: 2_000, closing: 78_000, count: 2 });
+    expect(seen.byKind).toHaveLength(2);
+    expect(seen.byKind).toContainEqual({
+      kind: "transfer_received",
+      count: 1,
+      in: 80_000,
+      out: 0,
+      net: 80_000,
+    });
     expect(seen.untilCheck).not.toBeNull();
     expect(seen.items[1]?.paper).toEqual({ kind: "check", id: String(check.id) });
     const checks = await read<{ items: object[] }>(as.cashier, `box-checks?id=${check.id}`);
     expect(checks.items).toEqual([expect.objectContaining({ id: check.id, counted: 78_000 })]);
     expect(JSON.stringify(seen)).not.toMatch(/11000|89000/);
     await w.must(as.cashier, "POST", `/api/box-checks/${check.id}/undo`, { note: null });
-    expect(await box(as.cashier, id)).toMatchObject({ untilCheck: null, items: [] });
+    expect(await box(as.cashier, id)).toMatchObject({ untilCheck: null, items: [], byKind: [] });
   });
 
   test("كل واحد يرى ما في نطاقه وحده", async () => {
