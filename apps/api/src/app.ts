@@ -41,6 +41,11 @@ const health = z.object({
 async function registerPlugins(app: App) {
   await app.register(helmet);
   await app.register(cookie);
+  // حد المسار يُضاف إلى حرّاسه. ومسارات كثيرة تشترك بقائمة حرّاس واحدة، فتُنسخ حتى لا يصل حد
+  // أحدها إلى غيره
+  app.addHook("onRoute", (route) => {
+    if (Array.isArray(route.onRequest)) route.onRequest = [...route.onRequest];
+  });
   // سد أول ضد الإغراق لكل عنوان. الحد الفعلي لكل مستخدم ولكل رقم، وهو في القاعدة تشترك به السيرفرات
   await app.register(rateLimit, { max: 6000, timeWindow: "1 minute" });
   await app.register(swagger, {

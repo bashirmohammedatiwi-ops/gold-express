@@ -1,5 +1,10 @@
 /** ما في كل سطر: شحنة جاهزة، أو سبب رفضها، أو شك أنها مكررة */
-import { readUploadRow, type UploadColumns, type UploadTable } from "@dahab/shared";
+import {
+  readUploadRow,
+  type UploadColumns,
+  type UploadFixes,
+  type UploadTable,
+} from "@dahab/shared";
 import { and, eq, gt, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { shipments, shipmentUploadRows } from "../../db/schema/index.ts";
@@ -20,13 +25,13 @@ interface Owner {
 export async function readRows(
   tx: Tx,
   owner: Owner,
-  rows: UploadTable["rows"],
+  rows: (UploadTable["rows"][number] & { fixes: UploadFixes | null })[],
   { columns, inThousands }: { columns: UploadColumns; inThousands: boolean },
 ): Promise<Row[]> {
   const areas = await knownAreas(tx);
   const learned = await learnedAreas(tx, owner.merchantId);
-  const read = rows.map(({ line, cells }): Row => {
-    const { shipment, problem } = readUploadRow(cells, columns, inThousands);
+  const read = rows.map(({ line, cells, fixes }): Row => {
+    const { shipment, problem } = readUploadRow(cells, columns, inThousands, fixes);
     if (!shipment) return { line, cells, fields: null, problem };
     const { area, ...fields } = shipment;
     const { governorate: province, address } = fields;

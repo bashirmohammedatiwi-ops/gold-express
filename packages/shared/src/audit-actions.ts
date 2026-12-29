@@ -213,6 +213,7 @@ export const AUDIT_ACTIONS = {
   "customer.settings_changed": "غيّر حدود بطاقة الزبون",
   "customer.merchant_card": "غيّر بطاقة الزبون لتاجر",
   "shipment.phone_revealed": "كشف رقم الزبون",
+  "shipment.uploaded": "رفع ملف شحنات عن تاجر",
   "shipment.substitute_code": "أصدر رمز تسليم بديلاً",
   "own_shipment.created": "أنشأ شحنة",
   "own_shipment.edited": "عدّل شحنة",

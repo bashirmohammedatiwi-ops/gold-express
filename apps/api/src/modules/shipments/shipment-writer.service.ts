@@ -9,7 +9,7 @@ import { changes } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
-import { insertShipment, placeOf, type Sender, senderOf } from "./new-shipment.ts";
+import { insertShipment, type NewFields, placeOf, type Sender, senderOf } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -105,22 +105,32 @@ export class ShipmentWriter {
       );
       if (existing) return viewShipment(tx, actor, existing);
 
-      const sender = await this.#sender(tx, actor, fields);
-      const row = await insertShipment(tx, sender, fields, {
-        actorId: actor.id,
-        actorName: actor.fullName,
-        branchId: actor.branchId,
-      });
-      await this.#events.shipment(tx, {
-        type: "create",
-        at: row.createdAt,
-        actor,
-        before: null,
-        after: row,
-      });
+      const row = await this.insertIn(tx, actor, fields);
       await completeRequest(tx, requestId, row.id);
       return viewShipment(tx, actor, row.number);
     });
+  }
+
+  /** شحنة واحدة في معاملة من يطلبها: من شاشتها، أو سطراً من ملف */
+  async insertIn(
+    tx: Tx,
+    actor: Actor,
+    { merchantId, storeId, ...fields }: NewFields & Pick<Sender, "merchantId" | "storeId">,
+  ): Promise<ShipmentRow> {
+    const sender = await this.#sender(tx, actor, { merchantId, storeId });
+    const row = await insertShipment(tx, sender, fields, {
+      actorId: actor.id,
+      actorName: actor.fullName,
+      branchId: actor.branchId,
+    });
+    await this.#events.shipment(tx, {
+      type: "create",
+      at: row.createdAt,
+      actor,
+      before: null,
+      after: row,
+    });
+    return row;
   }
 
   update(actor: Actor, number: string, input: z.output<typeof shipmentUpdateBody>) {

@@ -1,46 +1,51 @@
-/** ملف شحنات من التاجر: يُقرأ ويُعرض عليه ما فيه، ثم تُنشأ الصحيحة بقواعد تطبيقه نفسها */
+/** ملف شحنات: يُقرأ ويُعرض ما فيه، ويُصحَّح، ثم تُنشأ الصحيحة بقواعد شاشة من رفعه */
 import {
   counted,
   readTable,
+  type StaffUpload,
   UPLOAD_LIMITS,
-  type Upload,
   type UploadColumns,
+  type UploadLines,
   type UploadSummary,
   type uploadColumnsBody,
-  type uploadSentQuery,
+  type uploadLineBody,
+  type uploadLinesQuery,
 } from "@dahab/shared";
-import { and, asc, eq, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { shipmentUploadRows, shipmentUploads, stores } from "../../db/schema/index.ts";
+import { shipmentUploadRows, shipmentUploads } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { AppError, invalidField } from "../../lib/errors.ts";
-import type { Member } from "../../lib/member.ts";
+import { AppError, invalidField, notFound } from "../../lib/errors.ts";
+import { BATCH, drain } from "../../lib/in-turn.ts";
 import { TableReader } from "../../lib/tables/table-reader.ts";
 import { readRows } from "./upload-reading.ts";
-import { findUpload, missingIn, summaries, type Uploaded, viewUpload } from "./upload-view.ts";
+import {
+  countsOf,
+  findUpload,
+  IS_KEPT,
+  linesOf,
+  missingIn,
+  summaries,
+  type Uploaded,
+  viewUpload,
+} from "./upload-view.ts";
+import type { Uploader } from "./uploader.ts";
 
-/** لحساب واحد في أيام الحفظ */
+/** لتاجر واحد في أيام الحفظ */
 const MOST_KEPT = 200;
 
 export class ShipmentUploads {
-  readonly #db: Db;
   readonly #reader = new TableReader();
 
-  constructor(db: Db) {
-    this.#db = db;
-  }
-
   async receive(
-    member: Member,
+    by: Uploader,
     bytes: Buffer,
-    { name, store }: z.output<typeof uploadSentQuery>,
+    { name, store, merchantId }: { name: string; store: number | null; merchantId: number },
     meta: RequestMeta,
-  ): Promise<Upload> {
-    const { headers, columns, rows } = readTable(
-      await this.#reader.lines(bytes, member.merchantId),
-    );
+  ): Promise<StaffUpload> {
+    const { headers, columns, rows } = readTable(await this.#reader.lines(bytes, merchantId));
     if (rows.length === 0) throw invalidField("file", "الملف فارغ");
     if (rows.length > UPLOAD_LIMITS.rows) {
       throw invalidField(
@@ -48,17 +53,15 @@ export class ShipmentUploads {
         `في الملف ${counted(rows.length, "line")}، والحد ${UPLOAD_LIMITS.rows}. قسّمه إلى ملفين`,
       );
     }
-    return this.#db.asMember(member, async (tx) => {
-      const { merchantId, branchId, id: memberId } = member;
-      const storeId = await storeOf(tx, member, store ?? null);
-      if (
-        (await tx.$count(shipmentUploads, eq(shipmentUploads.merchantId, merchantId))) >= MOST_KEPT
-      )
+    return by.run(async (tx) => {
+      const { storeId, branchId } = await by.outletOf(tx, merchantId, store);
+      const kept = and(eq(shipmentUploads.merchantId, merchantId), IS_KEPT);
+      if ((await tx.$count(shipmentUploads, kept)) >= MOST_KEPT)
         throw new AppError(409, "uploads_full", "رفعتم ملفات كثيرة هذا الأسبوع. تواصل معنا");
       const upload = onlyRow(
         await tx
           .insert(shipmentUploads)
-          .values({ merchantId, memberId, storeId, name, headers, columns })
+          .values({ ...by.sender, merchantId, storeId, branchId, name, headers, columns })
           .returning(),
       );
       await tx
@@ -66,27 +69,30 @@ export class ShipmentUploads {
         .values(rows.map((row) => ({ ...row, uploadId: upload.id })));
       await readAgain(tx, upload);
       await writeAudit(tx, meta, {
-        ...{ actor: null, member, merchantId, branchId },
-        action: "own_shipment.uploaded",
+        ...{ ...by.signs, merchantId, branchId },
         entity: { id: String(upload.id), label: name },
         after: { rows: rows.length },
       });
-      return viewUpload(tx, upload.id);
+      return viewUpload(tx, by, upload.id);
     });
   }
 
-  list(member: Member): Promise<UploadSummary[]> {
-    return this.#db.asMember(member, async (tx) => summaries(tx, undefined));
+  list(by: Uploader): Promise<UploadSummary[]> {
+    return by.run((tx) => summaries(tx, and(by.isHis, IS_KEPT)));
   }
 
-  get(member: Member, id: number): Promise<Upload> {
-    return this.#db.asMember(member, (tx) => viewUpload(tx, id));
+  get(by: Uploader, id: number): Promise<StaffUpload> {
+    return by.run((tx) => viewUpload(tx, by, id));
+  }
+
+  lines(by: Uploader, id: number, query: z.output<typeof uploadLinesQuery>): Promise<UploadLines> {
+    return by.run((tx) => linesOf(tx, by, id, query));
   }
 
   /** كل المرفوض كما كان في ملفه */
-  refusedOf(member: Member, id: number) {
-    return this.#db.asMember(member, async (tx) => ({
-      upload: await viewUpload(tx, id),
+  refusedOf(by: Uploader, id: number) {
+    return by.run(async (tx) => ({
+      upload: await viewUpload(tx, by, id),
       refused: await tx
         .select({ cells: shipmentUploadRows.cells, problem: shipmentUploadRows.problem })
         .from(shipmentUploadRows)
@@ -97,12 +103,12 @@ export class ShipmentUploads {
 
   /** قبل إنشاء أول شحنة منه، فلا يبقى في الملف ما قُرئ بطريقتين */
   setColumns(
-    member: Member,
+    by: Uploader,
     id: number,
     { columns, inThousands }: z.output<typeof uploadColumnsBody>,
-  ): Promise<Upload> {
-    return this.#db.asMember(member, async (tx) => {
-      const { headers } = await findUpload(tx, id, "update");
+  ): Promise<StaffUpload> {
+    return by.run(async (tx) => {
+      const { headers } = await findUpload(tx, by, id, "update");
       const isCreated = and(
         eq(shipmentUploadRows.uploadId, id),
         isNotNull(shipmentUploadRows.number),
@@ -122,54 +128,96 @@ export class ShipmentUploads {
         .where(eq(shipmentUploads.id, id))
         .returning();
       if (upload) await readAgain(tx, upload);
-      return viewUpload(tx, id);
+      return viewUpload(tx, by, id);
+    });
+  }
+
+  /** تصحيح سطر في مكانه. يُقرأ الملف كله بعده: تصحيح رقم مكرر يحرر السطر الذي رُفض بسببه */
+  fixLine(
+    by: Uploader,
+    { id, line }: { id: number; line: number },
+    { values }: z.output<typeof uploadLineBody>,
+  ): Promise<StaffUpload> {
+    return by.run(async (tx) => {
+      const upload = await findUpload(tx, by, id, "update");
+      if (missingIn(upload.columns).length > 0) {
+        throw new AppError(409, "columns_missing", "اختر أعمدة الملف أولاً");
+      }
+      const isIt = and(eq(shipmentUploadRows.uploadId, id), eq(shipmentUploadRows.line, line));
+      const [row] = await tx.select().from(shipmentUploadRows).where(isIt);
+      if (!row) throw notFound("السطر");
+      if (row.number) {
+        throw new AppError(409, "already_created", `أُنشئت شحنته ${row.number}. عدّلها من صفحتها`);
+      }
+      await tx
+        .update(shipmentUploadRows)
+        .set({ fixes: { ...row.fixes, ...values }, isApproved: false })
+        .where(isIt);
+      await readAgain(tx, upload);
+      return viewUpload(tx, by, id);
     });
   }
 }
 
-/** فيه هواتف زبائن، فلا يبقى بعد أن ينتهي عمله */
-export const deleteOldUploads = (db: Db): Promise<void> =>
-  db.asSystem(async (tx) => {
-    const before = new Date(Date.now() - UPLOAD_LIMITS.days * 86_400_000);
-    await tx.delete(shipmentUploads).where(lt(shipmentUploads.createdAt, before));
-  });
+/** فيه هواتف زبائن، فلا يبقى منه بعد أن ينتهي عمله إلا أعداده */
+export const deleteOldUploads = (db: Db): Promise<void> => {
+  const before = new Date(Date.now() - UPLOAD_LIMITS.days * 86_400_000);
+  return drain(
+    (after) =>
+      db.asSystem((tx) =>
+        tx
+          .select({ id: shipmentUploads.id })
+          .from(shipmentUploads)
+          .where(
+            and(
+              lt(shipmentUploads.createdAt, before),
+              IS_KEPT,
+              sql`${shipmentUploads.id} > ${after}`,
+            ),
+          )
+          .orderBy(asc(shipmentUploads.id))
+          .limit(BATCH),
+      ),
+    ({ id }) =>
+      db.asSystem(async (tx) => {
+        // العناوين المسمّاة بأول ما تحتها فيها هواتف أيضاً
+        await tx
+          .update(shipmentUploads)
+          .set({ counts: await countsOf(tx, id), headers: [], columns: {} })
+          .where(eq(shipmentUploads.id, id));
+        await tx.delete(shipmentUploadRows).where(eq(shipmentUploadRows.uploadId, id));
+      }),
+  );
+};
 
-/** يُعرف المتجر قبل القراءة: به يُعرف رقم الطلب المستعمل. ولا يُسأل عن متجر واحد */
-async function storeOf(tx: Tx, member: Member, asked: number | null): Promise<number | null> {
-  const open = await tx
-    .select({ id: stores.id })
-    .from(stores)
-    .where(and(eq(stores.merchantId, member.merchantId), eq(stores.isActive, true)));
-  const his = open.filter(({ id }) => member.allStores || member.storeIds.includes(id));
-  if (asked !== null && !his.some(({ id }) => id === asked)) {
-    throw invalidField("store", "ليس من متاجرك");
-  }
-  if (asked === null && open.length > 0 && his.length !== 1) {
-    throw invalidField("store", "اختر المتجر");
-  }
-  return asked ?? his[0]?.id ?? null;
-}
-
-/** يعيد قراءة كل الأسطر بأعمدة الملف كما هي الآن */
+/** يعيد قراءة ما لم يُنشأ بأعمدة الملف وتصحيحاته كما هي الآن */
 async function readAgain(tx: Tx, upload: Uploaded): Promise<void> {
-  const isHis = eq(shipmentUploadRows.uploadId, upload.id);
+  const isWaiting = and(
+    eq(shipmentUploadRows.uploadId, upload.id),
+    isNull(shipmentUploadRows.number),
+    eq(shipmentUploadRows.isApproved, false),
+  );
   if (missingIn(upload.columns).length > 0) {
     await tx
       .update(shipmentUploadRows)
-      .set({ fields: null, problem: null, doubt: null, isApproved: false })
-      .where(isHis);
+      .set({ fields: null, problem: null, doubt: null })
+      .where(isWaiting);
     return;
   }
   const rows = await tx
-    .select({ line: shipmentUploadRows.line, cells: shipmentUploadRows.cells })
+    .select({
+      line: shipmentUploadRows.line,
+      cells: shipmentUploadRows.cells,
+      fixes: shipmentUploadRows.fixes,
+    })
     .from(shipmentUploadRows)
-    .where(isHis)
+    .where(isWaiting)
     .orderBy(asc(shipmentUploadRows.line));
   const read = await readRows(tx, upload, rows, upload);
   const values = read.map(({ line, fields, problem, doubt }) => ({ line, fields, problem, doubt }));
   await tx.execute(sql`
     update shipment_upload_rows r
-    set fields = v.fields, problem = v.problem, doubt = v.doubt, is_approved = false
+    set fields = v.fields, problem = v.problem, doubt = v.doubt
     from jsonb_to_recordset(${JSON.stringify(values)}::jsonb)
       as v (line integer, fields jsonb, problem text, doubt text)
     where r.upload_id = ${upload.id} and r.line = v.line`);

@@ -100,6 +100,8 @@ export const NEEDED_COLUMNS = ["phone", "address", "amount"] as const satisfies 
 
 /** رقم العمود من الصفر */
 export type UploadColumns = Partial<Record<UploadField, number>>;
+/** ما كُتب على الشاشة بدل ما في الملف. الملف نفسه لا يتغير */
+export type UploadFixes = Partial<Record<UploadField, string>>;
 
 export const UPLOAD_LIMITS = {
   bytes: 2 * 1024 * 1024,
@@ -264,12 +266,21 @@ function shipmentIn(cell: CellOf, inThousands: boolean): UploadedShipment {
   return { ...row.data, governorate, area: cell("area") || null };
 }
 
+/** ما يُقرأ من السطر لهذا الحقل: التصحيح أولاً، ثم خانته في الملف */
+export const uploadCell = (
+  cells: readonly string[],
+  columns: UploadColumns,
+  fixes: UploadFixes | null,
+  field: UploadField,
+): string => fixes?.[field] ?? cells[columns[field] ?? -1] ?? "";
+
 export function readUploadRow(
   cells: readonly string[],
   columns: UploadColumns,
   inThousands: boolean,
+  fixes: UploadFixes | null = null,
 ): UploadRowReading {
-  const cell: CellOf = (field) => cells[columns[field] ?? -1] ?? "";
+  const cell: CellOf = (field) => uploadCell(cells, columns, fixes, field);
   try {
     return { shipment: shipmentIn(cell, inThousands), problem: null };
   } catch (error) {

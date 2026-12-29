@@ -1,0 +1,182 @@
+/** ملف يرفعه موظفنا عن تاجر: يصححه سطراً سطراً، ويكمله زميله، ويبقى في سجل الفرع */
+import type { StaffUpload, UploadLines, UploadLog } from "@dahab/shared";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { createMerchantApp } from "../../../test/merchant-app.ts";
+import { deleteOldUploads } from "./shipment-uploads.service.ts";
+
+const HEADERS = "رقم الطلب,الاسم,الهاتف,المحافظة,المنطقة,العنوان,المبلغ";
+const FILES = "/api/shipment-uploads";
+let b: BranchWork;
+/** ثاني موظف في الفرع نفسه */
+let colleague: string;
+let phones = 0;
+const line = (over: Partial<Record<number, string>> = {}) => {
+  const phone = `0771${String(6_000_000 + phones++)}`;
+  return ["", "مريم", phone, "البصرة", "العشار", "قرب جامع الرشيد", "45000"]
+    .map((cell, i) => over[i] ?? cell)
+    .join(",");
+};
+const send = (cookie: string, lines: string[], query = `merchantId=${b.shop2}`) =>
+  b.app.inject({
+    ...{ method: "POST", url: `${FILES}?name=x.csv&${query}` },
+    payload: Buffer.from([HEADERS, ...lines].join("\n")),
+    cookies: { dahab_session: cookie },
+    headers: { "content-type": "application/octet-stream" },
+  });
+const upload = async (cookie: string, lines: string[], query?: string): Promise<StaffUpload> => {
+  const res = await send(cookie, lines, query);
+  if (res.statusCode !== 201) throw new Error(res.body);
+  return res.json();
+};
+const create = (cookie: string, id: number) =>
+  b.must<{ created: number; left: number }>(cookie, "POST", `${FILES}/${id}/create`, {
+    withDoubtful: false,
+  });
+const fix = (cookie: string, id: number, at: number, values: object) =>
+  b.call(cookie, "PATCH", `${FILES}/${id}/lines/${at}`, { values });
+const lines = (cookie: string, id: number, query = "") =>
+  b.must<UploadLines>(cookie, "GET", `${FILES}/${id}/lines${query}`);
+const log = (cookie: string, query = "") => b.must<UploadLog>(cookie, "GET", `${FILES}${query}`);
+
+beforeAll(async () => {
+  b = await createBranchWork();
+  colleague = await b.signIn(await b.addPerson("operations", "branch", { branchId: b.najaf.id }));
+});
+afterAll(() => b.close());
+
+test("يرفعه عن التاجر، فتُنشأ شحناته باسم الموظف وتبقى في السجل", async () => {
+  const { najafStore } = b.cookies;
+  const read = await upload(najafStore, [line({ 0: "S-1" }), line({ 2: "0770" })]);
+  expect(read).toMatchObject({ merchantId: b.shop2, merchantName: "دار الأناقة", storeId: null });
+  expect(read).toMatchObject({ rows: 2, ready: 1, refused: 1 });
+  expect(await create(najafStore, read.id)).toEqual({ created: 1, left: 0 });
+  const [made] = (await lines(najafStore, read.id, "?state=created")).items;
+  const shipment = await b.get(made?.number ?? "");
+  expect(shipment).toMatchObject({ reference: "S-1", merchantId: b.shop2, codAmount: 45_000 });
+  const [first] = (await log(najafStore)).items;
+  expect(first).toMatchObject({ id: read.id, created: 1, refused: 1, isByMerchant: false });
+  expect(first).toMatchObject({ branchName: b.najaf.name, mayOpen: true });
+});
+
+describe("تصحيح السطر في مكانه", () => {
+  test("ما كُتب على الشاشة فوق ما في الملف، والباقي كما هو", async () => {
+    const { id } = await upload(b.cookies.najafStore, [line({ 1: "سارة", 6: "" }), line()]);
+    const res = await fix(b.cookies.najafStore, id, 2, { amount: "30000" });
+    expect(res.json()).toMatchObject({ ready: 2, refused: 0 });
+    const [fixed] = (await lines(b.cookies.najafStore, id)).items;
+    expect(fixed).toMatchObject({ line: 2, state: "ready", text: null, fixed: ["amount"] });
+    expect(fixed?.values).toMatchObject({ name: "سارة", amount: "30000" });
+    await create(b.cookies.najafStore, id);
+    const [made] = (await lines(b.cookies.najafStore, id)).items;
+    expect(await b.get(made?.number ?? "")).toMatchObject({
+      ...{ recipientName: "سارة", codAmount: 30_000 },
+    });
+  });
+
+  test("خطأ جديد يرفضه، وتصحيح رقم مكرر يحرر السطر الذي بعده", async () => {
+    const { id } = await upload(b.cookies.najafStore, [line({ 0: "S-7" }), line({ 0: "S-7" })]);
+    const wrong = await fix(b.cookies.najafStore, id, 2, { phone: "123" });
+    expect(wrong.json()).toMatchObject({ ready: 1, refused: 1 });
+    const right = await fix(b.cookies.najafStore, id, 2, {
+      phone: "07709998877",
+      reference: "S-8",
+    });
+    expect(right.json()).toMatchObject({ ready: 2, refused: 0 });
+  });
+
+  test("ما أُنشئت شحنته لا يُصحح هنا، وسطر ليس في الملف", async () => {
+    const { id } = await upload(b.cookies.najafStore, [line()]);
+    await create(b.cookies.najafStore, id);
+    expect((await fix(b.cookies.najafStore, id, 2, { amount: "1000" })).statusCode).toBe(409);
+    expect((await fix(b.cookies.najafStore, id, 9, { amount: "1000" })).statusCode).toBe(404);
+  });
+
+  test("يصحح سطراً وزميله ينشئ الملف: لا تُنشأ بنصف تصحيح ولا مرتين", async () => {
+    const { id } = await upload(b.cookies.najafStore, [line({ 0: "S-20" })]);
+    const [fixed] = await Promise.all([
+      fix(b.cookies.najafStore, id, 2, { amount: "31000", reference: "S-21" }),
+      create(colleague, id),
+    ]);
+    await create(colleague, id);
+    const { rows } = await b.owner.query<{ reference: string; amount: number }>(
+      "select reference, cod_amount::int as amount from shipments where reference in ('S-20','S-21')",
+    );
+    const asWas = { reference: "S-20", amount: 45_000 };
+    const asFixed = { reference: "S-21", amount: 31_000 };
+    expect(rows).toEqual([fixed.statusCode === 200 ? asFixed : asWas]);
+  });
+});
+
+describe("من يرفع ومن يرى", () => {
+  test("زميله في الفرع يكمله، والفرع الآخر لا يراه، ومن لا يضيف شحنات لا يرفع", async () => {
+    const { najafStore, manager, witness } = b.cookies;
+    const { id } = await upload(najafStore, [line()]);
+    expect(await create(colleague, id)).toEqual({ created: 1, left: 0 });
+    expect((await b.call(manager, "GET", `${FILES}/${id}`)).statusCode).toBe(404);
+    expect((await fix(manager, id, 2, { amount: "1000" })).statusCode).toBe(404);
+    expect((await log(manager)).items.map((file) => file.id)).not.toContain(id);
+    expect((await send(witness, [line()])).statusCode).toBe(403);
+    expect((await b.call(witness, "GET", FILES)).statusCode).toBe(403);
+  });
+
+  test("تاجر فرع آخر، وتاجر متوقف، ومتجر يُسأل عنه إذا كان أكثر من واحد", async () => {
+    expect((await send(b.cookies.manager, [line()])).statusCode).toBe(422);
+    const addStore = (name: string, branch: { id: number }) =>
+      b.must<{ id: number }>(b.cookies.admin, "POST", `/api/merchants/${b.shop}/stores`, {
+        ...{ name, branchId: branch.id, address: null },
+      });
+    const here = await addStore("الكرادة", b.najaf);
+    const there = await addStore("المعقل", b.basra);
+    const of = (store: { id: number } | null) =>
+      `merchantId=${b.shop}${store ? `&store=${store.id}` : ""}`;
+    const asked = await send(b.cookies.najafStore, [line()], of(null));
+    expect(asked.json()).toMatchObject({ fields: { store: "اختر المتجر" } });
+    const other = await send(b.cookies.najafStore, [line()], of(there));
+    expect(other.statusCode).toBe(422);
+    expect(other.json().fields.store).toContain("فرع آخر");
+    expect(await upload(b.cookies.najafStore, [line()], of(here))).toMatchObject({
+      storeName: "الكرادة",
+    });
+    const stop = (isActive: boolean) =>
+      b.owner.query("update merchants set is_active = $1 where id = $2", [isActive, b.shop2]);
+    await stop(false);
+    expect((await send(b.cookies.najafStore, [line()])).statusCode).toBe(422);
+    await stop(true);
+  });
+
+  test("ملف التاجر في السجل بأعداده، وأسطره له وحده. وملفنا لا يظهر في تطبيقه", async () => {
+    const ours = await upload(b.cookies.najafStore, [line()]);
+    const owner = await createMerchantApp(b).join("07802222222");
+    const res = await b.app.inject({
+      ...{ method: "POST", url: "/api/merchant-app/shipment-uploads?name=his.csv" },
+      payload: Buffer.from([HEADERS, line(), line({ 6: "" })].join("\n")),
+      ...{ cookies: owner.cookies, headers: { "content-type": "application/octet-stream" } },
+    });
+    const { id } = res.json();
+    const [first] = (await log(b.cookies.najafStore, `?merchantId=${b.shop2}`)).items;
+    expect(first).toMatchObject({ id, ready: 1, refused: 1, isByMerchant: true, mayOpen: false });
+    expect((await b.call(b.cookies.najafStore, "GET", `${FILES}/${id}`)).statusCode).toBe(404);
+    const his = await owner.must<{ id: number }[]>("GET", "shipment-uploads");
+    expect(his.map((file) => file.id)).toEqual([id]);
+    expect((await owner.call("GET", `shipment-uploads/${ours.id}`)).statusCode).toBe(404);
+  });
+});
+
+test("بعد أيام تُحذف أسطره ويبقى في السجل بأعداده", async () => {
+  const { id } = await upload(b.cookies.najafStore, [line(), line({ 6: "" })]);
+  await create(b.cookies.najafStore, id);
+  await b.owner.query(
+    "update shipment_uploads set created_at = now() - interval '40 days' where id = $1",
+    [id],
+  );
+  await deleteOldUploads(b.db);
+  const { rows } = await b.owner.query(
+    "select count(*)::int as left from shipment_upload_rows where upload_id = $1",
+    [id],
+  );
+  expect(rows).toEqual([{ left: 0 }]);
+  const found = (await log(b.cookies.najafStore)).items.find((file) => file.id === id);
+  expect(found).toMatchObject({ rows: 2, created: 1, refused: 1, mayOpen: false });
+  expect((await b.call(b.cookies.najafStore, "GET", `${FILES}/${id}`)).statusCode).toBe(404);
+});

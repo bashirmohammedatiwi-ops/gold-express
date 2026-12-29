@@ -28,6 +28,13 @@ test("حد الطلبات لكل مستخدم مشترك بين السيرفرا
   expect(await load()).toBe(200);
 });
 
+test("حد رفع الملفات لا يصل إلى مسار يشترك معه في الحرّاس", async () => {
+  const upload = () => w.call(cookie, "POST", "/api/shipment-uploads?name=x&merchantId=1");
+  for (let i = 0; i < 60; i++) expect((await upload()).statusCode).toBe(422);
+  expect((await upload()).statusCode).toBe(429);
+  expect((await w.call(cookie, "GET", "/api/shipment-uploads")).statusCode).toBe(200);
+});
+
 test("كل مسار موثق، وشكل الخطأ واحد فيها كلها", async () => {
   const { paths } = (await w.call(null, "GET", "/api/openapi.json")).json() as {
     paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;

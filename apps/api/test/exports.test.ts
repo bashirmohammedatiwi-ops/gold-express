@@ -53,6 +53,9 @@ const FILES: Record<string, string> = {
   "/api/roles": "roles",
   "/api/shipments": "shipments",
   "/api/shipments/{number}": "shipment",
+  "/api/shipment-uploads": "shipment-uploads",
+  "/api/shipment-uploads/{id}": "shipment-upload",
+  "/api/shipment-uploads/{id}/lines": "shipment-upload",
   "/api/stations": "stations",
   "/api/users": "users",
   "/api/work-rules": "work-rules",
@@ -133,6 +136,7 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/shipments": "my-shipments",
   "/api/merchant-app/shipments/{number}": "my-shipment",
   "/api/merchant-app/shipment-uploads/{id}": "my-upload",
+  "/api/merchant-app/shipment-uploads/{id}/lines": "my-upload",
   "/api/merchant-app/handovers/{id}": "my-handover",
   "/api/merchant-app/money": "my-money",
   "/api/merchant-app/dues": "my-money",
@@ -181,6 +185,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
+  "/api/shipment-uploads/template": "هو ملف",
   "/api/track/{token}": "صفحة الزبون، وملفه إيصال التسليم من /api/track/{token}/receipt",
   "/api/merchant-app/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل الفريق",
   "/api/merchant-app/keys/{id}/intake": "إعداد المفتاح نفسه، وطلبات تُصحح في نظام صاحبها",
@@ -358,6 +363,19 @@ const openHandover = () =>
     return row?.id;
   });
 
+const openUpload = async () => {
+  const rows =
+    "الهاتف,المحافظة,العنوان,المبلغ\n07701234567,النجف,حي السلام,45000\n077,النجف,حي,1000";
+  const res = await w.app.inject({
+    method: "POST",
+    url: `/api/shipment-uploads?name=x.csv&merchantId=${merchant.id}`,
+    payload: Buffer.from(rows),
+    cookies: { dahab_session: najaf },
+    headers: { "content-type": "application/octet-stream" },
+  });
+  return res.json().id;
+};
+
 /** كشف توزيع خرج به المندوب، فيه شحنة واحدة */
 const openManifest = () =>
   w.db.asSystem(async (tx) => {
@@ -528,6 +546,7 @@ describe("لكل مكان ملفاه", () => {
       merchant: `&id=${merchant.id}`,
       "merchant-prices": `&id=${merchant.id}`,
       "merchant-team": `&id=${merchant.id}`,
+      "shipment-upload": `&id=${await openUpload()}`,
     };
     const agreement = await ok(najaf, "POST", "/api/agreements", {
       merchantId: merchant.id,

@@ -15,7 +15,8 @@ import { OwnMoneyService } from "../src/modules/merchant-money/own-money.service
 import { OwnShipmentsReader } from "../src/modules/merchant-shipments/own-shipments.reader.ts";
 import { OwnShipmentsWriter } from "../src/modules/merchant-shipments/own-shipments.writer.ts";
 import { ShipmentUploads } from "../src/modules/shipment-uploads/shipment-uploads.service.ts";
-import { UploadCreator } from "../src/modules/shipment-uploads/upload-creator.ts";
+import { createFrom } from "../src/modules/shipment-uploads/upload-creator.ts";
+import { memberUploader } from "../src/modules/shipment-uploads/uploader.ts";
 import { OperationsService } from "../src/modules/shipments/operations.service.ts";
 import { db, OPEN, owner, record, timed } from "./harness.ts";
 
@@ -103,8 +104,9 @@ async function measureCard(member: SignedMember) {
 
 /** ملف بأقصى حجم، وأسطره مختلفة في كل مرة فلا تُحسب مكررة */
 async function measureUpload(member: SignedMember) {
-  const uploads = new ShipmentUploads(db);
-  const creator = new UploadCreator(db, new OwnShipmentsWriter(db, new Events(), ""));
+  const uploads = new ShipmentUploads();
+  const by = memberUploader(db, new OwnShipmentsWriter(db, new Events(), ""), member);
+  const about = { name: "x", store: null, merchantId: member.merchantId };
   let phone = Date.now() % 1_000_000_000;
   const file = () => {
     const rows = Array.from({ length: UPLOAD_LIMITS.rows }, (_, i) =>
@@ -117,10 +119,10 @@ async function measureUpload(member: SignedMember) {
   for (let round = 0; round < ROUNDS; round++) {
     read.push(
       await timed(async () => {
-        ({ id } = await uploads.receive(member, file(), { name: "x" }, NO_REQUEST));
+        ({ id } = await uploads.receive(by, file(), about, NO_REQUEST));
       }),
     );
   }
   record("تطبيق التاجر: قراءة ملف فيه 1,000 شحنة", READ_FILE, read);
-  await each("إنشاء 100 شحنة من ملف", () => creator.create(member, id, false, NO_REQUEST), BATCH);
+  await each("إنشاء 100 شحنة من ملف", () => createFrom(by, id, false, NO_REQUEST), BATCH);
 }
