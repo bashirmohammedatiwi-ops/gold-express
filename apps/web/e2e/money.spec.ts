@@ -140,7 +140,10 @@ test("دفعة التاجر: يوافق المدير، ثم يسلّمها ال�
   await shot(page, "payout-paid");
 });
 
-test("التوريد لا يخرج قبل أن يشهد الشاهدان على العدّ والختم", async ({ page, browser }) => {
+test("التوريد ينتظر شاهديه، وإذا تحرك الصندوق بعد العدّ لا يخرج حتى يُعدّ من جديد", async ({
+  page,
+  browser,
+}) => {
   await page.goto("/remit");
   await expect(page.getByText("ننتظر تأكيده")).toBeVisible();
   await expect(page.getByRole("button", { name: /^أرسل/ })).toHaveCount(0);
@@ -151,8 +154,12 @@ test("التوريد لا يخرج قبل أن يشهد الشاهدان على 
 
   await page.reload();
   await page.getByRole("button", { name: /^أرسل/ }).click();
-  await expect(page.getByText("في الطريق").first()).toBeVisible();
-  await shot(page, "remit-sent");
+  // نقد المندوب والدفعة قبله حرّكا الصندوق، فلا يخرج العدد القديم ولا يبقى زر يرفض كل مرة
+  await expect(page.getByText(/تحرك صندوقك بعد العدّ/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^أرسل/ })).toHaveCount(0);
+  await shot(page, "remit-moved");
+  await page.getByRole("button", { name: "عدّ مرة ثانية" }).click();
+  await expect(page.getByText(/^عدّ ما سترسله/)).toBeVisible();
 });
 
 test("صندوق الغائب يعدّه المدير، ويشهد عليه غيره من حسابه", async ({ browser }) => {

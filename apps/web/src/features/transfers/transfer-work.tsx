@@ -25,7 +25,7 @@ import {
 import { CountLines, Difference } from "@/features/cash/difference";
 import { CountPanel } from "@/features/cash/note-counter";
 import { DownloadButton } from "@/features/downloads/download-button";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { transferQuery } from "@/lib/money-queries";
 import { useSave } from "@/lib/queries";
@@ -193,6 +193,8 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
   );
   const has = (action: TransferAction) => actions.includes(action);
   const amount = formatNumber(sent ?? sendCounts.at(-1)?.total ?? 0);
+  // الإرسال لن ينجح مهما ضغطه، فيبقى له العدّ وحده
+  const mustRecount = step.error instanceof RequestError && step.error.code === "box_moved";
   if (actions.length === 0) return null;
   const now = (name: string, label: string, body?: object) => (
     <Button
@@ -208,10 +210,10 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
     <>
       <FormError error={step.error} />
       {has("witness") && now("witness", `أشهد: ${amount}، والختم سليم`)}
-      {has("send") && now("send", `أرسل ${amount}`)}
+      {has("send") && !mustRecount && now("send", `أرسل ${amount}`)}
       {has("accept") && now("accept", "أشهد على الفرق", { note: null })}
       {(has("count") || has("receive")) && (
-        <Button size="main" variant="secondary" onClick={onRecount}>
+        <Button size="main" variant={mustRecount ? "gold" : "secondary"} onClick={onRecount}>
           عدّ مرة ثانية
         </Button>
       )}
