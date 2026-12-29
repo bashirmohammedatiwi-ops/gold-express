@@ -20,7 +20,7 @@ export function ListSentence({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const said = saidConditions(filters, useNameOf(first));
+  const said = saidConditions(filters, useNameOf(filters, first));
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p className="font-semibold">{said.length > 0 ? "أعرض الشحنات" : "أعرض كل الشحنات"}</p>

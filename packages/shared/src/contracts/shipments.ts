@@ -2,11 +2,19 @@
 import { z } from "zod";
 import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
-import { DIRECTIONS, FAILURE_REASON_CODES, HOLDER_TYPES, STATUSES } from "../shipment.ts";
+import {
+  DIRECTIONS,
+  ENTRY_SOURCES,
+  FAILURE_REASON_CODES,
+  HOLDER_TYPES,
+  STATUSES,
+} from "../shipment.ts";
 import { SHIPMENT_COLUMN_CODES } from "../shipment-columns.ts";
 import { MONEY_FILTER_CODES } from "../shipment-money.ts";
 import { isShipmentNumber } from "../shipment-number.ts";
+import { OUTCOME_CODES } from "../shipment-outcomes.ts";
 import { GOODS_ASKS } from "../work-rules.ts";
+import { WORK_STAGE_CODES } from "../work-stages.ts";
 import {
   amount,
   amountText,
@@ -230,6 +238,9 @@ export const shipmentColumnsText = z
   .transform((codes) => [...new Set(codes.split(","))])
   .pipe(z.array(z.enum(SHIPMENT_COLUMN_CODES, "عمود غير معروف")));
 
+/** المطلوب ما ليس له متجر، أو ما لم يخرج به مندوب */
+export const NO_ONE = "none";
+
 /** مؤجلة إلى موعد فات، أو إلى اليوم، أو إلى ما بعده */
 export const POSTPONED = ["past", "today", "later"] as const;
 
@@ -245,14 +256,14 @@ export const shipmentListQuery = z.object({
   regionId: idText.optional(),
   stationId: idText.optional(),
   /** الشحنات التي بعهدة هذا المندوب الآن */
-  courierId: z.uuid().optional(),
+  courierId: z.uuid().or(z.literal(NO_ONE)).optional(),
   needsArea: z.stringbool().optional(),
   /** سُلّمت خارج دوام المندوب، وتنتظر توضيح المشرف */
   offHours: z.stringbool().optional(),
   late: z.stringbool().optional(),
   /** لم تنته بعد */
   open: z.stringbool().optional(),
-  /** أدخلها السائل بيده في آخر 30 يوماً، ولم تُلغَ */
+  /** أدخلها السائل بيده لا من ملف، ولم تُلغَ */
   mine: z.stringbool().optional(),
   governorate: governorate.optional(),
   fromBranchId: idText.optional(),
@@ -285,6 +296,36 @@ export const shipmentListQuery = z.object({
   payoutId: idText.optional(),
   closingId: idText.optional(),
   tripId: idText.optional(),
+  /** ما تفتحه أرقام التقارير: كل رقم فيها هو عدد هذه القائمة بهذه الشروط */
+  outcome: z.enum(OUTCOME_CODES).optional(),
+  /** لم تنته، ومن الدور عليه واحد في كل مرحلة */
+  stage: z.enum(WORK_STAGE_CODES).optional(),
+  /** سُلّمت كلها أو جزء منها أو أُعيدت لتاجرها في هذه الأيام */
+  endedFrom: dayText.optional(),
+  endedTo: dayText.optional(),
+  storeId: idText.or(z.literal(NO_ONE)).optional(),
+  fromRegionId: idText.optional(),
+  /** خرجت من إقليم أو تصل إليه */
+  touchesRegionId: idText.optional(),
+  /** آخر يوم خرجت فيه من المخزن، ومن خرج بها */
+  outFrom: dayText.optional(),
+  outTo: dayText.optional(),
+  lastCourierId: z.uuid().or(z.literal(NO_ONE)).optional(),
+  /** سجل هذا المندوب أنها لم تُسلّم، ولو سلّمها غيره بعده */
+  failedBy: z.uuid().optional(),
+  failedFrom: dayText.optional(),
+  failedTo: dayText.optional(),
+  /** اتصل بشأنها هذا الموظف في هذه الأيام */
+  calledBy: z.uuid().optional(),
+  calledFrom: dayText.optional(),
+  calledTo: dayText.optional(),
+  source: z.enum(ENTRY_SOURCES).optional(),
+  /** موظفنا الذي أدخلها، أو ما لم يدخله موظف عندنا */
+  enteredBy: z.uuid().or(z.literal(NO_ONE)).optional(),
+  /** عند التاجر أو مع من يستلم منه */
+  notStored: z.stringbool().optional(),
+  /** رقم شحنة: كل ما لزبونها من متجرها نفسه في محافظتها، بلا ما أُلغي ولا ما رجع جزءاً */
+  sameAs: z.string().trim().toUpperCase().max(30).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 /** ما يضيّق القائمة، بلا الصفحة */

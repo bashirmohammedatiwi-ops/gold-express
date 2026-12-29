@@ -1,5 +1,5 @@
 /** إضافة شحنة: من أين تخرج، وكم أجرتها. الطريق نفسه من لوحتنا ومن تطبيق التاجر */
-import { type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
+import { type EntrySource, type shipmentCreateBody, shipmentNumber } from "@dahab/shared";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -150,18 +150,20 @@ export type NewFields = Omit<
   areaText?: string | null;
 };
 /** أحدهما فقط: موظف عندنا، أو موظف التاجر */
-interface Creator {
+export interface Creator {
   actorId?: string;
   memberId?: number;
   actorName: string;
   branchId: number | null;
+  /** إذا لم يكتبها بيده في شاشاتنا أو شاشاته. منه يُعرف في التقارير من أين تدخل الشحنات */
+  source?: Extract<EntrySource, "excel" | "link">;
 }
 
 export async function insertShipment(
   tx: Tx,
   sender: Sender,
   fields: NewFields,
-  { branchId, ...by }: Creator,
+  { branchId, source, ...by }: Creator,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
   if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
@@ -191,6 +193,7 @@ export async function insertShipment(
     at: createdAt,
     type: "create",
     branchId: branchId ?? row.originBranchId,
+    details: source && { source },
   });
   return row;
 }

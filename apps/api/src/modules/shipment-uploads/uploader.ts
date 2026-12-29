@@ -46,7 +46,7 @@ export const memberUploader = (db: Db, writer: OwnShipmentsWriter, member: Membe
     return outlet(open, his, asked, member.branchId);
   },
   insert: (tx, { merchantId: _, ...fields }, meta) =>
-    writer.insertIn(tx, member, fields, meta, { photoIds: undefined }),
+    writer.insertIn(tx, member, fields, meta, { source: "excel", goods: { photoIds: undefined } }),
   signs: { actor: null, member, action: "own_shipment.uploaded" },
 });
 
@@ -75,7 +75,7 @@ export const staffUploader = (db: Db, writer: ShipmentWriter, actor: Actor): Upl
       "شحناته تخرج من فرع آخر، ويرفعها ذلك الفرع أو الإدارة العامة",
     );
   },
-  insert: (tx, fields) => writer.insertIn(tx, actor, fields),
+  insert: (tx, fields) => writer.insertIn(tx, actor, fields, { source: "excel" }),
   signs: { actor, action: "shipment.uploaded" },
 });
 

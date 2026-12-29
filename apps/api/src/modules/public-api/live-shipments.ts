@@ -156,6 +156,7 @@ export class LiveShipments implements ApiShipments {
         allowOpen: input.allow_open ?? (await opensBeforePaying(tx, member.merchantId)),
       },
       meta,
+      { source: "link" },
     );
     if (row.areaId === null) warnings.push("area_unknown");
     if (row.fee !== null && row.codAmount > 0 && row.codAmount < row.fee) {

@@ -2,24 +2,68 @@
 import type {
   BoxListItem,
   BoxStatement,
+  CallsReport,
+  CouriersReport,
+  EnteredReport,
+  MapReport,
+  MerchantsReport,
+  OutcomesReport,
+  PickupsReport,
   Position,
   PositionAccounts,
   ProfitLines,
   ProfitReport,
+  RepeatedReport,
   SettlementStatement,
   Settlements,
+  StaffReport,
   StagesReport,
+  StuckReport,
 } from "@dahab/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
+import { LIVE } from "./work-queries";
 
 type Filters = Record<string, string>;
-const reportQuery = <Report extends object>(name: string, filters: Filters) =>
-  queryOptions({
-    queryKey: ["reports", name, filters],
-    queryFn: () => api<Report>(`/reports/${name}${queryString(filters)}`),
-  });
+/** ما يغيّر معنى صفوف الجدول لا عددها وحده */
+const ROWS_OF = ["by", "courierId", "merchantId", "enteredBy"];
+/**
+ * يبقى الرقم القديم حتى يصل الجديد، إلا إذا صارت الصفوف شيئاً آخر:
+ * أسماء المندوبين تحت عنوان «اليوم» خطأ، وقراءتها أياماً توقف الشاشة.
+ */
+const reportQuery = <Report extends object>(name: string, filters: Filters) => ({
+  queryKey: ["reports", name, filters] as const,
+  queryFn: () => api<Report>(`/reports/${name}${queryString(filters)}`),
+  placeholderData: (
+    shown: Report | undefined,
+    last: { queryKey: readonly [string, string, Filters] } | undefined,
+  ) => {
+    const before = last?.queryKey[2];
+    const isSame = before && ROWS_OF.every((key) => (before[key] || "") === (filters[key] || ""));
+    return isSame ? shown : undefined;
+  },
+});
+/** وحده بين التقارير يتحدث وحده: يُترك مفتوحاً على شاشة */
+export const mapReportQuery = (filters: Filters) => ({
+  ...reportQuery<MapReport>("map", filters),
+  ...LIVE,
+});
 export const stagesReportQuery = (filters: Filters) => reportQuery<StagesReport>("stages", filters);
+export const outcomesReportQuery = (filters: Filters) =>
+  reportQuery<OutcomesReport>("outcomes", filters);
+export const enteredReportQuery = (filters: Filters) =>
+  reportQuery<EnteredReport>("entered", filters);
+export const stuckReportQuery = (filters: Filters) => reportQuery<StuckReport>("stuck", filters);
+export const repeatedReportQuery = (filters: Filters) =>
+  reportQuery<RepeatedReport>("repeated", filters);
+export const merchantsReportQuery = (filters: Filters) =>
+  reportQuery<MerchantsReport>("merchants", filters);
+export const couriersReportQuery = (filters: Filters) =>
+  reportQuery<CouriersReport>("couriers", filters);
+export const pickupsReportQuery = (filters: Filters) =>
+  reportQuery<PickupsReport>("pickups", filters);
+export const staffReportQuery = (filters: Filters) => reportQuery<StaffReport>("staff", filters);
+export const callsReportQuery = (filters: Filters) => reportQuery<CallsReport>("calls", filters);
 export const profitsQuery = (filters: Filters) => reportQuery<ProfitReport>("profits", filters);
 export const profitLinesQuery = (filters: Filters) =>
   reportQuery<ProfitLines>("profits/lines", filters);

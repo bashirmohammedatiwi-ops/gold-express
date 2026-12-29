@@ -1,8 +1,9 @@
+import { REPORT_ROWS } from "@dahab/shared";
 import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Table, textLink } from "@/components/ui";
-import { formatNumber } from "@/lib/format";
+import { Pages, Table, textLink } from "@/components/ui";
+import { formatNumber, formatShare, formatSpan } from "@/lib/format";
 
 /** رقم يفتح ما يعدّه. الصفر لا قائمة وراءه */
 export function Count({
@@ -25,6 +26,36 @@ export function Count({
   );
 }
 
+/** نسبة ومعها طولها، فتُقارن الصفوف بنظرة. الشرطة لما لم ينته فيه شيء بعد */
+export const ShareBar = ({ value }: { value: number | null }) => (
+  <span className="inline-grid min-w-20 gap-1 tabular-nums">
+    {formatShare(value)}
+    {value !== null && (
+      <span aria-hidden className="h-1 rounded-pill bg-sand">
+        <span className="block h-full rounded-pill bg-brand" style={{ width: `${value * 100}%` }} />
+      </span>
+    )}
+  </span>
+);
+
+/** الوسيط ومن كم حُسب: ثلاث شحنات لا تقول شيئاً عن أحد */
+export function Median({
+  value,
+  sample,
+  unit,
+}: {
+  value: number | null;
+  sample: number;
+  unit: "hour" | "minute";
+}) {
+  if (value === null) return <span className="text-muted">-</span>;
+  return (
+    <span className="tabular-nums">
+      {formatSpan(unit === "hour" ? value * 60 : value)}
+      <span className="block text-xs text-muted">من {formatNumber(sample)}</span>
+    </span>
+  );
+}
 export interface ReportColumn<Row> {
   label: string;
   cell: (row: Row) => ReactNode;
@@ -58,5 +89,27 @@ export function ReportTable<Row>({
         <tr key={keyOf(row)}>{cells(row)}</tr>
       ))}
     </Table>
+  );
+}
+
+/** لا يظهر لما تكفيه صفحة واحدة */
+export function Pager({
+  page,
+  rows,
+  onChange,
+}: {
+  /** كما في الرابط. فارغ: الأولى */
+  page: string;
+  rows: number;
+  onChange: (page: string) => void;
+}) {
+  if (rows <= REPORT_ROWS) return null;
+  return (
+    <Pages
+      page={Number(page) || 1}
+      size={REPORT_ROWS}
+      total={rows}
+      onChange={(next) => onChange(String(next))}
+    />
   );
 }

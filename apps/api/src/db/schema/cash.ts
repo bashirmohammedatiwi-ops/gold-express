@@ -57,6 +57,10 @@ export const cashClosings = pgTable(
     index("cash_closings_branch_idx").on(t.branchId, t.id),
     index("cash_closings_courier_idx").on(t.courierId, t.id),
     uniqueIndex("cash_closings_one_open").on(t.courierId).where(sql`${t.closedAt} is null`),
+    // ما أُقفل وفيه فرق وحده: قليل، ولا يُعرف قبل أن يُعدّ
+    index("cash_closings_difference_idx")
+      .on(t.closedAt, t.courierId, t.branchId)
+      .where(sql`${t.counted} <> ${t.owed} - ${t.commission}`),
     check("cash_closings_closed", sql`(${t.closedAt} is null) = (${t.counted} is null)`),
     // لا يستلم المندوب نقد نفسه، ولا يشهد المحاسب لنفسه
     check(

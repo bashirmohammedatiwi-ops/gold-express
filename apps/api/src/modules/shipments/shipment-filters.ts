@@ -1,5 +1,5 @@
 /** ما يختاره المستخدم في فلاتر الشحنات، شرطاً شرطاً */
-import { can } from "@dahab/shared";
+import { can, NO_ONE } from "@dahab/shared";
 import {
   and,
   eq,
@@ -17,8 +17,9 @@ import {
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import {
+  followUpCalls,
   merchantDues,
-  processedRequests,
+  shipmentEntries,
   shipmentEvents,
   shipments,
   storeEntries,
@@ -29,7 +30,9 @@ import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
 import { endOf, startOf } from "../../lib/today.ts";
 import { moneyIs } from "./money-place.ts";
+import { outcomesOf } from "./outcomes.ts";
 import type { Filters } from "./shipment-paths.ts";
+import { stageOf } from "./work-stages.ts";
 
 type Condition = SQL | undefined;
 
@@ -65,8 +68,8 @@ export const STORED_AT = sql<Date | null>`(select ${storeEntries.at} from ${stor
 /** ما كتبه بيده، بلا ما تراجع عنه. رقم كل إضافة باسم صاحبها ويُحفظ 30 يوماً */
 const enteredBy = (actor: Actor) =>
   sql`(${shipments.status} <> 'cancelled' and ${shipments.id} in (
-    select r.shipment_id from ${processedRequests} r
-    where r.actor_id = ${actor.id} and r.operation = 'create'))`;
+    select ${shipmentEntries.shipmentId} from ${shipmentEntries}
+    where ${shipmentEntries.userId} = ${actor.id} and ${shipmentEntries.source} = 'staff'))`;
 
 /** المستند يذكر شحناته في جدوله. السطر الملغى يبقى في إقفاله: نقده عُدّ فيه */
 function documented({ payoutId, closingId, tripId }: Filters): Condition[] {
@@ -97,7 +100,62 @@ function placed(query: Filters): Condition[] {
     given(query.stationId, (id) => eq(shipments.stationId, id)),
     given(query.governorate, (governorate) => eq(shipments.governorate, governorate)),
     given(query.merchantId, (id) => eq(shipments.merchantId, id)),
-    given(query.courierId, (id) => eq(shipments.holderUserId, id)),
+    given(query.courierId, isOrNone(shipments.holderUserId)),
+    given(query.fromRegionId, (id) => inArray(originBranchId, branchIdsOfRegion(id))),
+    given(query.touchesRegionId, (id) =>
+      or(
+        inArray(originBranchId, branchIdsOfRegion(id)),
+        inArray(destinationBranchId, branchIdsOfRegion(id)),
+      ),
+    ),
+    given(query.storeId, isOrNone(shipments.storeId)),
+    given(query.lastCourierId, isOrNone(shipments.courierId)),
+  ];
+}
+
+const isOrNone =
+  (column: PgColumn) =>
+  (value: string | number): SQL =>
+    value === NO_ONE ? isNull(column) : eq(column, value);
+
+/** كيف دخلت، ومن لم يقدر على تسليمها، ومن زبونها */
+function recorded(query: Filters): Condition[] {
+  const { id, status, merchantId, storeId, recipientPhone } = shipments;
+  const { failedBy, failedFrom, failedTo } = query;
+  const { calledBy, calledFrom, calledTo } = query;
+  const entry = (one: SQL) =>
+    sql`${id} in (select ${shipmentEntries.shipmentId} from ${shipmentEntries} where ${one})`;
+  // ما سُلّم في الزيارة نفسها تسليم وحده، كما في أرقام المندوب والفرع
+  const failed = and(
+    sql`${shipmentEvents.type} in ('fail_attempt', 'postpone')`,
+    sql`not (one.status in ('delivered', 'partially_delivered')
+      and coalesce(${shipmentEvents.at} >= one.listed_at, false))`,
+    given(failedBy, (courierId) => eq(shipmentEvents.actorId, courierId)),
+    ...onDays(shipmentEvents.at, failedFrom, failedTo),
+  );
+  return [
+    given(query.outcome, (outcome) => outcomesOf(shipments)[outcome]),
+    given(query.stage, (stage) => and(IS_OPEN, sql`${stageOf(shipments)} = ${stage}`)),
+    query.notStored ? sql`${status} in ('new', 'picked_up')` : undefined,
+    given(query.source, (source) => entry(eq(shipmentEntries.source, source))),
+    given(query.enteredBy, (userId) => entry(isOrNone(shipmentEntries.userId)(userId))),
+    failedBy || failedFrom || failedTo
+      ? sql`${id} in (select ${shipmentEvents.shipmentId} from ${shipmentEvents}
+          join ${shipments} one on one.id = ${shipmentEvents.shipmentId} where ${failed})`
+      : undefined,
+    calledBy || calledFrom || calledTo
+      ? sql`${id} in (select ${followUpCalls.shipmentId} from ${followUpCalls} where ${and(
+          given(calledBy, (actorId) => eq(followUpCalls.actorId, actorId)),
+          ...onDays(followUpCalls.at, calledFrom, calledTo),
+        )})`
+      : undefined,
+    given(
+      query.sameAs,
+      (number) => sql`(${status} <> 'cancelled' and ${shipments.splitFromId} is null and
+        (${merchantId}, coalesce(${storeId}, 0), ${recipientPhone}, ${shipments.governorate}) = (
+          select one.merchant_id, coalesce(one.store_id, 0), one.recipient_phone, one.governorate
+          from ${shipments} one where one.number = ${number}))`,
+    ),
   ];
 }
 
@@ -124,11 +182,12 @@ function priced(actor: Actor, filters: Filters): Condition[] {
 
 /** left: ما لم يفحصه الطريق إلى الشحنات بنفسه */
 export function wanted(actor: Actor, query: Filters, left = query): Condition[] {
-  const { status, direction, deliveredFrom, deliveredTo } = query;
+  const { status, direction, deliveredFrom, deliveredTo, endedFrom, endedTo } = query;
   return [
     ...placed(query),
     ...priced(actor, query),
     ...documented(query),
+    ...recorded(query),
     given(left.money, moneyIs),
     given(status, (value) => eq(shipments.status, value)),
     given(direction, (value) => eq(shipments.direction, value)),
@@ -155,26 +214,36 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
     ...(deliveredFrom || deliveredTo
       ? [IS_DELIVERED, ...onDays(shipments.statusChangedAt, deliveredFrom, deliveredTo)]
       : []),
+    ...(endedFrom || endedTo
+      ? [
+          sql`${shipments.status} in ('delivered', 'partially_delivered', 'returned')`,
+          ...onDays(shipments.statusChangedAt, endedFrom, endedTo),
+        ]
+      : []),
     ...onDays(shipments.statusChangedAt, query.movedFrom, query.movedTo),
+    ...onDays(shipments.wentOutAt, query.outFrom, query.outTo),
     ...onDays(STORED_AT, left.storedFrom, left.storedTo),
   ];
 }
 
+const LAST_DAYS = [
+  "createdTo",
+  "deliveredTo",
+  "storedTo",
+  "movedTo",
+  "endedTo",
+  "outTo",
+  "failedTo",
+  "calledTo",
+] as const satisfies (keyof Filters)[];
+type Days = Partial<Pick<Filters, "createdFrom" | (typeof LAST_DAYS)[number]>>;
 /**
  * القائمة بترتيب الأرقام، والأيام بلا هذا تُبحث بالمرور على كل ما جاء بعدها.
  * الشحنة أُنشئت قبل كل ما حدث لها، فآخر يوم للتسليم أو الحركة حد لأرقامها أيضاً.
  */
-export async function numbersOfDays(
-  tx: Tx,
-  {
-    createdFrom,
-    createdTo,
-    deliveredTo,
-    storedTo,
-    movedTo,
-  }: Pick<Filters, "createdFrom" | "createdTo" | "deliveredTo" | "storedTo" | "movedTo">,
-): Promise<Condition[]> {
-  const last = [createdTo, deliveredTo, storedTo, movedTo]
+export async function numbersOfDays(tx: Tx, filters: Days): Promise<Condition[]> {
+  const { createdFrom } = filters;
+  const last = LAST_DAYS.map((key) => filters[key])
     .filter((day) => day !== undefined)
     .sort()[0];
   if (createdFrom === undefined && last === undefined) return [];

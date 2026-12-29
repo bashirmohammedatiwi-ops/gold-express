@@ -105,6 +105,8 @@ export const followUpCalls = pgTable(
   (t) => [
     index("follow_up_calls_shipment_idx").on(t.shipmentId, t.id),
     index("follow_up_calls_branch_idx").on(t.branchId, t.at),
+    // تقارير الاتصالات: شهر الشركة منه وحده
+    index("follow_up_calls_at_idx").on(t.at, t.branchId, t.actorId, t.result, t.shipmentId),
     index("follow_up_calls_promise_idx").on(t.branchId, t.date).where(sql`${t.date} is not null`),
   ],
 );

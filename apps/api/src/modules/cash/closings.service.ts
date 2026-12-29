@@ -10,7 +10,7 @@ import {
   type closingListQuery,
   totalOf,
 } from "@dahab/shared";
-import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { cashClosings, cashCounts } from "../../db/schema/index.ts";
@@ -20,6 +20,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { lockCourier } from "../courier-days/held.ts";
+import { onDays } from "../shipments/shipment-filters.ts";
 import { endClosing, openClosing, startClosing } from "./closing-steps.ts";
 import {
   answerUntil,
@@ -55,6 +56,10 @@ export class ClosingsService {
             inBranches(actor, cashClosings.branchId),
             query.branchId ? eq(cashClosings.branchId, query.branchId) : undefined,
             query.courierId ? eq(cashClosings.courierId, query.courierId) : undefined,
+            query.differs
+              ? sql`${cashClosings.counted} <> ${cashClosings.owed} - ${cashClosings.commission}`
+              : undefined,
+            ...onDays(cashClosings.closedAt, query.closedFrom, query.closedTo),
             query.cursor ? lt(cashClosings.id, query.cursor) : undefined,
           ),
         )

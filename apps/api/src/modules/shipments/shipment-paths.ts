@@ -163,7 +163,9 @@ export function pathOf(filters: Filters): Path | undefined {
   }
   if (
     isShort(others.deliveredFrom, others.deliveredTo) ||
-    isShort(others.movedFrom, others.movedTo)
+    isShort(others.movedFrom, others.movedTo) ||
+    isShort(others.endedFrom, others.endedTo) ||
+    isShort(others.outFrom, others.outTo)
   ) {
     return {
       left: filters,
@@ -191,11 +193,12 @@ export function pathOf(filters: Filters): Path | undefined {
  * أو «سُلّمت» و«دُفع للتاجر» وهي أكثر الشحنات.
  * ما سواهما نادر في الفرع وله فهرسه، فالمرور من كل فرع يقرأ شحناته كلها بحثاً عن القليل.
  */
-export function isBroad({ status, ...filters }: Filters): boolean {
+export function isBroad({ status, outcome, ...filters }: Filters): boolean {
   if (status !== undefined && status !== "delivered") return false;
+  if (outcome !== undefined && outcome !== "delivered") return false;
   const { atBranchId, branchId, regionId, createdFrom, createdTo, ...rest } = filters;
   // أيام التسليم والحركة لها فهرسها. الشحنة قد تُسلَّم بعد شهر من إضافتها، فلا يحد المرور من الفروع أول
-  const { deliveredTo, movedTo, storedFrom, storedTo, money, ...narrow } = rest;
+  const { deliveredTo, movedTo, endedTo, storedFrom, storedTo, money, ...narrow } = rest;
   if (money === "customer") return false;
   return Object.values(narrow).every((value) => value === undefined);
 }

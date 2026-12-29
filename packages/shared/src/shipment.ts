@@ -37,6 +37,18 @@ export const FINAL_STATUSES: readonly Status[] = [
 export const DELIVERED_STATUSES = ["delivered", "partially_delivered"] as const satisfies Status[];
 export const OPEN_STATUSES = STATUSES.filter((s) => !FINAL_STATUSES.includes(s));
 
+/** من أين دخلت الشحنة نظامنا */
+export const ENTRY_SOURCE_LABELS = {
+  staff: "موظف عندنا",
+  app: "تطبيق التاجر",
+  excel: "ملف Excel",
+  link: "نظام التاجر بالربط",
+  moved: "منقولة من النظام القديم",
+  part: "جزء رجع من شحنة",
+} as const;
+export type EntrySource = keyof typeof ENTRY_SOURCE_LABELS;
+export const ENTRY_SOURCES = Object.keys(ENTRY_SOURCE_LABELS) as [EntrySource, ...EntrySource[]];
+
 export const DIRECTIONS = ["forward", "return"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 

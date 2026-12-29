@@ -51,7 +51,7 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
   exporter.route(app, {
     name: "cash-closings",
     permissions: ["cash.receive", "couriers.supervise", "money.read"],
-    query: closingListQuery.omit({ cursor: true }),
+    query: closingListQuery.pick({ branchId: true, courierId: true }),
     filters: (query) => [
       ["الفرع", named("branch", query.branchId)],
       ["المندوب", named("user", query.courierId)],

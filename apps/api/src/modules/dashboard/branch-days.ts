@@ -16,11 +16,21 @@ interface DayChange {
   fees?: number;
 }
 
-async function bump(tx: Tx, at: Date, branchId: number, n: DayChange): Promise<void> {
+/** المندوب لنتيجة زيارته وحدها، فتُجمع زيارات مندوبي الفرع إلى رقمه نفسه */
+async function bump(
+  tx: Tx,
+  at: Date,
+  branchId: number,
+  n: DayChange,
+  courierId: string | null = null,
+): Promise<void> {
   await tx.execute(sql`select bump_branch_day(${at.toISOString()}::timestamptz, ${branchId}::int,
     ${n.created ?? 0}::int, ${n.out ?? 0}::int, ${n.delivered ?? 0}::int,
     ${n.deliveredOfOut ?? 0}::int, ${n.forced ?? 0}::int, ${n.failed ?? 0}::int,
     ${n.returned ?? 0}::int, ${n.collected ?? 0}::bigint, ${n.fees ?? 0}::bigint)`);
+  if (courierId === null) return;
+  await tx.execute(sql`select bump_courier_visit(${at.toISOString()}::timestamptz,
+    ${courierId}::uuid, ${branchId}::int, ${n.delivered ?? 0}::int, ${n.failed ?? 0}::int)`);
 }
 
 const known = (at: Date | null): Date => {
@@ -37,6 +47,8 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
   const { type, at, before, after } = happening;
   if (before === null) return bump(tx, at, after.originBranchId, { created: 1 });
   const branch = before.currentBranchId;
+  // ما عند شركة توصيل لا يُحسب على من خرج بها قبلها
+  const courier = before.carrierId === null ? before.courierId : null;
   switch (type) {
     case "go_out":
     case "give_to_carrier":
@@ -49,28 +61,42 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
       return;
     case "fail_attempt":
     case "postpone":
-      if (before.attemptFailedAt === null) await bump(tx, at, branch, { failed: 1 });
+      if (before.attemptFailedAt === null) await bump(tx, at, branch, { failed: 1 }, courier);
       return;
     case "deliver":
     case "force_deliver":
-      if (before.attemptFailedAt) await bump(tx, before.attemptFailedAt, branch, { failed: -1 });
+      if (before.attemptFailedAt) {
+        await bump(tx, before.attemptFailedAt, branch, { failed: -1 }, courier);
+      }
       await bump(tx, known(before.listedAt), branch, { deliveredOfOut: 1 });
-      return bump(tx, at, branch, {
-        delivered: 1,
-        forced: type === "force_deliver" ? 1 : 0,
-        collected: before.codAmount,
-        fees: before.fee ?? 0,
-      });
+      return bump(
+        tx,
+        at,
+        branch,
+        {
+          delivered: 1,
+          forced: type === "force_deliver" ? 1 : 0,
+          collected: before.codAmount,
+          fees: before.fee ?? 0,
+        },
+        courier,
+      );
     case "correct_delivery":
     case "cancel_delivery":
       // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
       await bump(tx, known(before.listedAt), branch, { deliveredOfOut: -1 });
-      return bump(tx, before.statusChangedAt, branch, {
-        delivered: -1,
-        forced: before.wasForced ? -1 : 0,
-        collected: -before.codAmount,
-        fees: -(before.fee ?? 0),
-      });
+      return bump(
+        tx,
+        before.statusChangedAt,
+        branch,
+        {
+          delivered: -1,
+          forced: before.wasForced ? -1 : 0,
+          collected: -before.codAmount,
+          fees: -(before.fee ?? 0),
+        },
+        courier,
+      );
     case "take_back":
       return bump(tx, before.statusChangedAt, branch, {
         collected: after.codAmount - before.codAmount,

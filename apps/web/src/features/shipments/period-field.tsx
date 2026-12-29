@@ -11,7 +11,7 @@ const PERIODS = [
 ] as const;
 const CUSTOM = "custom";
 
-type PeriodOf = "created" | "stored" | "delivered" | "moved";
+type PeriodOf = "created" | "stored" | "delivered" | "moved" | "out";
 /** أيام جاهزة تُحسب من اليوم، أو يومان يختارهما */
 export function Period({
   label,

@@ -75,6 +75,7 @@ export async function enterShipments(
         return {
           ...{ shipmentId: id, status, at, type: "create" as const, branchId: currentBranchId },
           ...{ actorId: actor.id, actorName: actor.fullName, note: storyOf(one, scan) },
+          details: { source: "moved" },
         };
       }),
     );

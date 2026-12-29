@@ -81,6 +81,7 @@ export async function enterParcel(
   await recordEvent(tx, row, {
     ...{ type: "create", at, actorId: actor.id, actorName: actor.fullName, branchId },
     note: `من النظام القديم، ورقمها هناك ${oldNumber}. لم تدخل مع دفعة فرعها`,
+    details: { source: "moved" },
   });
   await tx
     .insert(movedShipments)

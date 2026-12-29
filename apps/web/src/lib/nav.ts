@@ -57,6 +57,8 @@ interface MenuItem {
   tabs?: readonly Tab[];
   /** له صفحة تعرض شاشاته بطاقات، فيُفتح عليها */
   hasCards?: true;
+  /** شاشاته كثيرة ومجموعة في صفحته، فلا تُسرد في القائمة ولا في الشريط */
+  isLong?: true;
   /** شاشات أخرى داخله لا اسم لها في القائمة */
   covers?: readonly string[];
 }
@@ -112,6 +114,7 @@ const reports: MenuItem = {
   needsAny: ["branches.read"],
   tabs: REPORT_TABS,
   hasCards: true,
+  isLong: true,
 };
 /** يظهر لفرع لم ينتقل بعد من النظام القديم، ويختفي بعد نقله */
 const moving: MenuItem = {

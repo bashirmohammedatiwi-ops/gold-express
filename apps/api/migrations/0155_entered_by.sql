@@ -1,1 +1,0 @@
-CREATE INDEX "processed_requests_entered_idx" ON "processed_requests" USING btree ("actor_id","at") WHERE "processed_requests"."operation" = 'create' and "processed_requests"."actor_id" is not null;

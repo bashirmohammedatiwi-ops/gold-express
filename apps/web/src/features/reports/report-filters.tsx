@@ -2,19 +2,22 @@
 
 import {
   addDays,
+  can,
   DATE_BASES,
   type DateBasis,
   dayOfText,
   daysAgo,
   REPORT_DAYS,
+  regionNamed,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { NamedOptions } from "@/components/choices";
-import { FilterDate, FilterSelect } from "@/components/ui";
+import { Button, FilterDate, FilterSelect } from "@/components/ui";
 import { isoDate } from "@/lib/format";
-import { branchesQuery, regionsQuery, useMe } from "@/lib/queries";
-import { type Placed, regionNamed } from "./use-report";
+import { branchesQuery, merchantQuery, regionsQuery, staffNameQuery, useMe } from "@/lib/queries";
+import type { Placed } from "./use-report";
 
 const CUSTOM = "custom";
 /** «today-6» تبقى آخر سبعة أيام في رابط محفوظ، والشهر تاريخه ثابت */
@@ -106,6 +109,47 @@ export const BasisPicker = <Basis extends DateBasis>({
     ))}
   </FilterSelect>
 );
+
+/** صف لكل ماذا: labels من عقد التقرير نفسه */
+export const ByPicker = ({
+  value,
+  labels,
+  onChange,
+}: {
+  value: string;
+  labels: Record<string, string>;
+  onChange: (by: string) => void;
+}) => (
+  <FilterSelect label="التقسيم" value={value} onChange={({ target }) => onChange(target.value)}>
+    {Object.entries(labels).map(([code, label]) => (
+      <option key={code} value={code}>
+        لكل {label.replace(/^ال/, "")}
+      </option>
+    ))}
+  </FilterSelect>
+);
+
+interface Alone {
+  id: string;
+  onClear: () => void;
+}
+/** التقرير لواحد وصلنا إليه من صفه، ويُلغى من هنا */
+const Only = ({ name, onClear }: { name: string; onClear: () => void }) => (
+  <Button variant="secondary" aria-label={`ألغِ الاختيار: ${name}`} onClick={onClear}>
+    {name}
+    <X aria-hidden className="size-4" />
+  </Button>
+);
+export function OnlyMerchant({ id, onClear }: Alone) {
+  const isAllowed = can(useMe(), "merchants.read");
+  const query = useQuery({ ...merchantQuery(Number(id)), enabled: id !== "" && isAllowed });
+  return id && <Only name={query.data?.name ?? "تاجر واحد"} onClear={onClear} />;
+}
+export function OnlyPerson({ id, onClear }: Alone) {
+  const isAllowed = can(useMe(), "users.read");
+  const query = useQuery({ ...staffNameQuery(id), enabled: id !== "" && isAllowed });
+  return id && <Only name={query.data ?? "موظف واحد"} onClear={onClear} />;
+}
 
 /** إقليم كله أو فرع واحد، من قائمة واحدة. لا تظهر لمن يرى فرعاً واحداً */
 export function PlacePicker({

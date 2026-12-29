@@ -19,7 +19,13 @@ import { shipmentsOfMember } from "../../lib/scope.ts";
 import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
 import { linkGoodsPhotos } from "../shipments/goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "../shipments/goods-rule.ts";
-import { insertShipment, type NewFields, placeOf, senderOf } from "../shipments/new-shipment.ts";
+import {
+  type Creator,
+  insertShipment,
+  type NewFields,
+  placeOf,
+  senderOf,
+} from "../shipments/new-shipment.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
   forTimeline,
@@ -85,7 +91,7 @@ export class OwnShipmentsWriter {
       member,
       { ...fields, description: text || fields.description },
       meta,
-      { photoIds },
+      { goods: { photoIds } },
     );
     await putGoods(tx, row, lines);
     await linkGoodsPhotos(tx, row, photoIds ?? [], eq(photos.memberId, member.id));
@@ -98,8 +104,17 @@ export class OwnShipmentsWriter {
     member: Member,
     { storeId, ...fields }: NewFields & { storeId: number | null },
     meta: RequestMeta,
-    /** يغيب لنظام التاجر: يعمل بلا إنسان يقرأ ما نطلبه، فلا يوقفه إعداد في فرعنا */
-    goods?: { photoIds: readonly number[] | undefined },
+    /**
+     * goods يغيب لنظام التاجر: يعمل بلا إنسان يقرأ ما نطلبه، فلا يوقفه إعداد في فرعنا.
+     * وsource لما لم يُكتب باليد في التطبيق
+     */
+    {
+      source,
+      goods,
+    }: {
+      source?: Creator["source"];
+      goods?: { photoIds: readonly number[] | undefined };
+    },
   ): Promise<ShipmentRow> {
     assertWorksIn(member, fields.governorate);
     const sender = await this.#sender(tx, member, storeId);
@@ -109,6 +124,7 @@ export class OwnShipmentsWriter {
         memberId: member.id,
         actorName: member.fullName,
         branchId: null,
+        source,
       }),
     );
     await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });

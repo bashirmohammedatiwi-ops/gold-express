@@ -2,9 +2,11 @@
 
 import {
   counted,
+  ENTRY_SOURCE_LABELS,
   type FilterValues,
   GOVERNORATES,
   MONEY_PLACES,
+  OUTCOMES,
   STATUS_LABELS,
   UNPAID_DUES,
 } from "@dahab/shared";
@@ -121,6 +123,9 @@ function Places(part: PartProps) {
         <option value="forward">ذاهبة إلى الزبون</option>
         <option value="return">راجعة إلى التاجر</option>
       </Choice>
+      <Choice {...part} label="ما صارت إليه" name="outcome" any="أي شيء">
+        <LabelOptions labels={OUTCOMES} />
+      </Choice>
       {mine.length > 1 && (
         <Choice {...part} label="موجودة الآن في فرع" name="atBranchId" any="أي فرع">
           <NamedOptions items={mine} />
@@ -153,6 +158,7 @@ function Times(part: PartProps) {
       <Period label="أُضيفت" first="createdFrom" last="createdTo" {...part} />
       <Period label="دخلت المخزن" first="storedFrom" last="storedTo" {...part} />
       <Period label="سُلّمت" first="deliveredFrom" last="deliveredTo" {...part} />
+      <Period label="خرجت للتوصيل" first="outFrom" last="outTo" {...part} />
       <Period label="آخر حركتها" first="movedFrom" last="movedTo" {...part} />
       <Choice {...part} label="مؤجلة إلى" name="postponed" any="مؤجلة أو لا">
         <option value="past">موعد فات</option>
@@ -264,8 +270,14 @@ function Troubles(part: PartProps) {
       <Flag {...part} name="open">
         لم تنته بعد
       </Flag>
+      <Choice {...part} label="من أين دخلت النظام" name="source" any="أي مكان">
+        <LabelOptions labels={ENTRY_SOURCE_LABELS} />
+      </Choice>
       <Flag {...part} name="mine">
-        أدخلتها بيدي في آخر 30 يوماً
+        أدخلتها بيدي
+      </Flag>
+      <Flag {...part} name="notStored">
+        لم تدخل المخزن بعد
       </Flag>
       <Flag {...part} name="needsArea">
         بلا منطقة

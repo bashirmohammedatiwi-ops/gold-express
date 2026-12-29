@@ -140,6 +140,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await b.owner.query("delete from handover_items");
+  await b.owner.query("delete from pickup_misses");
   await b.owner.query("delete from pickups");
   await b.owner.query("delete from handovers");
   await b.owner.query("update shipments set status = 'cancelled' where status <> 'cancelled'");

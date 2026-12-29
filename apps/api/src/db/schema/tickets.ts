@@ -64,6 +64,8 @@ export const tickets = pgTable(
     /** موعد أول رد، ثم موعد الحل بعده */
     dueAt: instant("due_at").notNull(),
     repliedAt: instant("replied_at"),
+    /** من كتب أول رد. تكتبه القاعدة معه، ولو صارت التذكرة بعده بيد غيره */
+    repliedBy: uuid("replied_by").references(() => users.id),
     /** منذ متى والدور على صاحبها */
     quietSince: instant("quiet_since"),
     openedBy: uuid("opened_by").references(() => users.id),
@@ -84,6 +86,8 @@ export const tickets = pgTable(
   (t) => [
     unique("tickets_request").on(t.requestId),
     index("tickets_branch_idx").on(t.branchId, t.id),
+    index("tickets_created_idx").on(t.openedAt),
+    index("tickets_replied_idx").on(t.repliedAt).where(sql`${t.repliedAt} is not null`),
     index("tickets_due_idx").on(t.dueAt, t.id).where(sql`${t.status} = 'open'`),
     index("tickets_live_idx").on(t.status, t.branchId).where(sql`${t.closedAt} is null`),
     index("tickets_owner_idx").on(t.ownerId, t.dueAt).where(sql`${t.closedAt} is null`),

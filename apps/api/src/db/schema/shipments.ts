@@ -40,6 +40,29 @@ import { users } from "./users.ts";
 const isOpen = (status: AnyPgColumn) =>
   sql`${status} in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')`;
 
+/**
+ * ما تعدّه التقارير من كل شحنة، ومعه الفروع الأربعة التي يُعرف منها من يراها. مكتوب في فهارس الأيام
+ * نفسها، فيُقرأ شهر الشركة كله منها ولا تُفتح مليون شحنة.
+ */
+const reported = <Column>(t: {
+  id: Column;
+  status: Column;
+  direction: Column;
+  attemptFailedAt: Column;
+  governorate: Column;
+  merchantId: Column;
+  storeId: Column;
+  courierId: Column;
+  originBranchId: Column;
+  destinationBranchId: Column;
+  currentBranchId: Column;
+  nextBranchId: Column;
+}): Column[] => [
+  ...[t.id, t.status, t.direction, t.attemptFailedAt, t.governorate],
+  ...[t.merchantId, t.storeId, t.courierId],
+  ...[t.originBranchId, t.destinationBranchId, t.currentBranchId, t.nextBranchId],
+];
+
 export const shipments = pgTable(
   "shipments",
   {
@@ -214,8 +237,16 @@ export const shipments = pgTable(
     ),
     // الجاهز للاستلام عند تاجر واحد
     index("shipments_ready_idx").on(t.merchantId, t.storeId).where(sql`${t.status} = 'new'`),
-    // الأيام في القائمة تصير حدوداً للأرقام: shipment_ids_between
-    index("shipments_created_idx").on(t.createdAt, t.id),
+    // الأيام في القائمة تصير حدوداً للأرقام: shipment_ids_between. والهاتف للزبون الذي تكررت شحناته
+    index("shipments_created_idx").on(
+      ...[t.createdAt, ...reported(t)],
+      ...[t.recipientPhone, t.splitFromId],
+    ),
+    index("shipments_out_idx")
+      .on(t.wentOutAt, ...reported(t))
+      .where(sql`${t.wentOutAt} is not null`),
+    // شحنات من خرج بها آخر مرة، الأحدث أولاً
+    index("shipments_courier_idx").on(t.courierId, t.id).where(sql`${t.courierId} is not null`),
     index("shipments_status_idx").on(t.status, t.id),
     index("shipments_origin_idx").on(t.originBranchId, t.id),
     index("shipments_destination_idx").on(t.destinationBranchId, t.id),
@@ -238,9 +269,14 @@ export const shipments = pgTable(
       .on(t.plannedCourierId)
       .where(sql`${t.plannedCourierId} is not null`),
     index("shipments_station_idx").on(t.stationId).where(sql`${t.stationId} is not null`),
-    // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية سريعة مهما كبر الأرشيف
+    // الشحنات المفتوحة وحدها، فتبقى أرقام الرئيسية والتقارير سريعة مهما كبر الأرشيف
     index("shipments_open_idx")
-      .on(t.currentBranchId, t.status, t.statusChangedAt)
+      .on(
+        ...[t.currentBranchId, t.status, t.statusChangedAt, t.createdAt],
+        ...[t.direction, t.attemptFailedAt, t.postponedTo, t.governorate, t.merchantId],
+        ...[t.holderType, t.holderUserId],
+        ...[t.originBranchId, t.destinationBranchId, t.nextBranchId, t.id],
+      )
       .where(isOpen(t.status)),
     // المتأخرة في الشركة كلها، الأحدث أولاً. بلا هذا تمر على كل ما انتهى حتى تجد القليل الذي تأخر
     index("shipments_open_latest_idx").on(t.id).where(isOpen(t.status)),
@@ -254,7 +290,7 @@ export const shipments = pgTable(
       .on(t.currentBranchId, t.statusChangedAt)
       .where(sql`${t.status} in ('delivered', 'partially_delivered')`),
     // ما سُلّم أو تحرك في أيام يختارها من يبحث، في الشركة أو الإقليم
-    index("shipments_moved_idx").on(t.statusChangedAt),
+    index("shipments_moved_idx").on(t.statusChangedAt, ...reported(t), t.wentOutAt),
     // فلاتر تختار القليل من ملايين. بلا فهرسها تُقرأ كل الشحنات
     index("shipments_reason_idx")
       .on(t.failureReason, t.id)
@@ -311,6 +347,10 @@ export const shipmentEvents = pgTable(
     index("shipment_events_store_idx")
       .on(t.branchId, t.shipmentId)
       .where(sql`${t.type} in ('warehouse_in', 'arrive', 'back_to_warehouse')`),
+    // ما لم ينجح تسليمه مع مندوب في أيام
+    index("shipment_events_failed_idx")
+      .on(t.actorId, t.at, t.shipmentId)
+      .where(sql`${t.type} in ('fail_attempt', 'postpone')`),
   ],
 );
 
@@ -343,13 +383,7 @@ export const processedRequests = pgTable(
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     at: instant("at").notNull().defaultNow(),
   },
-  (t) => [
-    check("processed_requests_one_side", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`),
-    // كم أدخل بيده اليوم، وآخر ما أدخله
-    index("processed_requests_entered_idx")
-      .on(t.actorId, t.at)
-      .where(sql`${t.operation} = 'create' and ${t.actorId} is not null`),
-  ],
+  (t) => [check("processed_requests_one_side", sql`num_nonnulls(${t.actorId}, ${t.memberId}) = 1`)],
 );
 
 /** أرقام كل فرع في كل يوم، تتحدث مع كل حدث بدل جمعها عند فتح الصفحة */

@@ -4,7 +4,7 @@ import { isoDayOf } from "@dahab/shared";
 import { and, desc, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
-import { processedRequests, shipmentEvents, shipments } from "../../db/schema/index.ts";
+import { shipmentEntries, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { TODAY } from "../../lib/today.ts";
@@ -16,12 +16,12 @@ import { lockShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { viewShipment } from "../shipments/shipment-view.ts";
 import type { ShipmentWriter } from "../shipments/shipment-writer.service.ts";
 
-/** كل إضافة بيد موظف لها رقم طلب باسمه. ما جاء من ملف أو من التاجر ليس له */
+/** بيده. ما جاء من ملف أو من التاجر ليس له */
 const enteredToday = (actor: Actor) =>
   and(
-    eq(processedRequests.actorId, actor.id),
-    eq(processedRequests.operation, "create"),
-    gte(processedRequests.at, TODAY),
+    eq(shipmentEntries.userId, actor.id),
+    eq(shipmentEntries.source, "staff"),
+    gte(shipmentEntries.at, TODAY),
   );
 
 export class QuickEntry {
@@ -58,16 +58,16 @@ export class QuickEntry {
       const { count } = onlyRow(
         await tx
           .select({ count: sql<number>`count(*)::int` })
-          .from(processedRequests)
-          .innerJoin(shipments, eq(shipments.id, processedRequests.shipmentId))
+          .from(shipmentEntries)
+          .innerJoin(shipments, eq(shipments.id, shipmentEntries.shipmentId))
           .where(mine),
       );
       const [last] = await tx
         .select({ number: shipments.number, reference: shipments.reference })
-        .from(processedRequests)
-        .innerJoin(shipments, eq(shipments.id, processedRequests.shipmentId))
+        .from(shipmentEntries)
+        .innerJoin(shipments, eq(shipments.id, shipmentEntries.shipmentId))
         .where(mine)
-        .orderBy(desc(processedRequests.at), desc(shipments.id))
+        .orderBy(desc(shipments.id))
         .limit(1);
       return { count, last: last ?? null };
     });
@@ -100,8 +100,8 @@ async function plan(
 }
 
 async function assertHis(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
-  const isHis = eq(processedRequests.shipmentId, row.id);
-  if ((await tx.$count(processedRequests, and(enteredToday(actor), isHis))) > 0) return;
+  const isHis = eq(shipmentEntries.shipmentId, row.id);
+  if ((await tx.$count(shipmentEntries, and(enteredToday(actor), isHis))) > 0) return;
   throw new AppError(409, "not_yours", "تتراجع عما أدخلته أنت اليوم وحده");
 }
 

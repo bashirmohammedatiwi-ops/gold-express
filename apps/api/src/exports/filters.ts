@@ -8,6 +8,7 @@ const NAMES = {
   region: sql`select name from regions where id::text = `,
   station: sql`select name from stations where id::text = `,
   merchant: sql`select name from merchants where id::text = `,
+  store: sql`select name from stores where id::text = `,
   role: sql`select label as name from roles where key = `,
   reason: sql`select label as name from reasons where id::text = `,
   user: sql`select full_name as name from users where id::text = `,

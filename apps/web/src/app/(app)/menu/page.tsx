@@ -29,14 +29,14 @@ export default function MenuPage() {
   );
 }
 
-const SectionCard = ({ section: { href, label, icon, screens } }: { section: Section }) => (
+const SectionCard = ({ section: { href, label, icon, screens, isLong } }: { section: Section }) => (
   <section className="card">
     <Link href={href} className="flex min-h-19 items-center gap-3.5 px-4">
       <IconTile icon={icon} tone="brand" />
       <h2 className="flex-1 text-lg">{label}</h2>
       <ChevronLeft aria-hidden className="size-5" />
     </Link>
-    {screens.length > 1 && (
+    {!isLong && screens.length > 1 && (
       <div className="grid gap-3 px-4 pb-4">
         {partsOf(screens).map(([name, inPart]) => (
           <div key={name} className="grid gap-1.5">

@@ -1,7 +1,9 @@
 import {
   type BranchCourier,
+  can,
   type FilterValues,
   type NamedThing,
+  NO_ONE,
   SHIPMENT_COLUMN_CODES,
   SHIPMENT_FILTER_KEYS,
   type ShipmentColumn,
@@ -16,6 +18,7 @@ import {
   RARELY,
   reasonsQuery,
   regionsQuery,
+  staffNameQuery,
   stationsQuery,
   useMe,
 } from "@/lib/queries";
@@ -68,14 +71,21 @@ export function useBranchCouriers(): BranchCourier[] | undefined {
 }
 
 /** اسم ما في الرابط رقمه. التاجر والمندوب من أول شحنة لهما في القائمة، فلا نطلب ملفيهما */
-export function useNameOf(first?: ShipmentSummary) {
+export function useNameOf(filters: FilterValues, first?: ShipmentSummary) {
   const branches = useQuery(branchNamesQuery).data;
   const stations = useQuery({ ...stationsQuery, staleTime: RARELY }).data;
   const regions = useQuery(regionsQuery).data;
   const couriers = useBranchCouriers();
   const reasons = reasonChoices(useQuery(reasonsQuery).data ?? []);
+  // من أدخلها أو لم يقدر على تسليمها ليس مكتوباً في الشحنة، فيُسأل عن اسمه
+  const staffId = filters.enteredBy || filters.failedBy || filters.calledBy;
+  const canAsk = can(useMe(), "users.read") && Boolean(staffId) && staffId !== NO_ONE;
+  const staff = useQuery({ ...staffNameQuery(staffId ?? ""), enabled: canAsk }).data;
   return (thing: NamedThing, id: string): string | undefined => {
     if (thing === "merchant") return first?.merchantName;
+    if (thing === "store") return first?.storeName ?? undefined;
+    if (thing === "lastCourier") return first?.courierName ?? undefined;
+    if (thing === "staff") return staff;
     if (thing === "courier") {
       return couriers?.find((one) => one.id === id)?.fullName ?? first?.holderName ?? undefined;
     }

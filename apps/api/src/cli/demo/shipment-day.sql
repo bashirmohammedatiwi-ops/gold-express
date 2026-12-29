@@ -19,6 +19,13 @@ create temp table demo_senders on commit drop as
   join (select branch_id as id, count(*) as areas_here from demo_areas group by 1) b
     on b.id = coalesce(s.branch_id, m.branch_id)
   where m.is_active;
+-- تاجر توقف عن الإرسال قبل أيام، وما كان سيرسله أرسله غيره. يظهر في «التجار المتوقفون»
+update demo_senders d set merchant_id = o.merchant_id, merchant_name = o.merchant_name,
+  price_list_id = o.price_list_id, allow_open = o.allow_open, store_id = o.store_id,
+  store_name = o.store_name, branch_id = o.branch_id, areas_here = o.areas_here
+from demo_senders o
+where o.n = 0 and :day::date > (now() at time zone 'Asia/Baghdad')::date - 7
+  and d.merchant_id = (select max(merchant_id) from demo_senders);
 create index on demo_areas (branch_id, n_in_branch);
 create index on demo_areas (n);
 analyze demo_people;
@@ -131,7 +138,9 @@ overriding system value
 select p.id, p.number, replace(gen_random_uuid()::text, '-', ''),
   p.merchant_id, p.merchant_name, p.store_id, p.store_name,
   (array['أم علي', 'أبو حسين', 'سيف', 'رنا', 'محمد', 'هبة'])[1 + p.any_reason % 6],
-  '0781' || lpad((p.any_area % 10000000)::text, 7, '0'), p.governorate, p.area_id,
+  -- قليل من الزبائن يطلب من المتجر نفسه مرة ثانية، فيظهر في «الوصولات المكررة»
+  '0781' || lpad((case when p.any_reason % 20 = 0 then p.merchant_id * 1000 + p.area_id
+    else p.any_area end % 10000000)::text, 7, '0'), p.governorate, p.area_id,
   p.area_name || '، شارع ' || 1 + p.any_reason % 40, 10000 + (p.size * 160)::int * 1000,
   case when p.size > 0.5 then 10000 + (p.size * 150)::int * 1000 end,
   1 + (p.any_reason % 3)::int, p.allow_open, p.fee, p.fee_source, p.agreement_id, p.price_list_id,
@@ -171,14 +180,20 @@ left join reasons why on why.is_built_in and failure.at is not null and why.code
   (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
     [1 + p.any_reason % 5];
 
-insert into shipment_events (at, shipment_id, type, status, actor_id, actor_name, branch_id, reason, note)
-select e.at, e.shipment_id, e.type, e.status, e.actor_id, e.actor_name, e.branch_id,
+-- أكثر الشحنات يدخلها موظفونا، وبعضها يرفعه التاجر بملف أو يصل من نظامه
+insert into shipment_events (at, shipment_id, type, status, actor_id, actor_name, branch_id, details,
+  reason, note)
+select e.at, e.shipment_id, e.type, e.status, case when source.name is null then e.actor_id end,
+  case when source.name is null then e.actor_name else p.merchant_name end, e.branch_id,
+  case when source.name is not null then jsonb_build_object('source', source.name) end,
   case when e.type = 'fail_attempt' then
     (array['no_answer', 'phone_off', 'refused', 'address_problem', 'not_available'])
       [1 + p.any_reason % 5] end,
   case e.type when 'cancel' then 'ألغاها التاجر' when 'confirm_return' then 'الزبون لا يريدها'
     when 'declare_lost' then 'لم تصل مع الرحلة' end
 from demo_events e join demo_plan p on p.id = e.shipment_id
+cross join lateral (select case when e.type = 'create' then
+  (array['app', 'app', 'excel', 'link'])[1 + p.any_sender % 10] end as name) source
 order by e.at;
 
 -- كبر الجدول في لحظة، ولا تعرف القاعدة ذلك حتى نخبرها
@@ -202,3 +217,10 @@ on conflict (day, branch_id) do update set
   delivered_of_out = d.delivered_of_out + excluded.delivered_of_out,
   failed = d.failed + excluded.failed, returned = d.returned + excluded.returned,
   collected = d.collected + excluded.collected, fees = d.fees + excluded.fees;
+insert into courier_visits as v (day, courier_id, branch_id, delivered, failed)
+select (e.at at time zone 'Asia/Baghdad')::date, e.actor_id, e.branch_id,
+  count(*) filter (where e.type = 'deliver'), count(*) filter (where e.type = 'fail_attempt')
+from demo_events e where e.type in ('deliver', 'fail_attempt')
+group by 1, 2, 3
+on conflict (day, courier_id, branch_id) do update set
+  delivered = v.delivered + excluded.delivered, failed = v.failed + excluded.failed;

@@ -11,17 +11,27 @@ import {
   Banknote,
   CalendarCog,
   ChartColumn,
+  CirclePause,
+  Copy,
   FolderDown,
+  Gauge,
   History,
+  Hourglass,
   type LucideIcon,
   MapPin,
   MessageCircleQuestionMark,
+  PackageCheck,
+  PackageOpen,
+  PackagePlus,
+  PhoneCall,
   Scale,
   ShieldCheck,
   Table2,
   TicketPercent,
   ToggleRight,
   TrendingUp,
+  UserRoundCheck,
+  Waypoints,
 } from "lucide-react";
 
 /** شاشات القسم الواحد. file اسم ملف التنزيل حيث تضعه شاشة القسم لا الشاشة نفسها */
@@ -206,10 +216,20 @@ export const MERCHANT_TABS: readonly Tab[] = [
   { href: "/merchants/approvals", label: "تجار ينتظرون اتصالنا", needsAny: ["merchants.write"] },
 ];
 const REPORT_ICONS: Record<ReportName, LucideIcon> = {
+  map: Waypoints,
   stages: Table2,
   profits: TrendingUp,
   position: Scale,
   settlements: ArrowRightLeft,
+  stuck: Hourglass,
+  outcomes: PackageCheck,
+  entered: PackagePlus,
+  repeated: Copy,
+  couriers: Gauge,
+  pickups: PackageOpen,
+  staff: UserRoundCheck,
+  calls: PhoneCall,
+  merchants: CirclePause,
 };
 /** كل تقرير باسمه وصلاحيته من REPORTS في المشترك، وبترتيب الأسئلة */
 export interface ReportTab extends Tab {

@@ -12,7 +12,14 @@ import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
 import { linkGoodsPhotos } from "./goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "./goods-rule.ts";
 import { keepNote } from "./internal-note.ts";
-import { insertShipment, type NewFields, placeOf, type Sender, senderOf } from "./new-shipment.ts";
+import {
+  type Creator,
+  insertShipment,
+  type NewFields,
+  placeOf,
+  type Sender,
+  senderOf,
+} from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -119,7 +126,7 @@ export class ShipmentWriter {
     const claim = { id: requestId, operation: "create" as const };
     const existing = await claimRequest(tx, { actorId: actor.id }, claim);
     if (existing) return { number: existing, isNew: false };
-    const row = await this.insertIn(tx, actor, fields, photoIds);
+    const row = await this.insertIn(tx, actor, fields, { photoIds });
     await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
     if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
     await completeRequest(tx, requestId, row.id);
@@ -131,8 +138,8 @@ export class ShipmentWriter {
     tx: Tx,
     actor: Actor,
     { merchantId, storeId, ...fields }: NewFields & Pick<Sender, "merchantId" | "storeId">,
-    /** تغيب لسطر الملف، فلا صورة معه */
-    photoIds?: readonly number[],
+    /** لسطر الملف مصدره، ولا صورة معه */
+    { photoIds, source }: { photoIds?: readonly number[]; source?: Creator["source"] },
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, actor, { merchantId, storeId });
     await assertGoods(tx, sender.originBranchId, fields, photoIds);
@@ -140,6 +147,7 @@ export class ShipmentWriter {
       actorId: actor.id,
       actorName: actor.fullName,
       branchId: actor.branchId,
+      ...(source && { source }),
     });
     await this.#events.shipment(tx, {
       type: "create",
