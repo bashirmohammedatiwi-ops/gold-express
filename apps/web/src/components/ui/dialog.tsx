@@ -51,6 +51,8 @@ export function Dialog({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
+            // شاشة المسح تستعيد التركيز فور إغلاق النافذة وقبل استدعاء Radix.
+            if (document.activeElement?.matches("[data-scanner]")) return;
             // ما فُتحت منه قد يكون عملاً انتهى وخرج من الشاشة
             (opener?.isConnected ? opener : document.querySelector("main"))?.focus();
           }}

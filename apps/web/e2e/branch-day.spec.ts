@@ -17,6 +17,9 @@ async function waitingNumbers(page: Page): Promise<string[]> {
   await expect(numbers.first()).toBeVisible();
   const found = await numbers.allTextContents();
   await page.keyboard.press("Escape");
+  // قد يبقى التركيز على زر «الباقي» إلى أن تُغلق نافذته، فيعيد Enter فتحها.
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("الماسح")).toBeFocused();
   return found;
 }
 

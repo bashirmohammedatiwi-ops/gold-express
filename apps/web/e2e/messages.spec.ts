@@ -224,8 +224,13 @@ test("ما لم يُرسل اليوم يُعاد بضغطة", async ({ page }) =
   await page.goto("/messages");
   await expect(page.getByText("رسائل لم تُرسل اليوم: 1")).toBeVisible();
   await shotAll(page, "messages-failed");
+  // انتظار الطلب وحده لا يكفي، فقد يعاد رسم الزر أثناء تحديث السجل.
+  const refreshed = page.waitForResponse((response) =>
+    response.url().endsWith("/api/messages/state"),
+  );
   await page.getByRole("button", { name: "أعد إرسالها", exact: true }).click();
-  await expect.poll(() => asked.length).toBe(1);
+  expect((await refreshed).ok()).toBe(true);
+  expect(asked).toEqual([{ id: expect.any(Number) }]);
   await page.getByRole("button", { name: "أعد إرسالها كلها" }).click();
   await expect.poll(() => asked).toContainEqual({ id: null });
 });

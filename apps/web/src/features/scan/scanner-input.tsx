@@ -37,6 +37,7 @@ export function ScannerInput({
     <input
       ref={input}
       data-instant
+      data-scanner
       aria-label="الماسح"
       autoComplete="off"
       // لوحة مفاتيح الهاتف لا تغطي النتيجة
