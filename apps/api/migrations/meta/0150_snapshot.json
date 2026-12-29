@@ -11508,6 +11508,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "delivery_codes_unused_idx": {
+          "name": "delivery_codes_unused_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"delivery_codes\".\"used_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {

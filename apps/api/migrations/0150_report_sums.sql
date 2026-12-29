@@ -28,6 +28,7 @@ ALTER TABLE "entry_days" ADD CONSTRAINT "entry_days_merchant_id_merchants_id_fk"
 ALTER TABLE "repeat_orders" ADD CONSTRAINT "repeat_orders_shipment_id_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."shipments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "entry_days_idx" ON "entry_days" USING btree ("kind","day","branch_id","source","user_id","merchant_id","count","last_id");--> statement-breakpoint
 CREATE INDEX "repeat_orders_at_idx" ON "repeat_orders" USING btree ("at","previous_at","shipment_id","previous_id");--> statement-breakpoint
+CREATE INDEX "delivery_codes_unused_idx" ON "delivery_codes" USING btree ("expires_at") WHERE "delivery_codes"."used_at" is null;--> statement-breakpoint
 CREATE INDEX "shipments_phone_idx" ON "shipments" USING btree ("recipient_phone","merchant_id","created_at","id");
 --> statement-breakpoint
 
@@ -193,3 +194,17 @@ alter policy tickets_read_own on tickets using (
       and exists (select 1 from shipments s where s.id = shipment_id offset 0)
   end
 );
+--> statement-breakpoint
+
+--- ─── ما انتهى نفعه يُحذف ───
+-- مهمة التنظيف وحدها، وبشرطه في القاعدة أيضاً: رمز كُتب صحيحاً دليل، وعمل ينتظر وقته لم يُنفذ بعد
+grant delete on delivery_codes, automatic_steps, scan_sessions to dahab_app;
+--> statement-breakpoint
+create policy delivery_codes_forget on delivery_codes for delete
+  using ((select app_scope()) = 'system' and used_at is null);
+--> statement-breakpoint
+create policy automatic_steps_forget on automatic_steps for delete
+  using ((select app_scope()) = 'system' and closed_at is not null);
+--> statement-breakpoint
+create policy scan_sessions_forget on scan_sessions for delete
+  using ((select app_scope()) = 'system');
