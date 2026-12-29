@@ -38,6 +38,8 @@ async function lastOldId(tx: Tx, member: Member): Promise<number> {
   return old?.id ?? 0;
 }
 const LEAST_DIGITS = 4;
+/** ومن يرسل كثيراً لا نقرأ له أكثر منها. تكفي أكبر تاجر شهراً، وتُقرأ في أقل من عُشر ثانية */
+const LATEST_SEARCHED = 50_000;
 
 const inView = (member: Member): Record<OwnView, SQL | undefined> => ({
   needs: and(IS_OPEN, sql`${needOf(member)} is not null`),
@@ -58,10 +60,25 @@ async function pathsTo(tx: Tx, member: Member, q: string): Promise<(SQL | undefi
   const byReference = eq(shipments.reference, text);
   const isName = !/^\d+$/.test(compact);
   if (!isName && compact.length < LEAST_DIGITS) return [byReference, byOldNumber];
-  const bySome = isName
-    ? ilike(shipments.recipientName, `%${escapeLike(text)}%`)
-    : like(shipments.recipientPhone, `%${compact}%`);
-  return [byReference, byOldNumber, and(bySome, gt(shipments.id, await lastOldId(tx, member)))];
+  // تُؤخذ شحناته أولاً ثم يُقرأ النص فيها. ومعاً في شرط واحد تمر القاعدة على شحنات غيره بالأرقام
+  const latest = tx
+    .select({
+      id: shipments.id,
+      name: shipments.recipientName,
+      phone: shipments.recipientPhone,
+    })
+    .from(shipments)
+    .where(and(shipmentsOfMember(member), gt(shipments.id, await lastOldId(tx, member))))
+    .orderBy(desc(shipments.id))
+    .limit(LATEST_SEARCHED)
+    .as("latest");
+  const bySome = tx
+    .select({ id: latest.id })
+    .from(latest)
+    .where(
+      isName ? ilike(latest.name, `%${escapeLike(text)}%`) : like(latest.phone, `%${compact}%`),
+    );
+  return [byReference, byOldNumber, inArray(shipments.id, bySome)];
 }
 
 /** ما قرأته الكاميرا: هذا الرقم وحده، على ملصقنا أو الملصق القديم أو وصله */
