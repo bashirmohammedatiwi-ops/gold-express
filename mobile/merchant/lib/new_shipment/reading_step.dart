@@ -46,9 +46,14 @@ class ReadingStep extends ConsumerWidget {
         },
       ),
     ];
-    final isWhole = rows.every((row) => row.$2 != null);
+    final missing = [
+      for (final (label, value) in rows)
+        if (value == null) label,
+    ];
+    final isWhole = missing.isEmpty;
     return StepFrame(
       at: 0,
+      subtitle: isWhole ? 'راجع بيانات الرسالة قبل المتابعة' : 'ينقصنا ${missing.join('، ')}',
       onBack: onBack,
       footer: [
         AppButton(

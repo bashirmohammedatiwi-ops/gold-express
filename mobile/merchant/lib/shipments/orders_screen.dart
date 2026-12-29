@@ -14,10 +14,11 @@ class OrdersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:view, :today) = ref.watch(ordersViewProvider);
-    final filter = (view: view, q: '', today: today);
+    final (:view, :slice) = ref.watch(ordersViewProvider);
+    final filter = (view: view, q: '', slice: slice);
     final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
+      key: ValueKey((filter, scope)),
       title: 'شحناتي',
       actions: [
         HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
@@ -26,27 +27,35 @@ class OrdersScreen extends ConsumerWidget {
           DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
       ],
       onRefresh: () => _refresh(ref, filter, scope),
+      sliver: _Found(
+        filter,
+        scope,
+        emptyText: scope == allOrders ? 'لا شحنات هنا الآن' : 'لا شحنات في هذا القسم بهذه التصفية',
+      ),
       children: [
         ChoiceChips(
-          options: _views(scope == allOrders ? ref.watch(countsProvider).value : null),
+          options: _views(
+            scope.province == null && scope.storeId == null
+                ? ref.watch(countsProvider).value
+                : null,
+          ),
+          revealSelection: true,
           chosen: view,
           onChoose: (next) => ref.read(ordersViewProvider.notifier).choose(next, keepFilters: true),
         ),
-        if (view == OwnView.delivered)
-          ChoiceChips<bool>(
-            options: const [(true, 'سُلّمت اليوم فقط'), (false, 'كل المسلّمة')],
-            chosen: today,
+        if (view == OwnView.delivered || view == OwnView.running)
+          ChoiceChips<OrderSlice?>(
+            options: [
+              (null, view == OwnView.delivered ? 'كل المسلّمة' : 'كل الجارية'),
+              for (final option in OrderSlice.values)
+                if (option.view == view) (option, option.label),
+            ],
+            revealSelection: true,
+            chosen: slice,
             onChoose: (value) =>
-                ref.read(ordersViewProvider.notifier).choose(view, keepFilters: true, today: value),
+                ref.read(ordersViewProvider.notifier).choose(view, keepFilters: true, slice: value),
           ),
         OrderFilters(scope),
-        _Found(
-          filter,
-          scope,
-          emptyText: scope == allOrders
-              ? 'لا شحنات هنا الآن'
-              : 'لا شحنات في هذا القسم بهذه التصفية',
-        ),
       ],
     );
   }
@@ -85,7 +94,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     // السيرفر لا ينظر إلى القسم مع البحث
-    final filter = (view: OwnView.running, q: _q, today: false);
+    final filter = (view: OwnView.running, q: _q, slice: null);
     final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       title: 'ابحث',
@@ -96,23 +105,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
       ],
       below: SearchBox(
-        hint: 'اسم الزبون أو هاتفه',
+        hint: 'اسم الزبون أو هاتفه أو رقم الوصل',
         autofocus: true,
         onSearch: (q) => setState(() => _q = q),
       ),
       onRefresh: _q.isEmpty ? null : () => _refresh(ref, filter, scope),
+      sliver: _q.isEmpty
+          ? null
+          : _Found(
+              filter,
+              scope,
+              emptyText: scope == allOrders
+                  ? 'لا شحنة بهذا الاسم أو الرقم'
+                  : 'لا نتائج بهذا البحث والتصفية',
+            ),
       children: [
         OrderFilters(scope),
         if (_q.isEmpty)
-          const Text('ابحث في كل الأقسام باسم الزبون أو هاتفه أو رقم الشحنة.')
-        else
-          _Found(
-            filter,
-            scope,
-            emptyText: scope == allOrders
-                ? 'لا شحنة بهذا الاسم أو الرقم'
-                : 'لا نتائج بهذا البحث والتصفية',
-          ),
+          const Text('ابحث في كل الأقسام باسم الزبون أو هاتفه أو رقم الشحنة أو الوصل.'),
       ],
     );
   }
@@ -140,6 +150,7 @@ class _Found extends ConsumerWidget {
       key: ValueKey((filter, scope)),
       emptyText: emptyText,
       isApart: true,
+      isSliver: true,
       moreLabel: scope.sort == null ? 'عرض الأقدم' : 'عرض المزيد',
       onRetry: () => ref.invalidate(orders),
       onMore: () => ref.read(orders.notifier).more(),

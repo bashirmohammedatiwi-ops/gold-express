@@ -11,7 +11,9 @@ class ScreenHeader extends StatelessWidget {
   final AppScreen screen;
 
   @override
-  Widget build(BuildContext context) => screen.isBlue
+  Widget build(BuildContext context) => screen.scrollBelow
+      ? ColoredBox(color: context.palette.hero, child: _content(context))
+      : screen.isBlue
       // الشاشة كلها بلونه، فلا حافة بينهما
       ? _content(context)
       : PerforatedEdge(
@@ -56,13 +58,30 @@ class ScreenHeader extends StatelessWidget {
                 ],
               ),
               if (isBelow) name,
-              ?screen.below,
+              if (!screen.scrollBelow) ?screen.below,
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class ScrollingHeaderBody extends StatelessWidget {
+  const ScrollingHeaderBody(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PerforatedEdge(
+    color: context.palette.hero,
+    child: Ground(
+      isBlue: true,
+      child: ReadingColumn(
+        padding: const EdgeInsets.fromLTRB(Shape.side, 2, Shape.side, 10),
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _Name extends StatelessWidget {

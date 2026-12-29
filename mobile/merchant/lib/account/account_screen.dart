@@ -87,7 +87,16 @@ class AccountScreen extends ConsumerWidget {
               onTap: () => showSheet<void>(
                 context,
                 title: 'أين تعمل الآن؟',
-                child: Places(onChosen: () => Navigator.pop(context)),
+                // النافذة فوق التبويبات. إغلاق ملاح شاشة الحساب يُسقط آخر صفحة فيه.
+                child: Builder(
+                  builder: (sheetContext) => Places(
+                    onChosen: () {
+                      if (ModalRoute.of(sheetContext)?.isCurrent == true) {
+                        Navigator.of(sheetContext).pop();
+                      }
+                    },
+                  ),
+                ),
               ),
             ),
         ]),

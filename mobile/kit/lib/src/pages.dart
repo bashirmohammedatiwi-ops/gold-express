@@ -30,7 +30,10 @@ abstract class PagedNotifier<T> extends AsyncNotifier<Paged<T>> {
 
   Future<void> more() async {
     final shown = await future;
+    if (!ref.mounted || shown.nextCursor == null) return;
     final next = await read(shown.nextCursor);
+    // قد يتبدل مكان العمل أو تتجدد الصفحة الأولى أثناء جلب الصفحة التالية.
+    if (!ref.mounted || state.isLoading || !identical(state.value, shown)) return;
     state = AsyncData(Paged([...shown.items, ...next.items], next.nextCursor));
   }
 }
@@ -46,7 +49,8 @@ class PagedRows<T> extends StatefulWidget {
     required this.row,
     this.isApart = false,
     this.moreLabel = 'عرض الأقدم',
-  });
+    this.isSliver = false,
+  }) : assert(!isSliver || isApart);
 
   final AsyncValue<Paged<T>> pages;
   final String emptyText;
@@ -57,6 +61,7 @@ class PagedRows<T> extends StatefulWidget {
   /// كل واحد بطاقة وحده، لا سطراً في بطاقة واحدة
   final bool isApart;
   final String moreLabel;
+  final bool isSliver;
 
   @override
   State<PagedRows<T>> createState() => _PagedRowsState<T>();
@@ -64,31 +69,52 @@ class PagedRows<T> extends StatefulWidget {
 
 class _PagedRowsState<T> extends State<PagedRows<T>> with Submitting {
   @override
-  Widget build(BuildContext context) => Loaded(
-    widget.pages,
-    onRetry: widget.onRetry,
-    builder: (page) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        page.items.isEmpty
-            ? AppCard(children: [Text(widget.emptyText)])
-            : widget.isApart
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [for (final item in page.items) widget.row(item)],
-              )
-            : AppCard.rows([for (final item in page.items) widget.row(item)]),
-        ?failureNotice,
-        if (page.nextCursor != null)
-          AppButton(
-            widget.moreLabel,
-            kind: ButtonKind.quiet,
-            isBusy: isBusy,
-            onPressed: () => submit(widget.onMore),
-          ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final page = widget.pages.value;
+    if (widget.isSliver && page != null && page.items.isNotEmpty) {
+      final tail = _tail(page);
+      return SliverList.builder(
+        itemCount: page.items.length + tail.length,
+        itemBuilder: (context, index) {
+          final isRow = index < page.items.length;
+          return Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
+            child: isRow ? widget.row(page.items[index]) : tail[index - page.items.length],
+          );
+        },
+      );
+    }
+    final content = Loaded(
+      widget.pages,
+      onRetry: widget.onRetry,
+      builder: (page) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          page.items.isEmpty
+              ? AppCard(children: [Text(widget.emptyText)])
+              : widget.isApart
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [for (final item in page.items) widget.row(item)],
+                )
+              : AppCard.rows([for (final item in page.items) widget.row(item)]),
+          ..._tail(page),
+        ],
+      ),
+    );
+    return widget.isSliver ? SliverToBoxAdapter(child: content) : content;
+  }
+
+  List<Widget> _tail(Paged<T> page) => [
+    ?failureNotice,
+    if (page.nextCursor != null)
+      AppButton(
+        widget.moreLabel,
+        kind: ButtonKind.quiet,
+        isBusy: isBusy,
+        onPressed: () => submit(widget.onMore),
+      ),
+  ];
 }

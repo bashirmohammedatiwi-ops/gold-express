@@ -4,21 +4,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../session/me.dart';
 
 /// ما تعرضه القائمة. مع البحث لا يُنظر إلى القسم
-typedef OrdersFilter = ({OwnView view, String q, bool today});
-typedef OrderSection = ({OwnView view, bool today});
+typedef OrdersFilter = ({OwnView view, String q, OrderSlice? slice});
+typedef OrderSection = ({OwnView view, OrderSlice? slice});
+
+/// أعداد الرئيسية من نفس شروط القائمة والتصدير. البحث لا يقيّده مكان الشحنة.
+enum OrderSlice {
+  yours('عندك', OwnPlace.yours),
+  unprinted('جاهز للطباعة', OwnPlace.yours, OwnMark.unprinted),
+  company('عند الشركة', OwnPlace.company),
+  courier('مع المندوب', OwnPlace.courier),
+  today('سُلّمت اليوم فقط', OwnPlace.arrived, OwnMark.today);
+
+  const OrderSlice(this.label, this.place, [this.mark]);
+  final String label;
+  final OwnPlace place;
+  final OwnMark? mark;
+  OwnView get view => this == today ? OwnView.delivered : OwnView.running;
+}
 
 /// القسم المفتوح من «شحناتي»
 class OrdersView extends Notifier<OrderSection> {
   @override
   OrderSection build() {
     ref.watch(workplaceProvider);
-    return (view: OwnView.running, today: false);
+    return (view: OwnView.running, slice: null);
   }
 
-  void choose(OwnView view, {bool keepFilters = false, bool today = false}) {
+  void choose(OwnView view, {bool keepFilters = false, OrderSlice? slice}) {
     // النقر على عدد في الرئيسية يفتح كل ما يعدّه، حتى بعد استعمال مرشحات شحناتي.
     if (!keepFilters) ref.invalidate(orderSelectionProvider);
-    state = (view: view, today: today && view == OwnView.delivered);
+    state = (view: view, slice: slice?.view == view ? slice : null);
   }
 }
 
@@ -45,16 +60,16 @@ final orderSelectionProvider = NotifierProvider.autoDispose<OrderSelection, Orde
 Map<String, Object> orderParameters(OrdersFilter filter, OrderScope scope) => {
   'view': filter.view.code,
   if (filter.q.isNotEmpty) 'q': filter.q,
-  if (filter.today && filter.view == OwnView.delivered && filter.q.isEmpty) ...{
-    'place': OwnPlace.arrived.code,
-    'mark': OwnMark.today.code,
+  if (filter.slice case final slice? when filter.q.isEmpty && filter.view == slice.view) ...{
+    'place': slice.place.code,
+    if (slice.mark case final mark?) 'mark': mark.code,
   },
   if (scope.sort case final sort?) ...{
     'sort': sort.code,
     'order': scope.descending ? 'desc' : 'asc',
   },
   if (scope.province case final province?) 'governorate': province.code,
-  if (scope.storeId case final id?) 'storeId': id,
+  'storeId': ?scope.storeId,
 };
 
 class OrdersPages extends PagedNotifier<OwnShipmentRow> {

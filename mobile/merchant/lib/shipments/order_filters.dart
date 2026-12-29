@@ -1,7 +1,9 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../scan/paper_screen.dart';
 import '../session/me.dart';
 import 'shipment_data.dart';
 
@@ -36,7 +38,7 @@ class OrderFilters extends ConsumerWidget {
     final stores = ref.watch(nowProvider).stores;
     final parts = [
       ?scope.province?.label,
-      if (scope.sort case final sort?) '${_sortLabels[sort]} ${scope.descending ? '↓' : '↑'}',
+      ?_sortLabels[scope.sort],
       for (final store in stores)
         if (scope.storeId == store.id) store.name,
     ];
@@ -52,6 +54,31 @@ class OrderFilters extends ConsumerWidget {
           isSmall: true,
           onPressed: () => _choose(context, ref),
         ),
+        if (mayCheckPapers(ref.watch(nowProvider)))
+          AppButton(
+            'جرد الوصولات',
+            icon: LucideIcons.clipboardCheck,
+            kind: ButtonKind.quiet,
+            isSmall: true,
+            onPressed: () => context.push(papersPath),
+          ),
+        if (scope.sort != null)
+          IconButton(
+            tooltip: 'اعكس الترتيب',
+            icon: Icon(scope.descending ? LucideIcons.arrowDown : LucideIcons.arrowUp),
+            style: IconButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: context.palette.tint,
+              foregroundColor: context.palette.link,
+              shape: const RoundedRectangleBorder(borderRadius: Shape.control),
+            ),
+            onPressed: () => ref.read(orderSelectionProvider.notifier).apply((
+              province: scope.province,
+              storeId: scope.storeId,
+              sort: scope.sort,
+              descending: !scope.descending,
+            )),
+          ),
         if (scope != allOrders)
           AppButton(
             'ألغِ التصفية',
@@ -88,7 +115,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
       spacing: 12,
       children: [
         if (me.stores.length > 1) ...[
-          const Text('المتجر', style: Texts.strong),
+          const SectionTitle('المتجر'),
           ChoiceChips<int?>(
             chosen: _storeId,
             options: [(null, 'كل المتاجر'), for (final store in me.stores) (store.id, store.name)],
@@ -96,7 +123,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
             onChoose: (id) => setState(() => _storeId = id),
           ),
         ],
-        const Text('محافظة الزبون', style: Texts.strong),
+        const SectionTitle('محافظة الزبون'),
         ChoiceChips<Governorate?>(
           chosen: _province,
           options: [
@@ -107,7 +134,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
           wraps: true,
           onChoose: (province) => setState(() => _province = province),
         ),
-        const Text('ترتيب الشحنات', style: Texts.strong),
+        const SectionTitle('ترتيب الشحنات'),
         ChoiceChips<OwnOrderSort?>(
           chosen: _sort,
           options: [

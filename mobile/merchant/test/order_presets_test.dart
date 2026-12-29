@@ -18,7 +18,7 @@ const _priced = {
   'parcelSize': 'medium',
 };
 
-const _presets = {
+final _presets = {
   'templates': [
     _priced,
     {..._priced, 'id': 9, 'name': 'السعر شامل', 'addsFee': false},

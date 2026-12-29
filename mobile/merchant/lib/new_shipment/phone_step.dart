@@ -100,7 +100,7 @@ class PhoneStep extends ConsumerWidget {
           child: _Number(form.phone.text, problem: error ?? form.phoneProblem),
         ),
         if (!isShort) _PasteRow(onPaste),
-        TypingPad(form.phone, format: _format, onChanged: onTyped),
+        TypingPad(form.phone, roomy: true, format: _format, onChanged: onTyped),
         KeptCard(onFix: onFix),
         if (saved.isNotEmpty && !isShort) _Saved(saved),
       ],

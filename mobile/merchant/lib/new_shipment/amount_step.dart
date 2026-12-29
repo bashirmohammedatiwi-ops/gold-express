@@ -98,7 +98,7 @@ class _AmountStepState extends State<AmountStep> {
             children: [_Customer(_form, onChange: widget.onCustomer)],
           ),
         ),
-        TypingPad(field, format: _format, onChanged: widget.onChanged),
+        TypingPad(field, roomy: true, format: _format, onChanged: widget.onChanged),
       ],
     );
   }
@@ -129,7 +129,7 @@ class _AmountStepState extends State<AmountStep> {
             )
           : _Problem(_form.amountProblem!);
     }
-    if (_form.codAmount == null) return const _Hint('مع أجرة التوصيل. اكتب 0 إذا كانت مدفوعة');
+    if (_form.codAmount == null) return const _Hint('بالدينار مع أجرة التوصيل. اكتب 0 للمدفوعة');
     if (_form.likelyAmount case final amount?) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
@@ -177,9 +177,17 @@ class _Customer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(form.name.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Texts.title),
-            Text(
-              placeText(form.area!.governorate, form.area!.name),
-              style: Texts.small.copyWith(color: context.palette.muted),
+            Row(
+              spacing: 4,
+              children: [
+                Icon(LucideIcons.mapPin, color: context.palette.muted, size: 15),
+                Expanded(
+                  child: Text(
+                    placeText(form.area!.governorate, form.area!.name),
+                    style: Texts.small.copyWith(color: context.palette.muted),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -196,7 +204,9 @@ class _Net extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(nowProvider).can(MemberPower.feeRead)) return const _Hint('مع أجرة التوصيل');
+    if (!ref.watch(nowProvider).can(MemberPower.feeRead)) {
+      return const _Hint('المبلغ يشمل أجرة التوصيل');
+    }
     final quote = ref.watch(quoteProvider((storeId: form.storeId, areaId: form.area!.id)));
     final amount = form.codAmount ?? 0;
     return switch (quote) {
@@ -206,13 +216,11 @@ class _Net extends ConsumerWidget {
       AsyncData(value: final fee) when amount < fee => _Problem(belowFeeText(fee, amount)),
       AsyncData(value: final fee) => Wrap(
         alignment: WrapAlignment.spaceBetween,
-        spacing: 12,
+        spacing: 6,
+        runSpacing: 6,
         children: [
-          _Hint('بعد أجرة التوصيل ${formatNumber(fee)}'),
-          Text(
-            'يصلك ${formatNumber(amount - fee)}',
-            style: Texts.small.copyWith(color: context.palette.good, fontWeight: FontWeight.w700),
-          ),
+          _Share('أجرة التوصيل ${formatNumber(fee)}', isNet: false),
+          _Share('يصلك ${formatNumber(amount - fee)}', isNet: true),
         ],
       ),
       AsyncError(:final error) => _Problem(
@@ -220,5 +228,33 @@ class _Net extends ConsumerWidget {
       ),
       _ => const _Hint('نحسب الأجرة…'),
     };
+  }
+}
+
+/// سطر الأجرة والصافي بارتفاع التلميح نفسه، وتلتف القيم عند تكبير الخط.
+class _Share extends StatelessWidget {
+  const _Share(this.text, {required this.isNet});
+  final String text;
+  final bool isNet;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: isNet ? palette.goodWash : palette.goldWash,
+        borderRadius: Shape.pill,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Text(
+          text,
+          style: Texts.small.copyWith(
+            color: isNet ? palette.good : palette.goldText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
   }
 }

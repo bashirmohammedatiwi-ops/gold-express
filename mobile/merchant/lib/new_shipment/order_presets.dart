@@ -10,9 +10,7 @@ import '../shipments/shipment_form.dart';
 final _presets = FutureProvider.autoDispose.family<OwnOrderPresets, int?>((ref, storeId) async {
   ref.watch(workplaceProvider);
   return OwnOrderPresets.fromJson(
-    await ref.read(apiProvider).get('/merchant-app/presets', {
-      if (storeId != null) 'storeId': storeId,
-    }),
+    await ref.read(apiProvider).get('/merchant-app/presets', {'storeId': ?storeId}),
   );
 });
 

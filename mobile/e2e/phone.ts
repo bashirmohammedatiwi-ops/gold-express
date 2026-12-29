@@ -24,7 +24,8 @@ export const UNLINKED_OWNER = "07821000032";
 export const PASSWORD = "dahab-demo-2026";
 
 /** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
-export const storedFor = (name: string) => new RegExp(`${name}[\\s\\S]*في المخزن`);
+export const storedFor = (name: string) => new RegExp(`^(?=.*${name})(?=.*في المخزن)`, "s");
+export const SHIPMENT_SEARCH = "اسم الزبون أو هاتفه أو رقم الوصل";
 
 const codesTo = (phone: string): string[] =>
   readFileSync(MESSAGES_FILE, "utf8")
@@ -160,6 +161,13 @@ export class Phone {
         await mouse.up();
       },
     };
+  }
+
+  /** نبحث باسمه لأن البطاقات البعيدة لا تُنشأ قبل الوصول إليها بالتمرير */
+  async openStoredShipment(name: string): Promise<void> {
+    await this.tap("ابحث");
+    await this.write(SHIPMENT_SEARCH, name);
+    await this.tap(storedFor(name));
   }
 
   /** إصبع ينتظر حتى تقف الشاشة. بلا هذا تقع الضغطة على شاشة تتبدل فتضيع */
