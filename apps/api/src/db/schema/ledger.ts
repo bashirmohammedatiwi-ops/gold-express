@@ -323,10 +323,6 @@ export const merchantDues = pgTable(
   ],
 );
 
-/**
- * أين مال كل شحنة سُلّمت الآن، وأين حق التاجر عنها. تعريفه في ملف الهجرة.
- * لا مبلغ فيه، فيُسأل عنه من يعدّ نقد المندوب أيضاً.
- */
 /** متى خرج آخر توريد من كل فرع */
 export const branchRemits = pgView("branch_remits", {
   branchId: integer("branch_id").notNull(),
@@ -345,6 +341,10 @@ export const openPayouts = pgView("open_payouts", {
   status: text("status").notNull(),
 }).existing();
 
+/**
+ * أين مال كل شحنة سُلّمت الآن، وأين حق التاجر عنها. تعريفه في ملف الهجرة.
+ * لا مبلغ فيه، فيُسأل عنه من يعدّ نقد المندوب أيضاً.
+ */
 export const deliveryMoney = pgView("delivery_money", {
   id: bigint("id", { mode: "number" }).notNull(),
   shipmentId: bigint("shipment_id", { mode: "number" }).notNull(),

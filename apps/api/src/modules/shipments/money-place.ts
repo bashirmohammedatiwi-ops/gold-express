@@ -62,7 +62,7 @@ export function moneyIs(money: MoneyFilter): SQL | undefined {
 const { kind, voidAt, carrierId, cashAt, keptAt, paidAt } = merchantDues;
 const BOXED_AT = sql`coalesce(${keptAt}, ${cashAt})`;
 const dues = (where: SQL | undefined): SQL =>
-  sql`select ${merchantDues.id} from ${merchantDues} where ${and(eq(kind, "delivery"), isNull(voidAt), where)}`;
+  sql`select ${merchantDues.id}, ${merchantDues.shipmentId} from ${merchantDues} where ${and(eq(kind, "delivery"), isNull(voidAt), where)}`;
 /** ما دخل صندوق الفرع ولم يُدفع، بوقت دخوله */
 const boxedIn = (branchId: SQL, when: SQL): SQL =>
   dues(
@@ -87,11 +87,11 @@ const inPayouts = (where?: SQL): SQL =>
 const FEW: Partial<Record<MoneyFilter, SQL>> = {
   courier: dues(and(isNull(cashAt), isNull(carrierId))),
   carrier: dues(and(isNull(cashAt), isNotNull(carrierId))),
-  branch: sql`select boxed.id from ${branchRemits} cross join lateral (${boxedIn(
+  branch: sql`select boxed.* from ${branchRemits} cross join lateral (${boxedIn(
     sql`${branchRemits.branchId}`,
     sql`${BOXED_AT} >= coalesce(${branchRemits.lastAt}, '-infinity')`,
   )} offset 0) as boxed union all ${inPayouts(sql`where ${openPayouts.status} in ('reviewed', 'approved')`)}`,
-  to_company: sql`select boxed.id from ${remitsOnWay} cross join lateral (${boxedIn(
+  to_company: sql`select boxed.* from ${remitsOnWay} cross join lateral (${boxedIn(
     sql`${remitsOnWay.branchId}`,
     sql`${BOXED_AT} < ${remitsOnWay.sentAt}
       and ${BOXED_AT} >= coalesce(${remitsOnWay.previousAt}, '-infinity')`,
@@ -100,11 +100,6 @@ const FEW: Partial<Record<MoneyFilter, SQL>> = {
   reserved: inPayouts(),
   held: sql`${dues(isNotNull(merchantDues.heldByCaseId))} union all ${dues(isNotNull(merchantDues.waitsFor))}`,
 };
-
-const newest = (where: SQL | undefined, id: SQL | PgColumn, depth: number) =>
-  sql`exists (select from ${shipments} where ${shipments.id} = ${id}
-      and ${and(IS_DELIVERED, where)} offset 0)
-    order by ${id} desc limit ${depth}`;
 
 /**
  * طريق «أين مالها»: من سبب المكان، أو من أحدث ما لم ينته أمره، أو من أحدث ما دُفع.
@@ -122,9 +117,27 @@ export function pathToMoney(
       where ${eq(kind, "delivery")} and ${isNull(voidAt)} and ${isNotNull(paidAt)}
         and ${newest(where, merchantDues.shipmentId, depth)})`;
   }
-  const among = few
-    ? sql`${deliveryMoney.id} = any (array(${few}))`
-    : sql`(${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null)`;
+  const isThere = guessedHalf(DUE_IS[money]);
+  if (few) {
+    // تُرتب أولاً ثم تُفحص واحدة واحدة حتى نبلغ ما يكفي: قد تكون عمل يوم كامل
+    return (where, depth) => sql`(select few.shipment_id
+      from (select * from (${few}) as every_one order by shipment_id desc offset 0) as few
+      cross join lateral (select ${deliveryMoney.id} from ${deliveryMoney}
+        where ${deliveryMoney.id} = few.id and ${isThere} offset 0) as there
+      where ${newest(where, sql`few.shipment_id`, depth)})`;
+  }
   return (where, depth) => sql`(select ${deliveryMoney.shipmentId} from ${deliveryMoney}
-    where ${among} and ${DUE_IS[money]} and ${newest(where, deliveryMoney.shipmentId, depth)})`;
+    where (${deliveryMoney.paidAt} is null or ${deliveryMoney.cashAt} is null) and ${isThere}
+      and ${newest(where, deliveryMoney.shipmentId, depth)})`;
 }
+
+/**
+ * القاعدة لا تعرف كم شحنة في كل مكان، وتظنها قليلة فتجمع كل ما لم يُدفع وترتبه لتأخذ خمسين.
+ * والشرط داخل case تحسبه نصفها، فتمشي من الأحدث وتقف.
+ */
+const guessedHalf = (is: SQL | undefined): SQL => sql`case when ${is} then true else false end`;
+
+const newest = (where: SQL | undefined, id: SQL | PgColumn, depth: number) =>
+  sql`exists (select from ${shipments} where ${shipments.id} = ${id}
+      and ${and(IS_DELIVERED, where)} offset 0)
+    order by ${id} desc limit ${depth}`;
