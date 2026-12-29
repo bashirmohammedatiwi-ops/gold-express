@@ -43,6 +43,8 @@ export const boxWitnessBody = z.object({
   note: text(400, 3),
 });
 export const boxCheckListQuery = z.object({
+  /** جرد واحد، لمن وصل إليه من حركة في الدفتر */
+  id: idText.optional(),
   branchId: idText.optional(),
   cursor: idText.optional(),
 });

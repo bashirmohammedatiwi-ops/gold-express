@@ -28,6 +28,24 @@ const ALL = {
     group: "now",
     permissions: ["branches.read"],
   },
+  profits: {
+    label: "الأرباح",
+    about: "ربح كل فرع ومحافظة بعد كلفه، ثم تجاره وشحناتهم",
+    group: "money",
+    permissions: ["money.read"],
+  },
+  position: {
+    label: "المركز المالي",
+    about: "أين مال الشركة في أي يوم: ما عندنا، وما علينا، وما بقي لنا",
+    group: "money",
+    permissions: ["money.read"],
+  },
+  settlements: {
+    label: "حساب الفروع مع الإدارة",
+    about: "كل توريد وتمويل بمدينه ودائنه، والرصيد بعده",
+    group: "money",
+    permissions: ["money.read"],
+  },
 } satisfies Record<string, Report>;
 export type ReportName = keyof typeof ALL;
 export const REPORTS: Record<ReportName, Report> = ALL;

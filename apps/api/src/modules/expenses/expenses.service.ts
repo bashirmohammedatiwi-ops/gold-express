@@ -83,6 +83,7 @@ export class ExpensesService {
           and(
             ...placedOn(actor, query),
             query.office ? isNull(expenses.branchId) : undefined,
+            query.id ? eq(expenses.id, query.id) : undefined,
             query.status ? eq(expenses.status, query.status) : undefined,
             query.category ? eq(expenses.category, query.category) : undefined,
             query.cursor ? lt(expenses.id, query.cursor) : undefined,

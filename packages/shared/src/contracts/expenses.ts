@@ -23,6 +23,9 @@ export const EXPENSE_CATEGORY_CODES = Object.keys(EXPENSE_CATEGORIES) as [
   ...ExpenseCategory[],
 ];
 
+/** ما نعرفه من كلفة النقل: لا يُسجل على الرحلة نفسها مال */
+export const TRANSPORT_CATEGORIES = ["fuel", "vehicles"] as const satisfies ExpenseCategory[];
+
 export const EXPENSE_STATUS_LABELS = {
   requested: "ينتظر الموافقة",
   approved: "ينتظر الدفع",
@@ -89,6 +92,8 @@ export const expenseBody = z.object({
 });
 export const expenseNoteBody = z.object({ note: text(400, 3) });
 export const expenseListQuery = z.object({
+  /** مصروف واحد، لمن وصل إليه من حركة في الدفتر */
+  id: idText.optional(),
   branchId: idText.optional(),
   status: z.enum(EXPENSE_STATUSES).optional(),
   category: z.enum(EXPENSE_CATEGORY_CODES).optional(),
