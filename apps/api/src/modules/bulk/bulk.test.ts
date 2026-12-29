@@ -186,3 +186,35 @@ test("لا تتكرر شحنة في القائمة، ولا تزيد على مئ
   const many = Array.from({ length: 101 }, (_, i) => String(1_000_000_000 + i));
   expect((await send(listed(many))).statusCode).toBe(422);
 });
+
+test("المسحة قبل الإسناد تعرف الشحنة وتقول ما يمنعها، ولا تسندها حتى تُعتمد", async () => {
+  const { courier, courier2 } = w.people;
+  const [ready, back] = [await w.stored({ reference: "R-77" }), await w.create()];
+  const pick = (code: string, over: object = {}, cookie = supervisor) =>
+    w.call(cookie, "POST", "/api/dispatch/pick", {
+      courierId: courier.id,
+      day: inDays(0),
+      code,
+      picked: 0,
+      ...over,
+    });
+  // وصل التاجر أيضاً يدل عليها
+  expect((await pick("R-77")).json()).toMatchObject({ number: ready, answer: "picked" });
+  expect((await pick(back)).json()).toMatchObject({ answer: "refused" });
+  expect((await pick("لا شيء")).json()).toMatchObject({ number: null, answer: "refused" });
+  await setUp(courier.id, 5);
+  expect((await pick(ready, { picked: 5 })).json()).toMatchObject({
+    answer: "asks",
+    message: "فوق حمولة المندوب",
+  });
+  await setUp(courier.id, null);
+  expect(await plannedFor(ready)).toBeNull();
+  await bulk(supervisor, EXECUTE, {
+    action: "assign",
+    courierId: courier2.id,
+    items: listed([ready]),
+  });
+  expect((await pick(ready)).json()).toMatchObject({ answer: "asks" });
+  expect((await pick(ready, {}, w.cookies.store)).statusCode).toBe(403);
+  expect((await pick(ready, {}, w.cookies.mosulManager)).statusCode).toBe(404);
+});

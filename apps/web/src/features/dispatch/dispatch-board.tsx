@@ -2,6 +2,7 @@
 
 import type { Dispatch, DispatchArea } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { ScanBarcode } from "lucide-react";
 import { useState } from "react";
 import { Page } from "@/components/page";
 import { Button, FilterDate, FormError, Headline, ListState, Panel } from "@/components/ui";
@@ -16,6 +17,7 @@ import { AreaCard } from "./area-card";
 import { dayName, defaultDay } from "./dispatch-day";
 import { MoveDialog } from "./move-dialog";
 import { hasRoom } from "./room-text";
+import { StartPickDialog } from "./start-pick-dialog";
 import { UnknownArea } from "./unplanned";
 
 /** ما له مندوب يعرف منطقته يوزعه النظام، والباقي يقرره المشرف */
@@ -32,6 +34,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
   const suggest = useSave(() =>
     api("/dispatch/suggest", { method: "POST", body: { branchId: id, day } }),
   );
+  const [isPicking, setPicking] = useState(false);
   const [moving, setMoving] = useState<DispatchArea>();
   const { data } = query;
   const place = mayPlan ? { branchId: id, day } : undefined;
@@ -58,6 +61,12 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
               className="max-sm:w-full"
             >
               وزّعها على من يعرف مناطقها
+            </Button>
+          )}
+          {mayPlan && (
+            <Button variant="secondary" onClick={() => setPicking(true)}>
+              <ScanBarcode aria-hidden className="size-4.5" />
+              أسند بالمسح
             </Button>
           )}
           <FilterDate
@@ -94,6 +103,7 @@ export function DispatchBoard({ branch: { id, name, back } }: { branch: WorkBran
           />
         </Panel>
       )}
+      {isPicking && place && <StartPickDialog place={place} onClose={() => setPicking(false)} />}
       {moving && (
         <MoveDialog area={moving} branchId={id} day={day} onClose={() => setMoving(undefined)} />
       )}
