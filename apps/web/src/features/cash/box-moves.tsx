@@ -23,18 +23,22 @@ export function BoxMoves({ branchId }: { branchId: number }) {
         حركات الصناديق
       </PanelTitle>
       {moves.length > 0 && (
-        <Table head={["الحركة", "الصندوق", "المبلغ (د.ع)", "نفذها", "متى", ""]}>
+        <Table head={["الحركة", "الصندوق", "المبلغ (د.ع)", "متى", ""]}>
           {moves.map((move) => (
             <tr key={move.entryId}>
               <td>
                 <span className="font-semibold">{ENTRY_KINDS[move.kind]}</span>
                 {move.note && <span className="block text-xs text-muted">{move.note}</span>}
               </td>
-              <td>{move.boxOwnerName}</td>
-              <td className="tabular-nums" dir="ltr">
-                {formatNumber(move.amount)}
+              <td>
+                {move.boxOwnerName}
+                {move.actorName !== move.boxOwnerName && (
+                  <span className="block text-xs text-muted">نفذها {move.actorName}</span>
+                )}
               </td>
-              <td>{move.actorName}</td>
+              <td className="font-semibold tabular-nums">
+                <bdi dir="ltr">{formatNumber(move.amount)}</bdi>
+              </td>
               <td className="whitespace-nowrap">{formatMoment(move.at)}</td>
               <td>
                 {move.flagId !== null ? (
