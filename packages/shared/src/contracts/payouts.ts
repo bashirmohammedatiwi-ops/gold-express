@@ -47,6 +47,7 @@ export const DUE_KIND_LABELS: Record<(typeof DUE_KINDS)[number], string> = {
   advance_repaid: "تسديد السلفة",
   opening: "من النظام القديم",
   carrier_settled: "تسوية بالصافي مع الشركة",
+  partner_commission: "عمولة الشريك عن شحنة تاجره",
 };
 /** سبب السطر كما يُقرأ. الرصيد القديم له سبب مكتوب إذا لم يكن عن شحنة */
 export const dueText = (

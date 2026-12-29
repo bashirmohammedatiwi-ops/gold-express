@@ -10,7 +10,7 @@ import { AppError } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
 import { tellPartner } from "./link-end.ts";
-import { giveKey } from "./partner-links.ts";
+import { giveKey, startedNow } from "./partner-links.ts";
 
 export class PartnerAsks {
   readonly #db: Db;
@@ -61,7 +61,9 @@ const over = () => new AppError(409, "already_answered", "انتهى هذا ال
 async function decide(tx: Tx, id: number, agree: boolean) {
   const [link] = await tx
     .update(partnerLinks)
-    .set({ status: agree ? "active" : "refused", decidedAt: new Date() })
+    .set(
+      agree ? { status: "active", ...startedNow() } : { status: "refused", decidedAt: new Date() },
+    )
     .where(and(eq(partnerLinks.id, id), eq(partnerLinks.status, "waiting")))
     .returning();
   if (!link) throw over();

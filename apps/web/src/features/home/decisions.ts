@@ -5,6 +5,7 @@ import {
   type MerchantApprovals,
   type Overview,
   PRICE_NOTICE_DAYS,
+  type WaitingCommission,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -27,7 +28,12 @@ import type { TileTone } from "@/components/ui";
 import { queryString } from "@/lib/api";
 import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
-import { agreementCountsQuery, merchantApprovalsQuery, useMe } from "@/lib/queries";
+import {
+  agreementCountsQuery,
+  merchantApprovalsQuery,
+  useMe,
+  waitingCommissionsQuery,
+} from "@/lib/queries";
 import { useMoneyDecisions } from "./money-decisions";
 import { type Line, useWaiting } from "./use-waiting";
 
@@ -104,8 +110,13 @@ export function usePeopleDecisions(
     ...merchantApprovalsQuery,
     enabled: can(me, "merchants.write") && me.scope === "company",
   }).data;
+  const commissions = useQuery({
+    ...waitingCommissionsQuery,
+    enabled: can(me, "partners.write") && me.scope === "company",
+  }).data;
   return [
     ...(calls ? aboutCalls(calls) : []),
+    ...aboutCommissions(commissions?.filter(({ isMine }) => !isMine) ?? []),
     ...(downloads ? [aboutDownloads(downloads.count)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
     ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
@@ -126,6 +137,25 @@ function aboutCalls({ activations, payees }: MerchantApprovals): Decision[] {
       detail: "لا يعمل حسابهم كاملاً ولا يخرج مالهم قبله",
       action: "اتصل بهم",
       href: "/merchants/approvals",
+    },
+  ];
+}
+
+/** واحدة بعد واحدة: بعد قرارها تظهر التي بعدها */
+function aboutCommissions([first, ...others]: WaitingCommission[]): Decision[] {
+  if (!first) return [];
+  return [
+    {
+      key: "commissions",
+      icon: Handshake,
+      tone: "warn",
+      title: `عمولة شريك تنتظر موافقتك: ${first.partnerName}`,
+      detail:
+        others.length > 0
+          ? `وبعدها ${formatNumber(others.length)} لشركاء غيره`
+          : "أعدّها زميل، ولا تسري قبل موافقتك",
+      action: "راجعها",
+      href: `/merchants/${first.partnerId}`,
     },
   ];
 }

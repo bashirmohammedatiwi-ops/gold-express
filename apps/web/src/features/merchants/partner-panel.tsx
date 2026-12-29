@@ -27,6 +27,7 @@ import {
 import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { partnerLinksQuery, partnerQuery, useMe } from "@/lib/queries";
+import { PartnerCommissionPanel } from "./partner-commission";
 import { PartnerDialog } from "./partner-dialog";
 
 const TONES: Record<PartnerLinkStatus, Tone> = {
@@ -64,39 +65,42 @@ export function PartnerPanel({ merchant }: { merchant: MerchantFile }) {
     );
   }
   return (
-    <Panel>
-      <PanelTitle
-        aside={
-          manages && (
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              تعديل الاتفاق
-            </Button>
-          )
-        }
-      >
-        شريك استراتيجي
-      </PanelTitle>
-      <Facts
-        items={[
-          [
-            "الحالة",
-            <Badge key="state" tone={partner.isActive ? "good" : "bad"}>
-              {partner.isActive ? "يعمل" : "متوقف، ولا يعمل نظامه باسم تجاره"}
-            </Badge>,
-          ],
-          ["مال من يفتح حساباتهم", PARTNER_PAY_LABELS[partner.pays]],
-          ["تجار يعمل باسمهم", formatNumber(partner.merchants)],
-          ["ينتظرون موافقة أصحابهم", formatNumber(partner.waiting)],
-          ["حد طلبات نظامه في الدقيقة", formatNumber(partner.requestsPerMinute)],
-        ]}
-      />
-      <div className="px-5 pb-5">
-        <More label="تجاره">
-          <PartnerMerchants partnerId={merchant.id} />
-        </More>
-      </div>
-      {dialog}
-    </Panel>
+    <>
+      <Panel>
+        <PanelTitle
+          aside={
+            manages && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                تعديل الاتفاق
+              </Button>
+            )
+          }
+        >
+          شريك استراتيجي
+        </PanelTitle>
+        <Facts
+          items={[
+            [
+              "الحالة",
+              <Badge key="state" tone={partner.isActive ? "good" : "bad"}>
+                {partner.isActive ? "يعمل" : "متوقف، ولا يعمل نظامه باسم تجاره"}
+              </Badge>,
+            ],
+            ["مال من يفتح حساباتهم", PARTNER_PAY_LABELS[partner.pays]],
+            ["تجار يعمل باسمهم", formatNumber(partner.merchants)],
+            ["ينتظرون موافقة أصحابهم", formatNumber(partner.waiting)],
+            ["حد طلبات نظامه في الدقيقة", formatNumber(partner.requestsPerMinute)],
+          ]}
+        />
+        <div className="px-5 pb-5">
+          <More label="تجاره">
+            <PartnerMerchants partnerId={merchant.id} />
+          </More>
+        </div>
+        {dialog}
+      </Panel>
+      <PartnerCommissionPanel partnerId={merchant.id} />
+    </>
   );
 }
 

@@ -26,6 +26,7 @@ import type {
   MergePreview,
   OptionalModule,
   Overview,
+  PartnerCommissions,
   PartnerLink,
   PhoneClash,
   Price,
@@ -44,6 +45,7 @@ import type {
   ShipmentTotals,
   Station,
   UserList,
+  WaitingCommission,
 } from "@dahab/shared";
 import {
   infiniteQueryOptions,
@@ -223,6 +225,15 @@ export const partnerQuery = (merchantId: number) =>
     queryKey: ["merchant", merchantId, "partner"],
     queryFn: () => api<MerchantPartner>(`/merchants/${merchantId}/partner`),
   });
+export const partnerCommissionsQuery = (merchantId: number) =>
+  queryOptions({
+    queryKey: ["merchant", merchantId, "partner", "commissions"],
+    queryFn: () => api<PartnerCommissions>(`/merchants/${merchantId}/partner/commissions`),
+  });
+export const waitingCommissionsQuery = queryOptions({
+  queryKey: ["waiting-commissions"],
+  queryFn: () => api<WaitingCommission[]>("/partner-commissions/waiting"),
+});
 export const partnerLinksQuery = (merchantId: number) =>
   listQuery<PartnerLink>(`merchants/${merchantId}/partner/merchants`, {});
 export const activationQuery = (merchantId: number) =>

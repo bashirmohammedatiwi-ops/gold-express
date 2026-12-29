@@ -122,11 +122,11 @@ export class PartnersService {
 }
 
 /** تجار الشريك في كل الفروع */
-function assertCompany({ scope }: Actor): void {
+export function assertCompany({ scope }: Actor): void {
   if (scope !== "company") throw forbidden("الشركاء تضبطهم الإدارة العامة");
 }
 
-async function merchantHere(tx: Tx, actor: Actor, id: number) {
+export async function merchantHere(tx: Tx, actor: Actor, id: number) {
   const [merchant] = await tx
     .select()
     .from(merchants)
@@ -135,7 +135,7 @@ async function merchantHere(tx: Tx, actor: Actor, id: number) {
   return merchant;
 }
 
-async function view(tx: Tx, merchantId: number): Promise<Partner | null> {
+export async function view(tx: Tx, merchantId: number): Promise<Partner | null> {
   const [partner] = await tx.select().from(partners).where(eq(partners.merchantId, merchantId));
   if (!partner) return null;
   const count = (status: "active" | "waiting") =>

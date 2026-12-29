@@ -413,6 +413,7 @@ enum DueKind {
   advanceRepaid('advance_repaid', 'تسديد السلفة'),
   opening('opening', 'من النظام القديم'),
   carrierSettled('carrier_settled', 'تسوية بالصافي مع الشركة'),
+  partnerCommission('partner_commission', 'عمولتك عن شحنة تاجرك'),
   unknown('', '');
   const DueKind(this.code, this.label);
   final String code;

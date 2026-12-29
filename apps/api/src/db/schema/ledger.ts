@@ -186,6 +186,8 @@ export const profitLines = pgTable(
     fees: amount("fees"),
     couriers: amount("couriers"),
     carriers: amount("carriers"),
+    /** نصيب الشركاء من أجورها */
+    partners: amount("partners"),
     /** التعويضات بعد ما استُرد منها */
     compensations: amount("compensations"),
     /** فروقات وديون تحملتها الشركة */
@@ -288,6 +290,10 @@ export const merchantDues = pgTable(
     index("merchant_dues_waiting_idx")
       .on(t.merchantId, t.at, t.id)
       .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
+    // ما كسبه الشريك شهراً شهراً، بين ملايين الأسطر
+    index("merchant_dues_commission_idx")
+      .on(t.merchantId, t.at)
+      .where(sql`${t.kind} = 'partner_commission' and ${t.voidAt} is null`),
     index("merchant_dues_payee_idx").on(t.payeeId, t.id).where(sql`${t.payeeId} is not null`),
     // من عليه خصم لم يُستوفَ، وهم قليل
     index("merchant_dues_debts_idx")
