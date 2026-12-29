@@ -5,7 +5,7 @@
 import { can } from "@dahab/shared";
 import { and, isNull, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../db/client.ts";
-import { merchantDues, shipments } from "../db/schema/index.ts";
+import { deliveryMoney, merchantDues, shipments } from "../db/schema/index.ts";
 import type { Actor } from "./actor.ts";
 import { IS_DELIVERED, inBranches } from "./scope.ts";
 
@@ -17,11 +17,24 @@ export const CASH_NOT_COUNTED = sql<boolean>`(${IS_DELIVERED} and exists (
   select 1 from ${merchantDues} where ${merchantDues.shipmentId} = ${shipments.id}
     and ${merchantDues.cashAt} is null and ${merchantDues.voidAt} is null))`;
 
-/** مبلغ الشحنة كما يراه هذا المستخدم. null مخفي حتى العدّ */
-export const visibleAmount = (actor: Actor): SQL<number | null> =>
-  countsCash(actor)
-    ? sql`case when ${CASH_NOT_COUNTED} then null else ${shipments.codAmount} end`.mapWith(Number)
-    : sql`${shipments.codAmount}`.mapWith(Number);
+/** محاسب الإدارة: يعدّ ما تورّده الفروع، فلا يرى كم أُرسل قبل عدّه */
+const countsRemits = (actor: Actor): boolean =>
+  actor.scope === "company" && can(actor, "cash.receive");
+
+/** نقدها في توريد خرج من الفرع ولم يستلمه أحد. لاستعلام فيه جدول الشحنات */
+const ON_THE_WAY = sql<boolean>`(${IS_DELIVERED} and exists (
+  select from ${deliveryMoney} where ${deliveryMoney.shipmentId} = ${shipments.id}
+    and ${deliveryMoney.place} = 'to_company' offset 0))`;
+
+/**
+ * مبلغ الشحنة كما يراه هذا المستخدم. null مخفي حتى العدّ.
+ * الإخفاء بمكان مالها، لا بالفلتر الذي وصل به إليها: من يجمع بفلتر آخر يعرف المبلغ نفسه.
+ */
+export function visibleAmount(actor: Actor): SQL<number | null> {
+  if (!countsCash(actor)) return sql`${shipments.codAmount}`.mapWith(Number);
+  const waits = countsRemits(actor) ? sql`${CASH_NOT_COUNTED} or ${ON_THE_WAY}` : CASH_NOT_COUNTED;
+  return sql`case when ${waits} then null else ${shipments.codAmount} end`.mapWith(Number);
+}
 
 /** في فروعه نقد لم يُعدّ، فمجموع قبض اليوم يكشفه */
 export async function hidesTodayTotal(tx: Tx, actor: Actor): Promise<boolean> {

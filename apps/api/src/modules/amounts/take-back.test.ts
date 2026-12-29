@@ -240,6 +240,43 @@ describe("قبل عدّ نقده", () => {
   });
 });
 
+describe("المبلغ مخفي عمن سيشهد على عدّه", () => {
+  test("كل سبب آخر للرفض يسبق المبلغ، فلا يُعرف بالتجربة", async () => {
+    const number = await delivered();
+    for (const refund of [1000, 49_750, 50_250, 900_000]) {
+      expect((await back(number, { refund })).json().code).toBe("cash_with_courier");
+      const pieces = await back(number, { refund, by: "courier", pieces: 3 });
+      expect(pieces.json().fields).toHaveProperty("back.pieces");
+    }
+  });
+
+  test("«أكثر من مبلغها» يُسجل باسمه للإدارة وحدها، ثم يقف السؤال", async () => {
+    const number = await delivered();
+    const ask = (refund: number) => back(number, { refund, by: "courier" });
+    for (const refund of [800_000, 400_000, 100_000]) {
+      expect((await ask(refund)).json().fields).toHaveProperty("refund");
+    }
+    // ولو كان الرابع صحيحاً
+    for (const refund of [50_250, 15_000]) {
+      expect((await ask(refund)).json().code).toBe("asked_too_much");
+    }
+    const { rows } = await w.owner.query(
+      `select branch_id, after->>'amount' as amount from audit_log
+       where action = 'cash.refund_too_high' and entity_id = $1 order by id`,
+      [number],
+    );
+    expect(rows).toEqual(
+      ["800000", "400000", "100000"].map((amount) => ({ branch_id: null, amount })),
+    );
+    expect((await w.get(number)).status).toBe("delivered");
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
+    // عُدّ نقده، فلا سر بعدها
+    await countCash(w, courier, w.cookies.courier);
+    await w.passDays(1);
+    await mustBack(number);
+  });
+});
+
 describe("يُرفض", () => {
   test("ثُبّت عدّ المندوب قبل أن يحفظ الموظف: لا يُعاد المبلغ من يده ومن الصندوق معاً", async () => {
     const number = await deliveredYesterday();

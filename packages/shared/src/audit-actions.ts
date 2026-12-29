@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = {
   "courier.result_settled": "حسم نتيجة لم تُقبل من هاتف مندوب",
   "courier.report_answered": "رد على بلاغ مندوب",
   "courier.shortage_objected": "اعترض على نقص في نقده",
+  "cash.refund_too_high": "كتب مبلغاً يعود للزبون أكثر من مبلغ شحنة لم يُعدّ نقدها",
   "cash.courier_closed": "استلم نقد مندوب",
   "cash.difference_decided": "قرر في فرق نقد",
   "shipment.link_reopened": "فتح رابط زبون توقف",

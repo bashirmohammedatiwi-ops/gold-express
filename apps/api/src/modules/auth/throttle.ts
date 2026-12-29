@@ -4,7 +4,7 @@
  * - مجموع محاولات الرقم من كل العناوين يُبطَّأ تدريجياً، وأقصاه محاولة كل دقيقة.
  * - جهاز سبق أن أكمل صاحبه الدخول منه له عدّاد مستقل، فلا يؤثر عليه تخمين غيره.
  */
-import { eq, like, or, sql } from "drizzle-orm";
+import { and, eq, like, not, or, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { loginThrottle } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
@@ -50,6 +50,17 @@ export const reserveAttempt = (
     );
     return row.failures;
   });
+
+/** كم محاولة ضمن المدة، بلا أن تُحسب هذه */
+export async function attemptsOf(tx: Tx, key: string, windowMinutes: number): Promise<number> {
+  const [row] = await elevated(tx, () =>
+    tx
+      .select({ failures: loginThrottle.failures })
+      .from(loginThrottle)
+      .where(and(eq(loginThrottle.key, key), not(endedAfter(windowMinutes)))),
+  );
+  return row?.failures ?? 0;
+}
 
 /** المحاولة المرفوضة لا تُحسب، فلا يمدد المهاجم الانتظار بتكرارها */
 export async function reserveAcrossAddresses(tx: Tx, key: string): Promise<void> {

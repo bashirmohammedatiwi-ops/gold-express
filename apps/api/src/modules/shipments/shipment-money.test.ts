@@ -156,6 +156,18 @@ describe("دخلت المخزن، وآخر حركة، والرحلة", () => {
 });
 
 describe("أين مالها الآن", () => {
+  /** حساب التاجر في الفرع الذي سلّم، فدفعته من الصندوق نفسه */
+  const paidHere = async (): Promise<number> => {
+    const move = (branchId: number) =>
+      w.owner.query("update merchants set branch_id = $1 where id = $2", [branchId, w.shop]);
+    await move(w.basra.id);
+    const { id } = await w.must<Payout>(cashier, "POST", "/api/payouts", {
+      ...{ merchantId: w.shop, method: "at_branch", amount: null },
+    });
+    await move(w.najaf.id);
+    return id;
+  };
+
   test("من الزبون إلى صندوق الإدارة، في مكان واحد كل مرة", async () => {
     const number = await w.stored({ codAmount: 60_000 });
     expect(await placeOf(number)).toEqual(["customer"]);
@@ -196,6 +208,30 @@ describe("أين مالها الآن", () => {
     await count();
     expect(await numbers("money=to_company")).toEqual([before]);
     expect(await numbers("money=branch")).toEqual([after]);
+  });
+
+  test("دفعة راجعها الفرع لا يحمل التوريد نقدها: إذا أُلغيت بعده فهو في الصندوق", async () => {
+    const number = await deliver();
+    await count();
+    const id = await paidHere();
+    await sendRemit();
+    expect(await placeOf(number)).toEqual(["branch"]);
+    await w.must(cashier, "POST", `/api/payouts/${id}/cancel`, { note: "لم يأتِ" });
+    expect(await placeOf(number)).toEqual(["branch"]);
+    await w.owner.query("delete from courier_days");
+    await deliver();
+    await count();
+    await sendRemit();
+    expect(await placeOf(number)).toEqual(["to_company"]);
+  });
+
+  test("ودفعة بعد خروج التوريد وإلغاؤها لا تعيد نقدها إلى الفرع", async () => {
+    const number = await deliver();
+    await count();
+    await sendRemit();
+    const id = await paidHere();
+    await w.must(cashier, "POST", `/api/payouts/${id}/cancel`, { note: "لم يأتِ" });
+    expect(await placeOf(number)).toEqual(["to_company"]);
   });
 
   test("بلا نقد لا مكان لمالها، والراجعة والملغاة كذلك", async () => {
@@ -306,6 +342,33 @@ describe("من يعدّ النقد", () => {
     expect(await totals("money=to_company", treasurer)).toMatchObject({ amount: 0, hidden: 1 });
     expect(await numbers("money=to_company&minAmount=1", treasurer)).toEqual([]);
     expect((await totals("money=to_company")).amount).toBe(73_000);
+  });
+
+  test("ولا يعرفه بفلتر آخر، ولا من صفحتها، ولا من الملف. وبعد عدّه يراه", async () => {
+    const number = await deliver(81_250);
+    await count();
+    const remit = await sendRemit();
+    for (const query of ["money=owed", `branchId=${w.basra.id}`, `q=${number}`]) {
+      const amounts = (await list(query, treasurer)).map(({ codAmount }) => codAmount);
+      expect(amounts, query).not.toContain(81_250);
+      expect((await totals(query, treasurer)).hidden, query).toBe(1);
+    }
+    expect(await numbers(`branchId=${w.basra.id}&minAmount=81250`, treasurer)).toEqual([]);
+    const page = () => w.must<Shipment>(treasurer, "GET", `/api/shipments/${number}`);
+    expect(JSON.stringify(await page())).not.toMatch(/81,?250/);
+    const file = await w.call(
+      treasurer,
+      "GET",
+      `/api/exports/shipments?branchId=${w.basra.id}&columns=amount,money&format=xlsx`,
+    );
+    expect(file.statusCode, file.body.slice(0, 200)).toBe(200);
+    expect(JSON.stringify(await readXlsx(file.rawPayload))).not.toContain("81250");
+    // مدير الشركة لا يعدّه، فيراه
+    expect((await list(`q=${number}`))[0]?.codAmount).toBe(81_250);
+    await w.must(treasurer, "POST", `/api/cash-transfers/${remit.id}/receive`, {
+      notes: notesOf(remit.sent ?? 0),
+    });
+    expect((await page()).codAmount).toBe(81_250);
   });
 });
 

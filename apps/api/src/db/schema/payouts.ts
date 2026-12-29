@@ -49,6 +49,8 @@ export const payouts = pgTable(
     confirmedByMember: integer("confirmed_by_member").references(() => merchantMembers.id),
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedByName: text("reviewed_by_name"),
+    /** من هنا يبقى نقدها في صندوق الفرع ولا يحمله توريد. تكتبه القاعدة */
+    reviewedAt: instant("reviewed_at"),
     /** فوق حد الفرع تلزم موافقتان من شخصين */
     firstApprovedBy: uuid("first_approved_by").references(() => users.id),
     firstApprovedByName: text("first_approved_by_name"),

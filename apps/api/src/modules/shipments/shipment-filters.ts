@@ -1,5 +1,4 @@
 /** ما يختاره المستخدم في فلاتر الشحنات، شرطاً شرطاً */
-import { can } from "@dahab/shared";
 import {
   and,
   eq,
@@ -94,20 +93,10 @@ function placed(query: Filters): Condition[] {
   ];
 }
 
-/**
- * محاسب الإدارة يعدّ ما في الطريق إليه ولا يرى كم أُرسل قبل عدّه، فلا يجمعه من شحنات هذا التوريد.
- * وعند غيره يُخفى ما لم يُعدّ من نقد المندوبين وحده.
- */
-export const amountSeen = (actor: Actor, { money }: Pick<Filters, "money">): SQL<number | null> =>
-  money === "to_company" && actor.scope === "company" && can(actor, "cash.receive")
-    ? sql<number | null>`null::bigint`
-    : visibleAmount(actor);
-
 /** المبلغ كما يراه السائل، فلا يعرف بالتجربة مبلغاً أُخفي عنه */
-function priced(actor: Actor, filters: Filters): Condition[] {
-  const { minAmount, maxAmount } = filters;
+function priced(actor: Actor, { minAmount, maxAmount }: Filters): Condition[] {
   const { codAmount } = shipments;
-  const seen = amountSeen(actor, filters);
+  const seen = visibleAmount(actor);
   return [
     // الأول وحده له فهرس
     given(minAmount, (amount) => and(gte(codAmount, amount), gte(seen, amount))),
