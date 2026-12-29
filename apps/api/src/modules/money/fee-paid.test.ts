@@ -5,6 +5,8 @@ import {
   type CourierResultAnswer,
   type Due,
   type OwnShipment,
+  type ProfitLines,
+  type ProfitReport,
   shipmentEventLabel,
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -88,6 +90,29 @@ describe("من هاتف المندوب", () => {
     const own = await merchant.must<OwnShipment>("GET", `shipments/${number}`);
     expect(own.steps.at(-1)?.title).toBe("لم تُسلَّم: رفض الطلب، ودفع الزبون أجرة التوصيل");
     await expectClean();
+  });
+
+  test("من يعدّ نقده لا يراها في الأرباح قبل أن يعدّه، وغيره يراها", async () => {
+    const number = await paid();
+    const fees = async (cookie: string) => {
+      const day = `from=${inDays(0)}&to=${inDays(0)}`;
+      const read = <T>(path: string) => w.must<T>(cookie, "GET", `/api/reports/profits${path}`);
+      const [places, merchants, lines] = [
+        [await read<ProfitReport>(`?${day}`), await read<ProfitReport>(`?${day}&by=governorate`)],
+        await read<ProfitReport>(`?${day}&by=merchant&branchId=${w.basra.id}`),
+        await read<ProfitLines>(`/lines?${day}&branchId=${w.basra.id}&merchantId=${w.shop}`),
+      ];
+      return {
+        sums: [...places, merchants, lines].map(({ total }) => total.fees),
+        lines: lines.items.map(({ kind }) => kind),
+      };
+    };
+    const before = await fees(w.cookies.manager);
+    const seen = await fees(region);
+    expect(seen.sums).toEqual(before.sums.map((sum) => sum + 5000));
+    expect(seen.lines.length - before.lines.length).toBe(1);
+    await countAfterReturn(number);
+    expect(await fees(w.cookies.manager)).toEqual(seen);
   });
 
   test("تدخل في عدّ نقده بلا عمولة", async () => {

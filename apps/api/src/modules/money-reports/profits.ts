@@ -1,6 +1,7 @@
 /**
  * الأرباح: كل فرع أو محافظة من مجاميع الأيام، وتجار الفرع وشحناتهم من أسطر الربح.
- * كلها من قيود الدفتر، تجمعها القاعدة معه. فيها أجور وكلف وحدها، فلا تكشف نقداً لم يُعدّ.
+ * كلها من قيود الدفتر، تجمعها القاعدة معه. فيها أجور وكلف وحدها، ومن الأجور واحدة هي نقد عند
+ * المندوب: ما دفعه من رفض. تدخل لمن يعدّ نقده بعد أن يعدّه.
  */
 import {
   GOVERNORATES,
@@ -25,12 +26,14 @@ import {
   branches,
   expenses,
   ledgerEntries,
+  merchantDues,
   merchants,
   profitDays,
   profitLines,
   shipments,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { countsCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 import { paperOf } from "../../lib/papers.ts";
 import { branchIdsOfRegion, inBranches } from "../../lib/scope.ts";
@@ -65,6 +68,34 @@ const placedIn = (
   office ? isNull(branchId) : undefined,
 ];
 
+/** حق هذا السطر: أجرة دفعها من رفض، ونقدها ما زال مع المندوب */
+const waitsForCount = and(
+  eq(merchantDues.kind, "return_paid"),
+  isNull(merchantDues.cashAt),
+  isNull(merchantDues.voidAt),
+  eq(merchantDues.shipmentId, profitLines.shipmentId),
+  eq(merchantDues.at, profitLines.at),
+  eq(profitLines.kind, "return_paid"),
+);
+const counted = (actor: Actor): SQL | undefined =>
+  countsCash(actor)
+    ? sql`(${profitLines.kind} <> 'return_paid'
+        or not exists (select from ${merchantDues} where ${waitsForCount}))`
+    : undefined;
+
+/** مجاميع الأيام لا تعرف ما عُدّ، فيُطرح منها ما ينتظر */
+async function waitingFees(tx: Tx, actor: Actor, query: ProfitQuery, key: SQL<string | null>) {
+  if (!countsCash(actor)) return new Map<string | null, number>();
+  const rows = await tx
+    .select({ key, fees: sql<number>`sum(${profitLines.fees})`.mapWith(Number) })
+    .from(merchantDues)
+    .innerJoin(profitLines, and(waitsForCount, eq(profitLines.branchId, merchantDues.branchId)))
+    .leftJoin(branches, eq(branches.id, profitLines.branchId))
+    .where(linesIn(actor, query))
+    .groupBy(key);
+  return new Map(rows.map((row) => [row.key, row.fees]));
+}
+
 async function ofPlaces(tx: Tx, actor: Actor, query: ProfitQuery): Promise<ProfitReport> {
   const isBranch = query.by === "branch";
   const place = placeOf(profitDays.governorate);
@@ -91,6 +122,12 @@ async function ofPlaces(tx: Tx, actor: Actor, query: ProfitQuery): Promise<Profi
     )
     .groupBy(key);
   const transport = await transportOf(tx, actor, query);
+  const waiting = await waitingFees(
+    tx,
+    actor,
+    query,
+    isBranch ? sql`${profitLines.branchId}::text` : sql`${placeOf(profitLines.governorate)}`,
+  );
   const names = isBranch ? await branchNames(tx, found) : new Map<string, string>();
   const items = found
     .map(({ key: of, ...parts }): ProfitRow => {
@@ -104,7 +141,7 @@ async function ofPlaces(tx: Tx, actor: Actor, query: ProfitQuery): Promise<Profi
             : governorate
               ? GOVERNORATES[governorate]
               : (names.get(of) ?? ""),
-        ...withProfit(parts),
+        ...withProfit({ ...parts, fees: parts.fees - (waiting.get(of) ?? 0) }),
         transport: transport.get(of) ?? 0,
       };
     })
@@ -197,7 +234,7 @@ async function ofMerchants(
     .select({ id: profitLines.merchantId, ...LINE_SUMS, ...ALL_SUMS, count: COUNT })
     .from(profitLines)
     .leftJoin(branches, eq(branches.id, profitLines.branchId))
-    .where(linesIn(actor, query))
+    .where(and(linesIn(actor, query), counted(actor)))
     .groupBy(profitLines.merchantId)
     .orderBy(desc(PROFIT), asc(profitLines.merchantId))
     .limit(size)
@@ -242,6 +279,7 @@ export async function profitFrom(
           eq(profitLines.merchantId, merchantId),
           ...onDays(profitLines.at, from, to),
           inBranches(actor, profitLines.branchId),
+          counted(actor),
         ),
       ),
   );
@@ -282,6 +320,7 @@ export const profitLinesOf = (
       .where(
         and(
           linesIn(actor, query),
+          counted(actor),
           query.merchantId ? eq(profitLines.merchantId, query.merchantId) : undefined,
           query.noMerchant ? isNull(profitLines.merchantId) : undefined,
         ),
@@ -306,7 +345,10 @@ export const profitLinesOf = (
       }),
       total: totalOf(found[0]),
       count: found[0]?.count ?? 0,
-      name: (await merchantNames(tx, [merchantId])).get(merchantId ?? 0) ?? null,
+      // تاجر لم يعمل معه الفرع لا يُعرف اسمه من رقمه
+      name: found[0]
+        ? ((await merchantNames(tx, [merchantId])).get(merchantId ?? 0) ?? null)
+        : null,
     };
   });
 

@@ -186,6 +186,9 @@ test("لا يُضم: فرع آخر، أو دفعة مفتوحة، أو ضُم م
 
 test("الإدارة العامة وحدها، واثنان في لحظة واحدة: ضم واحد", async () => {
   expect((await merge(manager)).statusCode).toBe(403);
+  // رقم لا وجود له: كان قفل ماله ينتظر إلى ما لا نهاية
+  expect((await merge(admin, from, 999_999)).statusCode).toBe(404);
+  expect((await merge(admin, 999_999)).statusCode).toBe(404);
   expect((await merge(cashierCookie)).statusCode).toBe(403);
   const both = await Promise.all([merge(), merge(admin, into, from)]);
   expect(both.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);

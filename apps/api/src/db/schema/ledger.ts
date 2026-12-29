@@ -311,6 +311,10 @@ export const merchantDues = pgTable(
         sql`${t.kind} = 'delivery' and ${t.voidAt} is null
           and ${t.paidAt} is null and ${t.cashAt} is not null`,
       ),
+    // أجرة دفعها من رفض وما زالت مع المندوب
+    index("merchant_dues_fee_waits_idx")
+      .on(t.branchId)
+      .where(sql`${t.kind} = 'return_paid' and ${t.cashAt} is null and ${t.voidAt} is null`),
     index("merchant_dues_waits_idx").on(t.id).where(sql`${t.waitsFor} is not null`),
     // «دُفع للتاجر» من الأحدث. قبله مئات الآلاف لم تُدفع بعد
     index("merchant_dues_paid_idx")
