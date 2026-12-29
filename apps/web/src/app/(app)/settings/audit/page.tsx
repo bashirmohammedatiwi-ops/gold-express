@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { ListState, LoadMore, Panel, PanelTitle, textLink } from "@/components/ui";
+import { ListState, LoadMore, Panel, textLink } from "@/components/ui";
 import { AuditRow } from "@/features/audit/audit-entry";
 import { AUDIT_FILTERS, AuditFilterBar } from "@/features/audit/audit-filters";
 import { useFilters } from "@/lib/filters";
@@ -15,13 +15,6 @@ export default function AuditPage() {
   const isSearching = Object.values(filters).some(Boolean);
   return (
     <Panel>
-      <PanelTitle
-        aside={
-          <span className="text-xs text-muted">لا أحد يستطيع تعديله أو حذفه، ومنهم الإدارة</span>
-        }
-      >
-        سجل التغييرات
-      </PanelTitle>
       <AuditFilterBar filters={filters} onChange={setFilters} />
       {filters.number && (
         <p className="border-b border-line bg-sand px-5 py-3 text-sm">

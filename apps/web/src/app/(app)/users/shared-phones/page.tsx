@@ -25,11 +25,7 @@ export default function SharedPhonesPage() {
   const [open, setOpen] = useState<{ clash: PhoneClash; approve: boolean }>();
   const clashes = query.data ?? [];
   return (
-    <Page
-      title="أرقام عند التجار"
-      description="شخص يعمل عندنا وعند تاجر قد يرى شحنات التاجر ويغيّر ما يخصه. القرار للإدارة العامة."
-      download={{ name: "phone-clashes" }}
-    >
+    <Page title="أرقام عند التجار" download={{ name: "phone-clashes" }}>
       <Panel>
         {clashes.length > 0 && (
           <Table head={["الشخص", "الآن", "المطلوب", "من طلب", "القرار", ""]}>

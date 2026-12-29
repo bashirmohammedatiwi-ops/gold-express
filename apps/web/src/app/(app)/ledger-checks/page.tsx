@@ -16,7 +16,7 @@ import {
   WorkColumns,
   WorkPanel,
 } from "@/components/ui";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
+import { dayText, formatMoment, formatNumber } from "@/lib/format";
 import { ledgerChecksQuery } from "@/lib/money-queries";
 
 const toneOf = ({ failures }: Pick<LedgerCheck, "failures">): DotTone =>
@@ -33,7 +33,7 @@ export default function LedgerChecksPage() {
   return (
     <Page
       title="الفحص الليلي"
-      description="كل ليلة بعد الثالثة، على حسابات الشركة كلها"
+      description="كل ليلة بعد الثالثة"
       download={{ name: "ledger-checks" }}
     >
       {chosen ? (
@@ -46,7 +46,7 @@ export default function LedgerChecksPage() {
                   <Pick
                     key={night.day}
                     tone={toneOf(night)}
-                    title={formatDate(night.day)}
+                    title={dayText(night.day)}
                     aside={resultOf(night.failures)}
                     chosen={night === chosen}
                     onPick={() => setDay(night.day)}

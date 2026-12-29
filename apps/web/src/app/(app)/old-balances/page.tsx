@@ -20,7 +20,6 @@ export default function OldBalancesPage() {
     <Page
       narrow
       title="الرصيد القديم"
-      description="ما نُقل من النظام القديم، وما يُصحح فيه"
       download={{ name: "opening-moves", filters: { branchId } }}
       actions={
         <BranchFilter

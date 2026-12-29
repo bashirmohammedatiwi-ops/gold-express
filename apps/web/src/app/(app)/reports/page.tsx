@@ -14,7 +14,7 @@ export default function ReportsPage() {
   const mine = useOpenSection(useSections()).section?.screens ?? [];
   const reports = REPORT_TABS.filter(({ href }) => mine.some((screen) => screen.href === href));
   return (
-    <Page title="التقارير" description="ابدأ بسؤالك. كل رقم في التقرير يُضغط فيفتح ما يعدّه.">
+    <Page title="التقارير">
       <div className="grid items-start gap-4.5 xl:grid-cols-2">
         {GROUPS.map(([group, question]) => {
           const answers = reports.filter((report) => report.group === group);

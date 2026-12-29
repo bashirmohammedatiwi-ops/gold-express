@@ -12,7 +12,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   return (
     <Page
       title={screen?.label ?? "الإعدادات"}
-      description="ما يسري على الشركة كلها، وسجل كل تغيير"
+      description={screen ? undefined : "ما يسري على الشركة كلها، وسجل كل تغيير"}
       {...(screen?.file && { download: { name: screen.file, filters } })}
     >
       {children}
