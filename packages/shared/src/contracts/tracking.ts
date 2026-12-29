@@ -82,6 +82,8 @@ export const trackingSchema = z.object({
   /** هاتف الفرع الذي يوصلها */
   helpPhone: z.string().nullable(),
   reports: z.array(trackReportSchema),
+  /** هل نكتب له عن شحناته؟ null إذا كانت الرسائل مطفأة، فلا يُسأل عنها */
+  messages: z.enum(["on", "stopped"]).nullable(),
 });
 export type Tracking = z.infer<typeof trackingSchema>;
 
@@ -134,3 +136,5 @@ export const trackStepBody = z.discriminatedUnion("step", [
 export type TrackStepBody = z.infer<typeof trackStepBody>;
 
 export const trackReceiptBody = z.object({ digits: lastDigits }).strict();
+/** رسائلنا إلى هاتفه، عن كل شحناته */
+export const trackMessagesBody = z.object({ stop: z.boolean() }).strict();

@@ -40,14 +40,30 @@ export const otpiq = (account: Account, signs: Pick<Signs, "note">): Messages =>
 
 /** لصاحبها جواب يفهمه، ولنا السبب في السجل */
 export class MessageNotSent extends AppError {
+  /** هل تنفع إعادتها؟ unsure قد تكون وصلت، فلا تُعاد وحدها */
+  readonly why: "number" | "provider" | "unsure";
+
   constructor(cause: unknown) {
     super(503, "message_not_sent", "لم تُرسل الرسالة. أعد المحاولة بعد دقيقة");
     this.cause = cause;
+    this.why =
+      cause instanceof RefusedNumber ? "number" : hasNotLeft(cause) ? "provider" : "unsure";
   }
 }
 
 /** رقم رفضته الشركة وخدمتها تعمل، فلا يوقظ أحداً */
 class RefusedNumber extends Error {}
+/** أجابت الشركة بالرفض: رصيد، أو مفتاح، أو اسم مرسل، أو زحمة */
+class RefusedMessage extends Error {}
+
+/** رفضتها الشركة، أو لم نصل إلى خادمها أصلاً. غير ذلك خرج من عندنا ولا نعرف ما حدث له */
+const NOT_CONNECTED = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"];
+const hasNotLeft = (cause: unknown): boolean =>
+  cause instanceof RefusedMessage ||
+  (cause instanceof Error &&
+    cause.cause instanceof Error &&
+    "code" in cause.cause &&
+    NOT_CONNECTED.includes(String(cause.cause.code)));
 
 /** تجيب بـ400 أيضاً حين ينتهي الرصيد أو يُرفض اسم المرسل، وهذه توقف كل الرسائل. نص الخطأ وحده يفرق */
 const isAboutNumber = (status: number, reason: string): boolean =>
@@ -67,7 +83,8 @@ async function post({ key, sender }: Account, phone: string, text: string): Prom
   if (answer.ok) return reply;
   const reason = reasonIn(reply);
   const why = `OTPIQ answered ${answer.status}: ${reason}`;
-  throw isAboutNumber(answer.status, reason) ? new RefusedNumber(why) : new Error(why);
+  if (isAboutNumber(answer.status, reason)) throw new RefusedNumber(why);
+  throw answer.status < 500 ? new RefusedMessage(why) : new Error(why);
 }
 
 /** جوابهم قد يعيد الرقم والنص، فلا يدخل السجل منه إلا الخطأ نفسه بلا أرقام */

@@ -711,6 +711,7 @@ enum Permission {
   advancesDecide('advances.decide'),
   differencesDecide('differences.decide'),
   ticketsWork('tickets.work'),
+  messagesManage('messages.manage'),
   merchantTeamsStop('merchant_teams.stop'),
   casesWork('cases.work'),
   casesDecide('cases.decide'),
@@ -2014,6 +2015,7 @@ enum NoticeOpensWhat {
   compensation('compensation'),
   arrivedToday('arrived_today'),
   reports('reports'),
+  announcement('announcement'),
   unknown('');
   const NoticeOpensWhat(this.code);
   final String code;

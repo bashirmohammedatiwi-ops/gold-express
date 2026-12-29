@@ -58,6 +58,7 @@ export const PERMISSION_LABELS = {
   "advances.decide": "قرار سلف التجار وحدها للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
   "tickets.work": "الرد على تذاكر الدعم",
+  "messages.manage": "رسائل الزبائن وإعلانات التجار",
   "merchant_teams.stop": "إيقاف موظف تاجر، وفتح رموز رقمه، بطلب صاحب الحساب",
   "cases.work": "فتح القضايا والعمل عليها",
   "cases.decide": "قرار القضايا وإغلاقها",
@@ -110,6 +111,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "openings.sign",
   "openings.check",
   "openings.approve",
+  "messages.manage",
 ];
 
 export interface PermissionHolder {

@@ -1,5 +1,5 @@
 /** مهمة كل ساعة تغلق ما انتهى وقته، وتحذف ما انتهى نفعه حتى لا تكبر هذه الجداول بلا حد */
-import { NOTICE_DAYS, SCAN_DAYS } from "@dahab/shared";
+import { MESSAGE_DAYS, NOTICE_DAYS, SCAN_DAYS } from "@dahab/shared";
 import { and, eq, lt, notExists, sql } from "drizzle-orm";
 import { type Db, onlyRow } from "./db/client.ts";
 import {
@@ -10,6 +10,7 @@ import {
   loginThrottle,
   notices,
   phoneCodes,
+  phoneMessages,
   processedRequests,
   rateCounters,
   scans,
@@ -49,6 +50,12 @@ function deleteOld(db: Db): Promise<void> {
     );
     if (!onlyRow(rows).mine) return;
     await tx.delete(notices).where(lt(notices.at, before(NOTICE_DAYS)));
+    // بأرقامها لا بوقتها: ملايين تأتي بالترتيب، فيُقرأ أولها وحده بلا فهرس للوقت
+    await tx.delete(phoneMessages).where(
+      sql`${phoneMessages.id} < coalesce((select m.id from ${phoneMessages} m
+        where m.created_at >= ${before(MESSAGE_DAYS).toISOString()} order by m.id limit 1),
+        ${Number.MAX_SAFE_INTEGER})`,
+    );
     await tx.delete(rateCounters).where(lt(rateCounters.since, before(1)));
     await tx.delete(loginThrottle).where(lt(loginThrottle.lastAt, before(1)));
     await tx.delete(sessions).where(lt(sessions.expiresAt, before(30)));

@@ -8,6 +8,7 @@ export const RULE_GROUPS = {
   support: "الدعم",
   compensation: "التعويض",
   goods: "البضاعة والملصق",
+  messages: "رسائل الهاتف",
 } as const;
 export type RuleGroup = keyof typeof RULE_GROUPS;
 
@@ -535,6 +536,31 @@ export const WORK_RULES = {
     min: 0,
     max: 1,
     choices: ["لا يُطبع", "يُطبع"],
+  },
+  messagesFrom: {
+    group: "messages",
+    label: "لا نرسل رسالة قبل",
+    unit: "بتوقيت 24 ساعة",
+    initial: 9,
+    min: 0,
+    max: 12,
+  },
+  messagesUntil: {
+    group: "messages",
+    label: "ولا بعد",
+    unit: "بتوقيت 24 ساعة",
+    initial: 21,
+    min: 13,
+    max: 24,
+  },
+  /** صفر: لم تُختر الشركة بعد، فلا نعرض كلفة لا نعرفها */
+  messagePrice: {
+    group: "messages",
+    label: "ثمن جزء الرسالة عند شركة الرسائل",
+    unit: "د.ع",
+    initial: 0,
+    min: 0,
+    max: 1000,
   },
 } as const satisfies Record<string, NumberRule>;
 

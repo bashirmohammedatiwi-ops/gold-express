@@ -38,6 +38,7 @@ const REGION_MANAGER: readonly Permission[] = [
   "advances.request",
   "differences.decide",
   "tickets.work",
+  "messages.manage",
   "cases.work",
   "cases.decide",
   "compensations.propose",

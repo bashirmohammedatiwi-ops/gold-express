@@ -38,7 +38,7 @@ export async function viewTracked(
   tx: Tx,
   row: ShipmentRow,
   keys: readonly string[],
-): Promise<Tracking> {
+): Promise<Omit<Tracking, "messages">> {
   const place = await workplaceOf(tx, row.destinationBranchId ?? row.currentBranchId);
   const { today, rules } = place;
   const isOver = FINAL_STATUSES.includes(row.status);

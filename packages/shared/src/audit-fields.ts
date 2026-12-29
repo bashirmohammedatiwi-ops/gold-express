@@ -38,6 +38,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   returnFee: "أجرة الراجع",
   waitsForMerchant: "ينتظر قبول التاجر",
   destinationShare: "نصيب فرع التوصيل",
+  text: "النص",
   label: "الاسم",
   hint: "الوصف",
   scopes: "النطاقات",

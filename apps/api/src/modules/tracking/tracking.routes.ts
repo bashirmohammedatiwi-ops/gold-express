@@ -5,6 +5,7 @@ import {
   type Tracking,
   trackDayBody,
   trackingSchema,
+  trackMessagesBody,
   trackParam,
   trackPlaceBody,
   trackQuery,
@@ -16,12 +17,16 @@ import {
 } from "@dahab/shared";
 import type { FastifyReply } from "fastify";
 import { z } from "zod";
-import type { Db } from "../../db/client.ts";
+import type { Config } from "../../config.ts";
+import type { Db, Tx } from "../../db/client.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import { AppError } from "../../lib/errors.ts";
 import { ChangeWriter } from "../changes/change-writer.ts";
+import { messagesOnAt } from "../messages/phone-switch.ts";
+import { isStopped, setStop } from "../messages/stops.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
+import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { receiptOf } from "./receipt.ts";
 import { TEST_NUMBER, viewTest } from "./test-tracked.ts";
 import { report, takeStep } from "./track-reports.ts";
@@ -33,7 +38,7 @@ const BASE = "/api/track/:token";
 
 export const trackingModule: Module = {
   name: "tracking",
-  register(app, { db, events, renderer }) {
+  register(app, { db, config, events, renderer }) {
     const writer = new ChangeWriter(events, new OperationsService(db, events));
     app.get(
       BASE,
@@ -44,7 +49,10 @@ export const trackingModule: Module = {
         const { token } = request.params;
         keepPrivate(reply);
         if (TEST_NUMBER.test(token)) return viewTest(db, token);
-        return readTracked(db, token, (tx, row) => viewTracked(tx, row, request.query.keys));
+        return readTracked(db, token, async (tx, row) => ({
+          ...(await viewTracked(tx, row, request.query.keys)),
+          messages: await messagesTo(tx, config, row),
+        }));
       },
     );
     app.put(
@@ -68,6 +76,17 @@ export const trackingModule: Module = {
       },
     );
     reportRoutes(app, db);
+    app.post(
+      `${BASE}/messages`,
+      { schema: { params: trackParam, body: trackMessagesBody, response: { 200: ok } } },
+      async (request) => {
+        const { stop } = request.body;
+        await readTracked(db, request.params.token, (tx, row) =>
+          setStop(tx, row.recipientPhone, stop, "customer"),
+        );
+        return done;
+      },
+    );
     app.post(
       "/api/shipments/:number/tracking-link/reopen",
       {
@@ -132,6 +151,11 @@ function reportRoutes(app: App, db: Db): void {
       return done;
     },
   );
+}
+
+async function messagesTo(tx: Tx, config: Config, row: ShipmentRow) {
+  if (!(await messagesOnAt(tx, config, row.currentBranchId))) return null;
+  return (await isStopped(tx, row.recipientPhone)) ? ("stopped" as const) : ("on" as const);
 }
 
 /** حال شحنة شخص بعينه: لا تُحفظ في طريقها إليه */

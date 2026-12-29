@@ -23,6 +23,8 @@ export interface NoticeData {
   payout: { what: "ready" | "paid" | "stopped" };
   compensation: { isApproved: boolean; number: string };
   day: { arrived: number };
+  /** إعلان الإدارة، بنصه كما وافقت عليه */
+  announcement: { title: string; text: string };
   // للمندوب
   pickup_given: { merchantName: string; day: string; part: PickupPart };
   amount_answer: { status: AmountStatus };
@@ -42,6 +44,7 @@ export const NOTICE_TARGETS = [
   "compensation",
   "arrived_today",
   "reports",
+  "announcement",
 ] as const;
 type NoticeTarget = (typeof NOTICE_TARGETS)[number];
 
@@ -55,6 +58,7 @@ const TARGET: Record<NoticeKind, NoticeTarget> = {
   payout: "payout",
   compensation: "compensation",
   day: "arrived_today",
+  announcement: "announcement",
   pickup_given: "pickups",
   amount_answer: "shipment",
   change: "shipment",
@@ -102,6 +106,7 @@ const WORDS: Words = {
     `الطلب ${number}`,
   ],
   day: ({ arrived }) => ["ما وصل اليوم", `وصل إلى الزبائن: ${arrived}`],
+  announcement: ({ title, text }) => [title, text],
   pickup_given: ({ merchantName, part }) => [
     "استلام جديد عليك",
     `${merchantName}، ${PICKUP_PARTS[part]}`,
