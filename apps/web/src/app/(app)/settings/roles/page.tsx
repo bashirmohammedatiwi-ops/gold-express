@@ -2,6 +2,7 @@
 
 import {
   can,
+  missingDefaultPermissions,
   PERMISSION_LABELS,
   PERMISSIONS,
   type Role,
@@ -67,6 +68,7 @@ export default function RolesPage() {
           </Button>
         )}
       </div>
+      {canWrite && <RoleReview roles={roles} onReview={setOpen} />}
       {chosen && (
         <WorkColumns
           current={chosen.label}
@@ -146,3 +148,39 @@ function RoleWork({ role, onChange }: { role: Role; onChange: (() => void) | und
 
 /** دور الإدارة العامة ثابت */
 const isEditable = (role: Role) => !can(role, SYSTEM_PERMISSION);
+
+function RoleReview({ roles, onReview }: { roles: Role[]; onReview: (role: Role) => void }) {
+  const review = roles
+    .filter(isEditable)
+    .map((role) => ({ role, missing: missingDefaultPermissions(role) }))
+    .filter(({ missing }) => missing.length);
+  if (!review.length) return null;
+  return (
+    <Panel>
+      <PanelTitle>صلاحيات للمراجعة</PanelTitle>
+      <div className="space-y-3 p-5">
+        <p className="text-muted">
+          هذه الصلاحيات موجودة في التعريف الافتراضي وقد تكون الإدارة سحبتها عمدًا. لا تتغير الصلاحيات
+          بمجرد فتح المراجعة.
+        </p>
+        <ul className="space-y-3">
+          {review.map(({ role, missing }) => (
+            <li key={role.key} className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{role.label}</p>
+                <p>{missing.map((permission) => PERMISSION_LABELS[permission]).join("، ")}</p>
+              </div>
+              <Button
+                variant="quiet"
+                aria-label={`مراجعة ${role.label}`}
+                onClick={() => onReview(role)}
+              >
+                مراجعة
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Panel>
+  );
+}

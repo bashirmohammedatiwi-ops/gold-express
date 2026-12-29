@@ -1,5 +1,11 @@
 /** ماذا يصل الأدوار الأصلية حين تُنشر نسخة جديدة على نظام يعمل */
-import { DEFAULT_ROLES, type Permission, type Role, type RoleDefinition } from "@dahab/shared";
+import {
+  DEFAULT_ROLES,
+  missingDefaultPermissions,
+  type Permission,
+  type Role,
+  type RoleDefinition,
+} from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { upgradeDefaultRoles } from "../src/db/default-roles.ts";
 import { createWorld, type World } from "./world.ts";
@@ -54,6 +60,33 @@ const logged = async () => {
   return rows;
 };
 const with_ = (...more: Permission[]) => [...auditorNow.permissions, ...more];
+
+test.each([true, false])(
+  "تستعيد الإدارة العامة الإعلانات حتى مع تطابق المرجع (غياب المرجع: %s)",
+  async (legacy) => {
+    const announcements = () => w.call(admin, "GET", "/api/announcements");
+    const before = (await logged()).length;
+    try {
+      await w.owner.query(
+        `update roles set permissions = array_remove(permissions, 'messages.manage'),
+       offered = case when $1::boolean then null else offered end where key = 'hq_admin'`,
+        [legacy],
+      );
+      expect((await announcements()).statusCode).toBe(403);
+      await deploy();
+      const result = await announcements();
+      expect(result.statusCode, result.body).toBe(200);
+      const { rows } = await w.owner.query("select permissions from roles where key = 'hq_admin'");
+      expect(rows[0].permissions).toEqual(
+        DEFAULT_ROLES.find(({ key }) => key === "hq_admin")?.permissions,
+      );
+      await deploy();
+      expect(await logged()).toHaveLength(before + 1);
+    } finally {
+      await deploy();
+    }
+  },
+);
 
 test("صلاحية جديدة في الكود تصل الدور، وما نزعته الإدارة لا يعود، وما أضافته يبقى", async () => {
   await saveAuditor({
@@ -124,6 +157,7 @@ test("أول ترقية لدور قديم تحفظ ما سحبته الإدار�
     expect(edited.scopes).not.toContain("region");
     await deploy(version);
     expect(await auditor()).toEqual(edited);
+    expect(missingDefaultPermissions(await auditor())).toEqual(["money.read"]);
     await deploy(version);
     expect(await auditor()).toEqual(edited);
     await deploy(nextVersion({ grants: ["branch_manager"], permissions: with_("cases.work") }));

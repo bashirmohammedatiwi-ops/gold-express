@@ -64,13 +64,21 @@ async function add(tx: Tx, definition: RoleDefinition): Promise<void> {
 
 async function upgrade(tx: Tx, stored: StoredRole, definition: RoleDefinition): Promise<void> {
   const now = offerOf(definition);
-  if (isDeepStrictEqual(stored.offered, now)) return;
+  // الإدارة العامة ثابتة ولا يمكن استعادة صلاحية ناقصة لها من شاشة الأدوار.
+  const fixed = definition.key === "hq_admin";
+  if (
+    isDeepStrictEqual(stored.offered, now) &&
+    (!fixed || isDeepStrictEqual(stored.permissions, now.permissions))
+  )
+    return;
   // عند غياب المرجع لا نستطيع تمييز الجديد مما سحبته الإدارة عمداً.
   const before = stored.offered ?? now;
   // صلاحية حُذفت من الكود لا يفحصها أحد، ووجودها يكسر شاشة الأدوار
-  const permissions = merged(stored.permissions, before.permissions, now.permissions).filter(
-    (permission) => PERMISSIONS.includes(permission),
-  );
+  const permissions = fixed
+    ? now.permissions
+    : merged(stored.permissions, before.permissions, now.permissions).filter((permission) =>
+        PERMISSIONS.includes(permission),
+      );
   const next = {
     label:
       stored.label === before.label ? await freeLabel(tx, stored.key, now.label) : stored.label,
