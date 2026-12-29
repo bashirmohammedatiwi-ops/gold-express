@@ -108,6 +108,11 @@ const FILES: Record<string, string> = {
   "/api/pickups": "pickups",
   "/api/handovers": "handovers",
   "/api/handovers/{id}": "handover",
+  "/api/returns": "returns",
+  "/api/return-counts": "returns",
+  "/api/return-groups": "returns",
+  "/api/scans": "scans",
+  "/api/scan-refusals": "scan-refusals",
   "/api/scan-sessions": "scan-sessions",
   "/api/scan-sessions/{id}": "scan-session",
   "/api/scan-sessions/{id}/waiting": "scan-session",
@@ -572,6 +577,9 @@ describe("لكل مكان ملفاه", () => {
     queries.couriers = `&branchId=${branchId}`;
     queries["branch-alerts"] = `&branchId=${branchId}`;
     queries["store-work"] = `&branchId=${branchId}`;
+    queries.returns = `&branchId=${branchId}&list=in_store`;
+    queries.scans = `&branchId=${branchId}&from=today&to=today`;
+    queries["scan-refusals"] = `&branchId=${branchId}&from=today&to=today`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     queries["cash-desk"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;

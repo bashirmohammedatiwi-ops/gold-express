@@ -8,10 +8,18 @@ import { amountText, formatMoment } from "@/lib/format";
 
 const PAGE_SIZE = 50;
 
-/** الناقصة أولاً، لأنها ما يُبحث عنه */
-export function ManifestPanel({ shipments }: { shipments: TripShipment[] }) {
+/** الناقصة أولاً، ثم ما لم يصل من رحلة تُستلم الآن، لأنها ما يُبحث عنه */
+export function ManifestPanel({
+  shipments,
+  isArriving,
+}: {
+  shipments: TripShipment[];
+  isArriving: boolean;
+}) {
   const [page, setPage] = useState(1);
-  const sorted = shipments.toSorted((a, b) => Number(b.isMissing) - Number(a.isMissing));
+  const isAwaited = ({ arrivedAt }: TripShipment) => isArriving && arrivedAt === null;
+  const urgencyOf = (one: TripShipment) => (one.isMissing ? 2 : isAwaited(one) ? 1 : 0);
+  const sorted = shipments.toSorted((a, b) => urgencyOf(b) - urgencyOf(a));
   return (
     <Panel>
       <PanelTitle>قائمة الشحنات</PanelTitle>
@@ -34,6 +42,8 @@ export function ManifestPanel({ shipments }: { shipments: TripShipment[] }) {
                 <td>
                   {shipment.isMissing ? (
                     <Badge tone="bad">ناقصة</Badge>
+                  ) : isAwaited(shipment) ? (
+                    <Badge tone="warn">لم تصل بعد</Badge>
                   ) : (
                     shipment.arrivedAt && formatMoment(shipment.arrivedAt)
                   )}

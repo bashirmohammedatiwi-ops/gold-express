@@ -51,7 +51,7 @@ export function usePicker({ courierId, day }: { courierId: string; day: string }
     setPicks(next);
   };
   const show = (code: string, ok: boolean, message: string) => {
-    setLast({ ok, message, code, place: null, count: 0 });
+    setLast({ ok, reason: ok ? null : "refused", message, code, place: null, count: 0 });
     playResult(ok);
   };
   const refuse = (code: string, message: string) => {

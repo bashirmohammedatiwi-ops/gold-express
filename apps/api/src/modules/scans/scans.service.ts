@@ -4,11 +4,14 @@ import {
   isoDayOf,
   type MissingItem,
   normalizeCode,
+  type OtherTrip,
   OUR_NUMBER,
   type ParcelChoice,
   type ScanResult,
   type ScanSession,
   type scanBody,
+  type scanListQuery,
+  type scanRefusalsQuery,
   type scanSessionBody,
   type scanSessionListQuery,
 } from "@dahab/shared";
@@ -23,6 +26,7 @@ import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
 import { type Accepted, effectOf } from "./scan-effects.ts";
+import { countRefusals, listScans } from "./scan-log.ts";
 import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
   assertMayScan,
@@ -39,6 +43,12 @@ import {
 const LAST_SCANS = 50;
 const WAITING_SHOWN = 200;
 
+type Tried = Accepted & {
+  refusal: string | null;
+  choices?: ParcelChoice[] | undefined;
+  otherTrip?: OtherTrip | undefined;
+};
+
 export class ScansService {
   readonly #db: Db;
   readonly #operations: OperationsService;
@@ -52,6 +62,15 @@ export class ScansService {
 
   list(actor: Actor, query: z.output<typeof scanSessionListQuery>, size = PAGE) {
     return this.#db.asActor(actor, (tx) => listSessions(tx, actor, query, size));
+  }
+
+  /** مسحات الفرع من كل أعماله */
+  log(actor: Actor, query: z.output<typeof scanListQuery>, size = PAGE) {
+    return this.#db.asActor(actor, (tx) => listScans(tx, actor, query, size));
+  }
+
+  refusals(actor: Actor, query: z.output<typeof scanRefusalsQuery>) {
+    return this.#db.asActor(actor, (tx) => countRefusals(tx, actor, query));
   }
 
   /** يفتح عملاً جديداً، أو يكمل المفتوح نفسه إذا بدأه غيره */
@@ -107,13 +126,7 @@ export class ScansService {
         return { scan: toScan(before), counters: await countersOf(tx, session) };
       }
       const code = normalizeCode(input.code);
-      const { choices, ...result } = await this.#try(
-        tx,
-        actor,
-        session,
-        code,
-        Boolean(input.typedReason),
-      );
+      const { choices, otherTrip, ...result } = await this.#try(tx, actor, session, code, input);
       const saved = onlyRow(
         await tx
           .insert(scans)
@@ -136,7 +149,7 @@ export class ScansService {
           .where(eq(scanSessions.id, id))
           .returning(),
       );
-      return { scan: toScan(saved), counters: await countersOf(tx, after), choices };
+      return { scan: toScan(saved), counters: await countersOf(tx, after), choices, otherTrip };
     });
   }
 
@@ -146,14 +159,17 @@ export class ScansService {
     actor: Actor,
     session: SessionRow,
     code: string,
-    isTyped: boolean,
-  ): Promise<Accepted & { refusal: string | null; choices?: ParcelChoice[] | undefined }> {
+    { typedReason, otherTripId }: z.output<typeof scanBody>,
+  ): Promise<Tried> {
     try {
       const accepted = await tx.transaction((inner) =>
         effectOf(
-          { tx: inner, actor, session, operations: this.#operations, days: this.#days },
+          {
+            ...{ tx: inner, actor, session, otherTripId },
+            ...{ operations: this.#operations, days: this.#days },
+          },
           code,
-          isTyped,
+          Boolean(typedReason),
         ),
       );
       return { ...accepted, refusal: null };
@@ -174,6 +190,7 @@ export class ScansService {
         place: null,
         refusal: error.code,
         choices: error.choices,
+        otherTrip: error.otherTrip,
       };
     }
   }

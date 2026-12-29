@@ -4,6 +4,10 @@ import {
   idParam,
   missingItemSchema,
   scanBody,
+  scanListQuery,
+  scanListSchema,
+  scanRefusalsQuery,
+  scanRefusalsSchema,
   scanResultSchema,
   scanSessionBody,
   scanSessionListQuery,
@@ -34,6 +38,22 @@ export const scansModule: Module = {
         schema: { querystring: scanSessionListQuery, response: { 200: scanSessionListSchema } },
       },
       async (request) => scans.list(actorOf(request), request.query),
+    );
+    app.get(
+      "/api/scans",
+      {
+        onRequest: read,
+        schema: { querystring: scanListQuery, response: { 200: scanListSchema } },
+      },
+      async (request) => scans.log(actorOf(request), request.query),
+    );
+    app.get(
+      "/api/scan-refusals",
+      {
+        onRequest: read,
+        schema: { querystring: scanRefusalsQuery, response: { 200: scanRefusalsSchema } },
+      },
+      async (request) => scans.refusals(actorOf(request), request.query),
     );
     app.post(
       "/api/scan-sessions",

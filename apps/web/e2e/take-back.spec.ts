@@ -1,6 +1,6 @@
 import type { ShipmentList } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
-import { MANAGER, shotAll } from "./helpers.ts";
+import { MANAGER, shotAll, whatHappened } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -23,7 +23,7 @@ test("أرجع الزبون قطعة بعد تسليمها: خطوة واحدة�
   if (!number) throw new Error("no delivered shipment to take a piece from");
 
   await page.goto(`/shipments/${number}`);
-  await page.getByRole("button", { name: "أرجع الزبون قطعة" }).click();
+  await whatHappened(page, "أرجع الزبون قطعة");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("ما الذي رجع؟").fill("قميص أزرق");
   await dialog.getByLabel("ما يعود للزبون (د.ع)").fill("5000");
@@ -37,6 +37,8 @@ test("أرجع الزبون قطعة بعد تسليمها: خطوة واحدة�
   await shotAll(page, "take-back-done");
   await page.keyboard.press("Escape");
   await expect(page.getByText(/رجع منها: قميص أزرق/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "أرجع الزبون قطعة" })).toHaveCount(0);
+  await page.getByRole("button", { name: "ماذا حدث؟" }).click();
+  await expect(page.getByRole("dialog").getByText("أرجع الزبون قطعة")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await shotAll(page, "take-back-after");
 });

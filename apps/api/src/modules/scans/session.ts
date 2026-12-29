@@ -10,6 +10,7 @@ import {
 import {
   and,
   asc,
+  desc,
   eq,
   isNotNull,
   isNull,
@@ -273,24 +274,24 @@ function acceptedCodes(tx: Tx, { id }: SessionRow) {
     .unionAll(written(shipments.reference));
 }
 
+/** المرفوض وهو أمامنا: يوضع جانباً عند الإنهاء. من رُفض أو سُئل عنه ثم قُبل ليس منه */
+const setAside = (tx: Tx, session: SessionRow) =>
+  tx
+    .selectDistinctOn([scans.code], { code: scans.code, message: scans.message })
+    .from(scans)
+    .where(
+      and(
+        eq(scans.sessionId, session.id),
+        ne(scans.refusal, "already_scanned"),
+        notInArray(scans.code, acceptedCodes(tx, session)),
+      ),
+    )
+    .orderBy(scans.code, desc(scans.id));
+export const asideOf = (tx: Tx, session: SessionRow, size: number) =>
+  setAside(tx, session).limit(size);
+
 export async function countersOf(tx: Tx, session: SessionRow): Promise<ScanCounters> {
   const missing = session.closedAt ? 0 : await countWaiting(tx, session);
-  // المرفوض وهو أمامنا. من رُفض أو سُئل عنه ثم قُبل لا يُحسب
-  const extra =
-    session.refused === 0
-      ? 0
-      : await tx.$count(
-          tx
-            .selectDistinct({ code: scans.code })
-            .from(scans)
-            .where(
-              and(
-                eq(scans.sessionId, session.id),
-                ne(scans.refusal, "already_scanned"),
-                notInArray(scans.code, acceptedCodes(tx, session)),
-              ),
-            )
-            .as("refused_codes"),
-        );
+  const extra = session.refused === 0 ? 0 : await tx.$count(setAside(tx, session).as("aside"));
   return { expected: session.scanned + missing, scanned: session.scanned, missing, extra };
 }

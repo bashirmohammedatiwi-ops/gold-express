@@ -8,7 +8,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
-import { countersOf, type SessionRow } from "./session.ts";
+import { asideOf, countersOf, type SessionRow } from "./session.ts";
 
 type ScanRow = typeof scans.$inferSelect;
 export const toScan = (row: ScanRow): Scan => ({
@@ -87,7 +87,10 @@ export async function viewSession(
     .orderBy(desc(scans.id))
     .limit(last);
   const { scanned, refused, ...shown } = withTimes(row);
-  return { ...shown, counters: await countersOf(tx, session), scans: done.map(toScan) };
+  return {
+    ...{ ...shown, tripId: session.tripId, counters: await countersOf(tx, session) },
+    ...{ aside: await asideOf(tx, session, last), scans: done.map(toScan) },
+  };
 }
 
 export async function readSession(tx: Tx, actor: Actor, id: number): Promise<SessionRow> {

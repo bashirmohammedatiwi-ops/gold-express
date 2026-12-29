@@ -12,6 +12,15 @@ function tone(frequency: number, start: number, seconds: number): void {
   oscillator.stop(context.currentTime + start + seconds);
 }
 
+/** المتصفح يمنع الصوت حتى يضغط أحد في الصفحة. الجواب: هل يُسمع الآن */
+export async function wakeSound(): Promise<boolean> {
+  const player = context ?? new AudioContext();
+  context = player;
+  // المنع يُبقي الوعد معلقاً، فلا ننتظره
+  await Promise.race([player.resume(), new Promise((done) => setTimeout(done, 300))]);
+  return player.state === "running";
+}
+
 export function playResult(ok: boolean): void {
   if (ok) {
     tone(1200, 0, 0.09);

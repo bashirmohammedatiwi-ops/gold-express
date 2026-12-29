@@ -1,4 +1,4 @@
-import type { ParcelChoice } from "@dahab/shared";
+import type { OtherTrip, ParcelChoice } from "@dahab/shared";
 
 export class AppError extends Error {
   readonly status: number;
@@ -6,6 +6,8 @@ export class AppError extends Error {
   readonly fields: Record<string, string> | undefined;
   /** يختار المستخدم منها ويعيد الطلب */
   choices?: ParcelChoice[];
+  /** الرحلة التي فيها ما مُسح، ويُسأل هل يستلمه منها */
+  otherTrip?: OtherTrip;
 
   constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
     super(message);

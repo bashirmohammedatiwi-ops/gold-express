@@ -1,0 +1,3 @@
+DROP INDEX "scans_session_idx";--> statement-breakpoint
+CREATE INDEX "shipments_returning_idx" ON "shipments" USING btree ("origin_branch_id","id") WHERE "shipments"."direction" = 'return' and "shipments"."status" in ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery');--> statement-breakpoint
+CREATE INDEX "scans_session_idx" ON "scans" USING btree ("session_id","id","refusal","at");

@@ -20,7 +20,7 @@ export function useOpeningScanner({ branchId, courierId, scans }: Place) {
   const [unprinted, setUnprinted] = useState<string[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const show = (code: string, ok: boolean, message: string) => {
-    setLast({ ok, message, code, place: null, count: 0 });
+    setLast({ ok, reason: ok ? null : "refused", message, code, place: null, count: 0 });
     playResult(ok);
   };
   const send = async (code: string) => {

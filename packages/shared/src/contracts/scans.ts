@@ -1,7 +1,8 @@
 /** محطة المسح: عمل واحد يُفتح مرة، ثم تُمسح فيه الشحنات والأكياس */
 import { z } from "zod";
+import { REFUSAL_LABELS } from "../refusal.ts";
 import { parcelChoiceSchema } from "./error.ts";
-import { id, idText, optionalText, text } from "./fields.ts";
+import { dayText, id, idText, optionalText, text } from "./fields.ts";
 
 export const SCAN_KINDS = [
   "receive",
@@ -38,6 +39,7 @@ export const SCAN_REFUSALS = {
   is_it_this: "هذا رقم وصل، وليس ملصقنا. هل هذه هي التي أمامك؟",
   already_scanned: "مُسحت قبل قليل",
   not_on_trip: "ليست من شحنات هذه الرحلة",
+  other_trip: "في رحلة أخرى. هل تستلمها الآن؟",
   other_courier: "بعهدة مندوب آخر",
   other_merchant: "لتاجر آخر",
   must_return: "تعود إلى المخزن، ولا تبقى مع المندوب",
@@ -61,8 +63,27 @@ export const SCAN_REFUSALS = {
 } as const;
 
 /** سؤال لمن يمسح، وليس رفضاً */
+export const SCAN_QUESTIONS = ["choose_parcel", "is_it_this", "other_trip"] as const;
 export const isQuestion = (reason: string | null): boolean =>
-  reason === "choose_parcel" || reason === "is_it_this";
+  (SCAN_QUESTIONS as readonly (string | null)[]).includes(reason);
+
+/** النجاح والرفض وحدهما في النسبة. السؤال، وما مُسح مرتين، ليسا خطأ في الشحنة ولا في من مسحها */
+export const SCAN_OUTCOMES = ["accepted", "refused", "repeated", "asked"] as const;
+export type ScanOutcome = (typeof SCAN_OUTCOMES)[number];
+export const SCAN_OUTCOME_LABELS: Record<ScanOutcome, string> = {
+  accepted: "قُبلت",
+  refused: "رُفضت",
+  repeated: "مُسحت مرتين",
+  asked: "سُئل عنها",
+};
+export const outcomeOf = (reason: string | null): ScanOutcome => {
+  if (reason === null) return "accepted";
+  if (reason === "already_scanned") return "repeated";
+  return isQuestion(reason) ? "asked" : "refused";
+};
+/** اسم السبب وحده، بلا ما كُتب لتلك الشحنة. وقد ترفضها قاعدة لا اسم لها هنا */
+export const scanReasonLabel = (reason: string): string =>
+  (({ ...REFUSAL_LABELS, ...SCAN_REFUSALS }) as Record<string, string>)[reason] ?? "سبب آخر";
 
 export const scanSessionBody = z.object({
   kind: z.enum(SCAN_KINDS),
@@ -78,6 +99,8 @@ export const scanBody = z.object({
   code: text(120),
   /** سبب كتابة الرقم باليد بدل مسحه */
   typedReason: optionalText(200).optional(),
+  /** سُئل: هي في هذه الرحلة الأخرى، هل تستلمها؟ وقال نعم */
+  otherTripId: id.optional(),
 });
 
 /** أين توضع الشحنة بعد المسح */
@@ -118,15 +141,29 @@ export const scanSessionSchema = z.object({
   openedByName: z.string(),
   openedAt: z.string(),
   closedAt: z.string().nullable(),
+  /** رحلة التحميل أو الوصول */
+  tripId: id.nullable(),
   counters: scanCountersSchema,
+  /** ما رُفض وبقي أمامنا، ولماذا. يوضع جانباً */
+  aside: z.array(z.object({ code: z.string(), message: z.string() })),
   scans: z.array(scanSchema),
 });
 export type ScanSession = z.infer<typeof scanSessionSchema>;
+/** وصلت في رحلة أخرى إلى الفرع نفسه، ويُسأل عنها قبل استلامها */
+export const otherTripSchema = z.object({
+  id,
+  fromBranchName: z.string(),
+  driverName: z.string(),
+});
+export type OtherTrip = z.infer<typeof otherTripSchema>;
+
 export const scanResultSchema = z.object({
   scan: scanSchema,
   counters: scanCountersSchema,
   /** يختار الموظف إحداها، وتُمسح برمزها */
   choices: z.array(parcelChoiceSchema).optional(),
+  /** يُعاد مسحها ومعها otherTripId إذا قبل استلامها منها */
+  otherTrip: otherTripSchema.optional(),
 });
 export type ScanResult = z.infer<typeof scanResultSchema>;
 
@@ -145,10 +182,12 @@ export const scanSessionListQuery = z.object({
   open: z.stringbool().optional(),
   cursor: idText.optional(),
 });
-export const scanSessionRowSchema = scanSessionSchema.omit({ scans: true, counters: true }).extend({
-  scanned: z.number().int(),
-  refused: z.number().int(),
-});
+export const scanSessionRowSchema = scanSessionSchema
+  .omit({ scans: true, counters: true, aside: true, tripId: true })
+  .extend({
+    scanned: z.number().int(),
+    refused: z.number().int(),
+  });
 export type ScanSessionRow = z.infer<typeof scanSessionRowSchema>;
 export const scanSessionListSchema = z.object({
   items: z.array(scanSessionRowSchema),
@@ -159,3 +198,44 @@ export const closeSessionBody = z.object({
   reportMissing: z.boolean(),
   note: optionalText(400),
 });
+
+/** بعدها تُحذف المسحات. ما جرى للشحنة نفسها يبقى في خطها الزمني */
+export const SCAN_DAYS = 90;
+const scansOf = z.object({ branchId: idText, from: dayText, to: dayText });
+
+export const scanListQuery = scansOf.extend({
+  outcome: z.enum(SCAN_OUTCOMES).optional(),
+  reason: z.string().max(60).optional(),
+  sessionId: idText.optional(),
+  /** لشاشة المراقبة: ما جاء بعد هذه المسحة وحده */
+  after: z.coerce.number().int().min(0).optional(),
+  cursor: z.coerce.number().int().positive().optional(),
+});
+export const scanFiltersQuery = scanListQuery.omit({ cursor: true, after: true });
+export const scanRowSchema = scanSchema.extend({
+  sessionId: id,
+  kind: z.enum(SCAN_KINDS),
+  subject: z.string().nullable(),
+  /** null إذا كان حسابه خارج نطاق من يقرأ */
+  actorName: z.string().nullable(),
+  /** شحنتها إن عُرفت، فتُفتح */
+  shipmentNumber: z.string().nullable(),
+  /** كُتب رقمها باليد لهذا السبب */
+  typedReason: z.string().nullable(),
+});
+export type ScanRow = z.infer<typeof scanRowSchema>;
+export const scanListSchema = z.object({
+  items: z.array(scanRowSchema),
+  nextCursor: z.number().int().nullable(),
+});
+
+export const scanRefusalsQuery = scansOf;
+export const scanRefusalsSchema = z.object({
+  outcomes: z.record(z.enum(SCAN_OUTCOMES), z.number().int()),
+  /** المرفوضة وحدها، والأكثر أولاً */
+  reasons: z.array(z.object({ reason: z.string(), count: z.number().int() })),
+});
+export type ScanRefusals = z.infer<typeof scanRefusalsSchema>;
+/** null: لم يُمسح شيء يُحسب */
+export const scanSuccess = ({ accepted, refused }: ScanRefusals["outcomes"]): number | null =>
+  accepted + refused === 0 ? null : accepted / (accepted + refused);

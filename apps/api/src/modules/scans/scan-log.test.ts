@@ -1,0 +1,94 @@
+import type { ScanRefusals, ScanRow } from "@dahab/shared";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+
+let w: BranchWork;
+let store: string;
+let ok: string;
+let foreign: string;
+beforeAll(async () => {
+  w = await createBranchWork();
+  ({ store } = w.cookies);
+  ok = await w.stored();
+  foreign = await w.stored({}, w.najaf);
+  // عملان معاً: جرد فيه مقبولة ومكررة ومجهولة، وخروج فيه مرفوضة
+  const counting = await w.openSession(store, "stocktake");
+  for (const code of [ok, ok, "لا-أعرفه"]) await w.scan(store, counting, code);
+  const going = await w.openSession(store, "go_out", { courierId: w.people.courier.id });
+  await w.scan(store, going, foreign, { typedReason: "الملصق ممزق" });
+});
+afterAll(() => w.close());
+
+interface Listed {
+  items: ScanRow[];
+  nextCursor: number | null;
+}
+const query = (over: object = {}, branch: { id: number } = w.basra) =>
+  new URLSearchParams({
+    ...{ branchId: String(branch.id), from: "today", to: "today", ...over },
+  }).toString();
+const list = (over?: object) => w.must<Listed>(store, "GET", `/api/scans?${query(over)}`);
+const refusals = (over?: object) =>
+  w.must<ScanRefusals>(store, "GET", `/api/scan-refusals?${query(over)}`);
+
+test("مسحات الفرع من كل أعماله معاً، والأحدث أولاً، ومن مسحها وعلى ماذا", async () => {
+  const { items } = await list();
+  expect(items.map(({ code }) => code)).toEqual([foreign, "لا-أعرفه", ok, ok]);
+  expect(items[0]).toMatchObject({
+    kind: "go_out",
+    subject: expect.any(String),
+    actorName: expect.any(String),
+    typedReason: "الملصق ممزق",
+    shipmentNumber: foreign,
+  });
+  expect(items[1]).toMatchObject({ kind: "stocktake", shipmentNumber: null });
+});
+
+test("المراقبة تأخذ ما جاء بعد آخر ما رأته وحده", async () => {
+  const { items } = await list();
+  const seen = items[1]?.id ?? 0;
+  expect((await list({ after: seen })).items.map(({ code }) => code)).toEqual([foreign]);
+  expect((await list({ after: items[0]?.id ?? 0 })).items).toEqual([]);
+});
+
+test("النسبة من المقبول والمرفوض، والمكررة لا تُحسب، وكل رقم يفتح مسحاته", async () => {
+  const { outcomes, reasons } = await refusals();
+  expect(outcomes).toEqual({ accepted: 1, refused: 2, repeated: 1, asked: 0 });
+  expect(reasons.map(({ count }) => count)).toEqual([1, 1]);
+  for (const { reason, count } of reasons) {
+    const opened = await list({ reason });
+    expect(opened.items).toHaveLength(count);
+    expect(opened.items.every((scan) => scan.reason === reason)).toBe(true);
+  }
+  for (const [outcome, count] of Object.entries(outcomes)) {
+    expect((await list({ outcome })).items, outcome).toHaveLength(count);
+  }
+});
+
+test("كل يوم بأيامه، ولا يُطلب أكثر مما يُحفظ", async () => {
+  await w.owner.query("update scans set at = at - interval '3 days' where code = $1", [foreign]);
+  await w.owner.query("update scan_sessions set created_at = created_at - interval '4 days'");
+  try {
+    expect((await refusals()).outcomes.refused).toBe(1);
+    const all = await refusals({ from: "today-6" });
+    expect(all.outcomes.refused).toBe(2);
+    expect((await list({ from: "today-3", to: "today-3" })).items).toHaveLength(1);
+    // انتهى قبل هذه الأيام، فلا يُبحث فيه
+    await w.owner.query("update scan_sessions set closed_at = now() - interval '2 days'");
+    expect((await list()).items).toEqual([]);
+  } finally {
+    await w.owner.query("update scan_sessions set closed_at = null");
+  }
+  const days = (from: string, to: string) =>
+    w.call(store, "GET", `/api/scan-refusals?${query({ from, to })}`);
+  expect((await days("today-90", "today")).statusCode).toBe(422);
+  expect((await days(inDays(1), "today")).statusCode).toBe(422);
+});
+
+test("فرع آخر لا يقرأ مسحات هذا الفرع، ولا المندوب", async () => {
+  for (const path of ["scans", "scan-refusals"]) {
+    const url = `/api/${path}?${query()}`;
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode, path).toBe(404);
+    expect((await w.call(w.cookies.courier, "GET", url)).statusCode, path).toBe(403);
+  }
+});

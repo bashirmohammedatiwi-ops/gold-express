@@ -10,6 +10,8 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { ArrivalEndDialog } from "./arrival-end-dialog";
+import { OtherTripDialog } from "./other-trip-dialog";
 import { ParcelChoiceDialog } from "./parcel-choice-dialog";
 import { ResultText, surfaceOf } from "./scan-result";
 import { ScannerInput } from "./scanner-input";
@@ -47,8 +49,11 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
   });
   const { expected, scanned, missing } = counters;
   const isComplete = expected > 0 && missing === 0;
+  // الجرد والوصول ينتهيان بجواب عن الناقص
+  const endsWithMissing = session.kind === "stocktake" || session.kind === "arrive";
   const finish = () =>
-    session.kind === "stocktake" && missing > 0 ? setOverlay({ is: "missing" }) : end.mutate();
+    endsWithMissing && missing > 0 ? setOverlay({ is: "missing" }) : end.mutate();
+  const { choices, otherTrip } = asked;
 
   return (
     <main className={clsx("flex h-dvh flex-col on-blue", surfaceOf(last))}>
@@ -92,18 +97,47 @@ export function ScanScreen({ session, back }: { session: ScanSession; back: stri
         )}
       </footer>
       <ScannerInput
-        paused={overlay !== undefined || asked.choices !== undefined}
+        paused={overlay !== undefined || choices !== undefined || otherTrip !== undefined}
         onScan={(code) => scan(code)}
         onTyped={(code) => setOverlay({ is: "typed", code })}
       />
-      {asked.choices && (
-        <ParcelChoiceDialog choices={asked.choices} onPick={scan} onClose={asked.forgetChoices} />
+      {choices && (
+        <ParcelChoiceDialog
+          choices={choices}
+          onPick={(code) => scan(code)}
+          onClose={asked.forgetChoices}
+        />
+      )}
+      {otherTrip && !choices && (
+        <OtherTripDialog
+          key={otherTrip.code}
+          asked={otherTrip}
+          onAccept={() => {
+            asked.forgetOtherTrip();
+            scan(otherTrip.code, { otherTripId: otherTrip.trip.id });
+          }}
+          onClose={asked.forgetOtherTrip}
+        />
       )}
       {overlay?.is === "typed" && (
-        <TypedCodeDialog code={overlay.code} onScan={scan} onClose={closeOverlay} />
+        <TypedCodeDialog
+          code={overlay.code}
+          onScan={(code, typedReason) => scan(code, { typedReason })}
+          onClose={closeOverlay}
+        />
       )}
       {overlay?.is === "waiting" && <WaitingDialog sessionId={session.id} onClose={closeOverlay} />}
-      {overlay?.is === "missing" && (
+      {overlay?.is === "missing" && session.tripId !== null && (
+        <ArrivalEndDialog
+          session={session}
+          tripId={session.tripId}
+          missing={missing}
+          isLeaving={end.isPending}
+          onLeave={() => end.mutate()}
+          onClose={closeOverlay}
+        />
+      )}
+      {overlay?.is === "missing" && session.tripId === null && (
         <NoteDialog
           path={`/scan-sessions/${session.id}/close`}
           body={{ reportMissing: true }}
