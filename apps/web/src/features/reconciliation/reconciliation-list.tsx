@@ -7,8 +7,12 @@ import { Badge, ListState, LoadMore, Panel, Table, textLink } from "@/components
 import { formatDate, formatMoment, formatNumber } from "@/lib/format";
 import { type ReconcileSide, reconciliationsOf } from "./side";
 
-export const periodText = ({ from, to }: Pick<Reconciliation, "from" | "to">): string =>
-  from === to ? formatDate(from) : `${formatDate(from)} إلى ${formatDate(to)}`;
+/** «1 إلى 29 كانون الأول 2026». الشهر مرة واحدة إذا كان واحداً، فهو عنوان الشاشة أيضاً */
+export function periodText({ from, to }: Pick<Reconciliation, "from" | "to">): string {
+  if (from === to) return formatDate(from);
+  const isOneMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${isOneMonth ? Number(from.slice(8)) : formatDate(from)} إلى ${formatDate(to)}`;
+}
 
 /** الأحدث أولاً. ما بقي فيه فرق لم يُعرف صحيحه يظهر عدده */
 export function ReconciliationList({ side }: { side: ReconcileSide }) {

@@ -45,7 +45,7 @@ test.describe("الإدارة", () => {
     await page.getByLabel("اسم الشركة").fill("نسيم الفرات");
     await page.getByLabel("هاتف من يسوّي الحساب").fill("0782 900 0021");
     await page.getByLabel("الفرع الذي يستلم منها").selectOption({ label: "فرع النجف" });
-    await page.getByLabel(/بلا نظام/).check();
+    await page.getByRole("radio", { name: /^بلا نظام/ }).check();
     await shot(page, "carrier-new", true);
     await page.getByRole("button", { name: "احفظ، والتالي" }).click();
     const start = page.getByRole("button", { name: "ابدأ العمل معها" });

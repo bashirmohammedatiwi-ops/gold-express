@@ -104,6 +104,7 @@ export class CarriersService {
     if (problem) throw invalidField("baseUrl", problem);
     return this.#db.asActor(actor, async (tx) => {
       const before = await lockCarrier(tx, id);
+      if (Object.keys(input).length === 0) return fileOf(tx, actor, id);
       const { secret, ...open } = input;
       const isElsewhere = input.baseUrl !== undefined && input.baseUrl !== before.baseUrl;
       if (isElsewhere && before.secret !== null && secret === undefined) {
