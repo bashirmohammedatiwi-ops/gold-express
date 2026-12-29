@@ -24,7 +24,7 @@ const DUES: Column<OwnDue>[] = [
   { label: "التاريخ", kind: "moment", value: (d) => d.at },
   { label: "من الزبون (د.ع)", kind: "number", value: (d) => d.cash, total: true },
   { label: "الأجرة (د.ع)", kind: "number", value: (d) => d.fee, total: true },
-  { label: "يصلك (د.ع)", kind: "number", value: (d) => d.amount, total: true },
+  { label: "الصافي لك (د.ع)", kind: "number", value: (d) => d.amount, total: true },
 ];
 const PLACED: Column<OwnDue>[] = [
   ...DUES,
@@ -37,7 +37,7 @@ const PAYOUTS: Column<OwnPayout>[] = [
   { label: "الشحنات", kind: "number", value: (p) => p.lineCount, total: true },
   { label: "من الزبائن (د.ع)", kind: "number", value: (p) => p.cash, total: true },
   { label: "الأجرة (د.ع)", kind: "number", value: (p) => p.fee, total: true },
-  { label: "الصافي (د.ع)", kind: "number", value: (p) => p.amount, total: true },
+  { label: "الصافي لك (د.ع)", kind: "number", value: (p) => p.amount, total: true },
   { label: "طلبه", value: (p) => p.askedByName },
   { label: "استلمه", value: (p) => p.receiverName },
   { label: "دُفع", kind: "moment", value: (p) => p.paidAt },
@@ -99,7 +99,7 @@ export function ownMoneyExports(app: App, exporter: MemberExporter, money: OwnMo
             ["الحالة", OWN_PAYOUT_LABELS[p.status]],
             ["من الزبائن (د.ع)", p.cash],
             ["الأجرة (د.ع)", p.fee],
-            ["الصافي (د.ع)", p.amount],
+            ["الصافي لك (د.ع)", p.amount],
             ["طريقة الاستلام", OWN_METHOD_LABELS[p.method]],
             ["طلبه", p.askedByName],
             ["استلمه", p.receiverName],

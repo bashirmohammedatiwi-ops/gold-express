@@ -22,7 +22,7 @@ const LIST: Column<OwnShipmentSummary>[] = [
   { label: "الهاتف", kind: "code", value: (s) => s.recipientPhone },
   { label: "المحافظة", width: 12, value: (s) => GOVERNORATES[s.governorate] },
   { label: "المنطقة", width: 15, value: (s) => s.areaName },
-  { label: "المبلغ (د.ع)", kind: "number", value: (s) => s.codAmount, total: true },
+  { label: "يدفع الزبون (د.ع)", kind: "number", value: (s) => s.codAmount, total: true },
   { label: "أين هي", width: 14, value: (s) => s.placeText },
   { label: "الحالة", width: 20, value: (s) => s.title },
   {
@@ -71,12 +71,12 @@ export function ownShipmentExports(
         ["الزبون", s.recipientName],
         ["الهاتف", s.recipientPhone],
         ["العنوان", place.join("، ")],
-        ["المبلغ من الزبون (د.ع)", s.codAmount],
+        ["يدفع الزبون (د.ع)", s.codAmount],
         ...(s.fee === null
           ? []
           : ([
               ["أجرة التوصيل (د.ع)", s.fee],
-              ["يصلك (د.ع)", s.net],
+              ["الصافي لك (د.ع)", s.net],
             ] as const)),
         ["قيمة البضاعة (د.ع)", s.declaredValue],
         ["البضاعة", s.description],

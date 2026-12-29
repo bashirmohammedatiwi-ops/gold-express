@@ -1,5 +1,12 @@
 /** تنزيل Excel وPDF من تطبيق التاجر، لمن له صلاحيته. كل ملف في سجل فريقه وباسم من نزّله */
-import { EXPORT_FORMATS, EXPORT_LIMITS, type MemberPower, memberCan } from "@dahab/shared";
+import {
+  EXPORT_FORMATS,
+  EXPORT_LIMITS,
+  inOrderWords,
+  type MemberPower,
+  memberCan,
+  oursInOrderWords,
+} from "@dahab/shared";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../db/client.ts";
@@ -28,6 +35,20 @@ interface MemberFile<Q extends z.ZodObject> {
 }
 
 const format = z.enum(EXPORT_FORMATS, "اختر Excel أو PDF");
+
+/** التاجر يقرأ «طلب» في ملفه كما في شاشته. ما كتبه إنسان يبقى بكلماته */
+const inMerchantWords = ({ title, sheets, ...rest }: Content): Content => ({
+  ...rest,
+  title: inOrderWords(title),
+  sheets: sheets.map((sheet) => ({
+    ...sheet,
+    title: inOrderWords(sheet.title),
+    columns: sheet.columns.map((column) => ({ ...column, label: inOrderWords(column.label) })),
+    rows: sheet.rows.map((row) =>
+      row.map((cell) => (typeof cell === "string" ? oursInOrderWords(cell) : cell)),
+    ),
+  })),
+});
 
 /** الحد للتاجر كله، فلا يزيد بإضافة موظفين. سجل فريقه هو العدّاد */
 async function assertWithinDay(tx: Tx, merchantId: number, name: string, rows: number) {
@@ -75,7 +96,9 @@ export class MemberExporter {
         if (!powers.some((power) => memberCan(member, power))) throw forbidden("ليست لديك صلاحية");
         const query = request.query as z.output<Q> & { format: z.output<typeof format> };
         const { directRows, label } = FORMATS[query.format];
-        const content = await file.read(member, query, directRows);
+        const read = await file.read(member, query, directRows);
+        // ما يعود إلينا تبقى أعمدته بأسمائها، فنعرفها حين يرفعه
+        const content = isReturned ? read : inMerchantWords(read);
         if (!fits(content, directRows)) throw tooLong(label, directRows);
         const { fullName, merchantName, merchantId, branchId } = member;
         const description = { about: [], filters: "", place: merchantName };

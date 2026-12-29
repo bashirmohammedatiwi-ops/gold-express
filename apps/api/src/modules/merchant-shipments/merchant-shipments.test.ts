@@ -7,6 +7,7 @@ import type {
   Team,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -379,6 +380,19 @@ describe("الملفات", () => {
       }
       expect((await download(manager, `${name}format=xlsx`)).statusCode).toBe(403);
     }
+  });
+
+  test("ملفه بكلمات شاشته، وما كتبه هو يبقى كما كتبه", async () => {
+    const { number } = await create(owner, { notes: "هذه شحنة مستعجلة" });
+    const words = async (name: string) => {
+      const sheets = await readXlsx((await download(owner, `${name}format=xlsx`)).rawPayload);
+      return sheets.flatMap(({ sheet, data }) => [sheet, ...data.flat()]).map(String);
+    };
+    const list = await words("my-shipments?place=yours&");
+    expect(list).toEqual(expect.arrayContaining(["الطلبات", "رقم الطلب", "جاهز للاستلام"]));
+    expect(list.filter((cell) => cell.includes("شحن"))).toEqual([]);
+    const one = await words(`my-shipment?number=${number}&`);
+    expect(one.filter((cell) => cell.includes("شحن"))).toEqual(["هذه شحنة مستعجلة"]);
   });
 
   test("حد اليوم للحساب مع كل موظفيه", async () => {
