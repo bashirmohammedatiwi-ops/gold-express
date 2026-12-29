@@ -123,6 +123,7 @@ export * from "./merchant-help.ts";
 export * from "./merchant-keys.ts";
 export * from "./merchant-shipment.ts";
 export * from "./merchant-team.ts";
+export * from "./merchant-words.ts";
 export * from "./money.ts";
 export * from "./notes.ts";
 export * from "./opening.ts";

@@ -84,3 +84,4 @@ export const uploadProgressSchema = z.object({
   created: z.number().int(),
   left: z.number().int(),
 });
+export type UploadProgress = z.infer<typeof uploadProgressSchema>;
