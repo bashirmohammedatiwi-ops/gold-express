@@ -36,7 +36,7 @@ function movesOf(tx: Tx, ids: number[], { from, to }: { from?: string; to: strin
   const end = endOf(to);
   // قد يصل النقد بعد آخر يوم، ولا يُقرأ ما بعد وصول آخره
   const lastCame = sql`(select max(t.received_at) + interval '1 minute' from cash_transfers t
-    where t.branch_id in ${ids} and ${and(...onDays(sql`t.sent_at`, from, to))})`;
+    where ${inArray(sql`t.branch_id`, ids)} and ${and(...onDays(sql`t.sent_at`, from, to))})`;
   const sent = inBoxes(sql`${isKind("transfer_sent")} and ${ledgerEntries.at} < ${end}`);
   return (
     tx

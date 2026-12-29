@@ -408,6 +408,8 @@ describe("حساب الفروع مع الإدارة", () => {
     const outside = `reports/settlements/statement?branchId=${w.basra.id}`;
     expect(await status(w.cookies.mosulManager, outside)).toBe(404);
     expect((await settlements(w.cookies.mosulManager)).items).toEqual([]);
+    // لا فرع مما طلبه في نطاقه: تقرير فارغ لا خطأ
+    expect((await settlements(w.cookies.mosulManager, `branchId=${w.basra.id}`)).items).toEqual([]);
     expect(await status(as.treasurer, outside)).toBe(403);
     expect(await status(as.cashier, "reports/settlements")).toBe(403);
     expect(await status(w.cookies.admin, "reports/settlements/statement")).toBe(422);

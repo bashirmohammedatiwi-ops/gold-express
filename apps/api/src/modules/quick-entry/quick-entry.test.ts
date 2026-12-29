@@ -152,7 +152,7 @@ test("لا يتراجع عما أدخله غيره، ولا عما أدخله أ
 
   const old = await mustEnter(store);
   await w.owner.query(
-    `update processed_requests set at = at - interval '1 day'
+    `update shipment_entries set at = at - interval '1 day'
      where shipment_id = (select id from shipments where number = $1)`,
     [old],
   );
