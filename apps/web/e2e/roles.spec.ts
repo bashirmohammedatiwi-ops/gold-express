@@ -1,11 +1,6 @@
 /** يوم كامل لكل دور جديد: المحاسب العام، وكاتب الشحنات، والإدارة العليا التي تطّلع ولا تغيّر */
 import { notesOf, type TransferDetail } from "@dahab/shared";
-import {
-  type APIRequestContext,
-  expect,
-  type PlaywrightWorkerArgs,
-  test,
-} from "@playwright/test";
+import { type APIRequestContext, expect, type PlaywrightWorkerArgs, test } from "@playwright/test";
 import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, openSection, shotAll, signedInOnce } from "./helpers.ts";
 import { buttonsOf, openEveryScreen, sectionsOf } from "./people/looking.ts";

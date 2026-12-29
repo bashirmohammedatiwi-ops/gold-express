@@ -76,7 +76,7 @@ from generate_series(1, 100) n, (select id from users where role = 'accountant' 
 
 -- إشعارات شهرين لصاحب كل حساب ولكل مندوب، وللتاجر الكبير 20 ألفاً
 insert into notices (member_id, merchant_id, kind, about, data, at, read_at)
-select o.id, o.merchant_id, 'announcement', n::text, '{"title": "إعلان", "text": "دوام العيد"}', now() - n * interval '1 minute', 
+select o.id, o.merchant_id, 'announcement', n::text, '{"title": "إعلان", "text": "دوام العيد"}', now() - n * interval '1 minute',
   case when n > 3 then now() end
 from merchant_members o cross join lateral generate_series(1, case when o.phone = '07999999999' then 20000 else 40 end) n where o.job = 'owner';
 insert into notices (user_id, kind, about, data, at, read_at)

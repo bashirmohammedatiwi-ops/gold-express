@@ -37,7 +37,7 @@ test.describe("مدير الفرع على الهاتف", () => {
     await expect(page.locator("main h1").first()).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     await page.getByRole("button", { name: "استخدم الشريط الجانبي" }).click();
-    await expect(page.getByRole("link", { name: "المزيد", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^المزيد(?: ينتظرك .+)?$/ })).toBeVisible();
   });
 });
 

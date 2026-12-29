@@ -1,10 +1,11 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, CornerDownLeft, FileText, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CornerDownLeft, FileText, Search, Star, X } from "lucide-react";
 import Link from "next/link";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { formatNumber } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 import { findScreens, type Screen, useScreens } from "@/lib/screens";
 import { useShortcut } from "@/lib/shortcuts";
 import { Dialog, StateNote } from "./ui";
@@ -63,7 +64,44 @@ function Finder({ onClose }: { onClose: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
-  const found = findScreens(useScreens(), text);
+  const screens = useScreens();
+  const storage = `staff-favorites:${useMe().id}`;
+  const [saved, setSaved] = useState<string[]>(() => {
+    try {
+      const data: unknown = JSON.parse(localStorage.getItem(storage) ?? "[]");
+      return Array.isArray(data) ? data.filter((item) => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  // لا تُفتح روابط من التخزين. ما سُحب من الدور يختفي من المفضلة أيضاً.
+  const favorites = screens.filter(({ href }) => saved.includes(href));
+  const found = text.trim()
+    ? findScreens(screens, text)
+    : [...favorites, ...screens.filter(({ href }) => !saved.includes(href))];
+  const [warning, setWarning] = useState(false);
+  const toggle = (active: Screen) => {
+    const pinned = saved.includes(active.href);
+    const next = pinned ? saved.filter((href) => href !== active.href) : [...saved, active.href];
+    setSaved(next);
+    if (!text.trim()) {
+      const ordered = [true, false].flatMap((yes) =>
+        screens.filter(({ href }) => next.includes(href) === yes),
+      );
+      const index = ordered.indexOf(active);
+      setAt(index);
+      requestAnimationFrame(() =>
+        list.current?.children[index]?.scrollIntoView({ block: "nearest" }),
+      );
+    }
+    try {
+      localStorage.setItem(storage, JSON.stringify(next));
+      setWarning(false);
+    } catch {
+      setWarning(true);
+    }
+    field.current?.focus();
+  };
   const search = (value: string) => {
     setText(value);
     setAt(0);
@@ -75,7 +113,7 @@ function Finder({ onClose }: { onClose: () => void }) {
     list.current?.children[next]?.scrollIntoView({ block: "nearest" });
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (found.length === 0) return;
+    if (found.length === 0 || event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown") move(at + 1);
     else if (event.key === "ArrowUp") move(at - 1);
     // ضغطة على الرابط نفسه، فيُسأل عما لم يُحفظ كأي رابط
@@ -137,22 +175,44 @@ function Finder({ onClose }: { onClose: () => void }) {
           className="-mx-1 h-[min(26rem,46dvh)] overflow-y-auto overscroll-contain"
         >
           {found.map((screen, index) => (
-            <Link
+            <div
               key={screen.href}
-              id={`${id}-${index}`}
-              href={screen.href}
-              role="option"
-              aria-selected={index === at}
-              tabIndex={-1}
-              onMouseMove={() => setAt(index)}
-              onClick={onClose}
+              role="presentation"
               className={clsx(
-                "flex items-center gap-3 rounded-control px-2.5 py-2.5",
+                "flex items-center rounded-control",
                 index === at && "bg-brand-tint text-link",
               )}
             >
-              <ScreenOption screen={screen} active={index === at} />
-            </Link>
+              <Link
+                id={`${id}-${index}`}
+                href={screen.href}
+                role="option"
+                aria-selected={index === at}
+                tabIndex={-1}
+                onMouseMove={() => setAt(index)}
+                onClick={onClose}
+                className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2.5"
+              >
+                <ScreenOption screen={screen} active={index === at} />
+              </Link>
+              <button
+                type="button"
+                tabIndex={index === at ? 0 : -1}
+                onClick={() => toggle(screen)}
+                title={saved.includes(screen.href) ? "أزل من المفضلة" : "أضف إلى المفضلة"}
+                aria-label={
+                  saved.includes(screen.href)
+                    ? `أزل «${screen.label}» من المفضلة`
+                    : `أضف «${screen.label}» إلى المفضلة`
+                }
+                className="grid size-11 shrink-0 place-items-center rounded-field text-muted hover:bg-sand hover:text-link"
+              >
+                <Star
+                  aria-hidden
+                  className={clsx("size-5", saved.includes(screen.href) && "fill-gold text-ink")}
+                />
+              </button>
+            </div>
           ))}
           {found.length === 0 && (
             <StateNote
@@ -162,6 +222,7 @@ function Finder({ onClose }: { onClose: () => void }) {
             />
           )}
         </div>
+        {warning && <p role="status">تعذّر حفظ المفضلة على هذا الجهاز.</p>}
       </div>
     </Dialog>
   );

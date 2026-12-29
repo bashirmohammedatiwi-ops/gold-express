@@ -22,18 +22,13 @@ async function arrive(browser: Browser, worker: Worker): Promise<Page> {
   return page;
 }
 
-/** جهاز المسح يكتب الرقم كله في لحظة ثم Enter. من الصفحة نفسها، فجهاز اختبار بطيء لا يُظن يداً تكتب */
+/** جهاز المسح يكتب الرقم كله في لحظة ثم Enter. نرسل ضغطات المفاتيح كما يفعل القارئ */
 async function scanAll(page: Page, codes: readonly string[], back: RegExp): Promise<void> {
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
   for (const code of codes) {
-    await page.getByRole("textbox", { name: "الماسح" }).evaluate((element, text) => {
-      const input = element as HTMLInputElement;
-      for (const digit of text) {
-        input.value += digit;
-        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      }
-      input.form?.requestSubmit();
-    }, code);
+    await expect(page.getByLabel("الماسح")).toBeFocused();
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toContainText(code);
   }
   await page.getByRole("button", { name: "إنهاء" }).click();
@@ -70,7 +65,7 @@ test("المشرف: يختار من يأخذ المنطقة، ثم يوزع شح
   await page
     .getByLabel("يوم التوزيع")
     .fill(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" }));
-  await page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" }).click();
+  await page.getByRole("button", { name: "وزّعها حسب المناطق" }).click();
   await expect(page.getByRole("button", { name: /^غيّر توزيع/ }).first()).toBeVisible();
   await shotAll(page, "people-dispatch");
 });

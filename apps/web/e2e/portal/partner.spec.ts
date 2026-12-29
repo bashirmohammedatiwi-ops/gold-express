@@ -135,3 +135,18 @@ test("كشف الشريك: ما وصل لتجاره وعمولته معاً، و
   await expect(page.getByText(formatMoney(available), { exact: true })).toBeVisible();
   await expect(page.getByText("يراجعه الفرع الآن.")).toBeVisible();
 });
+
+test("الشريك يبحث عن قسم بلوحة المفاتيح ويرجع إلى نفس الشاشة", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /ابحث عن قسم/ }).first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByLabel("اسم القسم");
+  await field.fill("تجار");
+  const link = dialog.getByRole("link").first();
+  await expect(link).toBeVisible();
+  await field.press("ArrowDown");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

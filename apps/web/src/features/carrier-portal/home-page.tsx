@@ -1,5 +1,4 @@
 "use client";
-import { CountedHeadline } from "@/components/counted-headline";
 
 import { counted, type PortalHome } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +11,7 @@ import {
   PackageOpen,
 } from "lucide-react";
 import Link from "next/link";
+import { CountedHeadline } from "@/components/counted-headline";
 import {
   BigAmount,
   ButtonLink,

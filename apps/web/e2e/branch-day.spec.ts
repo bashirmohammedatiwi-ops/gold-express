@@ -1,5 +1,13 @@
+import type { CourierAppDay } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { COURIER_PHONE, createShipment, MANAGER, openSection, phoneOf, shot } from "./helpers.ts";
+import {
+  createShipment,
+  MANAGER,
+  openSection,
+  phoneOf,
+  shot,
+  WAITING_COURIER_PHONE,
+} from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -168,13 +176,25 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   playwright,
   baseURL,
 }) => {
-  const number = await createShipment(page);
-  const phone = await phoneOf(playwright, String(baseURL), COURIER_PHONE);
-  const { courierId } = await (await phone.get("/api/courier-app/day")).json();
+  const phone = await phoneOf(playwright, String(baseURL), WAITING_COURIER_PHONE);
+  const { courierId, stops, at }: CourierAppDay = await (
+    await phone.get("/api/courier-app/day")
+  ).json();
+  // المشرف لا يتلقى نتيجة لشحنة لم يحملها المندوب. نختار زيارة فعلية ومبلغاً غير مطابق.
+  const stop = stops.find(
+    ({ state, codAmount }) => (state === "to_visit" || state === "offered") && codAmount > 1000,
+  );
+  if (!stop) throw new Error("لم توجد شحنة تنتظر زيارة المندوب");
+  const { number } = stop;
   const now = new Date().toISOString();
-  const result = { requestId: crypto.randomUUID(), number, result: "deliver", collected: 25_000 };
+  const result = {
+    requestId: crypto.randomUUID(),
+    number,
+    result: "deliver",
+    collected: stop.codAmount - 1000,
+  };
   const sent = await phone.post("/api/courier-app/results", {
-    data: { sentAt: now, results: [{ ...result, at: now, knownAt: now }] },
+    data: { sentAt: now, results: [{ ...result, at: now, knownAt: at }] },
   });
   expect(await sent.json()).toMatchObject([{ outcome: "supervisor" }]);
 
@@ -183,7 +203,7 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   await expect(waiting).toContainText(number);
   await shot(page, "courier-unplaced", true);
   await waiting.getByRole("button", { name: "عرفت ما حدث" }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("ضغط على شحنة أخرى بالخطأ");
+  await page.getByRole("dialog").getByRole("textbox").fill("أخطأ في إدخال المبلغ");
   await page.getByRole("button", { name: "احسمها" }).click();
   await expect(waiting).toHaveCount(0);
 });

@@ -135,7 +135,7 @@ function Totals({ items, inStore }: { items: StoreWorkItem[]; inStore: number })
   return (
     <Headline
       value={formatNumber(items.filter(({ waiting, done }) => waiting + done > 0).length)}
-      label="أعمال تنتظر المسح"
+      label={`أعمال تنتظر المسح من أصل ${formatNumber(items.length)} متاحة`}
       figures={[
         { label: "في المخزن", value: formatNumber(inStore) },
         { label: "متأخر عن موعده", value: formatNumber(late), isAlert: late > 0 },
