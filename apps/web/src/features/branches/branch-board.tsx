@@ -7,6 +7,7 @@ import {
   isPlainlyWorking,
   newSystemOnly,
   type Overview,
+  todayProgress,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
@@ -14,6 +15,7 @@ import { Page } from "@/components/page";
 import { ButtonLink, ListState, More, Notice, Panel, PanelTitle } from "@/components/ui";
 import { DayTable } from "@/features/home/day-table";
 import { DecisionList } from "@/features/home/decision-list";
+import { WeekChart } from "@/features/home/week-chart";
 import { formatDay, formatNumber } from "@/lib/format";
 import { branchesQuery, overviewQuery, useMe } from "@/lib/queries";
 import { useBranchDecisions } from "./branch-decisions";
@@ -29,6 +31,7 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
   const query = useQuery(overviewQuery({ branchId }));
   const branch = useQuery(branchesQuery).data?.find((b) => b.id === branchId);
   const { data } = query;
+  const progress = data ? todayProgress(data.flow) : null;
   /** لم يبدأ: يومه أصفار، وما يهم هو ما ينقصه */
   const isWaiting = branch?.stage === "not_started" && branch.isActive;
 
@@ -54,7 +57,22 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
           </>
         )
       }
-      header={data && !isWaiting && <BranchHeadline data={data} branchId={branchId} />}
+      header={
+        data &&
+        !isWaiting && (
+          <>
+            <BranchHeadline data={data} branchId={branchId} />
+            {progress !== null && (
+              <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="h-full rounded-full bg-gold"
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
+            )}
+          </>
+        )
+      }
     >
       {isWaiting ? (
         <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
@@ -122,6 +140,7 @@ function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
           <StationList branchId={branchId} />
         </div>
       </More>
+      <WeekChart week={data.week} isToday />
     </>
   );
 }

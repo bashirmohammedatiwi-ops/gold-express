@@ -9,9 +9,17 @@ import {
   type ReportName,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRightLeft, Landmark, type LucideIcon, Scale, TrendingUp } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ChevronLeft,
+  Landmark,
+  type LucideIcon,
+  Scale,
+  TrendingUp,
+} from "lucide-react";
+import Link from "next/link";
 import { Page } from "@/components/page";
-import { Headline, IconTile, Panel, PanelTitle, Row, Rows } from "@/components/ui";
+import { Headline, Panel, PanelTitle } from "@/components/ui";
 import { TransferList } from "@/features/transfers/transfer-list";
 import { formatDay, formatMoney, formatMonth, formatNumber, isoDate } from "@/lib/format";
 import { officialFeesQuery, remitBranchesQuery } from "@/lib/money-queries";
@@ -102,20 +110,33 @@ function Figures() {
     },
   ];
   return (
-    <Panel>
+    <Panel className="@container">
       <PanelTitle>أرقام الشركة</PanelTitle>
-      <Rows>
-        {figures.map(({ icon, title, detail, value, href }) => (
-          <Row
-            key={href}
-            mark={<IconTile icon={icon} tone="brand" />}
-            title={title}
-            detail={detail}
-            href={href}
-            aside={<b className="tabular-nums">{value ?? "…"}</b>}
-          />
+      <ul className="mx-4 mb-4 grid gap-2 @lg:grid-cols-2">
+        {figures.map(({ icon: Icon, title, detail, value, href }) => (
+          <li key={href} className="min-w-0">
+            <Link
+              href={href}
+              className="group flex h-full flex-col gap-2 rounded-control border border-line px-4 py-3 hover:border-link hover:bg-sand motion-safe:transition-colors"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-link">
+                <Icon aria-hidden className="size-4.5 shrink-0" />
+                {title}
+                <ChevronLeft
+                  aria-hidden
+                  className="ms-auto size-4.5 shrink-0 text-muted group-hover:text-link"
+                />
+              </span>
+              <span className="mt-auto">
+                <b className="figure block text-lg [overflow-wrap:anywhere] @xl:text-xl">
+                  {value ?? "…"}
+                </b>
+                <span className="block text-xs text-muted">{detail}</span>
+              </span>
+            </Link>
+          </li>
         ))}
-      </Rows>
+      </ul>
     </Panel>
   );
 }
