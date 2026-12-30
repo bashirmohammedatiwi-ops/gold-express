@@ -48,13 +48,19 @@ export function BulkBar({
             aria-label="إجراءات الشحنات المحددة"
             className="flex min-w-0 flex-wrap items-center gap-2"
           >
-            <div className="flex min-w-0 flex-1 basis-full items-center gap-1.5 sm:basis-72 sm:gap-3 max-sm:[&>a]:px-3">
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-1.5 sm:basis-96 sm:gap-3">
               <p
                 role="status"
                 aria-atomic="true"
                 className="min-w-0 flex-1 ps-1 font-bold tabular-nums wrap-anywhere"
               >
-                حددت {counted(numbers.length, "shipment", "object")}
+                <span className="max-sm:sr-only">
+                  حددت {counted(numbers.length, "shipment", "object")}
+                </span>
+                <span aria-hidden className="block text-center text-sm leading-5 sm:hidden">
+                  المحدد
+                  <bdi className="block font-bold">{numbers.length}</bdi>
+                </span>
                 {isTooMany ? (
                   <span className="block text-xs font-normal">
                     {MOST_BULK} كحد أقصى في المرة. ألغِ بعضها

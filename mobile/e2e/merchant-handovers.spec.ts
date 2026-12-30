@@ -60,8 +60,8 @@ async function countsReady(packer: Phone): Promise<void> {
   await packer.seesLabel("999999");
   await packer.sees("ليس من الطرود التي تعدّها الآن");
   await packer.shot("count-unknown");
-  // الملصق نفسه لا يُقرأ وهو أمامها. يبتعد ثم يعود
-  await packer.seesLabel(first?.number ?? "");
+  // رقم واحد على الملصق: قراءة المربع بعد الخطوط لا تضيف طرداً ثانياً
+  await packer.seesLabel(first?.number ?? "", "qrcode");
   await packer.sees(/^مسحته من قبل/);
   await packer.shot("count-again");
   await packer.seesLabel(second?.number ?? "");

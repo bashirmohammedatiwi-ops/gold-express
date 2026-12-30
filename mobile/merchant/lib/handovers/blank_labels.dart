@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
 import '../shipments/copied_phone.dart';
+import 'label_sizes.dart';
 
 part 'blank_label_history.dart';
 
@@ -223,16 +224,11 @@ class _IssueState extends ConsumerState<_Issue> with Submitting {
               style: Texts.body,
             ),
           ],
-          const Text('ورق الطباعة', style: Texts.strong),
-          ChoiceChips<LabelPaper>(
-            options: const [(LabelPaper.label, '10 × 15 سم'), (LabelPaper.a4, 'A4')],
-            chosen: _paper,
-            wraps: true,
-            onChoose: (paper) {
-              if (!isBusy) setState(() => _paper = paper);
-            },
+          const Text('مقاس الملصق', style: Texts.strong),
+          LabelSizes(
+            selected: _paper,
+            onChoose: isBusy ? null : (paper) => setState(() => _paper = paper),
           ),
-          if (_paper == LabelPaper.a4) const Text('أربعة ملصقات في ورقة A4.', style: Texts.small),
           if (failure case final problem?)
             Notice(
               problem.fields['count'] ?? problem.fields['storeId'] ?? problem.message,

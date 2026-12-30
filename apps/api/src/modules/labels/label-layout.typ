@@ -1,0 +1,32 @@
+// الهوامش والمقاسات نفسها للدفعة الجاهزة وللشحنة بعد تسجيلها.
+#let sheets(paper, labels, draw) = {
+  set page(width: 100mm, height: if paper == "square" { 100mm } else { 150mm }, margin: 4mm)
+  set text(font: "IBM Plex Sans Arabic", lang: "ar", dir: rtl, weight: "bold", size: 11pt)
+  set par(leading: 0.45em)
+  for (index, it) in labels.enumerate() {
+    if index > 0 { pagebreak() }
+    draw(it)
+  }
+}
+#let latin(value) = box(text(dir: ltr, value))
+#let drawing(svg, ..size) = image(bytes(svg), format: "svg", ..size)
+// فراغ أبيض من كل جانب لا يقل عن أربع وحدات حتى لرمز الرقم القصير (21×21).
+#let qr(svg, side) = box(inset: side / 5, fill: white, drawing(svg, width: side, height: side))
+
+// لا يزاحم النص الطويل رقم الطرد أو رموزه. تُقاس الأحرف بعد وصلها في الخط نفسه.
+#let fit(value, width, height, size) = context {
+  let render(s) = text(size, s)
+  // قد يبقى اسم المتجر أو رقم الوصل كلمة واحدة أعرض من العمود.
+  let fits(s) = {
+    measure(render(s), width: width).height <= height and s.split().all(word =>
+      measure(render(word)).width <= width)
+  }
+  if fits(value) { return render(value) }
+  let letters = value.clusters()
+  let (low, high) = (0, letters.len())
+  while high - low > 1 {
+    let middle = calc.quo(low + high, 2)
+    if fits(letters.slice(0, middle).join() + "…") { low = middle } else { high = middle }
+  }
+  render(letters.slice(0, low).join() + "…")
+}

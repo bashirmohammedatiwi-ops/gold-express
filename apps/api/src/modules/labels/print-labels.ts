@@ -4,12 +4,21 @@ import bwipjs from "bwip-js/node";
 import { compileTypst } from "../../exports/typst.ts";
 import type { Label } from "./label-data.ts";
 
+// مستوى تصحيح QR المتوسط، كي يظل الرمز مقروءاً مع عيوب الطباعة البسيطة.
+const qrOptions = { bcid: "qrcode", eclevel: "M" } as const;
+
+// في الملصق الجاهز يُقرأ الرقم نفسه بأيّ قارئ. رابط التتبّع يخص الشحنة المسجّلة فقط.
+const codes = (number: string, qr: string) => ({
+  number,
+  barcode: bwipjs.toSVG({ bcid: "code128", text: number, height: 14, includetext: false }),
+  qr: bwipjs.toSVG({ ...qrOptions, text: qr }),
+});
+
 const printed = (label: Label, trackingBase: string) => ({
   code: label.destinationCode ?? "؟",
   governorate: label.governorate,
   area: label.areaName ?? "تحتاج تحديد منطقة",
-  number: label.number,
-  barcode: bwipjs.toSVG({ bcid: "code128", text: label.number, height: 14, includetext: false }),
+  ...codes(label.number, `${trackingBase}${label.trackingToken}`),
   amount: label.codAmount === 0 ? "مدفوعة، لا تقبض" : `${formatNumber(label.codAmount)} د.ع`,
   recipient: label.recipientName ?? "",
   phone2: label.secondPhone,
@@ -17,7 +26,6 @@ const printed = (label: Label, trackingBase: string) => ({
   from: label.reference ? `${label.merchantName} · وصل ${label.reference}` : label.merchantName,
   goods: label.goods,
   notes: label.notes,
-  qr: bwipjs.toSVG({ bcid: "qrcode", text: `${trackingBase}${label.trackingToken}` }),
   pieces: String(label.pieces),
   handling: label.handling ?? null,
   parcel: label.parcel && parcelText(label.parcel),
@@ -49,9 +57,6 @@ export function printBlankLabels({ numbers, shop, paper, isTraining }: BlankShee
     paper,
     shop,
     notice: isTraining ? "تدريب، لا تُوصّل" : null,
-    labels: numbers.map((number) => ({
-      number,
-      barcode: bwipjs.toSVG({ bcid: "code128", text: number, height: 14, includetext: false }),
-    })),
+    labels: numbers.map((number) => codes(number, number)),
   });
 }

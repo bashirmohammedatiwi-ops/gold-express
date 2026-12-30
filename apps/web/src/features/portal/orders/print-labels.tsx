@@ -1,40 +1,12 @@
 "use client";
 
-import { LABEL_PAPERS, type LabelPaper } from "@dahab/shared";
 import { Printer } from "lucide-react";
-import { type ComponentProps, type ReactNode, useState, useSyncExternalStore } from "react";
-import { RadioCards } from "@/components/radio-cards";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button, ButtonLink, Dialog, FormError } from "@/components/ui";
+import { LabelSizeCards, useLabelPaper } from "@/features/shipments/label-paper";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
-
-const PAPERS = {
-  label: { label: "طابعة ملصقات", about: "ملصق لكل طلب، 10×15 سم" },
-  a4: { label: "طابعة عادية، ورق A4", about: "أربعة ملصقات في الورقة، تقصّها وتلصقها" },
-} as const satisfies Record<LabelPaper, object>;
-const KEPT = "label-paper";
-
-/** طابعة هذا الجهاز، فلا يُسأل عنها كل مرة */
-function usePaper(): [LabelPaper, (paper: LabelPaper) => void] {
-  const kept = useSyncExternalStore(
-    (notify) => {
-      window.addEventListener("storage", notify);
-      return () => window.removeEventListener("storage", notify);
-    },
-    () => localStorage.getItem(KEPT),
-    () => null,
-  );
-  const [chosen, setChosen] = useState<LabelPaper>();
-  const paper = chosen ?? (kept === "a4" ? "a4" : "label");
-  return [
-    paper,
-    (next) => {
-      setChosen(next);
-      localStorage.setItem(KEPT, next);
-    },
-  ];
-}
 
 /**
  * يفتح ملف الملصقات في لسان وحده، ثم يسأل: هل خرجت؟ فتح الملف لا يعني أنها طُبعت،
@@ -80,7 +52,7 @@ function PrintDialog({
   onPrinted: () => void;
   onClose: () => void;
 }) {
-  const [paper, setPaper] = usePaper();
+  const paper = useLabelPaper();
   const [isSent, setSent] = useState(false);
   const save = useSave(() => send("/labels/printed", { numbers }));
   const isOne = numbers.length === 1;
@@ -110,15 +82,13 @@ function PrintDialog({
   return (
     <Dialog title={isOne ? "طباعة الملصق" : "طباعة الملصقات"} onClose={onClose}>
       <div className="grid gap-4">
-        <RadioCards
-          title="على ماذا تطبع؟"
-          name="paper"
-          options={LABEL_PAPERS.map((value) => ({ value, ...PAPERS[value] }))}
-          chosen={paper}
-          onChoose={setPaper}
-          error={undefined}
-        />
+        <LabelSizeCards paper={paper} />
+        <p className="text-sm text-muted">
+          لكل طرد ملصق برمز <bdi dir="ltr">QR</bdi> للتتبّع وباركود للمسح. اختر المقاس نفسه في
+          الطابعة واطبع بالحجم الفعلي <bdi dir="ltr">100%</bdi>.
+        </p>
         <ButtonLink
+          className="whitespace-normal! text-center max-sm:px-3!"
           variant="gold"
           size="main"
           href={`/api/merchant-app/labels?numbers=${numbers.join(",")}&paper=${paper}`}

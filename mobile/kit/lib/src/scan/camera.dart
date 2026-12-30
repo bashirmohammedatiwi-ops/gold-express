@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../ui/button.dart';
 import '../ui/theme.dart';
+import 'label_code.dart';
 
 /// نسخة المتصفح بلا قارئ للخطوط في بعض الهواتف، فيُحمّل من خادمنا عندما تُفتح الكاميرا
 const _webReader = 'assets/packages/dahab_kit/scan/barcode_reader.js';
@@ -28,15 +29,7 @@ class _Camera extends StatefulWidget {
 }
 
 class _CameraState extends State<_Camera> {
-  /// الخطوط وحدها: المربع على ملصقنا رابط يفتحه الزبون
-  final _controller = MobileScannerController(
-    formats: const [
-      BarcodeFormat.code128,
-      BarcodeFormat.code39,
-      BarcodeFormat.ean13,
-      BarcodeFormat.itf14,
-    ],
-  );
+  final _controller = MobileScannerController(formats: labelFormats);
 
   @override
   void initState() {
@@ -59,7 +52,7 @@ class _CameraState extends State<_Camera> {
   Widget build(BuildContext context) => MobileScanner(
     controller: _controller,
     onDetect: (seen) {
-      if (seen.barcodes.firstOrNull?.rawValue case final code?) widget.onCode(code);
+      if (labelCode(seen.barcodes) case final code?) widget.onCode(code);
     },
     placeholderBuilder: (_) => const _Frame(),
     errorBuilder: (context, problem) {

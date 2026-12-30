@@ -358,7 +358,7 @@ V.saved=()=>{const o=get(S.last),p=S.pickup,steps=[['أضفت الطلب',`رق�
 /* ── الطباعة ── */
 V.print=()=>{const l=S.printing.map(get),o=l[0],n=l.length;
   return head(n>1?n===2?'طباعة ملصقين':`طباعة ${n} ${n<11?'ملصقات':'ملصقاً'}`:'طباعة الملصق',n>1?'ملصق لكل طلب':esc(o.name))+`<div class="body"><div class="lab"><div class="top"><b class="ltr">${CODES[o.gov]||'IRQ'}</b><span>${esc(o.gov)}<br><small>${esc(o.area)}</small></span></div><div class="bar"></div><div class="no">${o.id}</div><div class="am">${o.amt?nf(o.amt)+' د.ع':'مدفوع، لا تقبض'}</div><div><small>إلى</small> ${esc(o.name)}<br><small>العنوان</small> ${esc(o.mark)}<br><small>من</small> أزياء ليان</div></div>${n>1?`<p class="m s" style="text-align:center">هذا أول ملصق: ${esc(o.name)}. وبعده: ${l.slice(1).map(x=>esc(x.name)).join('، ')}</p>`:''}
-  <div class="f"><span class="lb">نوع الورق</span><div class="ch"><button aria-pressed="${S.fmt==='label'}" ${a('fmt','label')}>ملصقات 10×15</button><button aria-pressed="${S.fmt==='a4'}" ${a('fmt','a4')}>ورق عادي A4</button></div><p class="m s">${S.fmt==='label'?'لطابعة الملصقات الصغيرة':'أربعة ملصقات في الورقة، تقصّها وتلصقها'}</p></div></div>
+  <div class="f"><span class="lb">نوع الورق</span><div class="ch"><button aria-pressed="${S.fmt==='label'}" ${a('fmt','label')}>ملصقات 10×15</button><button aria-pressed="${S.fmt==='square'}" ${a('fmt','square')}>ملصقات 10×10</button></div><p class="m s">${S.fmt==='label'?'ملصق طولي لكل طرد مع QR':'ملصق مربع لكل طرد مع QR'}</p></div></div>
   <div class="foot">${B(n>1?`اطبع (${n})`:'اطبع','doprint',{c:'au',i:'printer'})}${B('أرسل الملف لمن يطبعه','say',{v:'في التطبيق الحقيقي ترسله بواتساب أو أي تطبيق',c:'sm',i:'share-2'})}</div>`};
 
 /* ── للمندوب ── */

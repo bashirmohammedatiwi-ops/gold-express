@@ -256,10 +256,12 @@ export class Phone {
         if (!label.src) return;
         pen.fillStyle = "white";
         pen.fillRect(180, 200, 920, 320);
-        pen.drawImage(label, 240, 260, 800, 200);
+        if (label.dataset.format === "qrcode") pen.drawImage(label, 535, 255, 210, 210);
+        else pen.drawImage(label, 240, 260, 800, 200);
       }, 100);
       Object.assign(window, {
-        showLabel: (svg: string) => {
+        showLabel: (svg: string, format: string) => {
+          label.dataset.format = format;
           label.src = svg;
         },
       });
@@ -268,12 +270,22 @@ export class Phone {
   }
 
   /** ملصقنا نفسه، كما تطبعه الطابعة */
-  async seesLabel(number: string): Promise<void> {
-    const svg = bwipjs.toSVG({ bcid: "code128", text: number, height: 14, includetext: false });
+  async seesLabel(number: string, format: "code128" | "qrcode" = "code128"): Promise<void> {
+    const svg = bwipjs.toSVG({
+      bcid: format,
+      text: number,
+      ...(format === "code128" ? { height: 14, includetext: false } : {}),
+    });
     const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-    await this.page.evaluate((shown) => {
-      (window as unknown as { showLabel: (svg: string) => void }).showLabel(shown);
-    }, source);
+    await this.page.evaluate(
+      ({ source, format }) => {
+        (window as unknown as { showLabel: (svg: string, format: string) => void }).showLabel(
+          source,
+          format,
+        );
+      },
+      { source, format },
+    );
   }
 
   /** صورة للمراجعة، عند التشغيل مع SHOTS=مجلد */

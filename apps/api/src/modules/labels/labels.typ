@@ -1,106 +1,68 @@
-// ملصق الشحنة 100×150 ملم: واحد في كل صفحة، أو أربعة على ورقة A4 تُقص. البيانات من print-labels.ts
+#import "label-layout.typ": sheets, latin, qr, drawing, fit
 #let (notice, paper, labels) = json(bytes(sys.inputs.data))
-#let on-a4 = paper == "a4"
+#let small = paper == "square"
+#set document(title: "ملصقات الشحنات • ذهب إكسبرس")
 
-#set document(title: "ملصقات")
-#set page(width: 100mm, height: 150mm, margin: 4mm) if not on-a4
-#set page(paper: "a4", margin: 0mm) if on-a4
-#set text(font: "IBM Plex Sans Arabic", lang: "ar", dir: rtl, weight: "bold", size: 11pt)
-#set par(leading: 0.5em)
-
-#let ltr(value) = box(text(dir: std.ltr, value))
-#let drawing(svg, ..size) = image(bytes(svg), format: "svg", ..size)
-#let fact(name, value) = {
-  block(above: 3.2mm, below: 1.4mm, text(9pt, weight: "regular", name))
-  block(above: 0mm, below: 0mm, text(13pt, value))
-}
-
-/// النص كله إذا وسعه المكان، وإلا ما يسعه منه وبعده نقاط
-#let fitting(name, value, width, height) = {
-  let fits(text) = measure(fact(name, text), width: width).height <= height
-  if fits(value) { return fact(name, value) }
-  let letters = value.clusters()
-  let (low, high) = (0, letters.len())
-  while high - low > 1 {
-    let middle = calc.quo(low + high, 2)
-    if fits(letters.slice(0, middle).join() + "…") { low = middle } else { high = middle }
-  }
-  if low > 0 { fact(name, letters.slice(0, low).join() + "…") }
-}
-
-#let label(it) = grid(
-  rows: (auto, auto, auto, auto, 1fr, auto),
-  row-gutter: 3mm,
-  if notice != none {
-    block(width: 100%, stroke: 0.6mm, inset: 2mm, align(center, text(20pt, notice)))
-  },
-  block(width: 100%, stroke: (bottom: 0.6mm), inset: (bottom: 3mm), grid(
-    columns: (auto, 1fr, auto),
-    column-gutter: 4mm,
-    align: horizon,
-    text(38pt, ltr(it.code)),
-    stack(spacing: 2.5mm, text(16pt, it.governorate), text(14pt, it.area)),
-    // من يفرز يعرف أن للطلب بقية
-    if it.parcel != none { box(stroke: 0.6mm, inset: 2mm, text(14pt, it.parcel)) },
+#let destination(it) = grid(
+  columns: (auto, 1fr, auto),
+  column-gutter: 2.5mm,
+  align: horizon,
+  text(if it.code.len() > 4 { if small { 15pt } else { 19pt } } else if small { 22pt } else { 30pt }, latin(it.code)),
+  layout(place => stack(
+    spacing: 1.6mm,
+    text(if small { 12pt } else { 15pt }, it.governorate),
+    fit(it.area, place.width, if small { 4mm } else { 8mm }, if small { 10pt } else { 12pt }),
   )),
-  align(center, stack(
-    spacing: 2mm,
-    drawing(it.barcode, width: 84mm, height: 18mm, fit: "stretch"),
-    text(15pt, tracking: 1mm, ltr(it.number)),
-  )),
-  // ذيل العين في «د.ع» أنزل من الأرقام
-  block(width: 100%, fill: black, inset: (x: 2.5mm, top: 2mm, bottom: 3.2mm), align(center, text(22pt, fill: white, it.amount))),
-  block(height: 100%, clip: true, grid(
-    columns: (1fr, 28mm),
-    column-gutter: 3mm,
-    layout(place => {
-      let known = {
-        fact("إلى", [#it.recipient])
-        fitting("العنوان", it.address, place.width, 30mm)
-        fact("من", it.from)
-      }
-      known
-      let left = place.height - measure(known, width: place.width).height - 4mm
-      // ما يفعله المندوب عند الباب قبل ما في الطرد، إذا ضاق المكان عنهما
-      let last = {
-        if it.notes != none { fitting("ملاحظة", it.notes, place.width, left) }
-      }
-      last
-      if it.goods != none {
-        fitting("البضاعة", it.goods, place.width, left - measure(last, width: place.width).height)
-      }
-    }),
-    stack(
-      spacing: 2mm,
-      drawing(it.qr, width: 28mm),
-      if it.phone2 != none { align(center, text(9pt, weight: "regular", "هاتف ثانٍ")) },
-      if it.phone2 != none { align(center, text(12pt, ltr(it.phone2))) },
-    ),
-  )),
-  block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(if it.handling == none { 10pt } else { 9pt })[
-    ذهب اكسبرس #h(1fr) #if it.handling != none [#strong(it.handling) #h(1fr)] القطع: #it.pieces #h(1fr) #it.opening
-  ]),
+  if it.parcel != none { box(stroke: 0.4mm, inset: 1.5mm, text(if small { 9pt } else { 11pt }, it.parcel)) },
 )
 
-#if on-a4 {
-  // خط القص وحده بين الملصقات، والهامش داخل كل ملصق فلا تأكله طابعة البيت
-  let cut = (paint: luma(60%), thickness: 0.2mm, dash: "dashed")
-  for (index, four) in labels.chunks(4).enumerate() {
-    if index > 0 { pagebreak() }
-    grid(
-      columns: (105mm, 105mm),
-      rows: (148.5mm, 148.5mm),
-      inset: 6mm,
-      stroke: (x, y) => (
-        left: if x > 0 { cut },
-        top: if y > 0 { cut },
-      ),
-      ..four.map(label),
-    )
-  }
-} else {
-  for (index, it) in labels.enumerate() {
-    if index > 0 { pagebreak() }
-    label(it)
-  }
-}
+#let details(it) = layout(place => {
+  let line = if small { 4mm } else { 6mm }
+  let gap = if small { 1.6mm } else { 2.5mm }
+  let size = if small { 10pt } else { 12pt }
+  let field(title, value, height, font-size: size) = grid(
+    columns: (12mm, 1fr),
+    text(if small { 8pt } else { 9pt }, weight: "regular", title),
+    fit(value, place.width - 12mm, height, font-size),
+  )
+  let extras = (("ملاحظة", it.notes), ("البضاعة", it.goods)).filter(pair => pair.last() != none)
+  let count = 2 + extras.len() + if it.recipient != "" { 1 } else { 0 }
+  let bonus = if small { 0mm } else { line }
+  let rest = place.height - (count - 1) * (line + gap) - bonus
+  stack(
+    spacing: gap,
+    if it.recipient != "" { field("إلى", it.recipient, line) },
+    field("العنوان", it.address, rest * 0.7 + 0.3 * line),
+    field("من", it.from, line + bonus),
+    ..extras.map(pair => field(pair.first(), pair.last(), line + (rest - line) * 0.3 / extras.len(), font-size: size - 1pt)),
+  )
+})
+
+#let label(it) = grid(
+  rows: (if notice == none { 0mm } else { 7mm }, if small { 13mm } else { 20mm }, if small { 20mm } else { 32mm }, if small { 9mm } else { 14mm }, 1fr, if small { 7mm } else { 9mm }),
+  align: horizon,
+  if notice != none { block(width: 100%, stroke: 0.35mm, inset: 1mm, align(center, text(11pt, notice))) },
+  destination(it),
+  block(width: 100%, stroke: (top: 0.45mm), inset: (top: if small { 2mm } else { 3mm }),
+    align(center, stack(
+      spacing: if small { 1.5mm } else { 2.5mm },
+      drawing(it.barcode, width: 74mm, height: if small { 10mm } else { 17mm }, fit: "stretch"),
+      text(if small { 12pt } else { 16pt }, tracking: 0.7mm, latin(it.number)),
+    )),
+  ),
+  block(width: 100%, height: 100%, fill: black, align(horizon + center, text(if small { 16pt } else { 22pt }, fill: white, it.amount))),
+  grid(
+    columns: (1fr, auto), column-gutter: 1mm,
+    align: horizon,
+    block(width: 100%, height: 100%, inset: (y: if small { 2mm } else { 3mm }), align(horizon, details(it))),
+    align(center, stack(
+      qr(it.qr, if small { 19mm } else { 25mm }),
+      if it.phone2 != none { text(if small { 9pt } else { 11pt }, latin(it.phone2)) }
+      else { text(9pt, weight: "regular", "تتبّع الشحنة") },
+    )),
+  ),
+  block(width: 100%, stroke: (top: 0.35mm), inset: (top: 2mm), text(if small { 8pt } else { 9pt })[
+    ذهب إكسبرس #h(1fr) #if it.handling != none [#strong(it.handling) #h(1fr)] القطع: #it.pieces #h(1fr) #it.opening
+  ]),
+)
+#sheets(paper, labels, label)

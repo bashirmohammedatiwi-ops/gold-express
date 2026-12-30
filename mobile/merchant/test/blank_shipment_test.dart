@@ -68,6 +68,21 @@ void main() {
     await tap(tester, 'احفظ بـ45,000، والتالية');
   }
 
+  testWidgets('لا يُعامل رابط تتبّع شحنة عادية كرقم ملصق فارغ', (tester) async {
+    final server = clerk(save: (_) => shipmentFile(number: label));
+    server.label = 'https://tracking.example/track/$label';
+    await open(tester, server);
+    await tap(tester, 'امسح بالكاميرا');
+    await tap(tester, 'أمام الكاميرا');
+    expect(server.allTo(check), isEmpty);
+    expect(server.allTo(create), isEmpty);
+    server.label = label;
+    await tap(tester, 'أمام الكاميرا');
+    expect(server.allTo(check), [
+      {'number': label, 'storeId': 1},
+    ]);
+  });
+
   testWidgets('يتحقق من الملصق بالأرقام العربية ولا يخلط بين ملصق جديد وطلب راجع', (tester) async {
     final server = clerk(save: (_) => shipmentFile(number: label));
     await open(tester, server);
@@ -103,6 +118,7 @@ void main() {
     server.label = label;
     await open(tester, server);
     await tap(tester, 'امسح بالكاميرا');
+    expect(find.textContaining('امسح رمز QR أو الباركود على الملصق الفارغ'), findsOneWidget);
     await tap(tester, 'أمام الكاميرا');
     expect(server.allTo(check), [
       {'number': label, 'storeId': 1},

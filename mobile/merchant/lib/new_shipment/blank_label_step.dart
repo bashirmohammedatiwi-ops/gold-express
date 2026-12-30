@@ -93,12 +93,12 @@ class _BlankLabelStepState extends ConsumerState<BlankLabelStep> with Submitting
           const Notice('اختر متجراً متاحاً أولاً.', tone: Tone.warn)
         else ...[
           const Text(
-            'استخدم ملصقاً فارغاً أصدرته ذهب لهذا المتجر. سنربطه بالشحنة عند حفظها فقط.',
+            'اكتب رقم الملصق الفارغ لهذا المتجر أو امسح رمز QR أو الباركود. نربطه بالشحنة عند حفظها فقط.',
             style: Texts.body,
           ),
           if (_camera)
             LabelReader(
-              hint: 'وجّه الكاميرا إلى الرمز على الملصق.',
+              hint: 'امسح رمز QR أو الباركود على الملصق الفارغ.',
               onRead: (number) async {
                 await _check(number);
                 if (mounted && failure != null) throw failure!;

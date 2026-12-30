@@ -187,7 +187,9 @@ describe("ما يبقى عنده", () => {
 describe("الملصق المطبوع", () => {
   test("ملف الطباعة لا يعني أنه خرج، وتغيير ما كُتب عليه يعيده غير مطبوع", async () => {
     const number = await m.create();
-    expect((await m.owner.call("GET", `labels?numbers=${number}&paper=a4`)).statusCode).toBe(200);
+    expect((await m.owner.call("GET", `labels?numbers=${number}&paper=square`)).statusCode).toBe(
+      200,
+    );
     expect((await m.open(number)).isPrinted).toBe(false);
     await mark([number]);
     const edit = async (over: object) => {
