@@ -16,6 +16,7 @@ export function NoteDialog({
   onDone,
   onClose,
   body,
+  expectedUserId,
   field = "note",
 }: {
   path: string;
@@ -28,12 +29,17 @@ export function NoteDialog({
   /** ما يُرسل مع السبب */
   body?: object;
   /** اسم النص عند السيرفر */
+  expectedUserId?: string;
   field?: string;
   onDone?: () => void;
   onClose: () => void;
 }) {
   const save = useSave((note: string | undefined) =>
-    api(path, { method: "POST", body: { ...body, [field]: note } }),
+    api(path, {
+      method: "POST",
+      ...(expectedUserId && { expectedUserId }),
+      body: { ...body, [field]: note },
+    }),
   );
   return (
     <Dialog title={title} {...(description ? { description } : {})} onClose={onClose}>

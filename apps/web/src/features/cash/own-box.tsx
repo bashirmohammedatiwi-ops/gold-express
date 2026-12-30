@@ -6,7 +6,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, Lines, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
 import { HandoverDialog } from "./handover-dialog";
 import { CountPanel } from "./note-counter";
@@ -16,10 +16,11 @@ type Work = "count" | "accept" | "handover";
 
 /** صندوق المستخدم نفسه: يجرده آخر اليوم، أو يسلّمه لزميل */
 export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCheck | undefined }) {
+  const { id: expectedUserId } = useMe();
   const [work, setWork] = useState<Work>();
   const stop = () => setWork(undefined);
   const count = useSave((input: CountInput) =>
-    api<BoxCheck>("/box-checks", { method: "POST", body: input }),
+    api<BoxCheck>("/box-checks", { expectedUserId, method: "POST", body: input }),
   );
   if (work === "count") {
     return (
@@ -63,6 +64,7 @@ export function OwnBox({ open, last }: { open: BoxCheck | undefined; last: BoxCh
       )}
       {work === "accept" && open && (
         <NoteDialog
+          expectedUserId={expectedUserId}
           path={`/box-checks/${open.id}/accept`}
           title="تثبيت الفرق"
           description="تُفتح به قضية باسمك، ويقررها المدير"

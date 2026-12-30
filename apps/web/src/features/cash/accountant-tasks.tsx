@@ -12,19 +12,20 @@ import {
 import Link from "next/link";
 import { formatNumber } from "@/lib/format";
 import { branchDayQuery, payoutCountsQuery, remitPlanQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 /** نعرض حالة العمل فقط. ما يتوقعه الدفتر يبقى مخفياً عن الموظف الذي يعدّ النقد. */
 export function AccountantTasks({ branchId }: { branchId: number }) {
-  const me = useMe();
-  const day = useQuery(branchDayQuery(branchId));
-  const remit = useQuery(remitPlanQuery(branchId));
+  const reader = useMoneyReader();
+  const { me } = reader;
+  const day = useQuery(branchDayQuery(branchId, reader));
+  const remit = useQuery(remitPlanQuery(branchId, reader));
   const pays = can(me, "payouts.prepare");
-  const payouts = useQuery({ ...payoutCountsQuery(branchId), enabled: pays });
+  const payouts = useQuery({ ...payoutCountsQuery(branchId, reader), enabled: pays });
   const mine = day.data?.boxes.find((box) => box.ownerId === me.id);
   const boxes = day.data?.boxes.filter((box) => box.state !== "checked").length ?? 0;
   const couriers = day.data?.couriers.filter((row) => row.absentCaseId === null).length ?? 0;
-  const counts = payouts.data;
+  const counts = payouts.isSuccess ? payouts.data : undefined;
   const view = counts?.review
     ? "review"
     : counts?.hand

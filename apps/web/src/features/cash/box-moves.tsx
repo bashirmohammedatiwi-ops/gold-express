@@ -8,18 +8,21 @@ import { Badge, Button, ListState, LoadMore, Panel, PanelTitle, Table } from "@/
 import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { boxMovesQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 /** ما دخل صناديق الفرع وما خرج. المدير يؤشر على ما لا يفهمه، فينتظر توضيح المحاسب */
 export function BoxMoves({ branchId }: { branchId: number }) {
-  const me = useMe();
-  const query = useInfiniteQuery(boxMovesQuery({ branchId }));
+  const reader = useMoneyReader();
+  const { me } = reader;
+  const query = useInfiniteQuery(boxMovesQuery({ branchId }, reader));
   const [flagging, setFlagging] = useState<BoxMove>();
-  const moves = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const moves = query.isSuccess ? query.data.pages.flatMap((page) => page.items) : [];
   const mayFlag = can(me, "cash.approve");
   return (
     <Panel>
-      <PanelTitle aside={<DownloadButton name="box-moves" filters={{ branchId }} />}>
+      <PanelTitle
+        aside={query.isSuccess && <DownloadButton name="box-moves" filters={{ branchId }} />}
+      >
         حركات الصناديق
       </PanelTitle>
       {moves.length > 0 && (
@@ -57,19 +60,22 @@ export function BoxMoves({ branchId }: { branchId: number }) {
         </Table>
       )}
       <ListState query={query} empty={moves.length === 0} emptyText="لا حركات بعد." />
-      <LoadMore query={query} />
-      {flagging && (
-        <NoteDialog
-          path="/box-flags"
-          body={{ entryId: flagging.entryId }}
-          field="reason"
-          title={`تأشير على ${formatNumber(flagging.amount)}`}
-          description="يبقى مالها في الفرع حتى تُوضَّح، ويُورَّد الباقي"
-          label="ما الذي لا يتضح فيها؟"
-          action="أشّر عليها"
-          onClose={() => setFlagging(undefined)}
-        />
-      )}
+      {query.isSuccess && <LoadMore query={query} />}
+      {mayFlag &&
+        flagging &&
+        moves.some((m) => m.entryId === flagging.entryId && m.flagId === null && m.amount > 0) && (
+          <NoteDialog
+            expectedUserId={me.id}
+            path="/box-flags"
+            body={{ entryId: flagging.entryId }}
+            field="reason"
+            title={`تأشير على ${formatNumber(flagging.amount)}`}
+            description="يبقى مالها في الفرع حتى تُوضَّح، ويُورَّد الباقي"
+            label="ما الذي لا يتضح فيها؟"
+            action="أشّر عليها"
+            onClose={() => setFlagging(undefined)}
+          />
+        )}
     </Panel>
   );
 }

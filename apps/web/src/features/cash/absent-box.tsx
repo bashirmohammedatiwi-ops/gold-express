@@ -7,6 +7,7 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, Dialog, fieldErrors, Notice, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { boxWitnessQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
 import { CountActions, useCount } from "./note-counter";
@@ -21,8 +22,10 @@ export function AbsentBoxDialog({
   owner: { id: string; name: string };
   onClose: () => void;
 }) {
+  const { id: expectedUserId } = useMe();
   const save = useSave((input: CountInput) =>
     api<BoxCheck>("/absent-boxes", {
+      expectedUserId,
       method: "POST",
       body: { ownerId: owner.id, branchId, ...input },
     }),
@@ -57,7 +60,9 @@ export function BoxesToWitness() {
   const mayWitness = (["cash.receive", "cash.approve", "couriers.witness"] as const).some(
     (permission) => can(me, permission),
   );
-  const waiting = useQuery({ ...boxWitnessQuery, enabled: mayWitness }).data ?? [];
+  const reader = useMoneyReader();
+  const query = useQuery({ ...boxWitnessQuery(reader), enabled: mayWitness && !!reader.scope });
+  const waiting = mayWitness && query.isSuccess ? query.data : [];
   return waiting.map((check) => <ToWitness key={check.id} check={check} />);
 }
 
@@ -89,6 +94,7 @@ function ToWitness({ check }: { check: BoxCheck }) {
       <Difference amount={check.difference} />
       {action && (
         <NoteDialog
+          expectedUserId={me.id}
           path={`/box-checks/${check.id}/witness`}
           title={`أشهد على صندوق ${check.ownerName}`}
           description={

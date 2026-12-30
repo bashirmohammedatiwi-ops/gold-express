@@ -34,17 +34,26 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
 import { type Filters, LIVE, listQuery } from "./work-queries";
 
-export const deskQuery = (branchId: number) =>
+type Reader = { scope: string; expectedUserId: string };
+
+export const deskQuery = (branchId: number, { scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["cash-desk", branchId],
-    queryFn: () => api<DeskRow[]>(`/cash-desk${queryString({ branchId })}`),
+    queryKey: ["cash-desk", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<DeskRow[]>(`/cash-desk${queryString({ branchId })}`, { expectedUserId, signal }),
     ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
   });
-export const closingQuery = (id: number) =>
+export const closingQuery = (id: number, { scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["cash-closing", id],
-    queryFn: () => api<CashClosing>(`/cash-closings/${id}`),
+    queryKey: ["cash-closing", id, scope],
+    queryFn: ({ signal }) => api<CashClosing>(`/cash-closings/${id}`, { expectedUserId, signal }),
     ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
   });
 
 export const courierPayQuery = (courierId: string) =>
@@ -53,26 +62,39 @@ export const courierPayQuery = (courierId: string) =>
     queryFn: () => api<CourierPay>(`/couriers/${courierId}/pay`),
   });
 
-export const payoutsQuery = (filters: Filters) => listQuery<Payout>("payouts", filters);
-export const payoutQuery = (id: number) =>
+export const payoutsQuery = (filters: Filters, reader?: Reader) =>
+  listQuery<Payout>("payouts", filters, reader?.scope, reader?.expectedUserId);
+export const payoutQuery = (id: number, { scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["payout", id],
-    queryFn: () => api<PayoutDetail>(`/payouts/${id}`),
+    queryKey: ["payout", id, scope],
+    queryFn: ({ signal }) => api<PayoutDetail>(`/payouts/${id}`, { expectedUserId, signal }),
     ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
   });
-export const payoutCountsQuery = (branchId: string | number) =>
+export const payoutCountsQuery = (branchId: string | number, reader?: Reader) =>
   queryOptions({
-    queryKey: ["payouts", "counts", branchId],
+    queryKey: ["payouts", "counts", branchId, reader?.scope],
     queryFn: () =>
       api<Record<"review" | "approve" | "hand", number>>(
         `/payout-counts${queryString({ branchId })}`,
+        reader ? { expectedUserId: reader.expectedUserId } : undefined,
       ),
     ...LIVE,
   });
-export const payableQuery = (branchId: number, q: string) =>
+export const payableQuery = (branchId: number, q: string, { scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["payable", branchId, q],
-    queryFn: () => api<Payable[]>(`/payable-merchants${queryString({ branchId, q })}`),
+    queryKey: ["payable", branchId, q, scope],
+    queryFn: ({ signal }) =>
+      api<Payable[]>(`/payable-merchants${queryString({ branchId, q })}`, {
+        signal,
+        expectedUserId,
+      }),
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
+    staleTime: 0,
   });
 export const balanceQuery = (merchantId: number) =>
   queryOptions({
@@ -104,66 +126,115 @@ export const merchantAdvanceQuery = (merchantId: number) =>
     queryFn: () => api<MerchantAdvance>(`/merchants/${merchantId}/advance`),
   });
 
-export const transfersQuery = (filters: Filters) => listQuery<Transfer>("cash-transfers", filters);
-export const transferQuery = (id: number) =>
+export const transfersQuery = (filters: Filters, reader?: Reader) =>
+  listQuery<Transfer>("cash-transfers", filters, reader?.scope, reader?.expectedUserId);
+export const transferQuery = (id: number, { scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["cash-transfer", id],
-    queryFn: () => api<TransferDetail>(`/cash-transfers/${id}`),
+    queryKey: ["cash-transfer", id, scope],
+    queryFn: ({ signal }) =>
+      api<TransferDetail>(`/cash-transfers/${id}`, { expectedUserId, signal }),
     ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
   });
-export const remitPlanQuery = (branchId: number) =>
+export const remitPlanQuery = (branchId: number, reader?: Reader) =>
   queryOptions({
-    queryKey: ["remit-plan", branchId],
-    queryFn: () => api<RemitPlan>(`/remit-plan${queryString({ branchId })}`),
-    ...LIVE,
-  });
-
-export const remitBranchesQuery = queryOptions({
-  queryKey: ["remit-branches"],
-  queryFn: () => api<RemitBranch[]>("/remit-branches"),
-  ...LIVE,
-});
-
-export const cashColleaguesQuery = queryOptions({
-  queryKey: ["cash-handovers", "receivers"],
-  queryFn: () => api<{ id: string; name: string }[]>("/cash-handovers/receivers"),
-});
-export const cashLineQuery = (branchId: string | number) =>
-  queryOptions({
-    queryKey: ["cash-line", branchId],
-    queryFn: () => api<CashStop[]>(`/cash-line${queryString({ branchId })}`),
+    queryKey: ["remit-plan", branchId, reader?.scope],
+    queryFn: () =>
+      api<RemitPlan>(
+        `/remit-plan${queryString({ branchId })}`,
+        reader ? { expectedUserId: reader.expectedUserId } : undefined,
+      ),
     ...LIVE,
   });
 
-export const boxChecksQuery = (filters: Filters) => listQuery<BoxCheck>("box-checks", filters);
-export const boxWitnessQuery = queryOptions({
-  queryKey: ["box-checks", "witness"],
-  queryFn: () => api<BoxCheck[]>("/box-witness"),
-  ...LIVE,
-});
-export const oldCashQuery = queryOptions({
-  queryKey: ["box-checks", "old-cash"],
-  queryFn: () => api<OldCash[]>("/old-cash"),
-});
-export const boxFlagsQuery = (filters: Filters) => listQuery<BoxFlag>("box-flags", filters);
-export const boxMovesQuery = (filters: Filters) => listQuery<BoxMove>("box-moves", filters);
-export const branchDayQuery = (branchId: number) =>
+export const remitBranchesQuery = ({ scope, expectedUserId }: Reader) =>
   queryOptions({
-    queryKey: ["branch-day", branchId],
-    queryFn: () => api<BranchDayNow>(`/branch-day${queryString({ branchId })}`),
+    queryKey: ["remit-branches", scope],
+    enabled: !!scope,
+    gcTime: 0,
+    queryFn: () => api<RemitBranch[]>("/remit-branches", { expectedUserId }),
     ...LIVE,
   });
-export const branchDaysQuery = (filters: Filters) => listQuery<BranchDay>("branch-days", filters);
+
+export const cashColleaguesQuery = ({ scope, expectedUserId }: Reader) =>
+  queryOptions({
+    queryKey: ["cash-handovers", "receivers", scope],
+    enabled: !!scope,
+    gcTime: 0,
+    queryFn: () =>
+      api<{ id: string; name: string }[]>("/cash-handovers/receivers", { expectedUserId }),
+  });
+export const cashLineQuery = (branchId: string | number, { scope, expectedUserId }: Reader) =>
+  queryOptions({
+    queryKey: ["cash-line", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<CashStop[]>(`/cash-line${queryString({ branchId })}`, { expectedUserId, signal }),
+    ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
+  });
+
+export const boxChecksQuery = (filters: Filters, { scope, expectedUserId }: Reader) => ({
+  ...listQuery<BoxCheck>("box-checks", filters, scope, expectedUserId),
+  enabled: !!scope,
+  gcTime: 0,
+  retry: false,
+});
+export const boxWitnessQuery = ({ scope, expectedUserId }: Reader) =>
+  queryOptions({
+    queryKey: ["box-checks", "witness", scope],
+    gcTime: 0,
+    queryFn: () => api<BoxCheck[]>("/box-witness", { expectedUserId }),
+    ...LIVE,
+  });
+export const oldCashQuery = ({ scope, expectedUserId }: Reader) =>
+  queryOptions({
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
+    queryKey: ["box-checks", "old-cash", scope],
+    queryFn: ({ signal }) => api<OldCash[]>("/old-cash", { signal, expectedUserId }),
+  });
+export const boxFlagsQuery = (filters: Filters, { scope, expectedUserId }: Reader) => ({
+  ...listQuery<BoxFlag>("box-flags", filters, scope, expectedUserId),
+  enabled: !!scope,
+  gcTime: 0,
+  retry: false,
+});
+export const boxMovesQuery = (filters: Filters, { scope, expectedUserId }: Reader) => ({
+  ...listQuery<BoxMove>("box-moves", filters, scope, expectedUserId),
+  enabled: !!scope,
+  gcTime: 0,
+  retry: false,
+});
+export const branchDayQuery = (branchId: number, { scope, expectedUserId }: Reader) =>
+  queryOptions({
+    queryKey: ["branch-day", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<BranchDayNow>(`/branch-day${queryString({ branchId })}`, { expectedUserId, signal }),
+    ...LIVE,
+    enabled: !!scope,
+    gcTime: 0,
+    retry: false,
+  });
+export const branchDaysQuery = (filters: Filters, { scope, expectedUserId }: Reader) =>
+  listQuery<BranchDay>("branch-days", filters, scope, expectedUserId);
 export const expensesQuery = (filters: Filters) => listQuery<Expense>("expenses", filters);
 export const expenseSumsQuery = (filters: Filters) =>
   queryOptions({
     queryKey: ["expenses", "sums", filters],
     queryFn: () => api<ExpenseSums>(`/expenses/sums${queryString(filters)}`),
   });
-export const officialFeesQuery = queryOptions({
-  queryKey: ["official-fees"],
-  queryFn: () => api<OfficialFees>("/official-fees"),
-});
+export const officialFeesQuery = ({ scope, expectedUserId }: Reader) =>
+  queryOptions({
+    queryKey: ["official-fees", scope],
+    enabled: !!scope,
+    gcTime: 0,
+    queryFn: () => api<OfficialFees>("/official-fees", { expectedUserId }),
+  });
 export const ledgerChecksQuery = queryOptions({
   queryKey: ["ledger-checks"],
   queryFn: () => api<LedgerCheck[]>("/ledger-checks"),

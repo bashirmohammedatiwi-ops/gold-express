@@ -18,7 +18,7 @@ import {
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 import { courierRowsQuery } from "@/lib/work-queries";
 
 type Asked = Exclude<PayoutAction, "review" | "approve">;
@@ -31,7 +31,10 @@ interface StepProps {
 export function PayoutActions({ payout, onDone }: StepProps) {
   const { id, actions } = payout;
   const [asked, setAsked] = useState<Asked>();
-  const save = useSave((step: string) => api(`/payouts/${id}/${step}`, { method: "POST" }));
+  const expectedUserId = useMe().id;
+  const save = useSave((step: string) =>
+    api(`/payouts/${id}/${step}`, { expectedUserId, method: "POST" }),
+  );
   const amount = formatNumber(payout.amount);
   const has = (action: PayoutAction) => actions.includes(action);
   const now = (step: string, label: string) => (
@@ -77,6 +80,7 @@ export function PayoutActions({ payout, onDone }: StepProps) {
 }
 
 function Asking({ action, ...props }: StepProps & { action: Asked; onClose: () => void }) {
+  const expectedUserId = useMe().id;
   const { payout, onDone, onClose } = props;
   switch (action) {
     case "hand_over":
@@ -90,6 +94,7 @@ function Asking({ action, ...props }: StepProps & { action: Asked; onClose: () =
     case "bring_back":
       return (
         <NoteDialog
+          expectedUserId={expectedUserId}
           path={`/payouts/${payout.id}/bring-back`}
           title="عودة المبلغ إلى الصندوق"
           description={`عدّه أولاً: ${formatNumber(payout.amount)}`}
@@ -102,6 +107,7 @@ function Asking({ action, ...props }: StepProps & { action: Asked; onClose: () =
     case "cancel":
       return (
         <NoteDialog
+          expectedUserId={expectedUserId}
           path={`/payouts/${payout.id}/cancel`}
           title="إلغاء الدفعة"
           description="ترجع شحناتها جاهزة للدفع، ويرى التاجر السبب"
@@ -124,8 +130,9 @@ function ReceiverDialog({
   onDone,
   onClose,
 }: DialogProps & { step: string; title: string; action: string }) {
+  const expectedUserId = useMe().id;
   const save = useSave((body: object) =>
-    api(`/payouts/${payout.id}/${step}`, { method: "POST", body }),
+    api(`/payouts/${payout.id}/${step}`, { expectedUserId, method: "POST", body }),
   );
   const error = fieldErrors(save.error).receiverName;
   return (
@@ -169,8 +176,9 @@ function ReceiverDialog({
 
 function CarrierDialog({ payout, onDone, onClose }: DialogProps) {
   const couriers = useQuery(courierRowsQuery(payout.branchId)).data ?? [];
+  const expectedUserId = useMe().id;
   const save = useSave((body: object) =>
-    api(`/payouts/${payout.id}/send`, { method: "POST", body }),
+    api(`/payouts/${payout.id}/send`, { expectedUserId, method: "POST", body }),
   );
   return (
     <Dialog
@@ -210,8 +218,9 @@ function CarrierDialog({ payout, onDone, onClose }: DialogProps) {
 }
 
 function RejectDialog({ payout, onDone, onClose }: DialogProps) {
+  const expectedUserId = useMe().id;
   const save = useSave((body: object) =>
-    api(`/payouts/${payout.id}/reject`, { method: "POST", body }),
+    api(`/payouts/${payout.id}/reject`, { expectedUserId, method: "POST", body }),
   );
   const errors = fieldErrors(save.error);
   return (

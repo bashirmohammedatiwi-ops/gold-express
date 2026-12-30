@@ -28,25 +28,31 @@ import { DownloadButton } from "@/features/downloads/download-button";
 import { api, RequestError } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { transferQuery } from "@/lib/money-queries";
-import { useSave } from "@/lib/queries";
+import { useMoneyReader } from "@/lib/money-reader";
+import { useMe, useSave } from "@/lib/queries";
 import { ParcelForm } from "./parcel-form";
 import { RequiredSums } from "./required-sums";
 
 /** نقل واحد من اعتماده إلى استلامه. الشاشة تعرض الخطوة التي ينتظرها هذا المستخدم */
 export function TransferWork({ id }: { id: number }) {
-  const query = useQuery(transferQuery(id));
+  const query = useQuery(transferQuery(id, useMoneyReader()));
   const [again, setAgain] = useState(false);
-  const { data: transfer } = query;
+  const transfer = query.isSuccess && query.data.id === id ? query.data : undefined;
   if (!transfer) {
     return (
       <Panel>
-        <ListState query={query} empty={false} emptyText="" />
+        <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
       </Panel>
     );
   }
   const { status, actions } = transfer;
   const isFirstReceive = actions.includes("receive") && transfer.receiveCounts.length === 0;
-  if (again || (status === "approved" && actions.includes("count")) || isFirstReceive) {
+  if (
+    (again &&
+      (actions.includes("count") || actions.includes("receive") || actions.includes("pack"))) ||
+    (status === "approved" && actions.includes("count")) ||
+    isFirstReceive
+  ) {
     return (
       <Counting transfer={transfer} {...(again ? { onClose: () => setAgain(false) } : {})}>
         <Intro transfer={transfer} />
@@ -94,8 +100,9 @@ function Counting({
   children,
 }: Props & { onClose?: () => void; children: ReactNode }) {
   const step = status === "sent" ? "receive" : "count";
+  const expectedUserId = useMe().id;
   const save = useSave(({ notes }: CountInput) =>
-    api(`/cash-transfers/${id}/${step}`, { method: "POST", body: { notes } }),
+    api(`/cash-transfers/${id}/${step}`, { expectedUserId, method: "POST", body: { notes } }),
   );
   return (
     <CountPanel
@@ -188,8 +195,9 @@ function Path({ transfer }: Props) {
 function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
   const { id, actions, sent, sendCounts } = transfer;
   const [cancelling, setCancelling] = useState(false);
+  const expectedUserId = useMe().id;
   const step = useSave(({ name, body }: { name: string; body?: object }) =>
-    api(`/cash-transfers/${id}/${name}`, { method: "POST", ...(body && { body }) }),
+    api(`/cash-transfers/${id}/${name}`, { expectedUserId, method: "POST", ...(body && { body }) }),
   );
   const has = (action: TransferAction) => actions.includes(action);
   const amount = formatNumber(sent ?? sendCounts.at(-1)?.total ?? 0);
@@ -224,6 +232,7 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
       )}
       {cancelling && (
         <NoteDialog
+          expectedUserId={expectedUserId}
           path={`/cash-transfers/${id}/cancel`}
           title="إلغاء النقل"
           description="يبقى النقد في صندوقه"

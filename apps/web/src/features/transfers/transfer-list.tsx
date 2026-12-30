@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { transfersQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 const WAITS: [TransferAction, string][] = [
   ["receive", "عدّه واستلمه"],
@@ -60,8 +61,13 @@ export function TransferList({
   /** المفتوح في أعلى الشاشة لا يتكرر في القائمة */
   hidden?: number[];
 }) {
-  const query = useInfiniteQuery(transfersQuery(filters));
-  const transfers = (query.data?.pages.flatMap((page) => page.items) ?? []).filter(
+  const reader = useMoneyReader();
+  const query = useInfiniteQuery({
+    ...transfersQuery(filters, reader),
+    enabled: !!reader.scope,
+    gcTime: 0,
+  });
+  const transfers = (query.isSuccess ? query.data.pages.flatMap((page) => page.items) : []).filter(
     ({ id }) => !hidden.includes(id),
   );
   if (emptyText === undefined && transfers.length === 0 && !query.error) return null;
@@ -90,8 +96,12 @@ export function TransferList({
           );
         })}
       </Rows>
-      <ListState query={query} empty={transfers.length === 0} emptyText={emptyText ?? ""} />
-      <LoadMore query={query} />
+      <ListState
+        query={{ ...query, data: query.isSuccess ? query.data : undefined }}
+        empty={transfers.length === 0}
+        emptyText={emptyText ?? ""}
+      />
+      {query.isSuccess && <LoadMore query={query} />}
     </Panel>
   );
 }

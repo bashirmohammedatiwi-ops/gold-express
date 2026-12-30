@@ -46,8 +46,9 @@ export function BoxChecks({ checks }: { checks: BoxCheck[] }) {
           />
         ))}
       </Rows>
-      {undoing && (
+      {undoing && checks.some((c) => c.id === undoing.id && c.undo === "reason") && (
         <NoteDialog
+          expectedUserId={me.id}
           path={`/box-checks/${undoing.id}/undo`}
           title={`إلغاء جرد ${undoing.ownerName}`}
           description="يرجع الصندوق كما كان قبل الجرد بقيد معاكس، ثم يجرده صاحبه من جديد. الجرد الملغى يبقى مكتوباً هنا."

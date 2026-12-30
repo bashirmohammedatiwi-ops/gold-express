@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ListState, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { cashLineQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 const ABOUT: Record<CashStopCode, { note: string; bar: string }> = {
   couriers: { note: "يُسلّم حين ينتهي يومهم", bar: "bg-link" },
@@ -17,7 +18,10 @@ const ABOUT: Record<CashStopCode, { note: string; bar: string }> = {
 
 /** أين كل دينار الآن. طول الشريط حصته من النقد كله */
 export function CashPanel({ branchId }: { branchId: string }) {
-  const query = useQuery({ ...cashLineQuery(branchId), placeholderData: undefined });
+  const query = useQuery({
+    ...cashLineQuery(branchId, useMoneyReader()),
+    placeholderData: undefined,
+  });
   const stops = query.data;
   if (!stops || query.isError)
     return (
@@ -26,7 +30,9 @@ export function CashPanel({ branchId }: { branchId: string }) {
         <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
       </Panel>
     );
-  const total = stops.reduce((sum, { amount }) => sum + Math.max(0, amount ?? 0), 0);
+  const total = stops.every(({ amount }) => amount !== null && amount >= 0)
+    ? stops.reduce((sum, { amount }) => sum + (amount ?? 0), 0)
+    : 0;
   return (
     <Panel className="flex flex-col">
       <PanelTitle
@@ -66,12 +72,14 @@ function Stop({ stop: { code, amount }, total }: { stop: CashStop; total: number
           <b className="figure text-lg">{formatNumber(amount)}</b>
         )}
       </p>
-      <span aria-hidden className="mt-1.5 block h-1 rounded-sm bg-sand">
-        <span
-          className={clsx("block h-full rounded-sm", bar)}
-          style={{ width: `${total > 0 ? (Math.max(0, amount ?? 0) / total) * 100 : 0}%` }}
-        />
-      </span>
+      {total > 0 && (
+        <span aria-hidden className="mt-1.5 block h-1 rounded-sm bg-sand">
+          <span
+            className={clsx("block h-full rounded-sm", bar)}
+            style={{ width: `${total > 0 ? (Math.max(0, amount ?? 0) / total) * 100 : 0}%` }}
+          />
+        </span>
+      )}
     </li>
   );
 }

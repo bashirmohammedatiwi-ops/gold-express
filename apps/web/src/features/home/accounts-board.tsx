@@ -17,16 +17,17 @@ import { TransferList } from "@/features/transfers/transfer-list";
 import { queryString } from "@/lib/api";
 import { formatDay, formatMoney, formatMonth, formatNumber, isoDate } from "@/lib/format";
 import { officialFeesQuery, remitBranchesQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
-import { positionQuery, profitsQuery, settlementsQuery } from "@/lib/report-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
+import { positionQuery, profitsQuery, settlementsQuery } from "@/lib/report-queries";
 import { HomeShortcuts } from "./home-shortcuts";
 
 /** رئيسية المحاسب العام: ما وصله ليعدّه أولاً، ثم أرقام الشركة، وكل رقم يفتح شاشته */
 export function AccountsBoard() {
-  const me = useMe();
-  const remit = useQuery(remitBranchesQuery);
-  const branches = remit.data;
+  const reader = useMoneyReader();
+  const { me, scope } = reader;
+  const remit = useQuery(remitBranchesQuery(reader));
+  const branches = remit.isSuccess ? remit.data : undefined;
   const over = branches?.filter(({ isOverLimit }) => isOverLimit).length ?? 0;
   const onTheWay = branches?.filter(({ open }) => open?.status === "sent").length ?? 0;
   return (
@@ -50,12 +51,14 @@ export function AccountsBoard() {
     >
       <HomeShortcuts />
       <div className="grid items-start gap-4.5 xl:grid-cols-2">
-        <TransferList
-          title="مهام التوريد المفتوحة في جميع مراحلها"
-          filters={{ kind: "remit", open: "true" }}
-          emptyText="لا مهام توريد مفتوحة الآن."
-        />
-        <Figures />
+        {scope && (
+          <TransferList
+            title="مهام التوريد المفتوحة في جميع مراحلها"
+            filters={{ kind: "remit", open: "true" }}
+            emptyText="لا مهام توريد مفتوحة الآن."
+          />
+        )}
+        {scope && <Figures />}
       </div>
     </Page>
   );
@@ -114,17 +117,35 @@ interface Figure {
 
 /** ما لم يصل رقمه بعد يبقى سطره، فلا تقفز الأسطر تحت الإصبع */
 function Figures() {
+  const reader = useMoneyReader();
+  const { scope, expectedUserId } = reader;
   const today = isoDate();
   const month = { from: `${today.slice(0, 7)}-01`, to: today };
   const profitFilters = { ...month, by: "branch" };
-  const position = useQuery(positionQuery(""));
-  const profits = useQuery({
-    ...profitsQuery(profitFilters),
+  const balanceOptions = positionQuery("", expectedUserId);
+  const profitOptions = profitsQuery(profitFilters, expectedUserId);
+  const settlementOptions = settlementsQuery(month, expectedUserId);
+  const position = useQuery({
+    ...balanceOptions,
+    queryKey: [...balanceOptions.queryKey, scope],
+    gcTime: 0,
     placeholderData: undefined,
   });
-  const settlements = useQuery({ ...settlementsQuery(month), placeholderData: undefined });
-  const official = useQuery(officialFeesQuery);
-  const fees = official.data?.months[0];
+  const profits = useQuery({
+    ...profitOptions,
+    queryKey: [...profitOptions.queryKey, scope],
+    gcTime: 0,
+    placeholderData: undefined,
+  });
+  const settlements = useQuery({
+    ...settlementOptions,
+    queryKey: [...settlementOptions.queryKey, scope],
+    gcTime: 0,
+    placeholderData: undefined,
+  });
+  const official = useQuery(officialFeesQuery(reader));
+  const fees = official.isSuccess ? official.data.months[0] : undefined;
+  const balance = position.isSuccess ? position.data : undefined;
   const period = `من ${formatDate(month.from)} إلى ${formatDate(month.to)}`;
   const figures: Figure[] = [
     {
@@ -132,11 +153,11 @@ function Figures() {
       icon: Scale,
       title: REPORTS.position.label,
       detail: POSITION_SIDES.ours,
-      period: position.data
-        ? `حتى نهاية ${formatDate(dayOfText(position.data.day))}${position.data.lastDay ? " · بعده نقد ينتظر العدّ" : ""}`
+      period: balance
+        ? `حتى نهاية ${formatDate(dayOfText(balance.day))}${balance.lastDay ? " · بعده نقد ينتظر العدّ" : ""}`
         : "حتى آخر يوم متاح",
-      value: position.data && formatMoney(position.data.totals.ours),
-      href: `/reports/position${queryString({ day: position.data && dayOfText(position.data.day) })}`,
+      value: balance && formatMoney(balance.totals.ours),
+      href: `/reports/position${queryString({ day: balance && dayOfText(balance.day) })}`,
     },
     {
       query: profits,
@@ -144,7 +165,7 @@ function Figures() {
       title: REPORTS.profits.label,
       detail: "ما بقي بعد الكلف",
       period,
-      value: profits.data && formatMoney(profits.data.total.profit),
+      value: profits.isSuccess ? formatMoney(profits.data.total.profit) : undefined,
       href: `/reports/profits${queryString(profitFilters)}`,
     },
     {
@@ -153,7 +174,7 @@ function Figures() {
       title: REPORTS.settlements.label,
       detail: "النقص في المبالغ المستلمة",
       period,
-      value: settlements.data && formatMoney(settlements.data.total.missing),
+      value: settlements.isSuccess ? formatMoney(settlements.data.total.missing) : undefined,
       href: `/reports/settlements${queryString(month)}`,
     },
     {
