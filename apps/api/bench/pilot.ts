@@ -2,9 +2,9 @@
 import { randomUUID } from "node:crypto";
 import { Client, escapeIdentifier } from "pg";
 import { migrateDatabase } from "../src/db/migrate.ts";
+import { pilotMode } from "./rush/pilot-mode.ts";
 
-const full = process.argv[2] === "--full";
-if (process.argv.length > (full ? 3 : 2)) throw new Error("bench:pilot [--full]");
+const mode = pilotMode("pilot");
 const name = `dahab_pilot_${randomUUID().replaceAll("-", "")}`;
 process.env.BENCH_DATABASE = name;
 const { SERVER_URL, OWNER_URL, APP_URL } = await import("./env.ts");
@@ -27,7 +27,7 @@ try {
     const { closeAll } = await import("./harness.ts");
     try {
       const { runPilot } = await import("./rush/pilot.ts");
-      await runPilot(full);
+      await runPilot(mode);
     } finally {
       await closeAll();
     }
