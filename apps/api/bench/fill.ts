@@ -36,7 +36,15 @@ await run("big-merchant");
 await addShipmentDays(owner, days, perDay);
 await run("repeats");
 await addMoneyHistory(owner);
-for (const file of ["big-money", "problems", "advances", "handovers", "branch-days", "outside"])
+for (const file of [
+  "big-money",
+  "problems",
+  "advances",
+  "handovers",
+  "branch-days",
+  "owners",
+  "outside",
+])
   await run(file);
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);
 await owner.query("vacuum analyze");

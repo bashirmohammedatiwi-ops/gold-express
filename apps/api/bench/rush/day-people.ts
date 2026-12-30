@@ -48,7 +48,7 @@ const rowsOf = async <T extends object>(query: string, values: unknown[] = []) =
   (await owner.query<T>(query, values)).rows;
 
 /** جلسات بلا كلمة سر: مئات يدخلون في لحظة، والدخول نفسه يُقاس في غيره */
-async function enter(ids: string[]): Promise<Map<string, string>> {
+export async function enter(ids: string[]): Promise<Map<string, string>> {
   const tokens = ids.map(() => newToken());
   await owner.query(
     "update users set mfa_enabled_at = coalesce(mfa_enabled_at, now()) where id = any($1)",
@@ -160,7 +160,7 @@ async function refill(each: number): Promise<void> {
   );
 }
 
-async function enterMerchants(people: { memberId: number; personId: string }[]) {
+export async function enterMerchants(people: { memberId: number; personId: string }[]) {
   const tokens = people.map(() => newToken());
   await owner.query(
     `with d as (insert into merchant_devices (person_id, token_hash)

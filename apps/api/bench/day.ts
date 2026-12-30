@@ -4,7 +4,7 @@
  * بعده عدد الثواني وكم ضعفاً من 150,000 شحنة في اليوم: bench:day 900 1
  */
 import { cpus } from "node:os";
-import { closeAll, owner, record, results } from "./harness.ts";
+import { closeAll, db, owner, record, results } from "./harness.ts";
 import { gatherDay } from "./rush/day-people.ts";
 import { type DaySaved, DayWork } from "./rush/day-work.ts";
 import { addError, repeat } from "./rush/pace.ts";
@@ -27,7 +27,7 @@ const people = await gatherDay({
   // وزيادة لمن يُحمَّل في آخر القياس
   deliveries: Math.ceil((SECONDS + WARM_UP) * LOAD * 6) + 500,
 });
-const failedBefore = await ledgerFailures("2000-01-05");
+const failedBefore = await ledgerFailures(db, "2000-01-05");
 const servers = new Servers();
 await servers.start();
 const watch = new Watch(servers);
@@ -86,15 +86,15 @@ for (const [name, { target, took }] of times) record(`${name}، ${took.length} �
 await servers.stop();
 
 const after = await sizes();
-const proofs = await prove(saved, startedAt);
-const { rows: counted } = await owner.query<{ n: number }>(
-  "select coalesce(sum(counted), 0)::int as n from cash_closings where closed_at >= $1",
+const proofs = await prove(owner, saved, startedAt);
+const { rows: counted } = await owner.query<{ n: string }>(
+  "select coalesce(sum(counted), 0)::text as n from cash_closings where closed_at >= $1",
   [startedAt],
 );
 proofs.push({
-  ...{ what: "ما عدّه المحاسبون، بالدينار", expected: saved.counted, found: counted[0]?.n ?? 0 },
+  ...{ what: "ما عدّه المحاسبون، بالدينار", expected: saved.counted, found: Number(counted[0]?.n) },
 });
-const failed = (await ledgerFailures("2000-01-06")) - failedBefore;
+const failed = (await ledgerFailures(db, "2000-01-06")) - failedBefore;
 await closeAll();
 
 console.log(`\n${SECONDS} ثانية، ${LOAD}x، ${cpus().length} معالجات، ${asked} طلباً`);
