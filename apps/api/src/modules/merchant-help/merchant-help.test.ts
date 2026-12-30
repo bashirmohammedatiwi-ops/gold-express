@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { resetMoney } from "../../../test/money.ts";
+import { shipmentProblems } from "./shipment-help.ts";
 
 let w: BranchWork;
 let app: ReturnType<typeof createMerchantApp>;
@@ -104,6 +105,25 @@ const helpOf = (by: Device, number: string) =>
     tickets: OwnTicketList["items"];
   }>("GET", `shipments/${number}/help`);
 describe("البلاغات من ملف الشحنة", () => {
+  test("اقتراحات الحالات العشر تراعي الاتجاه والتسليم الجزئي والفقد والقيد", () => {
+    for (const status of ["new", "cancelled"] as const)
+      expect(shipmentProblems(status, false, false)).toEqual(["other"]);
+    for (const status of ["picked_up", "at_warehouse", "in_transit", "out_for_delivery"] as const) {
+      const forward = shipmentProblems(status, false, false);
+      expect(forward[0]).toBe("late");
+      expect(forward).not.toContain("wrong_line");
+      expect(forward[1]).toBe(status === "out_for_delivery" ? "person" : "damaged");
+      expect(shipmentProblems(status, true, false)[1]).toBe("wrong_goods");
+    }
+    for (const status of ["delivered", "partially_delivered", "returned", "lost"] as const) {
+      expect(shipmentProblems(status, false, true)).not.toContain("late");
+      expect(shipmentProblems(status, false, true)[0]).toBe("wrong_line");
+    }
+    expect(shipmentProblems("partially_delivered", false, false)[0]).toBe("missing_piece");
+    expect(shipmentProblems("returned", true, false)[0]).toBe("wrong_goods");
+    expect(shipmentProblems("lost", false, false)).toEqual(["other", "person"]);
+  });
+
   test("قبل الاستلام لا يظهر سوى طلب آخر مربوط بالشحنة ولا تُكشف شحنة غيره", async () => {
     const number = await shipped();
     expect((await helpOf(owner, number)).problems[0]).toBe("late");

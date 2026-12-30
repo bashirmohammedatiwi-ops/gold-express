@@ -120,3 +120,56 @@ test("لا ينتقل الملصق بين المتاجر ولا يراه من ل
     (await m.owner.must<OwnShipment>("POST", create, m.body({ labelNumber, storeId: a }))).number,
   ).toBe(labelNumber);
 });
+
+test("مدير الموقع يصدر دفعة لمتجره ليربطها موظف الإدخال بطرد واحد", async () => {
+  const storeId = await m.store("الجامعة");
+  const other = await m.store("المنطقة الأخرى");
+  const { device: manager, id: managerId } = await m.hire("store_manager", [storeId]);
+  const clerk = (await m.hire("order_entry", [storeId])).device;
+  const requestId = randomUUID();
+  for (const count of [0, 101]) {
+    expect(
+      (await manager.call("POST", "blank-labels", { storeId, count, requestId })).statusCode,
+    ).toBe(422);
+  }
+  expect(
+    (await manager.call("POST", "blank-labels", { storeId: other, count: 2, requestId }))
+      .statusCode,
+  ).toBe(422);
+  const { numbers } = await manager.must<{ numbers: string[] }>("POST", "blank-labels", {
+    storeId,
+    count: 100,
+    requestId,
+  });
+  expect(new Set(numbers).size).toBe(100);
+  const labelNumber = numbers[0];
+  expect(
+    (
+      await clerk.call(
+        "POST",
+        create,
+        m.body({
+          labelNumber,
+          storeId,
+          moreParcels: [{ codAmount: 15000, declaredValue: null, pieces: 2, description: null }],
+        }),
+      )
+    ).statusCode,
+  ).toBe(422);
+  const made = await clerk.must<OwnShipment>(
+    "POST",
+    create,
+    m.body({ labelNumber, storeId, pieces: 2 }),
+  );
+  expect(made).toMatchObject({ number: labelNumber, storeId, pieces: 2, isPrinted: true });
+  const url = `blank-labels/${requestId}?paper=a4`;
+  expect((await clerk.call("GET", url)).statusCode).toBe(403);
+  expect((await manager.call("GET", url)).statusCode).toBe(200);
+  const remaining = await m.query(
+    b.shop,
+    "select number from merchant_blank_labels where used_at is null",
+    managerId,
+  );
+  expect(remaining).toHaveLength(99);
+  expect(remaining).not.toContainEqual({ number: labelNumber });
+});

@@ -83,12 +83,10 @@ class _ReportSplitState extends State<ReportSplit> {
       ],
       _Group.area => [
         for (final area in report.governorates)
-          _Line(
-            area.governorate.label,
-            count(area.created, area.arrived, area.returned),
-            {'governorate': area.governorate.code, ...metric.filters},
-            note: _stats(area.arrived, area.returned),
-          ),
+          _Line(area.governorate.label, count(area.created, area.arrived, area.returned), {
+            'governorate': area.governorate.code,
+            ...metric.filters,
+          }, note: _stats(area.arrived, area.returned)),
       ],
       _Group.store => [
         for (final store in report.stores)
