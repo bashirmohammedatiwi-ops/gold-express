@@ -26,6 +26,8 @@ test.beforeAll(async ({ browser }) => {
   await admin.getByLabel("Username or Email Address").fill(ADMIN.user);
   await admin.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await admin.getByRole("button", { name: "Log In" }).click();
+  // يبدأ ردّ لوحة التحكم قبل ظهور شريطها، وقد يحوّلنا WooCommerce عند أول دخول.
+  await admin.waitForURL("**/wp-admin/**", { waitUntil: "domcontentloaded" });
   await expect(admin.locator("#wpadminbar")).toBeVisible();
 });
 
@@ -156,7 +158,14 @@ async function paste(text: string): Promise<void> {
 async function withShirt(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/product/shirt/");
-  await page.getByRole("button", { name: /add to cart/i }).click();
+  // قد يظهر «عرض السلة» قبل حفظ الجلسة في نهاية طلب الإضافة. لا نسبق الحفظ إلى الدفع.
+  const product = page.url();
+  const [added] = await Promise.all([
+    page.waitForResponse((reply) => reply.url() === product && reply.request().method() === "POST"),
+    page.getByRole("button", { name: /add to cart/i }).click(),
+  ]);
+  expect(added.ok()).toBe(true);
+  await added.finished();
   await expect(page.getByText(/view cart|1 in cart/i).first()).toBeVisible();
   return page;
 }
