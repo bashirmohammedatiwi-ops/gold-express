@@ -3,7 +3,7 @@
  * بلا شرط، أو بشرط يفتحه لكل موظف، يفشل هنا حتى يُكتب سببه.
  */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createWorld, type World } from "./world.ts";
+import { actorOf, createWorld, type World } from "./world.ts";
 
 let w: World;
 beforeAll(async () => {
@@ -28,6 +28,10 @@ const FOR_ALL: Record<string, string> = {
   price_floors: "أقل أجرة تقبلها الشركة",
   price_requests: "أسعار الشركة العامة قبل الموافقة عليها",
   reasons: "أسماء الأسباب في القوائم",
+  repeat_orders:
+    "فهرس للموظفين يربط معرّفي طلبين وتوقيتيهما بلا هاتف. تقرير المكررة يطابق كل معرّف مع shipment_facts ويطبّق factsInScope ومرشحات الفترة والمكان قبل التجميع",
+  report_sums:
+    "اسم الملخص وحدّ الزمن الذي بلغته مهمة الجمع على مستوى الشركة. يقرأه الموظفون للفصل بين الملخص والطلبات الأحدث، ولا يحتوي الأعداد نفسها",
   role_scopes: "ما يعمله كل دور، ولا أسماء فيه",
   roles: "ما يعمله كل دور، ولا أسماء فيه",
   score_exclusions: "رقم شحنة لا تُحسب على زبونها، والشحنة نفسها محمية",
@@ -38,6 +42,8 @@ const FOR_ALL: Record<string, string> = {
 
 /** عرض يقرأ جداوله بصلاحية صاحبه، فلا تمنعه شروطها */
 const OWN_RIGHTS: Record<string, string> = {
+  audit_entries:
+    "لتسريع بحث سجل التغييرات بفهرس audit_terms. يفرض العرض نفسه audit.read ونطاق الشركة أو الفروع المسموحة أو إقليم القارئ كما في audit_read، وتكرّر الخدمة التقييد عبر auditInScope",
   branch_directory: "اسم كل فرع وهل يعمل، ليرسل إليه غيره",
   branch_remits: "أيام توريد الفروع بلا مبالغ",
   carrier_portal_parcels: "ما تراه شركة التوصيل من شحنتها، والشرط داخله برقمها",
@@ -84,6 +90,67 @@ describe("كل جدول", () => {
     // ما لم يعد مفتوحاً يخرج من القائمة
     expect([...known].filter((name) => !wide.includes(name))).toEqual([]);
   });
+});
+
+test("جداول الفهرسة المشتركة لا تحمل غير المعرّفات والتوقيتات واسم الملخص، ولا يكتبها حساب التطبيق", async () => {
+  const tables = "('repeat_orders','report_sums')";
+  expect(
+    await names(`select table_name || '.' || column_name as name from information_schema.columns
+    where table_schema='public' and table_name in ${tables}`),
+  ).toEqual([
+    "repeat_orders.at",
+    "repeat_orders.previous_at",
+    "repeat_orders.previous_id",
+    "repeat_orders.shipment_id",
+    "report_sums.name",
+    "report_sums.until",
+  ]);
+  expect(
+    await names(`select tablename as name from pg_policies
+    where schemaname='public' and tablename in ${tables} and cmd='SELECT' and qual like '%app_is_staff()%'`),
+  ).toEqual(["repeat_orders", "report_sums"]);
+  expect(
+    await names(`select relname as name from ${TABLES} and relname in ${tables}
+    and (has_any_column_privilege('dahab_app', c.oid, 'insert,update')
+      or has_table_privilege('dahab_app', c.oid, 'delete,truncate'))`),
+  ).toEqual([]);
+});
+
+test("عرض التدقيق نفسه يحصر سجل الفروع والإقليم ويحجبه عمّن تنقصه الصلاحية", async () => {
+  await w.owner.query(
+    `insert into audit_log (actor_name, action, entity_label, branch_id, region_id) values
+    ('اختبار العرض','holiday.added','basra',$1,null),
+    ('اختبار العرض','holiday.added','najaf',$2,null),
+    ('اختبار العرض','holiday.added','mosul',$3,null),
+    ('اختبار العرض','holiday.added','south',null,$4),
+    ('اختبار العرض','holiday.added','north',null,$5)`,
+    [w.basra.id, w.najaf.id, w.mosul.id, w.south.id, w.north.id],
+  );
+  const visible = async (role: string, scope: "branch" | "region" | "company") => {
+    const place =
+      scope === "branch"
+        ? { branchId: w.basra.id }
+        : scope === "region"
+          ? { regionId: w.south.id }
+          : {};
+    const { id } = await w.addPerson(role, scope, place);
+    return w.db.asActor(actorOf(role, id, { scope, ...place }), async (tx) => {
+      const { rows } = await tx.execute<{ entity_label: string }>(
+        "select entity_label from audit_entries where actor_name='اختبار العرض' order by entity_label",
+      );
+      return rows.map((row) => row.entity_label);
+    });
+  };
+  expect(await visible("operations", "branch")).toEqual([]);
+  expect(await visible("branch_manager", "branch")).toEqual(["basra"]);
+  expect(await visible("region_manager", "region")).toEqual(["basra", "najaf", "south"]);
+  expect(await visible("auditor", "company")).toEqual([
+    "basra",
+    "mosul",
+    "najaf",
+    "north",
+    "south",
+  ]);
 });
 
 test("كل عرض يقرأ بصلاحية من فتحه، إلا ما كُتب سببه", async () => {
