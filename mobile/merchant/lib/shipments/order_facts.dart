@@ -103,7 +103,10 @@ class _Fact extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 3,
                 children: [
-                  Text(label, style: Texts.small.copyWith(color: palette.muted)),
+                  Text(
+                    label,
+                    style: Texts.small.copyWith(color: palette.muted, fontWeight: FontWeight.w700),
+                  ),
                   Text(
                     value,
                     style: Texts.strong,

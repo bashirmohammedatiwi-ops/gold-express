@@ -136,7 +136,7 @@ class _State extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final OwnShipment(:stage, :codAmount, :fee, :net, :amount) = shipment;
-    final muted = Texts.small.copyWith(color: context.palette.muted);
+    final muted = Texts.small.copyWith(color: context.palette.muted, fontWeight: FontWeight.w700);
     // ما لم يعد يمشي إلى الزبون لا نعد صاحبه بمال منه
     final hasStage = stage != null && stage != OwnStage.unknown;
     final getsMoney = hasStage && net != null && net > 0;
@@ -227,7 +227,10 @@ class _ShipmentNumber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = Text('رقم الشحنة', style: Texts.small.copyWith(color: context.palette.muted));
+    final label = Text(
+      'رقم الشحنة',
+      style: Texts.small.copyWith(color: context.palette.muted, fontWeight: FontWeight.w700),
+    );
     final code = Text(number, textDirection: TextDirection.ltr, style: Texts.title);
     final copy = OrderCopy('رقم الشحنة', number);
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {

@@ -292,6 +292,8 @@ void main() {
       await tap(tester, 'شحناتي');
       await check();
       await tap(tester, 'مريم حسن');
+      expect(tester.widget<Text>(find.text('العنوان')).style?.fontWeight, FontWeight.w700);
+      expect(find.byTooltip('نسخ العنوان').hitTestable(), findsOneWidget);
       await check();
       await tap(tester, 'الحركات ورقم الشحنة');
       await check();

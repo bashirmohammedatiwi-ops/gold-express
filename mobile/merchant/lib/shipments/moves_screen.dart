@@ -45,7 +45,7 @@ class _Timeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = shipment.steps;
-    final muted = Texts.small.copyWith(color: context.palette.muted);
+    final muted = Texts.small.copyWith(color: context.palette.muted, fontWeight: FontWeight.w700);
     return AppCard(
       spacing: 0,
       children: [
@@ -109,7 +109,10 @@ class _Event extends StatelessWidget {
                 if (latest) const Pill('أحدث حركة', tone: PillTone.moving),
                 Text(step.title, style: Texts.strong),
                 if (step.by case final by? when by.trim().isNotEmpty) Text(by, style: Texts.body),
-                Text(formatMoment(step.at), style: Texts.small.copyWith(color: palette.muted)),
+                Text(
+                  formatMoment(step.at),
+                  style: Texts.small.copyWith(color: palette.muted, fontWeight: FontWeight.w700),
+                ),
               ],
             ),
           ),
