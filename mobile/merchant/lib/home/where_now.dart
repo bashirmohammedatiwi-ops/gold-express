@@ -18,7 +18,7 @@ void openOrders(
   context.go('/orders');
 }
 
-/// كل رقم يفتح ما يدخل في عدّه. غير المطبوع جزء مما عند التاجر.
+/// كل رقم يفتح ما يدخل في عدّه. المؤجّل عند التاجر جزء مما عنده، لا يُجمع مع بقية الأعداد.
 class WhereNow extends ConsumerWidget {
   const WhereNow({super.key});
 
@@ -29,12 +29,12 @@ class WhereNow extends ConsumerWidget {
     builder: (counts) {
       final p = context.palette;
       final cards = [
-        (OrderSlice.unprinted, counts.unprinted, LucideIcons.printer, p.goldText, p.goldWash),
+        (null, counts.returning, LucideIcons.packageOpen, p.back, p.backWash),
+        (OrderSlice.today, counts.deliveredToday, LucideIcons.circleCheck, p.good, p.goodWash),
+        (OrderSlice.heldBack, counts.heldBack, LucideIcons.clock, p.goldText, p.goldWash),
         (OrderSlice.yours, counts.yours, LucideIcons.package, p.link, p.wash),
         (OrderSlice.company, counts.company, LucideIcons.warehouse, p.link, p.wash),
         (OrderSlice.courier, counts.courier, LucideIcons.bike, p.link, p.wash),
-        (OrderSlice.today, counts.deliveredToday, LucideIcons.circleCheck, p.good, p.goodWash),
-        (null, counts.returning, LucideIcons.packageOpen, p.back, p.backWash),
       ];
       return LayoutBuilder(
         builder: (context, box) {
@@ -103,21 +103,21 @@ class _Status extends StatelessWidget {
                 Row(
                   spacing: 8,
                   children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          formatNumber(count),
+                          style: Texts.figure.copyWith(fontSize: 24, color: context.palette.ink),
+                        ),
+                      ),
+                    ),
                     DecoratedBox(
                       decoration: BoxDecoration(color: fill, borderRadius: Shape.pill),
                       child: Padding(
                         padding: const EdgeInsets.all(7),
                         child: Icon(icon, size: 18, color: color),
-                      ),
-                    ),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          formatNumber(count),
-                          style: Texts.figure.copyWith(fontSize: 24, color: context.palette.ink),
-                        ),
                       ),
                     ),
                   ],

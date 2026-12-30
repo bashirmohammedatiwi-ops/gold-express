@@ -84,6 +84,7 @@ class OrderSections extends ConsumerWidget {
       (null, LucideIcons.package, counts?.running),
       (OrderSlice.yours, LucideIcons.store, counts?.yours),
       (OrderSlice.unprinted, LucideIcons.printer, counts?.unprinted),
+      (OrderSlice.heldBack, LucideIcons.clock, counts?.heldBack),
       (OrderSlice.company, LucideIcons.warehouse, counts?.company),
       (OrderSlice.courier, LucideIcons.truck, counts?.courier),
     ])

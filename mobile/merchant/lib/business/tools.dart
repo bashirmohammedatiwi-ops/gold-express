@@ -4,11 +4,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/handover_data.dart';
+import '../handovers/tasks.dart';
+import '../home/where_now.dart';
 import '../scan/paper_screen.dart';
 import '../session/me.dart';
+import '../shipments/prepare_screen.dart';
+import '../shipments/shipment_data.dart';
 
 enum MerchantTool {
   create('إنشاء شحنة', LucideIcons.packagePlus, '/new'),
+  printQueue('جاهز للطباعة', LucideIcons.printer, '/orders'),
+  transport('جاهز للنقل', LucideIcons.truck, '/batch'),
   scan('امسح شحنة', LucideIcons.scanBarcode, '/scan'),
   handovers('سجل التسليم', LucideIcons.history, '/handovers'),
   report('التقارير', LucideIcons.chartNoAxesCombined, '/business/report'),
@@ -27,15 +34,19 @@ enum MerchantTool {
       !now.isActivating &&
       switch (this) {
         create || uploads => now.isMerchantActive && now.can(MemberPower.shipmentsCreate),
-        handovers => now.can(MemberPower.shipmentsHandover),
+        printQueue => mayPrepare(now, OrderSlice.unprinted),
+        transport || handovers => now.can(MemberPower.shipmentsHandover),
         prices => now.can(MemberPower.feeRead),
         papers => mayCheckPapers(now),
         _ => now.can(MemberPower.shipmentsRead),
       };
 
-  void open(BuildContext context, MemberNow now) {
+  void open(BuildContext context, WidgetRef ref) {
+    final now = ref.read(nowProvider);
     if (!available(now)) return;
-    if (this == create) {
+    if (this == printQueue) {
+      openOrders(context, ref, OwnView.running, slice: OrderSlice.unprinted);
+    } else if (this == create) {
       context.go(path);
     } else {
       context.push(path);
@@ -65,17 +76,103 @@ class QuickTools extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final tools = _allowed(now);
     final shown = _pins(tools, ref.watch(_saved(now.memberId)).value ?? const []);
-    return _Grid(
-      columns: shown.length + 1,
-      children: [
-        for (final tool in shown)
-          _Button(tool.label, tool.icon, onTap: () => tool.open(context, now)),
-        _Button(
-          'المزيد',
-          LucideIcons.layoutGrid,
-          onTap: () => openTools(context, ref, customize: true),
+    final actions = [
+      for (final tool in shown)
+        _Shortcut(
+          tool,
+          count: switch (tool) {
+            MerchantTool.printQueue => ref.watch(countsProvider).value?.unprinted,
+            MerchantTool.transport => switch (ref.watch(handoverWorkProvider).value) {
+              final work? => readyToMove(work),
+              null => null,
+            },
+            _ => null,
+          },
+          onTap: () => tool.open(context, ref),
         ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        if (scale > 1.3 || box.maxWidth < 275) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: actions,
+          );
+        }
+        return Row(spacing: 8, children: [for (final item in actions) Expanded(child: item)]);
+      },
+    );
+  }
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut(this.tool, {required this.count, required this.onTap});
+  final MerchantTool tool;
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final primary = tool == MerchantTool.create;
+    final color = primary ? Palette.onGold : palette.link;
+    final name = Text(
+      tool.label,
+      textAlign: TextAlign.center,
+      style: Texts.small.copyWith(color: color, fontWeight: FontWeight.w700),
+    );
+    final mark = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 7,
+      children: [
+        Icon(tool.icon, size: 23, color: color),
+        if (count case final value?)
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatNumber(value),
+                style: Texts.figure.copyWith(fontSize: 20, color: color),
+              ),
+            ),
+          ),
       ],
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          borderRadius: Shape.control,
+          color: primary ? Palette.gold : palette.wash,
+          child: InkWell(
+            borderRadius: Shape.control,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: LayoutBuilder(
+                builder: (context, box) =>
+                    box.maxWidth > 195 && MediaQuery.textScalerOf(context).scale(1) > 1.3
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        spacing: 10,
+                        children: [
+                          Flexible(child: mark),
+                          Flexible(flex: 2, child: name),
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 7,
+                        children: [mark, name],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -89,7 +186,7 @@ Future<void> openTools(BuildContext context, WidgetRef ref, {bool customize = fa
     child: _Picker(now.memberId, tools, customize: customize),
   );
   if (!context.mounted || chosen == null || ref.read(workplaceProvider) != now.memberId) return;
-  chosen.open(context, ref.read(nowProvider));
+  chosen.open(context, ref);
 }
 
 class _Picker extends ConsumerStatefulWidget {

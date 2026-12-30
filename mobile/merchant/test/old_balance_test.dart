@@ -50,6 +50,35 @@ void main() {
 
   final lines = page([line(1, 'P-1', 200000), line(2, 'أجور راجع', -40000)]);
 
+  testWidgets('العين تخفي رصيد الانتقال والطلب العاجل من الرئيسية ومن قارئ الشاشة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /opening': (_) => opening(),
+      'GET /amounts': (_) => [amountAsk()],
+      'GET /money': (_) => money(
+        over: {
+          'open': payout(over: {'amount': 721000, 'ownerBy': '2026-12-31T07:00:00Z'}),
+        },
+      ),
+    });
+    await open(tester, server);
+    expect(find.text('وافق'), findsOneWidget);
+    expect(find.textContaining('721,000'), findsOneWidget);
+    await tester.tap(find.byTooltip('أخفِ الرصيد'));
+    await tester.pumpAndSettle();
+    expect(find.text('المندوب ينتظر قرارك بشأن المبلغ'), findsOneWidget);
+    expect(find.text('وافق'), findsNothing);
+    expect(find.textContaining('721,000'), findsNothing);
+    await tap(tester, 'كلها');
+    for (final value in ['160,000', '721,000', '45,000', '40,000']) {
+      expect(find.textContaining(value), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(value)), findsNothing);
+    }
+    await tap(tester, 'أظهر المبالغ للمراجعة');
+    expect(find.textContaining('160,000'), findsWidgets);
+    expect(find.text('وافق'), findsOneWidget);
+  });
+
   testWidgets('يجد كشفه القديم في الرئيسية ويوافق عليه', (tester) async {
     Json now = opening();
     final server = FakeServer({

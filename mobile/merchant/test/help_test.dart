@@ -68,7 +68,8 @@ void main() {
           const Refusal(409, 'already_answered', 'تغيّر هذا التعويض'),
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
+    await tester.tap(find.byTooltip('المساعدة'));
+    await tester.pumpAndSettle();
     expect(find.text('9 صباحاً إلى 9 مساءً'), findsOneWidget);
     await tap(tester, 'قررنا تعويضك 180,000');
     await tap(tester, 'أعترض');
@@ -332,7 +333,8 @@ void main() {
       'GET /shipments/260000001': (_) => pickedUp(),
     });
     await open(tester, server, size: const Size(320, 1400));
-    await tap(tester, 'المساعدة');
+    await tester.tap(find.byTooltip('المساعدة'));
+    await tester.pumpAndSettle();
     await tap(tester, 'التعويضات');
     await tap(tester, 'مريم حسن');
     expect(find.text('أقبل 180,000'), findsOneWidget);

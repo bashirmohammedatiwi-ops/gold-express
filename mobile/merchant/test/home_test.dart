@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('زر الرجوع في الهاتف: من أي قسم ومن حسابه إلى الرئيسية، ومنها يخرج', (tester) async {
     await open(tester, {});
-    for (final section in [find.text('مالي'), find.byTooltip('حسابي')]) {
+    for (final section in [find.text('المحفظة'), find.text('حسابي')]) {
       await tester.tap(section);
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsNothing);

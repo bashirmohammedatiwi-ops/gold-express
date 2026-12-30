@@ -26,6 +26,7 @@ void main() {
 
   for (final (label, place, mark) in [
     ('جاهز للطباعة', 'yours', 'unprinted'),
+    ('مؤجلة عندك', 'yours', 'held_back'),
     ('عندك', 'yours', null),
     ('عند الشركة', 'company', null),
     ('مع المندوب', 'courier', null),
@@ -64,7 +65,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('2,150,000')), findsNothing);
     await tester.ensureVisible(find.text('راجعة').first);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('حسابي').hitTestable(), findsOneWidget);
+    expect(find.text('حسابي').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

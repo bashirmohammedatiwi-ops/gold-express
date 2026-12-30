@@ -73,7 +73,7 @@ test("صاحب الحساب يقبل التعويض، ويسأل عن كشف، �
   await owner.sees("وصلنا طلبك");
   await owner.back();
 
-  await owner.tap("مالي");
+  await owner.tap("المحفظة");
   await owner.tap(/^كشف .*مدفوع/);
   await owner.tap("سؤال عن كشف");
   await owner.write("ما سؤالك؟", "لماذا نقص عن طلبي؟");

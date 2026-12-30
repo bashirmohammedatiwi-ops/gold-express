@@ -140,7 +140,7 @@ void main() {
       'POST /team/5/password': (_) => {'temporaryPassword': 'wq7r-31ab'},
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'فريقي');
     await tap(tester, 'أضف موظفاً');
@@ -186,7 +186,7 @@ void main() {
       },
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'قواعد متجري');
     await tap(tester, 'من فرع النجف، نقداً، باسم علي حسن');
@@ -199,7 +199,7 @@ void main() {
     expect(find.textContaining('ينتظر موافقتنا: كرار عادل'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tap(tester, 'مالي');
+    await tap(tester, 'المحفظة');
     expect(find.textContaining('مستلم جديد ينتظر موافقتنا'), findsOneWidget);
     expect(find.textContaining('اطلب'), findsNothing);
   });
@@ -211,7 +211,7 @@ void main() {
       'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': '', 'canGoLive': false},
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     expect(find.text('يُنقل إلى رقم آخر في فرعك، ومعك هويتك'), findsOneWidget);
     await tap(tester, 'ربط متجرك');

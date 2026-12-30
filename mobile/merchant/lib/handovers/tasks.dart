@@ -6,6 +6,24 @@ extension KindTitle on HandoverKind {
   String get title => this == HandoverKind.pickup ? 'ما أخذه المندوب' : 'رواجع';
 }
 
+/// كشف الاستلام لا يحمل معرّف المتجر. نطابق الاسم كما تفعل البوابة،
+/// وعند تشابه الأسماء لا نطلب مندوباً ثانياً قبل مراجعة الكشوف.
+List<OwnHandoverRow> countsAt(OwnHandoverWork work, OwnPickupPlace place) => [
+  for (final row in work.confirms)
+    if (row.kind == HandoverKind.pickup && row.storeName == place.storeName) row,
+];
+
+bool readyForPickup(OwnHandoverWork work, OwnPickupPlace place) =>
+    place.ready > 0 &&
+    place.unprinted == 0 &&
+    place.pickup == null &&
+    countsAt(work, place).isEmpty;
+
+/// تطابق عداد «جاهز للنقل» في البوابة، والموقع كله يجهز معاً.
+int readyToMove(OwnHandoverWork work) => work.places
+    .where((place) => readyForPickup(work, place))
+    .fold<int>(0, (sum, place) => sum + place.ready);
+
 /// عمل واحد ينتظر يده الآن، بترتيب الوقت: من يقف عند الباب أولاً
 class HandoverTask {
   const HandoverTask({
@@ -62,9 +80,12 @@ List<HandoverTask> tasksIn(OwnHandoverWork work) => [
         icon: LucideIcons.printer,
         name: 'جاهزة للاستلام',
         count: place.ready,
-        detail: ['اطبعها واطلب المندوب', ?place.storeName].join('، '),
+        detail: [
+          countsAt(work, place).isEmpty ? 'اطبعها واطلب المندوب' : 'راجع عدّ المندوب أولاً',
+          ?place.storeName,
+        ].join('، '),
         action: 'جهّزها',
-        path: batchPath(place.storeId),
+        path: place.storeId == null ? '/batch?store=account' : batchPath(place.storeId),
       ),
 ];
 

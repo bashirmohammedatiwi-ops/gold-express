@@ -11,6 +11,7 @@ typedef OrderSection = ({OwnView view, OrderSlice? slice});
 enum OrderSlice {
   yours('عندك', OwnPlace.yours),
   unprinted('جاهز للطباعة', OwnPlace.yours, OwnMark.unprinted),
+  heldBack('مؤجلة عندك', OwnPlace.yours, OwnMark.heldBack),
   company('عند الشركة', OwnPlace.company),
   courier('مع المندوب', OwnPlace.courier),
   today('سُلّمت اليوم فقط', OwnPlace.arrived, OwnMark.today);

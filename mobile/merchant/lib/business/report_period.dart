@@ -23,7 +23,8 @@ enum PeriodPreset {
   week('آخر 7 أيام'),
   month('هذا الشهر'),
   pastMonth('الشهر الماضي'),
-  thirty('آخر 30 يوماً');
+  thirty('آخر 30 يوماً'),
+  ninety('آخر 90 يوماً');
 
   const PeriodPreset(this.label);
   final String label;
@@ -34,6 +35,7 @@ enum PeriodPreset {
       today => day,
       week => addDays(day, -6),
       thirty => addDays(day, -29),
+      ninety => addDays(day, -89),
       month => first,
       pastMonth => '${end.substring(0, 7)}-01',
     };

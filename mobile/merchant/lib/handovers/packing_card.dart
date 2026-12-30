@@ -38,30 +38,28 @@ class _PackingCardState extends ConsumerState<PackingCard> with Submitting {
         Text(
           ['شحنة ${recipientName ?? number}', ?storeName, 'عند المندوب $courierName'].join('، '),
         ),
+        if (recipientName != null) Text('رقم الشحنة $number', style: Texts.small),
         if (photoId != null)
           PhotoStrip([photoPath(photoId)])
         else
           const Text('الصورة في الطريق إليك.', style: Texts.small),
         const Text('إذا أرسلتها هكذا وتلفت بسبب التغليف، فلا تعويض عنها.'),
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            Expanded(
-              child: AppButton(
-                'أعيد تغليفها',
-                isBusy: isBusy,
-                onPressed: () =>
-                    _answer(agrees: false, done: 'أعطها للمندوب بعد تغليفها ليمسحها من جديد'),
-              ),
+            AppButton(
+              'أعيد تغليفها',
+              isBusy: isBusy,
+              onPressed: () =>
+                  _answer(agrees: false, done: 'أعطها للمندوب بعد تغليفها ليمسحها من جديد'),
             ),
-            Expanded(
-              child: AppButton(
-                'أرسلها هكذا',
-                kind: ButtonKind.plain,
-                onPressed: isBusy
-                    ? null
-                    : () => _answer(agrees: true, done: 'دخلت مع ما يأخذه المندوب'),
-              ),
+            AppButton(
+              'أرسلها هكذا',
+              kind: ButtonKind.plain,
+              onPressed: isBusy
+                  ? null
+                  : () => _answer(agrees: true, done: 'دخلت مع ما يأخذه المندوب'),
             ),
           ],
         ),

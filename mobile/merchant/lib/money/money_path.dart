@@ -43,11 +43,13 @@ class MoneyPath extends ConsumerWidget {
         note: switch (money) {
           OwnMoney(payeeName: _?) => 'يخرج لشريكك',
           OwnMoney(open: _?) => 'تسحبه بعد أن ينتهي طلبك',
+          _ when money.early != null => 'قد يشمل دفعات مبكرة قبل وصول النقد',
           _ => 'ما وصل إلى الفرع من مستحقاتك',
         },
         amount: money.available,
         tone: Tone.good,
         isLast: true,
+        onTap: () => context.go('/money/places/${DuePlace.available.code}'),
       ),
     ],
   );
@@ -101,7 +103,18 @@ class _Station extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 2,
                         children: [
-                          Text(name, style: Texts.strong),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(child: Text(name, style: Texts.strong)),
+                              if (onTap != null && amount != 0)
+                                Icon(
+                                  LucideIcons.chevronLeft,
+                                  size: 18,
+                                  color: context.palette.link,
+                                ),
+                            ],
+                          ),
                           Text(
                             formatNumber(amount),
                             textDirection: TextDirection.ltr,

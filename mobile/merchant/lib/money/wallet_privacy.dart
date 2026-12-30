@@ -41,7 +41,7 @@ class HiddenWallet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppScreen(
-    title: 'مالي',
+    title: 'المحفظة',
     onBack: onBack,
     actions: const [WalletVisibility()],
     children: [

@@ -10,7 +10,7 @@ void main() {
   Future<void> openTeam(WidgetTester tester, FakeServer server) async {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('فريقي'));
     await tester.pumpAndSettle();
@@ -198,7 +198,7 @@ void main() {
     });
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'انقل حسابك إلى رقم آخر');
     await tester.enterText(find.byType(TextField), '07715550199');

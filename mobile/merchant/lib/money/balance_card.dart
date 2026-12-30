@@ -5,11 +5,16 @@ import 'withdrawal.dart';
 
 /// لا نجمع ما لم يُسلّم مع ما يستطيع سحبه. المستحق والجاهز كما أرسلهما الفرع.
 class BalanceCard extends StatelessWidget {
-  const BalanceCard(this.money, {super.key});
+  const BalanceCard(this.money, {required this.withdrawal, super.key});
+  final Withdrawal withdrawal;
   final OwnMoney money;
 
   @override
   Widget build(BuildContext context) {
+    final mayAsk = withdrawal == Withdrawal.open && money.destination.heldUntil == null;
+    final label = money.open != null || money.payeeName != null || mayAsk
+        ? availableLabel(money)
+        : 'الرصيد المتاح في الحساب';
     final small = Texts.small.copyWith(color: Palette.onHeroMuted);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -28,10 +33,7 @@ class BalanceCard extends StatelessWidget {
               children: [
                 const Icon(LucideIcons.wallet, size: 19, color: Palette.gold),
                 Expanded(
-                  child: Text(
-                    availableLabel(money),
-                    style: Texts.strong.copyWith(color: Palette.onHero),
-                  ),
+                  child: Text(label, style: Texts.strong.copyWith(color: Palette.onHero)),
                 ),
               ],
             ),
@@ -51,8 +53,11 @@ class BalanceCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (money.due != money.available)
+            if (money.due < 0)
+              Text('صافي الحساب عليك ${formatNumber(-money.due)} د.ع', style: small)
+            else if (money.due != money.available)
               Text('من كل المستحق لك: ${formatNumber(money.due)}', style: small),
+            if (money.expected != 0) Text('الشحنات غير المسلّمة خارج هذا الرصيد.', style: small),
           ],
         ),
       ),

@@ -40,7 +40,7 @@ void main() {
 
   testWidgets('كل موظف يبدأ من عمله، ولا يرى ما ليس له', (tester) async {
     for (final (job, title, tabs) in [
-      ('owner', 'أين شحناتك الآن', ['الرئيسية', 'شحناتي', 'المساعدة']),
+      ('owner', 'أين شحناتك الآن', ['الرئيسية', 'شحناتي', 'التقارير', 'حسابي']),
       ('order_entry', 'هاتف الزبون', ['شحناتي', 'حسابي']),
       ('viewer', 'مريم حسن', ['شحناتي', 'حسابي']),
       ('accountant', 'هاتفك', <String>[]),
@@ -356,7 +356,7 @@ void main() {
       answers['GET /me'] = (_) => me();
       final server = FakeServer(answers);
       await open(tester, server);
-      await tester.tap(find.bySemanticsLabel('شحنة جديدة'));
+      await tester.tap(find.bySemanticsLabel('إنشاء شحنة'));
       await tester.pumpAndSettle();
       await pasteMessage(tester, 'رسالة');
       await tap(tester, 'صحيح، التالي');
@@ -365,7 +365,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       send = (_) => const Refusal(409, 'no_price', 'لا نوصل', {'areaId': 'لا نوصل إليها بعد'});
       await open(tester, server);
-      await tester.tap(find.bySemanticsLabel('شحنة جديدة'));
+      await tester.tap(find.bySemanticsLabel('إنشاء شحنة'));
       await tester.pumpAndSettle();
       await tap(tester, 'مريم حسن');
       await tap(tester, 'صحّحها');

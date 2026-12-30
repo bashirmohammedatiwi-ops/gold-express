@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'business/tools.dart';
 import 'help/help_data.dart';
 import 'session/me.dart';
 import 'shipments/known_customers.dart';
@@ -53,15 +54,24 @@ class Tabs extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     // تُقرأ قبل أن ينقطع الإنترنت، لا حين يُحتاج إليها
     final mayAdd = Section.add.isFor(now);
+    if (mayAdd) ref.listen(knownCustomersProvider, (_, _) {});
     final opened = Section.values[shell.currentIndex];
     final first = Section.firstFor(now);
+    if (Section.home.isFor(now) && MerchantTool.scan.available(now)) {
+      return TabbedScreens(
+        onBack: opened == first ? null : () => shell.goBranch(first.index),
+        bar: opened == Section.add || opened == Section.orders
+            ? null
+            : _storeBar(context, ref, now, opened),
+        child: shell,
+      );
+    }
     final sections = [
       for (final section in Section.values)
         if (section.isFor(now) && section != Section.add) section,
     ];
     // من يبدأ يومه بها يتنقل منها، ومن فتحها من رئيسيته يعمل فيها ثم يرجع
     final isAdding = opened == Section.add && first != Section.add;
-    if (mayAdd) ref.listen(knownCustomersProvider, (_, _) {});
     return TabbedScreens(
       onBack: opened == first ? null : () => shell.goBranch(first.index),
       bar: isAdding || sections.length + (mayAdd ? 1 : 0) < 2
@@ -80,6 +90,36 @@ class Tabs extends ConsumerWidget {
               onOpen: (index) => shell.goBranch(sections[index].index),
             ),
       child: shell,
+    );
+  }
+
+  /// المسح والتقرير يُفتحان فوق المكان الحالي. يعود التاجر لنفس القائمة والفلاتر.
+  AppTabBar _storeBar(BuildContext context, WidgetRef ref, MemberNow now, Section opened) {
+    final wallet = Section.money.isFor(now);
+    final second = wallet ? Section.money : Section.orders;
+    const report = MerchantTool.report;
+    final destinations = [Section.home, second, null, Section.account];
+    return AppTabBar(
+      tabs: [
+        Section.home.tab,
+        wallet ? const AppTab(LucideIcons.wallet, 'المحفظة') : Section.orders.tab,
+        AppTab(report.icon, report.label),
+        Section.account.tab,
+      ],
+      shown: destinations.indexOf(opened),
+      middle: BarDiamond(
+        MerchantTool.scan.icon,
+        MerchantTool.scan.label,
+        onTap: () => MerchantTool.scan.open(context, ref),
+      ),
+      onOpen: (index) {
+        final destination = destinations[index];
+        if (destination == null) {
+          report.open(context, ref);
+        } else {
+          shell.goBranch(destination.index);
+        }
+      },
     );
   }
 }

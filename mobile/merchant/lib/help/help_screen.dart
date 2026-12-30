@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../session/me.dart';
+import '../tabs.dart';
 import 'compensation_row.dart';
 import 'help_data.dart';
 import 'ticket_row.dart';
@@ -24,6 +25,7 @@ class HelpScreen extends ConsumerWidget {
     final phone = help?.branchPhone;
     return AppScreen(
       title: 'كيف نساعدك؟',
+      onBack: Section.home.isFor(now) ? () => context.go('/home') : null,
       subtitle: help == null ? null : _hours(help),
       onRefresh: () {
         ref.invalidate(ticketsProvider);

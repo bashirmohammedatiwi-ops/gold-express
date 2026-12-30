@@ -10,6 +10,7 @@ import 'wallet_privacy.dart';
 
 /// أسماء خانات الرصيد التي تُفتح
 const placeTitles = {
+  DuePlace.available: 'حركات الرصيد',
   DuePlace.waiting: 'مع المندوبين',
   DuePlace.reserved: 'محجوز لدفعة',
   DuePlace.held: 'قيد التحقق',
@@ -25,6 +26,8 @@ class PlaceScreen extends ConsumerWidget {
     if (ref.watch(walletHiddenProvider)) return HiddenWallet(onBack: () => context.go('/money'));
     final DueFilter lines = (payoutId: null, place: place, kind: null);
     final amount = switch (ref.watch(ownMoneyProvider).value) {
+      // الجاهز إن كان سالباً يرد من الخادم في خانة «عليه» وحدها.
+      OwnMoney(:final available, :final owes) when place == DuePlace.available => available - owes,
       OwnMoney(:final waiting) when place == DuePlace.waiting => waiting,
       OwnMoney(:final reserved) when place == DuePlace.reserved => reserved,
       OwnMoney(:final held) when place == DuePlace.held => held,
@@ -34,13 +37,26 @@ class PlaceScreen extends ConsumerWidget {
       actions: const [WalletVisibility()],
       title: placeTitles[place] ?? 'مالي',
       subtitle: place == DuePlace.waiting ? 'سُلّمت، ويصل نقدها إلى الفرع' : null,
-      below: amount == null ? null : HeroAmount(amount),
+      scrollBelow: amount != null,
+      below: amount == null
+          ? null
+          : HeroAmount(
+              amount,
+              label: place == DuePlace.available ? 'صافي الرصيد الحالي (د.ع)' : null,
+            ),
       onBack: () => context.go('/money'),
       onRefresh: () {
         ref.invalidate(ownMoneyProvider);
         return ref.refresh(duesProvider(lines).future);
       },
-      children: [DueRows(lines, mark: place == DuePlace.waiting ? Tone.warn : Tone.neutral)],
+      children: [
+        if (place == DuePlace.available)
+          const Text(
+            'القيود الجاهزة للتسوية فقط. المبالغ السالبة تخصم من الرصيد. تجد الدفعات السابقة في الكشوف.',
+            style: Texts.small,
+          ),
+        DueRows(lines, mark: place == DuePlace.waiting ? Tone.warn : Tone.neutral),
+      ],
     );
   }
 }

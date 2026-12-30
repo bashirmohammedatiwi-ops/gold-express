@@ -7,6 +7,7 @@ import '../business/tools.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../handovers/work_screen.dart';
+import '../help/help_data.dart';
 import '../money/money_data.dart';
 import '../money/wallet_privacy.dart';
 import '../money/withdrawal.dart';
@@ -45,13 +46,13 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
       actions: [
+        if (now.usesHelp) HeaderAction(LucideIcons.headset, 'المساعدة', () => context.go('/help')),
         HeaderAction(
           LucideIcons.search,
           'ابحث باسم الزبون أو هاتفه',
           () => context.push(searchPath),
         ),
         const NoticeBell(),
-        HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account')),
       ],
       below: _Overview(now),
       onRefresh: () async {
@@ -66,7 +67,8 @@ class HomeScreen extends ConsumerWidget {
           _Wallet(
             money,
             key: ValueKey(now.memberId),
-            canWithdraw: withdrawalOf(money, now) == Withdrawal.open,
+            canWithdraw:
+                withdrawalOf(money, now) == Withdrawal.open && money.destination.heldUntil == null,
           ),
         if (needs.firstOrNull?.isUrgent == true)
           ..._first(context, needs, hasMore: orders.value?.nextCursor != null),
@@ -77,16 +79,15 @@ class HomeScreen extends ConsumerWidget {
           spacing: 8,
           children: [
             const SectionTitle('أين شحناتك الآن'),
-            if (MerchantTool.report.available(now))
-              TextButton.icon(
-                icon: const Icon(LucideIcons.chartNoAxesCombined, size: 19),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.palette.link,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                label: const Text('التقارير', style: Texts.body),
-                onPressed: () => MerchantTool.report.open(context, now),
+            TextButton.icon(
+              icon: const Icon(LucideIcons.layoutGrid, size: 19),
+              style: TextButton.styleFrom(
+                foregroundColor: context.palette.link,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
+              label: const Text('المزيد', style: Texts.body),
+              onPressed: () => openTools(context, ref, customize: true),
+            ),
           ],
         ),
         const WhereNow(),
@@ -133,7 +134,7 @@ class _Overview extends ConsumerWidget {
     final running = ref.watch(countsProvider.select((value) => value.value?.running));
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -152,9 +153,19 @@ class _Overview extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (now.can(MemberPower.moneyUse))
+                TextButton.icon(
+                  onPressed: () => context.go('/orders'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.onHero,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  icon: const Icon(LucideIcons.package, size: 18),
+                  label: const Text('شحناتي', style: Texts.body),
+                ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           MergeSemantics(
             child: Semantics(
               button: true,
@@ -216,7 +227,12 @@ class _Wallet extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(availableLabel(money), style: Texts.small.copyWith(color: palette.muted)),
+            Text(
+              !canWithdraw && money.open == null && money.payeeName == null
+                  ? 'الرصيد المتاح في الحساب'
+                  : availableLabel(money),
+              style: Texts.small.copyWith(color: palette.muted),
+            ),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,

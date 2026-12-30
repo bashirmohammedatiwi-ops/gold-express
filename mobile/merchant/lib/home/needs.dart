@@ -17,6 +17,7 @@ import '../money/money_data.dart';
 import '../money/old_balance_card.dart';
 import '../money/old_balance_data.dart';
 import '../money/open_request.dart';
+import '../money/wallet_privacy.dart';
 import '../session/me.dart';
 import '../shipments/late_shipment_card.dart';
 import '../shipments/order_row.dart';
@@ -62,19 +63,43 @@ Needs needsOf(WidgetRef ref) {
   final work = read(handoverWorkProvider);
   final orders = read(ordersProvider(neededOrders));
   final asked = {for (final ask in asks) ask.number};
+  final hidden = ref.watch(walletHiddenProvider);
+  // لا يتسرب مبلغ من سطر «وبعده» أو من شاشة «تحتاجك»، ولا نُسقط مهمة عاجلة.
+  Need privateNeed(String label, Need task) => hidden
+      ? Need(
+          label,
+          isUrgent: task.isUrgent,
+          ({required isFirst}) => AppCard(
+            children: [
+              Text(label, style: Texts.strong),
+              AppButton(
+                'أظهر المبالغ للمراجعة',
+                icon: LucideIcons.eye,
+                kind: ButtonKind.plain,
+                onPressed: () => ref.read(walletHiddenProvider.notifier).toggle(),
+              ),
+            ],
+          ),
+        )
+      : task;
+
   final all = [
-    for (final ask in asks) _amount(ask),
+    for (final ask in asks) privateNeed('المندوب ينتظر قرارك بشأن المبلغ', _amount(ask)),
     for (final one in work?.packing ?? const <OwnPackingCheck>[]) _packing(one),
     for (final key in links?.keys ?? const <MerchantKey>[])
       if (isStoppedLink(key)) _stoppedLink(key),
     // طلب مال خرج صاحبه من عمله، فينتظر صاحب الحساب
     if (money?.open case final open? when isOwner && open.ownerBy != null)
-      _stoppedPayout(open, money!),
+      privateNeed('طلب سحب متوقف ينتظر قرارك', _stoppedPayout(open, money!)),
     if (old != null && needsAnswer(old))
-      Need('رصيدك من النظام القديم', ({required isFirst}) => OldBalanceCard(old)),
-    for (final one in late) _late(one),
+      privateNeed(
+        'رصيدك من النظام القديم',
+        Need('رصيدك من النظام القديم', ({required isFirst}) => OldBalanceCard(old)),
+      ),
+    for (final one in late) privateNeed('شحنة وصلت متأخرة', _late(one)),
     for (final one in links?.asks ?? const <PartnerAsk>[]) _partner(one),
-    for (final one in help?.decisions ?? const <OwnCompensation>[]) _decision(one),
+    for (final one in help?.decisions ?? const <OwnCompensation>[])
+      privateNeed('تعويض ينتظر قرارك', _decision(one)),
     if (work != null)
       for (final task in tasksIn(work)) _task(task),
     for (final one in orders?.items ?? const <OwnShipmentRow>[])

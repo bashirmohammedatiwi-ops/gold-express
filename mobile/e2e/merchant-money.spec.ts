@@ -26,7 +26,7 @@ test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب ال
   await owner.tap("الرئيسية");
   await owner.sees(/أوقفنا طلب/);
   await owner.shot("home-paused");
-  await owner.tap("مالي");
+  await owner.tap("المحفظة");
   await owner.shot("money-paused");
   await owner.tap("ألغِه");
   await expect(owner.page.getByText(/أوقفنا طلب/)).toHaveCount(0);
@@ -59,7 +59,7 @@ test("صاحب الحساب يسجل من يستلم ماله برمز، فيت�
   await owner.writeToNext("رمز التأكيد", await owner.nextCode());
   await owner.sees(/باسم علي حسن/);
   await owner.back();
-  await owner.tap("مالي");
+  await owner.tap("المحفظة");
   await owner.sees(/تغيّرت جهة الاستلام/);
   await owner.shot("money-held");
 });

@@ -95,11 +95,11 @@ void main() {
     expect(server.allTo('GET /report'), isEmpty);
     await tap(tester, find.text('المزيد'));
     await tap(tester, find.text('تخصيص اختصارات الرئيسية'));
-    await tap(tester, find.text('سجل التسليم'));
+    await tap(tester, find.text('جاهز للنقل'));
     await tap(tester, find.text('زبائني'));
     await tap(tester, find.text('حفظ الاختصارات'));
     expect(find.text('زبائني'), findsOneWidget);
-    expect(find.text('سجل التسليم'), findsNothing);
+    expect(find.text('جاهز للنقل'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(server.app);
@@ -109,7 +109,7 @@ void main() {
     await tap(tester, find.text('تخصيص اختصارات الرئيسية'));
     await tap(tester, find.text('استعادة الترتيب الأصلي'));
     await tap(tester, find.text('حفظ الاختصارات'));
-    expect(find.text('سجل التسليم'), findsOneWidget);
+    expect(find.text('جاهز للنقل'), findsOneWidget);
   });
 
   testWidgets('فترة التقرير والمتجر يرافقان العدد وقائمة الشحنات والتنزيل', (tester) async {

@@ -106,12 +106,16 @@ class TypingPad extends StatelessWidget {
     this.field, {
     super.key,
     this.roomy = false,
+    this.onPaste,
     required this.format,
     required this.onChanged,
   });
   final TextEditingController field;
   final DigitsOnly format;
   final VoidCallback onChanged;
+
+  /// لبعض الحقول، مثل الهاتف، قواعد للصق تختلف عن الكتابة رقماً رقماً.
+  final VoidCallback? onPaste;
 
   void _type(String text) => _write(field, format, text, onChanged);
   void _add(String digits) => _type(field.text + digits);
@@ -130,7 +134,11 @@ class TypingPad extends StatelessWidget {
     if (event.logicalKey == LogicalKeyboardKey.backspace) {
       _erase();
     } else if (isPaste) {
-      _paste(field, format, onChanged);
+      if (onPaste case final paste?) {
+        paste();
+      } else {
+        _paste(field, format, onChanged);
+      }
     } else if (digits.isNotEmpty) {
       _add(digits);
     } else {

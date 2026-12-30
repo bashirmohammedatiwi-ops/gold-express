@@ -104,7 +104,7 @@ void main() {
       'GET /money': (_) => money(over: {'payeeName': 'منصة سوق دجلة'}),
     });
     await open(tester, server);
-    await tap(tester, 'مالي');
+    await tap(tester, 'المحفظة');
     expect(find.textContaining('يستلم مالك منصة سوق دجلة'), findsOneWidget);
     expect(find.text('وصل، ويخرج لشريكك'), findsOneWidget);
     expect(find.textContaining('اسحب '), findsNothing);
@@ -124,7 +124,7 @@ void main() {
       ]),
     });
     await open(tester, server);
-    await tap(tester, 'مالي');
+    await tap(tester, 'المحفظة');
     await tap(tester, 'كشف 118');
     expect(find.text('من متجر الياسمين'), findsOneWidget);
     await tap(tester, 'مريم حسن');
@@ -138,7 +138,7 @@ void main() {
       'POST /payouts': (_) => payout(),
     });
     await open(tester, server);
-    await tap(tester, 'مالي');
+    await tap(tester, 'المحفظة');
     await tap(tester, 'اسحب 2,150,000');
     await tap(tester, 'من فرع النجف، نقداً');
     await tap(tester, 'نرسله إليك نقداً');
@@ -231,7 +231,7 @@ void main() {
       },
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'قواعد متجري');
     await tap(tester, 'من فرع النجف، نقداً');
@@ -254,6 +254,7 @@ void main() {
     final server = FakeServer({'GET /me': (_) => me(job: 'order_entry', powers: const [])});
     await open(tester, server);
     expect(find.text('مالي'), findsNothing);
+    expect(find.text('المحفظة'), findsNothing);
     expect(server.received.where((one) => one.$1 == 'GET /money'), isEmpty);
   });
 

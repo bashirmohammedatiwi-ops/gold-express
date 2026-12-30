@@ -50,6 +50,7 @@ import 'shipments/edit_shipment_screen.dart';
 import 'shipments/moves_screen.dart';
 import 'shipments/order_screen.dart';
 import 'shipments/orders_screen.dart';
+import 'shipments/prepare_screen.dart';
 import 'tabs.dart';
 import 'team/add_member_screen.dart';
 import 'team/member_screen.dart';
@@ -76,8 +77,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           // تُفتح من الرئيسية ومن «عملي»، فلا تخص قسماً
           GoRoute(
             path: '/batch',
-            builder: (context, state) =>
-                BatchScreen(storeId: int.tryParse(state.uri.queryParameters['store'] ?? '')),
+            builder: (context, state) => BatchScreen(
+              storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
+              accountOnly: state.uri.queryParameters['store'] == 'account',
+            ),
             routes: [
               GoRoute(
                 path: 'count',
@@ -166,6 +169,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
     path: section.path,
     builder: (context, state) => const OrdersScreen(),
     routes: [
+      GoRoute(
+        path: 'prepare',
+        parentNavigatorKey: over,
+        builder: (context, state) => const PrepareScreen(),
+      ),
       GoRoute(
         path: 'search',
         parentNavigatorKey: over,

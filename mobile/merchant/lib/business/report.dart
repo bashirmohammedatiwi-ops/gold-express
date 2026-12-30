@@ -67,6 +67,9 @@ class _ReportState extends ConsumerState<_Report> {
   Widget build(BuildContext context) {
     final now = widget.now;
     final hidden = ref.watch(walletHiddenProvider);
+    // قائمة التفاصيل تُظهر مبالغ وتتيح التنزيل، لذا يُتاح فتحها بعد إظهار المال فقط.
+    final OpenShipments? drillDown = hidden ? null : _orders;
+    final today = iraqDay(DateTime.now());
     final provider = reportProvider((member: now.memberId, days: _period));
     final report = ref.watch(provider);
     final before = reportProvider((member: now.memberId, days: _period.preceding));
@@ -114,6 +117,20 @@ class _ReportState extends ConsumerState<_Report> {
             ),
           ),
         ),
+        ChoiceChips<ReportPeriod>(
+          options: [
+            for (final preset in const [
+              PeriodPreset.today,
+              PeriodPreset.week,
+              PeriodPreset.thirty,
+              PeriodPreset.ninety,
+            ])
+              (preset.of(today, _period.storeId), preset.label.replaceFirst('آخر ', '')),
+          ],
+          chosen: _period,
+          wraps: true,
+          onChoose: (next) => setState(() => _period = next),
+        ),
         Loaded(
           report,
           onRetry: () => ref.invalidate(provider),
@@ -128,7 +145,12 @@ class _ReportState extends ConsumerState<_Report> {
                     tone: Tone.neutral,
                   )
                 else ...[
-                  _Summary(data, _orders),
+                  _Summary(data, drillDown),
+                  if (hidden)
+                    const Notice(
+                      'المبالغ مخفية. أظهرها لفتح قوائم الشحنات وتنزيل التقرير.',
+                      tone: Tone.neutral,
+                    ),
                   if (!hidden) _Collection(data, fees: now.can(MemberPower.feeRead)),
                 ],
                 if (comparison != null)
@@ -145,7 +167,7 @@ class _ReportState extends ConsumerState<_Report> {
                   onPressed: () => setState(() => _compare = !_compare),
                 ),
                 if (data.created > 0)
-                  ReportSplit(data, _orders, hideMoney: hidden, key: ValueKey(_period)),
+                  ReportSplit(data, drillDown, hideMoney: hidden, key: ValueKey(_period)),
               ],
             );
           },
@@ -158,7 +180,7 @@ class _ReportState extends ConsumerState<_Report> {
 class _Summary extends StatelessWidget {
   const _Summary(this.data, this.open);
   final OwnBusinessReport data;
-  final OpenShipments open;
+  final OpenShipments? open;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +250,7 @@ class _Summary extends StatelessWidget {
           borderRadius: Shape.card,
           child: InkWell(
             borderRadius: Shape.card,
-            onTap: () => open('كل الشحنات', {'mark': 'created'}),
+            onTap: open == null ? null : () => open!('كل الشحنات', {'mark': 'created'}),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
               child: large
@@ -268,7 +290,7 @@ class _Summary extends StatelessWidget {
                       borderRadius: Shape.control,
                       child: InkWell(
                         borderRadius: Shape.control,
-                        onTap: value == 0 ? null : () => open(name, filter),
+                        onTap: value == 0 || open == null ? null : () => open!(name, filter),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
                           child: Column(
@@ -285,7 +307,7 @@ class _Summary extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  if (value > 0)
+                                  if (value > 0 && open != null)
                                     Icon(LucideIcons.chevronLeft, size: 16, color: color),
                                 ],
                               ),
@@ -294,6 +316,16 @@ class _Summary extends StatelessWidget {
                                 child: Text(
                                   formatNumber(value),
                                   style: Texts.title.copyWith(color: color),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ExcludeSemantics(
+                                child: LinearProgressIndicator(
+                                  value: value / data.created,
+                                  minHeight: 5,
+                                  borderRadius: Shape.pill,
+                                  backgroundColor: color.withValues(alpha: .13),
+                                  color: color,
                                 ),
                               ),
                             ],
@@ -330,6 +362,7 @@ class _Collection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
       decoration: BoxDecoration(
+        color: p.wash,
         border: Border.all(color: p.line),
         borderRadius: Shape.card,
       ),
@@ -337,6 +370,7 @@ class _Collection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
+          const Text('حساب الشحنات الواصلة', style: Texts.strong),
           for (final (label, amount, strong) in [
             ('دفع الزبائن', data.collected, false),
             if (fees && data.fees != null) ('أجرة ما وصل', data.fees!, false),
@@ -350,11 +384,17 @@ class _Collection extends StatelessWidget {
                 Text(label, style: strong ? Texts.strong : Texts.body),
                 Text(
                   '${formatNumber(amount)} د.ع',
-                  style: strong ? Texts.strong.copyWith(color: p.good) : Texts.body,
+                  style: strong
+                      ? Texts.strong.copyWith(color: amount < 0 ? p.bad : p.good)
+                      : Texts.body,
                 ),
               ],
             ),
           ],
+          Text(
+            'هذه مبالغ الشحنات المضافة في الفترة، وقد تضم دفعات استلمتها سابقاً.',
+            style: Texts.small.copyWith(color: p.muted),
+          ),
         ],
       ),
     );

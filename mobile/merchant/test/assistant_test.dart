@@ -20,7 +20,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tap(tester, 'المساعدة');
+    await tester.tap(find.byTooltip('المساعدة'));
+    await tester.pumpAndSettle();
     await tap(tester, 'شيء آخر');
   }
 

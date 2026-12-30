@@ -58,7 +58,7 @@ void main() {
   Future<void> open(WidgetTester tester, FakeServer server) async {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'ربط متجرك');
   }
@@ -385,7 +385,7 @@ void main() {
     expect(server.lastTo('POST /partner-asks/9/answer'), {'agree': true, 'code': '123456'});
     expect(find.text('شريك يطلب العمل باسمك'), findsNothing);
 
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'ربط متجرك');
     await tap(tester, 'سوق النجف');

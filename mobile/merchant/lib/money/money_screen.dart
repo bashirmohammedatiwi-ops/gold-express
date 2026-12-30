@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../business/tools.dart';
 import '../home/where_now.dart';
 import '../session/me.dart';
 import 'balance_card.dart';
@@ -36,14 +37,14 @@ class MoneyScreen extends ConsumerWidget {
         history.value?.items.where((one) => one.id != money?.open?.id).take(_most).toList() ??
         const <OwnPayout>[];
     return AppScreen(
-      title: 'مالي',
+      title: now.job == MemberJob.owner || now.job == MemberJob.storeManager ? 'المحفظة' : 'مالي',
       actions: [
         const WalletVisibility(),
         if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money'),
       ],
       subtitle: money?.branchName,
       scrollBelow: money != null,
-      below: money == null ? null : BalanceCard(money),
+      below: money == null ? null : BalanceCard(money, withdrawal: withdrawalOf(money, now)),
       onRefresh: () {
         ref
           ..invalidate(statementsProvider)
@@ -71,6 +72,27 @@ class MoneyScreen extends ConsumerWidget {
               ?_whyNotNow(money, withdrawalOf(money, now)),
               if (money.open case final open?)
                 OpenRequest(open, money: money, key: ValueKey(open.id)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppButton(
+                    'حركات الرصيد',
+                    icon: LucideIcons.history,
+                    kind: ButtonKind.plain,
+                    isSmall: true,
+                    onPressed: () => context.go('/money/places/${DuePlace.available.code}'),
+                  ),
+                  if (MerchantTool.report.available(now))
+                    AppButton(
+                      'تقرير الشحنات',
+                      icon: MerchantTool.report.icon,
+                      kind: ButtonKind.plain,
+                      isSmall: true,
+                      onPressed: () => MerchantTool.report.open(context, ref),
+                    ),
+                ],
+              ),
               MoneyPath(money),
               _Aside(money),
               if (money.early case final early?) _Early(early),

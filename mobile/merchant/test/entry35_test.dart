@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:merchant/new_shipment/address_step.dart';
 import 'package:merchant/new_shipment/phone_step.dart';
+import 'package:merchant/shipments/copied_phone.dart';
 
 import 'fake_server.dart';
 
@@ -27,7 +28,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<FakeServer> open(WidgetTester tester) async {
+  Future<FakeServer> open(WidgetTester tester, {bool enterNumber = true}) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(360, 1600);
@@ -40,7 +41,7 @@ void main() {
     });
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await typeOnPad(tester, '07705550121');
+    if (enterNumber) await typeOnPad(tester, '07705550121');
     return server;
   }
 
@@ -60,6 +61,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
   }
+
+  test('الرقم المنسوخ يحفظ كل الخانات ولا يغيّر مرجع الوصل', () {
+    for (final text in [
+      '0770 555 0121',
+      '+٩٦٤ ٧٧٠ ٥٥٥ ٠١٢١',
+      '00964 (0)770-555-0121',
+      '۷۷۰۵۵۵۰۱۲۱',
+    ]) {
+      expect(copiedPhone(text), '07705550121');
+    }
+    expect(copiedPhone('7705550121', searching: true), isNull);
+    expect(copiedPhone('AB-123'), isNull);
+    expect(copiedPhone('07705550121 45000'), isNull);
+  });
+
+  testWidgets('اللصق بطلب الموظف وحده، ولا تُقتطع رسالة أو يحفظ الهاتف شحنة', (tester) async {
+    var reads = 0;
+    var copied = '07705550121 45000';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method != 'Clipboard.getData') return null;
+      reads++;
+      return {'text': copied};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final server = await open(tester, enterNumber: false);
+    expect(reads, 0);
+    await tester.tap(find.byTooltip('الصق رقم الهاتف'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+    expect(find.text('هاتف الزبون'), findsOneWidget);
+    expect(find.textContaining('انسخ رقم هاتف واحداً'), findsOneWidget);
+    copied = '+964 770 555 0121';
+    await tester.longPress(find.text('07'));
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(tester.widget<AddressStep>(find.byType(AddressStep)).form.phone.text, '07705550121');
+    expect(server.allTo('POST /shipments'), isEmpty);
+  });
 
   testWidgets('بحث المحافظة أولاً يفرّق بين منطقتين بالاسم نفسه مع الخط الكبير', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;

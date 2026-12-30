@@ -1,9 +1,11 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import '../shipments/copied_phone.dart';
 import '../shipments/kept_shipments.dart';
 import '../shipments/shipment_form.dart';
 import 'kept_card.dart';
@@ -51,6 +53,33 @@ class PhoneStep extends ConsumerWidget {
 
   static const _format = DigitsOnly(11);
 
+  Future<void> _pastePhone(BuildContext context) async {
+    final before = form.phone.text;
+    final store = form.storeId;
+    ClipboardData? data;
+    try {
+      data = await Clipboard.getData(Clipboard.kTextPlain);
+    } on PlatformException {
+      if (context.mounted) showToast(context, 'تعذّر فتح الحافظة. اكتب الرقم بلوحة الأرقام.');
+      return;
+    }
+    // لا نستبدل ما كُتب أثناء انتظار الحافظة أو بعد الانتقال لشحنة أخرى.
+    if (!context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        !TickerMode.valuesOf(context).enabled ||
+        form.phone.text != before ||
+        form.storeId != store) {
+      return;
+    }
+    final phone = copiedPhone(data?.text ?? '');
+    if (phone == null) {
+      showToast(context, 'انسخ رقم هاتف واحداً. للنص الكامل اختر لصق رسالة الزبون.');
+      return;
+    }
+    form.phone.text = phone;
+    onTyped();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asksStore = stores.length > 1 && form.storeId == null;
@@ -69,6 +98,7 @@ class PhoneStep extends ConsumerWidget {
       },
       onBack: onBack,
       actions: [
+        HeaderAction(LucideIcons.clipboardPaste, 'الصق رقم الهاتف', () => _pastePhone(context)),
         if (isShort && saved.isNotEmpty && now.can(MemberPower.shipmentsRead))
           _SavedCount(saved, now.memberId),
       ],
@@ -106,14 +136,19 @@ class PhoneStep extends ConsumerWidget {
             chosen: form.storeId,
             onChoose: onStore,
           ),
-        HoldToPaste(
-          form.phone,
-          format: _format,
-          onChanged: onTyped,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => _pastePhone(context),
           child: _Number(form.phone.text, problem: error ?? form.phoneProblem),
         ),
         if (!isShort) _PasteRow(onPaste),
-        TypingPad(form.phone, roomy: true, format: _format, onChanged: onTyped),
+        TypingPad(
+          form.phone,
+          roomy: true,
+          format: _format,
+          onChanged: onTyped,
+          onPaste: () => _pastePhone(context),
+        ),
         KeptCard(onFix: onFix),
         if (saved.isNotEmpty && !isShort && now.can(MemberPower.shipmentsRead))
           _Saved(saved, now.memberId),

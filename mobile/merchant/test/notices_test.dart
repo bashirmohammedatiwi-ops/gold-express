@@ -178,7 +178,7 @@ void main() {
     await _tap(tester, find.byTooltip('التنبيهات'));
     expect(find.text('إعلان المتجر الأول'), findsOneWidget);
     await _tap(tester, find.byTooltip('رجوع'));
-    await _tap(tester, find.byTooltip('حسابي'));
+    await _tap(tester, find.text('حسابي'));
     await _tap(tester, find.text('بدّل مكان العمل'));
     await _tap(tester, find.text('متجر ثان'));
     await _tap(tester, find.byTooltip('التنبيهات'));

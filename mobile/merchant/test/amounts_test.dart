@@ -164,7 +164,7 @@ void main() {
       'PUT /rules': (body) => rules = body,
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     await tap(tester, 'قواعد متجري');
     await tap(tester, 'نوافق عنك على تخفيض بسيط');

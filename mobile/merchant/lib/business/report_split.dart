@@ -33,7 +33,7 @@ class _Line {
 class ReportSplit extends StatefulWidget {
   const ReportSplit(this.data, this.open, {super.key, required this.hideMoney});
   final OwnBusinessReport data;
-  final OpenShipments open;
+  final OpenShipments? open;
   final bool hideMoney;
   @override
   State<ReportSplit> createState() => _ReportSplitState();
@@ -148,7 +148,9 @@ class _ReportSplitState extends State<ReportSplit> {
               for (final line in rows.take(_limit))
                 InkWell(
                   borderRadius: Shape.control,
-                  onTap: line.filters == null ? null : () => widget.open(line.name, line.filters!),
+                  onTap: line.filters == null || widget.open == null
+                      ? null
+                      : () => widget.open!(line.name, line.filters!),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                     child: Column(
@@ -169,7 +171,7 @@ class _ReportSplitState extends State<ReportSplit> {
                                     style: Texts.strong.copyWith(color: p.link),
                                   ),
                                 ),
-                                if (line.filters != null)
+                                if (line.filters != null && widget.open != null)
                                   Icon(LucideIcons.chevronLeft, size: 18, color: p.link),
                               ],
                             ),

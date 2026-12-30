@@ -9,7 +9,7 @@ class ParcelRoute extends StatelessWidget {
   Widget build(BuildContext context) => const ExcludeSemantics(
     child: RepaintBoundary(
       child: SizedBox(
-        height: 94,
+        height: 80,
         child: CustomPaint(size: Size(180, 94), painter: _RoutePainter()),
       ),
     ),
