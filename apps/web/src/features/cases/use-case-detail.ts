@@ -15,6 +15,7 @@ interface CaseDraft {
   reviewed: number | null;
   text: string;
   waitingFor: string;
+  outcome: string;
 }
 export type CaseWritingState = ReturnType<typeof useCaseDetail>["writing"];
 /** الملف نفسه يُفتح من القضايا والتعويضات وبالرابط المباشر. */

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
+import { fromUniqueViolation } from "../../lib/errors.ts";
 
 let w: BranchWork;
 let supportPerson: Person;
@@ -215,6 +216,127 @@ describe("من يفعل ماذا", () => {
   });
 });
 
+describe("الإغلاق وإعادة الفتح من سجل محدد", () => {
+  const version = (file: CaseDetail) => ({
+    expectedUserId: supportPerson.id,
+    expectedIsMine: file.isMine,
+    expectedEventId: file.events.at(-1)?.id ?? null,
+  });
+
+  test("تغيّر الملاحظة يمنع الإغلاق ثم ينجح طلب واحد من كل زوج متزامن", async () => {
+    const id = await open(w.cookies.store, "duplicate_order", { number: await w.stored() });
+    const before = await get(id, support);
+    const close = (file: CaseDetail) =>
+      step(support, id, "close", { ...version(file), outcome: "solved" });
+    await mustStep(manager, id, "note", { note: "وردت إفادة جديدة" });
+    const stale = await close(before);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "case_changed" });
+    const latest = await get(id, support);
+    expect(latest.closedAt).toBeNull();
+    const closed = await Promise.all([close(latest), close(latest)]);
+    expect(closed.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(closed.find((res) => res.statusCode === 409)?.json()).toMatchObject({
+      code: "case_changed",
+    });
+    const file = await get(id, support);
+    expect(file).toMatchObject({ stage: "closed", outcome: "solved", steps: ["reopen"] });
+    expect(file.events.filter((event) => event.kind === "closed")).toHaveLength(1);
+    const reopen = () => step(support, id, "reopen", version(file));
+    const results = await Promise.all([reopen(), reopen()]);
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(results.find((res) => res.statusCode === 409)?.json()).toMatchObject({
+      code: "case_changed",
+    });
+    const current = await get(id, support);
+    expect(current).toMatchObject({ stage: "investigating", outcome: null, closedAt: null });
+    expect(current.events.filter((event) => event.kind === "reopen")).toHaveLength(1);
+  });
+
+  test("لا يُعاد فتح قضيتين من النوع نفسه لشحنة واحدة ولا يظهر رقم القضية في التعارض", async () => {
+    const number = await w.stored();
+    const closed = async () => {
+      const id = await open(w.cookies.store, "duplicate_order", { number });
+      await mustStep(support, id, "close", { outcome: "solved" });
+      return get(id, support);
+    };
+    const files = [await closed(), await closed()];
+    const results = await Promise.all(
+      files.map((file) => step(support, file.id, "reopen", version(file))),
+    );
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    const conflict = {
+      code: "already_reported",
+      message: "توجد قضية مفتوحة من النوع نفسه لهذه الشحنة.",
+    };
+    expect(results.find((res) => res.statusCode === 409)?.json()).toMatchObject(conflict);
+    const current = await Promise.all(files.map((file) => get(file.id, support)));
+    expect(current.filter((file) => file.closedAt === null)).toHaveLength(1);
+    expect(
+      current.flatMap((file) => file.events.filter((event) => event.kind === "reopen")),
+    ).toHaveLength(1);
+    // إذا سبق فحص التطبيق القيد في التشغيل أعلاه، نتحقق من رد القيد نفسه أيضاً.
+    const error = new Error("insert", { cause: { code: "23505", constraint: "cases_one_open" } });
+    expect(fromUniqueViolation(error)).toMatchObject({ ...conflict, status: 409 });
+  });
+
+  test("لا يكشف اختلاف السجل للفرع الغريب وينتهي حق إعادة الفتح ولو بقي السجل نفسه", async () => {
+    const id = await open(w.cookies.store, "duplicate_order", { number: await w.stored() });
+    const elsewhere = (name: string) =>
+      step(w.cookies.mosulManager, id, name, {
+        ...(name === "close" && { outcome: "solved" }),
+        expectedEventId: null,
+      });
+    expect((await elsewhere("close")).statusCode).toBe(404);
+    await mustStep(support, id, "close", { outcome: "solved" });
+    expect((await elsewhere("reopen")).statusCode).toBe(404);
+    const file = await get(id, support);
+    expect(file.steps).toContain("reopen");
+    expect((await get(id, w.cookies.najafStore)).steps).toContain("reopen");
+    await w.owner.query("update cases set closed_at=now()-interval '7 days 1 minute' where id=$1", [
+      id,
+    ]);
+    const expired = await step(support, id, "reopen", version(file));
+    expect(expired.statusCode).toBe(409);
+    expect(expired.json()).toMatchObject({ code: "case_closed" });
+    expect(await get(id, support)).toMatchObject({
+      stage: "closed",
+      steps: [],
+      events: file.events,
+    });
+  });
+
+  test("تمنع المطالبة السارية الإغلاق ودفع التعويض يمنع إعادة فتح قضية يدوية", async () => {
+    const id = await open(support, "damaged", { number: await w.stored() });
+    const claim = await w.must<{ id: number }>(manager, "POST", `/api/cases/${id}/compensations`, {
+      reason: "partial",
+      basis: "agreed",
+      amount: 40_000,
+      isMass: false,
+      note: "كسر جزئي",
+    });
+    const pending = await get(id, region);
+    expect(pending.steps).not.toContain("close");
+    expect(
+      (
+        await step(region, id, "close", {
+          outcome: "not_proven",
+          expectedEventId: pending.events.at(-1)?.id ?? null,
+        })
+      ).statusCode,
+    ).toBe(403);
+    const path = `/api/compensations/${claim.id}/steps`;
+    await w.must(region, "POST", path, { step: "approve", note: "موافق" });
+    await w.must(support, "POST", path, { step: "accept", note: "وافق التاجر" });
+    const paid = await get(id, support);
+    expect(paid).toMatchObject({ stage: "closed", outcome: "compensated", steps: [] });
+    const blocked = await step(support, id, "reopen", version(paid));
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({ code: "case_closed" });
+    expect((await get(id, support)).events).toEqual(paid.events);
+  });
+});
+
 describe("الشكوى والبلاغ السري", () => {
   test("لا يراها من هي عليه، ولا يقرر فيها", async () => {
     const id = await open(manager, "complaint", { courierId: supportPerson.id });
@@ -292,6 +414,15 @@ describe("ما يفتحه العمل نفسه", () => {
     expect(items).toMatchObject([{ kind: "missing", openedByName: null }]);
     await w.scanAll(w.cookies.store, "stocktake", [silent]);
     expect((await list(silent)).items).toMatchObject([{ outcome: "found", stage: "closed" }]);
+    const id = items[0]?.id;
+    if (!id) throw new Error("لم تُفتح قضية الفقدان");
+    const automatic = await get(id, support);
+    expect(automatic.steps).toEqual([]);
+    const refused = await step(support, id, "reopen", {
+      expectedEventId: automatic.events.at(-1)?.id ?? null,
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: "case_closed" });
   });
 
   test("سيرفران في اللحظة نفسها: قضية واحدة لكل شحنة، ولا يفشل أحدهما", async () => {

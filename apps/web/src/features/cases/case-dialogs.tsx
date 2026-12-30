@@ -4,21 +4,18 @@ import {
   CASE_DECISION_LABELS,
   CASE_EVENTS,
   CASE_KIND_LABELS,
-  CASE_OUTCOMES,
   CASE_STEPS,
   type CaseDecision,
   type CaseDetail,
   type CaseKind,
-  type CaseStep,
-  CLOSING_OUTCOMES,
   can,
   mayBePartial,
 } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, useState } from "react";
+import { useState } from "react";
 import { AssigneeField, useAssignee } from "@/components/assignee-field";
 import { ChooseOption } from "@/components/choices";
-import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
+
 import {
   Button,
   Dialog,
@@ -41,43 +38,6 @@ interface Props {
   onClose: () => void;
 }
 const titleOf = ({ id, kind }: CaseDetail) => `القضية ${id}، ${CASE_KIND_LABELS[kind]}`;
-
-export const StepDialog = ({ item, step, onClose }: Props & { step: "reopen" }) => (
-  <NoteDialog
-    path={`/cases/${item.id}/steps`}
-    body={{
-      step,
-      expectedUserId: useMe().id,
-      expectedEventId: item.events.at(-1)?.id ?? null,
-      expectedIsMine: item.isMine,
-    }}
-    title={CASE_STEPS[step]}
-    description={titleOf(item)}
-    label="ما الجديد؟"
-    action="احفظ"
-    onClose={onClose}
-  />
-);
-
-const ChoiceDialog = ({
-  item,
-  step,
-  ...rest
-}: Props & { step: CaseStep } & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) => (
-  <ChoiceNoteDialog
-    path={`/cases/${item.id}/steps`}
-    body={{
-      step,
-      expectedUserId: useMe().id,
-      expectedEventId: item.events.at(-1)?.id ?? null,
-      expectedIsMine: item.isMine,
-    }}
-    title={CASE_STEPS[step]}
-    description={titleOf(item)}
-    {...rest}
-  />
-);
-type Fixed = "path" | "body" | "title" | "description";
 
 export function AssignDialog({ item, onClose }: Props) {
   const me = useMe();
@@ -193,33 +153,6 @@ export function AssignDialog({ item, onClose }: Props) {
     </Dialog>
   );
 }
-
-export const CloseDialog = (props: Props) => (
-  <ChoiceDialog
-    {...props}
-    step="close"
-    effect="تُفتح من جديد خلال سبعة أيام إذا ظهر ما يغيّرها."
-    question="ماذا فعلنا؟"
-    action="أغلقها"
-  >
-    {(errors) => (
-      <SelectField
-        label="كيف انتهت؟"
-        name="outcome"
-        required
-        defaultValue=""
-        error={errors.outcome}
-      >
-        <ChooseOption />
-        {CLOSING_OUTCOMES.map((code) => (
-          <option key={code} value={code}>
-            {CASE_OUTCOMES[code]}
-          </option>
-        ))}
-      </SelectField>
-    )}
-  </ChoiceDialog>
-);
 
 /** ماذا يحدث للمال بعد كل قرار */
 const EFFECTS: Record<CaseDecision, string> = {

@@ -16,7 +16,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { colleaguesWhere } from "../../lib/colleagues.ts";
 import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
-import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, caseAlreadyOpen, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { roleHas } from "../../lib/roles.ts";
 import { branchesInScope, escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
@@ -372,7 +372,7 @@ async function assign(tx: Tx, actor: Actor, row: CaseRow, { ownerId, note }: Ste
 export async function reopen(tx: Tx, actor: Actor, row: CaseRow, note: string): Promise<void> {
   if (row.shipmentId !== null) {
     const [open] = await openCasesOf(tx, row.shipmentId, [row.kind]);
-    if (open) throw new AppError(409, "already_reported", `لها قضية مفتوحة رقمها ${open.id}`);
+    if (open) throw caseAlreadyOpen();
   }
   const post = await elevated(tx, () =>
     postFor(tx, { ...row, level: Math.max(1, row.level), except: [row.heldById, row.closedBy] }),

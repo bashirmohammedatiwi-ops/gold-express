@@ -39,6 +39,7 @@ test("معرّف البلاغ يُحجز قبل تشغيل آثار الشحنة
   expect((await submit(body, w.cookies.admin)).statusCode).toBe(409);
   expect((await submit({ ...body, requestId: randomUUID() })).json()).toMatchObject({
     code: "already_reported",
+    message: "توجد قضية مفتوحة من النوع نفسه لهذه الشحنة.",
   });
   const { rows } = await w.owner.query(
     "select count(*)::int as events from case_events where case_id=$1 and kind='opened'",

@@ -17,11 +17,11 @@ import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
 import { ProposeDialog } from "@/features/compensations/propose-dialog";
 import { api, RequestError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
-import { CloseDialog, DecideDialog, StepDialog } from "./case-dialogs";
+import { DecideDialog } from "./case-dialogs";
 import { LateCashDialog } from "./late-cash-dialog";
 
-export type DraftStep = "wait" | "note" | "resume" | "ask_decision" | "assign";
-type Asked = Exclude<CaseStep, "take" | DraftStep> | "decide" | "propose" | "charge" | "late_cash";
+export type DraftStep = Exclude<CaseStep, "take">;
+type Asked = "decide" | "propose" | "charge" | "late_cash";
 type Action = Asked | "take" | DraftStep;
 
 /** بعدها صار للقضية جواب، فإغلاقها هو الأقرب */
@@ -129,6 +129,8 @@ export function useCaseActions(
           case "take":
             take.mutate(undefined);
             break;
+          case "close":
+          case "reopen":
           case "assign":
           case "note":
           case "wait":
@@ -183,10 +185,5 @@ function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose
       return <OpenChargeDialog {...props} />;
     case "late_cash":
       return <LateCashDialog {...props} />;
-
-    case "close":
-      return <CloseDialog {...props} />;
-    default:
-      return <StepDialog {...props} step={action} />;
   }
 }

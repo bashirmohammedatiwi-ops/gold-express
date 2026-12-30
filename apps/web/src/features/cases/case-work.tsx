@@ -129,6 +129,7 @@ function CaseActionsPanel({
           reviewed: item.events.at(-1)?.id ?? null,
           text: "",
           waitingFor: "",
+          outcome: "",
         });
     },
     [item, scope, setDraft],

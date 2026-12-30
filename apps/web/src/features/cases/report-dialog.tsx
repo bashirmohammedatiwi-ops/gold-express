@@ -30,6 +30,7 @@ import { formObject, numberOrNull } from "@/lib/form";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { forgetSaved } from "@/lib/unsaved";
+import { caseMoneyQueries } from "./case-money-queries";
 import { PersonPicker } from "./person-picker";
 
 const GROUPS = Object.entries(PROBLEM_GROUPS) as [ProblemGroup, string][];
@@ -72,14 +73,8 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
     onSuccess: (_, body) => {
       void client.invalidateQueries({ queryKey: ["cases"] });
       void client.invalidateQueries({ queryKey: ["overview"] });
-      const rule = kind && problemOf(kind);
-      if (rule?.holdsDue || rule?.stopsEarlyMoney)
-        void client.invalidateQueries({
-          predicate: ({ queryKey: [key] }) =>
-            typeof key === "string" &&
-            (["merchant", "payout", "payouts", "payable"].includes(key) ||
-              key.startsWith("merchants/")),
-        });
+      const money = kind && caseMoneyQueries(kind, "number" in body && !!body.number, "report");
+      if (money) void client.invalidateQueries({ predicate: money });
       if ("number" in body && body.number)
         void client.invalidateQueries({ queryKey: ["shipment", body.number] });
     },

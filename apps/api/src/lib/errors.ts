@@ -26,6 +26,9 @@ export const notFound = (what = "السجل") => new AppError(404, "not_found", 
 export const invalidField = (field: string, message: string) =>
   new AppError(422, "invalid", message, { [field]: message });
 
+export const caseAlreadyOpen = () =>
+  new AppError(409, "already_reported", "توجد قضية مفتوحة من النوع نفسه لهذه الشحنة.");
+
 const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   users_phone_unique: ["phone", "رقم الموبايل مستعمل في حساب آخر"],
   branches_code_unique: ["code", "رمز الفرع مستعمل"],
@@ -87,6 +90,7 @@ export function fromDatabase(
 /** يحوّل تعارض القيم الفريدة إلى رسالة على الحقل الصحيح */
 export function fromUniqueViolation(error: unknown): AppError | null {
   const { code, constraint } = refusalIn(error);
+  if (code === "23505" && constraint === "cases_one_open") return caseAlreadyOpen();
   const known = code === "23505" && constraint ? UNIQUE_MESSAGES[constraint] : undefined;
   return known ? new AppError(409, "conflict", known[1], { [known[0]]: known[1] }) : null;
 }

@@ -3,10 +3,14 @@
 import {
   CASE_EVENTS,
   CASE_KIND_LABELS,
+  CASE_OUTCOMES,
   CASE_STEPS,
   type CaseDetail,
+  CLOSING_OUTCOMES,
   can,
   onlyReads,
+  problemOf,
+  REOPEN_DAYS,
   WAITING_FOR,
   WAITING_HOURS,
 } from "@dahab/shared";
@@ -21,10 +25,13 @@ import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { forgetSaved, markWritten } from "@/lib/unsaved";
 import { caseQuery } from "@/lib/work-queries";
+import { caseMoneyQueries } from "./case-money-queries";
 import { isLate, stateOf } from "./case-state";
 import type { CaseWritingState } from "./use-case-detail";
 
 const prompts = {
+  close: ["ماذا فعلنا؟", "دوّن ما يثبت النتيجة. قد لا تتاح إعادة الفتح بعد الإغلاق."],
+  reopen: ["ما الجديد؟", "أضف الدليل الجديد. تعود القضية للتحقيق وتُحدّد لها مهلة جديدة."],
   note: ["ماذا عرفت أو فعلت؟", "تُضاف الملاحظة إلى السجل دون تغيير المسؤول أو الموعد."],
   wait: [
     "ماذا ننتظر منه؟",
@@ -46,11 +53,11 @@ export function CaseWriting({
   draft: NonNullable<CaseWritingState["draft"]>;
   setDraft: CaseWritingState["setDraft"];
 }) {
-  const { text, reviewed, step, waitingFor } = draft;
+  const { text, reviewed, step, waitingFor, outcome } = draft;
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
-    if (text || waitingFor) markWritten(form.current);
-  }, [text, waitingFor]);
+    if (text || waitingFor || outcome) markWritten(form.current);
+  }, [text, waitingFor, outcome]);
   const onClose = () => setDraft(undefined);
   const me = useMe();
   const scope = useTicketScope();
@@ -62,14 +69,24 @@ export function CaseWriting({
   const since = item.events.findIndex((e) => e.id === reviewed);
   const updates = changed ? item.events.slice(since + 1) : [];
   const [question, hint] = prompts[step];
+  const problem = problemOf(item.kind);
+  const affectsDues = step === "close" && problem.holdsDue;
   const refresh = async () => {
     const detail = client.invalidateQueries({
       queryKey: caseQuery(item.id, scope, me.id).queryKey,
       exact: true,
     });
     if (step === "note") return detail;
+    const money =
+      step === "close" || step === "reopen"
+        ? caseMoneyQueries(item.kind, !!item.number, step)
+        : undefined;
     await Promise.all([
       detail,
+      ...(step === "close" || step === "reopen"
+        ? [client.invalidateQueries({ queryKey: ["branch-alerts"] })]
+        : []),
+      ...(money ? [client.invalidateQueries({ predicate: money })] : []),
       client.invalidateQueries({ queryKey: ["cases"] }),
       client.invalidateQueries({ queryKey: ["overview"] }),
     ]);
@@ -83,6 +100,7 @@ export function CaseWriting({
         body: {
           step,
           note: fields.note?.trim(),
+          ...(step === "close" && { outcome: fields.outcome }),
           ...(step === "wait" && { waitingFor: fields.waitingFor }),
           expectedEventId: reviewed,
           expectedIsMine: item.isMine,
@@ -110,8 +128,15 @@ export function CaseWriting({
   )
     return null;
   const errors = fieldErrors(save.error);
-  const blocked = changed || save.isPending || save.isSuccess || text.trim().length < 3;
-  const repeated = updates.some((e) => e.kind === step && e.note?.trim() === text.trim());
+  const blocked =
+    (step === "close" && !outcome) ||
+    changed ||
+    save.isPending ||
+    save.isSuccess ||
+    text.trim().length < 3;
+  const repeated = updates.some(
+    (e) => e.kind === (step === "close" ? "closed" : step) && e.note?.trim() === text.trim(),
+  );
   return (
     <Dialog
       title={CASE_STEPS[step]}
@@ -140,7 +165,51 @@ export function CaseWriting({
               <span className={isLate(item) ? "text-bad" : "text-link"}>{stateOf(item)}</span>
             </div>
             <p>{hint}</p>
+            {affectsDues && (
+              <p className="font-semibold">
+                إذا كان مستحق التاجر موقوفاً بهذه القضية، فسيُرفع الحجز عند الإغلاق.
+              </p>
+            )}
+            {step === "reopen" && item.closedAt && (
+              <>
+                <p>
+                  تنتهي مهلة طلب إعادة الفتح في{" "}
+                  <b>
+                    {formatMoment(
+                      new Date(Date.parse(item.closedAt) + REOPEN_DAYS * 86400000).toISOString(),
+                    )}
+                  </b>
+                  .
+                </p>
+                {problem.holdsDue && (
+                  <p>إعادة الفتح لا تعيد حجز المستحق تلقائياً. راجع الحسابات قبل المتابعة.</p>
+                )}
+              </>
+            )}
           </div>
+          {step === "close" && (
+            <SelectField
+              label="كيف انتهت؟"
+              name="outcome"
+              required
+              value={outcome}
+              onChange={(e) => setDraft({ ...draft, outcome: e.target.value })}
+              error={errors.outcome}
+            >
+              <ChooseOption />
+              {CLOSING_OUTCOMES.map((code) => (
+                <option key={code} value={code}>
+                  {CASE_OUTCOMES[code]}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          {step === "reopen" && item.decisionNote && (
+            <div className="grid gap-1 rounded-control border border-line p-3 text-sm wrap-anywhere">
+              <b>سبب الإغلاق السابق</b>
+              <p>{item.decisionNote}</p>
+            </div>
+          )}
           {step === "wait" && (
             <SelectField
               label="من ننتظر؟"
@@ -206,7 +275,7 @@ export function CaseWriting({
         <FormActions
           save={save}
           disabled={blocked}
-          label={step === "wait" ? "ننتظره" : "احفظ"}
+          label={step === "wait" ? "ننتظره" : step === "close" ? "أغلقها" : "احفظ"}
           {...(!save.isPending && { onCancel: onClose })}
         />
       </form>
