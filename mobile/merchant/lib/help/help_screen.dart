@@ -20,6 +20,13 @@ class HelpScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
+    if (!now.usesHelp || now.isActivating) {
+      return AppScreen(
+        title: 'المساعدة',
+        onBack: () => context.go(Section.firstFor(now).path),
+        children: const [Notice('المساعدة غير متاحة لهذا الحساب.')],
+      );
+    }
     final found = ref.watch(helpProvider);
     final help = found.value;
     final phone = help?.branchPhone;
@@ -46,7 +53,7 @@ class HelpScreen extends ConsumerWidget {
           if (now.can(MemberPower.shipmentsRead) && now.mayReport(OwnProblem.late))
             ChoiceTile(
               'شحنة',
-              note: 'ضاعت، تالفة، تأخرت',
+              note: 'تذكرة حسب حالة الشحنة',
               icon: LucideIcons.package,
               onTap: () => context.push('/help/shipments'),
             ),
@@ -78,7 +85,7 @@ class HelpScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(ticketsProvider),
           builder: (page) => _Before(
             tickets: page.items.take(_most).toList(),
-            hasMore: page.items.length > _most,
+            hasMore: page.items.isNotEmpty || page.nextCursor != null,
             seesCompensations: now.seesCompensations,
           ),
         ),
@@ -106,7 +113,13 @@ class _Before extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = [
       for (final ticket in tickets) TicketRow(ticket),
-      if (hasMore) LineRow(title: 'كل طلباتك', onTap: () => context.push('/help/tickets')),
+      if (hasMore)
+        LineRow(
+          title: 'كل طلباتك',
+          note: 'ابحث حسب الحالة أو الموضوع أو الشحنة',
+          mark: const DiamondIcon(LucideIcons.search),
+          onTap: () => context.push('/help/tickets'),
+        ),
       if (seesCompensations)
         LineRow(
           title: 'التعويضات',

@@ -1,6 +1,8 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'report_breakdown.dart';
+
 typedef OpenShipments = void Function(String title, Map<String, Object> filters);
 
 enum _Group {
@@ -13,19 +15,11 @@ enum _Group {
   final String label;
 }
 
-enum _Metric {
-  orders('الشحنات'),
-  pieces('القطع'),
-  collected('التحصيل');
-
-  const _Metric(this.label);
-  final String label;
-}
-
 class _Line {
-  const _Line(this.name, this.value, this.filters, {this.note});
+  const _Line(this.name, this.value, this.filters, {this.note, this.store});
   final String name;
   final String? note;
+  final String? store;
   final int value;
   final Map<String, Object>? filters;
 }
@@ -41,44 +35,65 @@ class ReportSplit extends StatefulWidget {
 
 class _ReportSplitState extends State<ReportSplit> {
   _Group _group = _Group.channel;
-  _Metric _metric = _Metric.orders;
-  int _limit = 6;
+  ReportMeasure _metric = ReportMeasure.orders;
+  static const _page = 6;
+  int _limit = _page;
+  String _query = '';
+
+  @override
+  void didUpdateWidget(ReportSplit oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hideMoney && _metric == ReportMeasure.collected) {
+      _metric = ReportMeasure.orders;
+      _limit = _page;
+    }
+  }
+
+  bool _available(ReportMeasure option) => switch (option) {
+    ReportMeasure.collected => _group == _Group.channel && !widget.hideMoney,
+    ReportMeasure.pieces => _group == _Group.channel,
+    _ => true,
+  };
 
   String _stats(int delivered, int returned) =>
       'وصلت ${formatNumber(delivered)} · رجعت ${formatNumber(returned)}';
-  List<_Line> _lines(_Metric metric) {
+  List<_Line> _lines(ReportMeasure metric) {
     final report = widget.data;
+    int count(int created, int arrived, int returned) => switch (metric) {
+      ReportMeasure.arrived => arrived,
+      ReportMeasure.returned => returned,
+      _ => created,
+    };
     return switch (_group) {
       _Group.channel => [
         for (final channel in report.channels)
           _Line(
             channel.channelName ?? 'بلا قناة',
             switch (metric) {
-              _Metric.orders => channel.created,
-              _Metric.pieces => channel.pieces,
-              _Metric.collected => channel.collected,
+              ReportMeasure.orders => channel.created,
+              ReportMeasure.arrived => channel.arrived,
+              ReportMeasure.returned => channel.returned,
+              ReportMeasure.pieces => channel.pieces,
+              ReportMeasure.collected => channel.collected,
             },
-            {
-              'channel': channel.channelId ?? 'none',
-              'mark': 'created',
-              if (metric == _Metric.collected) 'place': 'arrived',
-            },
+            {'channel': channel.channelId ?? 'none', ...metric.filters},
+            store: channel.storeName,
             note: [?channel.storeName, _stats(channel.arrived, channel.returned)].join(' · '),
           ),
       ],
       _Group.area => [
         for (final area in report.governorates)
-          _Line(area.governorate.label, area.created, {
+          _Line(area.governorate.label, count(area.created, area.arrived, area.returned), {
             'governorate': area.governorate.code,
-            'mark': 'created',
+            ...metric.filters,
           }, note: _stats(area.arrived, area.returned)),
       ],
       _Group.store => [
         for (final store in report.stores)
           _Line(
             store.storeName ?? 'بلا متجر',
-            store.created,
-            store.storeId == null ? null : {'storeId': store.storeId!, 'mark': 'created'},
+            count(store.created, store.arrived, store.returned),
+            store.storeId == null ? null : {'storeId': store.storeId!, ...metric.filters},
             note: _stats(store.arrived, store.returned),
           ),
       ],
@@ -98,15 +113,26 @@ class _ReportSplitState extends State<ReportSplit> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final metric = _group != _Group.channel || (widget.hideMoney && _metric == _Metric.collected)
-        ? _Metric.orders
-        : _metric;
-    final rows = _lines(metric)
-      ..sort((a, b) {
-        final c = b.value.compareTo(a.value);
-        return c != 0 ? c : a.name.compareTo(b.name);
-      });
-    final max = rows.firstOrNull?.value ?? 0;
+    final metric = _metric;
+    final all = _lines(metric);
+    // البحث والتوسيع يغيّران الصفوف المعروضة فقط، وتبقى الحصّة من كامل الفترة.
+    final total = all.fold<int>(0, (sum, row) => sum + row.value);
+    final rows = [
+      for (final line in all)
+        if (_query.isEmpty || reportMatches(_query, line.name, line.store)) line,
+    ];
+    rows.sort((a, b) {
+      final byNumber = b.value.compareTo(a.value);
+      if (byNumber != 0) return byNumber;
+      final byName = a.name.compareTo(b.name);
+      return byName == 0 ? (a.store ?? '').compareTo(b.store ?? '') : byName;
+    });
+    final open = widget.hideMoney ? null : widget.open;
+    final color = _group == _Group.reason || metric == ReportMeasure.returned
+        ? p.back
+        : metric == ReportMeasure.arrived
+        ? p.good
+        : p.brand;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -117,26 +143,56 @@ class _ReportSplitState extends State<ReportSplit> {
           wraps: true,
           chosen: _group,
           onChoose: (value) => setState(() {
+            if (_group == value) return;
             _group = value;
-            _limit = 6;
+            _query = '';
+            _metric = ReportMeasure.orders;
+            _limit = _page;
           }),
         ),
-        if (_group == _Group.channel)
-          ChoiceChips<_Metric>(
+        if (_group != _Group.reason && all.isNotEmpty)
+          ChoiceChips<ReportMeasure>(
             options: [
-              for (final option in _Metric.values)
-                if (!widget.hideMoney || option != _Metric.collected) (option, option.label),
+              for (final option in ReportMeasure.values)
+                if (_available(option)) (option, option.label),
             ],
             chosen: metric,
             wraps: true,
             onChoose: (v) => setState(() {
               _metric = v;
-              _limit = 6;
+              _limit = _page;
             }),
+          ),
+        if (all.length > _page || _query.isNotEmpty)
+          SearchBox(
+            key: ValueKey(_group),
+            query: _query,
+            hint: switch (_group) {
+              _Group.channel => 'القناة أو المتجر',
+              _Group.area => 'اسم المحافظة',
+              _Group.store => 'اسم المتجر',
+              _Group.reason => 'سبب الراجع',
+            },
+            onSearch: (query) => setState(() {
+              _query = query;
+              _limit = _page;
+            }),
+          ),
+        if (rows.isNotEmpty)
+          Text(
+            'من الأعلى إلى الأقل · كل شريط حصّة من إجمالي ${_group == _Group.reason ? 'الراجع' : metric.label} في الفترة.',
+            style: Texts.small.copyWith(color: p.muted),
+          ),
+        if (all.length > _page || _query.isNotEmpty)
+          Text(
+            'النتائج ${rows.length} من ${all.length} · المعروض ${rows.take(_limit).length}',
+            style: Texts.small,
           ),
         if (rows.isEmpty)
           Text(
-            _group == _Group.reason
+            _query.isNotEmpty
+                ? 'لم نجد اسماً مطابقاً.'
+                : _group == _Group.reason
                 ? 'لا توجد رواجع لهذه الفترة.'
                 : 'لا توجد بيانات لهذا الاختيار.',
           ),
@@ -148,9 +204,9 @@ class _ReportSplitState extends State<ReportSplit> {
               for (final line in rows.take(_limit))
                 InkWell(
                   borderRadius: Shape.control,
-                  onTap: line.filters == null || widget.open == null
+                  onTap: line.filters == null || open == null
                       ? null
-                      : () => widget.open!(line.name, line.filters!),
+                      : () => open(line.name, line.filters!),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                     child: Column(
@@ -167,11 +223,11 @@ class _ReportSplitState extends State<ReportSplit> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    '${formatNumber(line.value)}${metric == _Metric.collected ? ' د.ع' : ''}',
+                                    '${formatNumber(line.value)}${metric == ReportMeasure.collected ? ' د.ع' : ''}',
                                     style: Texts.strong.copyWith(color: p.link),
                                   ),
                                 ),
-                                if (line.filters != null && widget.open != null)
+                                if (line.filters != null && open != null)
                                   Icon(LucideIcons.chevronLeft, size: 18, color: p.link),
                               ],
                             ),
@@ -179,11 +235,11 @@ class _ReportSplitState extends State<ReportSplit> {
                         ),
                         ExcludeSemantics(
                           child: LinearProgressIndicator(
-                            value: max == 0 ? 0 : line.value / max,
+                            value: total == 0 ? 0 : line.value / total,
                             minHeight: 7,
                             borderRadius: Shape.pill,
                             backgroundColor: p.line,
-                            color: _group == _Group.reason ? p.back : p.brand,
+                            color: color,
                           ),
                         ),
                         if (line.note case final note?)
@@ -194,11 +250,17 @@ class _ReportSplitState extends State<ReportSplit> {
                 ),
             ],
           ),
+        if (_limit > _page)
+          AppButton(
+            'عرض أول 6',
+            kind: ButtonKind.quiet,
+            onPressed: () => setState(() => _limit = _page),
+          ),
         if (rows.length > _limit)
           AppButton(
             'عرض المزيد',
             kind: ButtonKind.quiet,
-            onPressed: () => setState(() => _limit += 6),
+            onPressed: () => setState(() => _limit += _page),
           ),
       ],
     );

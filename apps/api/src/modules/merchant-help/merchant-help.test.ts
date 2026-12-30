@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { resetMoney } from "../../../test/money.ts";
+import { shipmentProblems } from "./shipment-help.ts";
 
 let w: BranchWork;
 let app: ReturnType<typeof createMerchantApp>;
@@ -97,6 +98,69 @@ const seenByStaff = (id: number, cookie = w.cookies.admin) =>
 const caseOf = async (id: number) =>
   w.must<CaseDetail>(w.cookies.admin, "GET", `/api/cases/${(await seenByStaff(id)).caseId ?? 0}`);
 
+const helpOf = (by: Device, number: string) =>
+  by.must<{
+    existing: { problem: OwnProblemKind; id: number }[];
+    problems: OwnProblemKind[];
+    tickets: OwnTicketList["items"];
+  }>("GET", `shipments/${number}/help`);
+describe("البلاغات من ملف الشحنة", () => {
+  test("اقتراحات الحالات العشر تراعي الاتجاه والتسليم الجزئي والفقد والقيد", () => {
+    for (const status of ["new", "cancelled"] as const)
+      expect(shipmentProblems(status, false, false)).toEqual(["other"]);
+    for (const status of ["picked_up", "at_warehouse", "in_transit", "out_for_delivery"] as const) {
+      const forward = shipmentProblems(status, false, false);
+      expect(forward[0]).toBe("late");
+      expect(forward).not.toContain("wrong_line");
+      expect(forward[1]).toBe(status === "out_for_delivery" ? "person" : "damaged");
+      expect(shipmentProblems(status, true, false)[1]).toBe("wrong_goods");
+    }
+    for (const status of ["delivered", "partially_delivered", "returned", "lost"] as const) {
+      expect(shipmentProblems(status, false, true)).not.toContain("late");
+      expect(shipmentProblems(status, false, true)[0]).toBe("wrong_line");
+    }
+    expect(shipmentProblems("partially_delivered", false, false)[0]).toBe("missing_piece");
+    expect(shipmentProblems("returned", true, false)[0]).toBe("wrong_goods");
+    expect(shipmentProblems("lost", false, false)).toEqual(["other", "person"]);
+  });
+
+  test("قبل الاستلام لا يظهر سوى طلب آخر مربوط بالشحنة ولا تُكشف شحنة غيره", async () => {
+    const number = await shipped();
+    expect((await helpOf(owner, number)).problems[0]).toBe("late");
+    await w.owner.query("update shipments set status='new' where number=$1", [number]);
+    expect(await helpOf(owner, number)).toEqual({ existing: [], problems: ["other"], tickets: [] });
+    const { ticket } = await report(owner, {
+      problem: "other",
+      number,
+      text: "متى يأتي مندوب الاستلام؟",
+    });
+    expect((await helpOf(owner, number)).existing).toEqual([{ problem: "other", id: ticket.id }]);
+    expect((await helpOf(owner, number)).tickets).toMatchObject([
+      { id: ticket.id, number, status: "open" },
+    ]);
+    const foreign = await w.stored();
+    expect((await owner.call("GET", `shipments/${foreign}/help`)).statusCode).toBe(404);
+    const { device } = await hire("packing");
+    expect((await device.call("GET", `shipments/${number}/help`)).statusCode).toBe(403);
+  });
+  test("يرفض سبباً فات أوانه عند الحفظ ويعيد التذكرة السابقة إن ضاع ردها", async () => {
+    const number = await shipped();
+    const file = await owner.must<OwnShipment>("GET", `shipments/${number}`);
+    const url = `tickets?statusChangedAt=${encodeURIComponent(file.statusChangedAt)}`;
+    const body = problem({ problem: "late", number });
+    const { ticket } = await owner.must<OwnProblemSent>("POST", url, body);
+    await w.owner.query(
+      "update shipments set status_changed_at = status_changed_at + interval '1 second' where number=$1",
+      [number],
+    );
+    expect(
+      (await owner.call("POST", url, problem({ problem: "other", number, text: "سؤال جديد" })))
+        .statusCode,
+    ).toBe(409);
+    expect((await owner.must<OwnProblemSent>("POST", url, body)).ticket.id).toBe(ticket.id);
+    expect(await ticketsOf(owner)).toEqual([ticket.id]);
+  });
+});
 describe("يبلّغ عن مشكلة", () => {
   test("شحنة تأخرت: تصل الدعم بأولوية عالية، ومعها موعد ردنا", async () => {
     const number = await shipped();
@@ -209,6 +273,27 @@ describe("من يبلّغ ومن يرى", () => {
     expect(await ticketsOf(owner)).toEqual([asked.ticket.id]);
     expect(await ticketsOf(service)).toEqual([]);
     expect((await service.call("GET", `tickets/${asked.ticket.id}`)).statusCode).toBe(404);
+    const mine = await helpOf(owner, number);
+    expect(mine.existing).toEqual([{ problem: "wrong_line", id: asked.ticket.id }]);
+    expect(mine.problems[0]).toBe("wrong_line");
+    expect(mine.problems).not.toContain("late");
+    expect(mine.tickets).toMatchObject([{ id: asked.ticket.id, number }]);
+    expect(await helpOf(service, number)).toEqual({
+      existing: [],
+      problems: ["person", "other"],
+      tickets: [],
+    });
+    expect((await accountant.call("GET", `shipments/${number}/help`)).statusCode).toBe(404);
+    const file = await owner.must<OwnShipment>("GET", `shipments/${number}`);
+    expect(
+      (
+        await service.call(
+          "POST",
+          `tickets?statusChangedAt=${encodeURIComponent(file.statusChangedAt)}`,
+          problem({ problem: "late", number }),
+        )
+      ).statusCode,
+    ).toBe(409);
     // وما ليس عن المال لا يراه المحاسب
     const late = await report(service, { problem: "late", number });
     expect(await ticketsOf(accountant)).toEqual([asked.ticket.id]);

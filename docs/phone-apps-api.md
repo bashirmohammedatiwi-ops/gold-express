@@ -51,6 +51,8 @@
 | طلب المال وجزء منه                 | `/money/withdraw`                                                 | `GET merchant-app/payout-offer`، `POST merchant-app/payouts`، `POST merchant-app/payouts/{}/cancel`، `POST merchant-app/payouts/{}/confirm`                                                                                                                                                                                                                                               |
 | رصيدي من النظام القديم             | `/money/old`                                                      | `GET merchant-app/opening`، `POST merchant-app/opening/answer`، `POST merchant-app/opening/requests/{}`                                                                                                                                                                                                                                                                                   |
 | الكشوف                             | `/money/statements`، `:id`                                        | `GET merchant-app/payouts`، `GET merchant-app/payouts/{}`، `GET exports/my-payout`، `GET exports/my-payouts`                                                                                                                                                                                                                                                                              |
+| ملصق جاهز                          | إنشاء شحنة ← اختر المتجر ← ملصق جاهز                              | `POST merchant-app/blank-labels`، `GET merchant-app/blank-labels/{}`، `POST merchant-app/blank-labels/check`، `POST merchant-app/blank-labels/shipments`                                                                                                                                                                                                                                  |
+| طلبات هذه الشحنة                   | ملف الشحنة ← عندي مشكلة                                           | `GET merchant-app/shipments/{}/help`                                                                                                                                                                                                                                                                                                                                                      |
 | المساعدة والتذاكر                  | `/help`، `write`، `person`، `shipments`، `tickets`، `tickets/:id` | `GET merchant-app/help`، `GET merchant-app/tickets`، `GET merchant-app/tickets/{}`، `POST merchant-app/tickets`، `POST merchant-app/tickets/{}/steps`، `POST merchant-app/photos`، `GET merchant-app/photos/{}`                                                                                                                                                                           |
 | المساعد الآلي                       | `/help`                                                           | `GET merchant-app/assistant`، `POST merchant-app/assistant/messages`، `GET merchant-app/assistant/tickets/{}`، `POST merchant-app/assistant/changes/{}/confirm`، `POST merchant-app/assistant/changes/{}/drop`                                                                                                                                                                            |
 | التعويضات                          | `/help/compensations`، `:id`                                      | `GET merchant-app/compensations`، `GET merchant-app/compensations/{}`، `POST merchant-app/compensations/{}/answer`                                                                                                                                                                                                                                                                        |
@@ -313,6 +315,7 @@
 | `GET exports/my-tickets`                    | ملفاته الأربعة تنزل Excel وPDF، ولا تنزل لمن لا صلاحية له                      |
 | `GET merchant-app/compensations/{}`         | تاجر آخر لا يرى التعويض ولا يجيب عنه                                         |
 | `GET merchant-app/help`                     | من لا يرى الأجرة لا يعرف مبلغ التعويض، ومن لا مطالبات له لا يراه                |
+| `GET merchant-app/shipments/{}/help`        | قبل الاستلام لا يظهر سوى طلب آخر مربوط بالشحنة ولا تُكشف شحنة غيره              |
 | `GET merchant-app/tickets`                  | ما سأل عنه الزبون يبقى بيننا وبينه                                         |
 | `GET merchant-app/tickets/{}`               | يقرأ ما كُتب له، ولا يصله ما بيننا                                           |
 | `POST merchant-app/compensations/{}/answer` | المحاسب يعترض بسبب مكتوب: يدخل ما وافقنا عليه، وينظر في الزيادة من لم يقرر |
@@ -384,6 +387,15 @@
 | `POST merchant-app/shipments`           | شحنة من التطبيق تصل فرع المتجر بسعرها، وفيها اسم من أنشأها           |
 | `POST merchant-app/shipments/{}/cancel` | يعدّلها فتُحسب أجرتها من جديد، ويلغيها، ويبقى ذلك في سجل الفريق باسمه  |
 | `PUT merchant-app/shipments/{}`         | يعدّلها فتُحسب أجرتها من جديد، ويلغيها، ويبقى ذلك في سجل الفريق باسمه  |
+
+### `src/modules/merchant-shipments/blank-labels.test.ts`
+
+| المسار                                     | الاختبار                                                        |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| `POST merchant-app/blank-labels`           | دفعة واحدة عند تكرار الإصدار ولا تُنشأ شحنات قبل الربط            |
+| `GET merchant-app/blank-labels/{}`         | دفعة واحدة عند تكرار الإصدار ولا تُنشأ شحنات قبل الربط            |
+| `POST merchant-app/blank-labels/check`     | لا ينتقل الملصق بين المتاجر ولا يراه من لا ينشئ الشحنات           |
+| `POST merchant-app/blank-labels/shipments` | التراجع عن الحجز عند الرفض، وموظف واحد يربط الورقة عند التزامن |
 
 ### `src/modules/merchant-shipments/own-place.test.ts`
 

@@ -36,3 +36,22 @@ export const printLabels = ({ labels, paper, trackingBase, isTraining }: LabelSh
     notice: isTraining ? "تدريب، لا تُوصّل" : null,
     labels: labels.map((label) => printed(label, trackingBase)),
   });
+
+export interface BlankSheet {
+  numbers: string[];
+  shop: string;
+  paper: LabelPaper;
+  isTraining: boolean;
+}
+
+export function printBlankLabels({ numbers, shop, paper, isTraining }: BlankSheet) {
+  return compileTypst(new URL("./blank-labels.typ", import.meta.url), {
+    paper,
+    shop,
+    notice: isTraining ? "تدريب، لا تُوصّل" : null,
+    labels: numbers.map((number) => ({
+      number,
+      barcode: bwipjs.toSVG({ bcid: "code128", text: number, height: 14, includetext: false }),
+    })),
+  });
+}

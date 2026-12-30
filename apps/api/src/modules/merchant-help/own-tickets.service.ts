@@ -27,6 +27,8 @@ import { lockTicket, type TicketRow } from "../tickets/ticket-file.ts";
 import { isPersonal, openFor, readReport, sameOpen, titleOf } from "./own-problem.ts";
 import { ticketsOfMember, ticketsWhere, toOwnRow, toOwnTicket } from "./own-ticket-view.ts";
 
+import { shipmentProblems } from "./shipment-help.ts";
+
 export class OwnTicketsService {
   readonly #db: Db;
 
@@ -53,7 +55,12 @@ export class OwnTicketsService {
     return this.#db.asMember(member, (tx) => find(tx, member, id));
   }
 
-  report(member: Member, body: OwnProblemBody, meta: RequestMeta): Promise<OwnProblemSent> {
+  report(
+    member: Member,
+    body: OwnProblemBody,
+    meta: RequestMeta,
+    statusChangedAt?: string,
+  ): Promise<OwnProblemSent> {
     return this.#db.asMember(member, async (tx) => {
       const now = await elevated(tx, () => loadWorker(tx, member.id));
       if (!now || !mayReport(now, body.problem)) {
@@ -67,6 +74,22 @@ export class OwnTicketsService {
       const { topic } = ownProblemOf(body.problem);
       const sent = await sentAs(tx, member, body.requestId);
       if (sent) return { isNew: true, ticket: await find(tx, member, sent) };
+      // ترسل شاشة الشحنة وقت آخر حركة رأتها. لا نرفض إعادة محاولة نجحت قبل تغيّر الحالة.
+      const { shipment } = report;
+      if (
+        statusChangedAt &&
+        (!shipment ||
+          shipment.statusChangedAt.getTime() !== Date.parse(statusChangedAt) ||
+          !shipmentProblems(shipment.status, shipment.direction === "return", true).includes(
+            body.problem,
+          ))
+      ) {
+        throw new AppError(
+          409,
+          "shipment_changed",
+          "تغيّرت الشحنة. راجع حالتها واختر السبب من جديد",
+        );
+      }
       const same = await sameOpen(tx, member, topic, report);
       if (same) {
         await attachPhotos(tx, member, same, body.photoIds);

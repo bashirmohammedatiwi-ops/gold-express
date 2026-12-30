@@ -27,7 +27,12 @@ class TicketRow extends StatelessWidget {
       recipientName: ticket.recipientName,
       payoutId: ticket.payoutId,
     ),
-    note: [formatMoment(ticket.openedAt), ?ticket.byName].join('، '),
+    note: [
+      'طلب ${ticket.id}',
+      if (ticket.number != null && ticket.recipientName != null) 'شحنة ${ticket.number}',
+      formatMoment(ticket.openedAt),
+      ?ticket.byName,
+    ].join(' · '),
     mark: Dot(ticket.status.tone),
     aside: Text(
       ticket.status.label,

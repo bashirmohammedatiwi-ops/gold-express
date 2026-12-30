@@ -178,6 +178,7 @@ export async function insertShipment(
   fields: NewFields,
   { branchId, source, ...by }: Creator,
   order?: OrderPlace,
+  reservedNumber?: string,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
   if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
@@ -185,8 +186,8 @@ export async function insertShipment(
     fields.areaId === null
       ? {}
       : await placeOf(tx, sender, fields.areaId, fields.governorate, createdAt);
-  const sequence = await tx.execute<{ n: string }>(sql`select nextval('shipment_number_seq') as n`);
-  const number = shipmentNumber(Number(onlyRow(sequence.rows).n));
+  // الملصق المحجوز أخذ رقمه من التسلسل وقت الطباعة.
+  const number = reservedNumber ?? (await nextNumber(tx));
   const row = onlyRow(
     await tx
       .insert(shipments)
@@ -195,6 +196,7 @@ export async function insertShipment(
         ...placed,
         ...sender,
         number,
+        ...(reservedNumber && { labelPrintedAt: createdAt }),
         ...(order && {
           orderNumber: order.number ?? number,
           parcelNo: order.no,
@@ -217,4 +219,9 @@ export async function insertShipment(
     details: source && { source },
   });
   return row;
+}
+
+async function nextNumber(tx: Tx) {
+  const sequence = await tx.execute<{ n: string }>(sql`select nextval('shipment_number_seq') as n`);
+  return shipmentNumber(Number(onlyRow(sequence.rows).n));
 }

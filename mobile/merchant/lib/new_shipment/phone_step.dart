@@ -8,6 +8,7 @@ import '../session/me.dart';
 import '../shipments/copied_phone.dart';
 import '../shipments/kept_shipments.dart';
 import '../shipments/shipment_form.dart';
+import 'blank_label_step.dart';
 import 'kept_card.dart';
 import 'saved_step.dart';
 import 'step_frame.dart';
@@ -28,6 +29,8 @@ class PhoneStep extends ConsumerWidget {
     super.key,
     required this.stores,
     required this.saved,
+    required this.label,
+    required this.onLabel,
     required this.error,
     required this.onStore,
     required this.onTyped,
@@ -38,6 +41,8 @@ class PhoneStep extends ConsumerWidget {
     required this.onBack,
   });
   final ShipmentForm form;
+  final CheckedLabel? label;
+  final VoidCallback? onLabel;
   final List<MemberStore> stores;
 
   /// ما أدخله الآن، الأحدث أولاً
@@ -86,6 +91,15 @@ class PhoneStep extends ConsumerWidget {
     // في الهاتف القصير تأخذ لوحة الأرقام مكان اللصق وما أدخله، فلهما زران
     final isShort = isShortPhone(context);
     final now = ref.watch(nowProvider);
+    final readyLabel = label;
+    void chooseLabel() {
+      if (!canUseBlank(now, form.storeId)) {
+        showToast(context, 'اختر المتجر أولاً');
+        return;
+      }
+      onLabel?.call();
+    }
+
     final mayFinish = saved.isNotEmpty && now.can(MemberPower.shipmentsHandover);
     final done = AppButton('أنهيت (${saved.length})', kind: ButtonKind.plain, onPressed: onDone);
     return StepFrame(
@@ -130,18 +144,51 @@ class PhoneStep extends ConsumerWidget {
           const _ExcelButton('عندي ملف Excel'),
       ],
       children: [
-        if (stores.length > 1)
+        if (readyLabel != null)
+          Notice(
+            'ملصق جاهز · ${readyLabel.number} · ${labelStore(now, readyLabel.storeId)}',
+            action: HeaderAction(LucideIcons.x, 'إزالة الملصق', onLabel),
+          )
+        else if (stores.length > 1)
           ChoiceChips(
             options: [for (final store in stores) (store.id, store.name)],
             chosen: form.storeId,
             onChoose: onStore,
           ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onLongPress: () => _pastePhone(context),
-          child: _Number(form.phone.text, problem: error ?? form.phoneProblem),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: () => _pastePhone(context),
+                child: _Number(form.phone.text, problem: error ?? form.phoneProblem),
+              ),
+            ),
+            if (isShort && readyLabel == null && onLabel != null)
+              HeaderAction(LucideIcons.scanBarcode, 'ملصق جاهز', chooseLabel),
+          ],
         ),
-        if (!isShort) _PasteRow(onPaste),
+        if (!isShort)
+          if (readyLabel == null && onLabel != null)
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: AppButton('الصق رسالة الزبون', onPressed: onPaste, kind: ButtonKind.plain),
+                ),
+                Expanded(
+                  child: AppButton(
+                    'ملصق جاهز',
+                    onPressed: chooseLabel,
+                    kind: ButtonKind.plain,
+                    icon: LucideIcons.scanBarcode,
+                  ),
+                ),
+              ],
+            )
+          else
+            _PasteRow(onPaste),
         TypingPad(
           form.phone,
           roomy: true,
@@ -149,7 +196,7 @@ class PhoneStep extends ConsumerWidget {
           onChanged: onTyped,
           onPaste: () => _pastePhone(context),
         ),
-        KeptCard(onFix: onFix),
+        if (readyLabel == null) KeptCard(onFix: onFix),
         if (saved.isNotEmpty && !isShort && now.can(MemberPower.shipmentsRead))
           _Saved(saved, now.memberId),
       ],

@@ -36,6 +36,7 @@ import { type Member, worksIn } from "../../lib/member.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { type OpenArea, openAreas } from "../areas/open-areas.ts";
 import { PhotosService } from "../photos/photos.service.ts";
+import { blankLabelRoutes } from "./blank-labels.routes.ts";
 import { expireLate, LateShipments } from "./late-shipments.ts";
 import { ownShipmentExports } from "./merchant-shipments.exports.ts";
 import { PRINTERS } from "./own-shipment-view.ts";
@@ -112,6 +113,7 @@ export const merchantShipmentsModule: Module = {
     const late = new LateShipments(db, writer, config.SECRETS_KEYS);
     lateRoutes(app, late);
     readyShipmentRoutes(app, db);
+    blankLabelRoutes(app, db, writer, config);
     app.post(
       "/api/merchant-app/paper-check",
       {
