@@ -4,11 +4,11 @@ import {
   ASSIGN_QUESTIONS,
   type AssignQuestion,
   can,
-  NO_ONE,
+  type ReceiptLookup,
   type Shipment,
-  type ShipmentList,
 } from "@dahab/shared";
 import { type UseMutationResult, useQuery } from "@tanstack/react-query";
+import { ExternalLink, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { type KeyboardEvent, type RefObject, useEffect, useState } from "react";
 import {
@@ -197,7 +197,7 @@ export function EntryForm({
           <Receipt
             scope={scope}
             value={written.reference}
-            sender={sender}
+            sender={pins.blocked ? undefined : sender}
             error={errors.reference}
           />
           <RecipientFields
@@ -311,6 +311,9 @@ function Receipt({
     <TextField
       label="رقم الوصل"
       name="reference"
+      autoComplete="off"
+      spellCheck={false}
+      enterKeyHint="next"
       dir="ltr"
       defaultValue={value}
       placeholder="امسحه أو اكتبه"
@@ -339,14 +342,18 @@ function ReceiptCheck({
   const { merchantId, storeId } = sender;
   const query = useQuery({
     queryKey: ["receipt", scope, merchantId, storeId, reference],
-    queryFn: async ({ signal }) => {
-      const filters = { q: reference, merchantId, storeId: storeId ?? NO_ONE };
-      const { items } = await api<ShipmentList>(`/shipments${queryString(filters)}`, { signal });
-      return (
-        items.find((item) => item.reference === reference && item.merchantId === merchantId)
-          ?.number ?? null
-      );
-    },
+    queryFn: ({ signal }) =>
+      api<ReceiptLookup>(
+        `/shipments/entries/receipt${queryString({ merchantId, reference, storeId })}`,
+        { signal },
+      ).then((data) => {
+        if (data.number !== null && (typeof data.number !== "string" || !data.number.trim()))
+          throw new Error("استجابة فحص الوصل غير صالحة");
+        return data;
+      }),
+    placeholderData: undefined,
+    staleTime: 0,
+    refetchOnMount: "always",
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
@@ -366,15 +373,46 @@ function ReceiptCheck({
       </span>
     );
   }
-  if (query.isPending || query.isFetching)
+  if (!query.data || query.isFetching || query.isPlaceholderData || !query.isFetchedAfterMount)
     return <span role="status">جارٍ التحقق من رقم الوصل…</span>;
-  if (!query.data) return null;
+  if (query.data.number === null) return <span role="status">لم نجد وصلاً مطابقاً.</span>;
+  const { number } = query.data;
   return (
-    <span role="status" className="text-bad">
-      مسجل من قبل في{" "}
-      <Link href={`/shipments/${query.data}`} target="_blank" prefetch={false} className={textLink}>
-        <bdi dir="ltr">{query.data}</bdi>
-      </Link>
+    <span className="flex flex-wrap items-center justify-between gap-x-2 rounded-control bg-bad-wash px-2.5 py-1 text-sm">
+      <span
+        role="status"
+        aria-atomic="true"
+        className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-semibold text-bad"
+      >
+        <TriangleAlert aria-hidden className="size-4 shrink-0" />
+        <span>مسجل من قبل في</span>
+        <Link
+          href={`/shipments/${encodeURIComponent(number)}`}
+          target="_blank"
+          rel="noreferrer"
+          prefetch={false}
+          className={`${textLink} inline-flex min-h-10 min-w-0 items-center gap-1`}
+        >
+          <bdi dir="ltr" className="tabular-nums wrap-anywhere">
+            {number}
+          </bdi>
+          <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+          <span className="sr-only">في نافذة جديدة</span>
+        </Link>
+      </span>
+      <button
+        type="button"
+        className={`${textLink} min-h-10`}
+        onClick={(event) => {
+          const input = event.currentTarget.form?.elements.namedItem("reference");
+          if (input instanceof HTMLInputElement) {
+            input.focus();
+            input.select();
+          }
+        }}
+      >
+        صحّح رقم الوصل
+      </button>
     </span>
   );
 }

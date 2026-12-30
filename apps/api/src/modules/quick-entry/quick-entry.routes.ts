@@ -1,9 +1,12 @@
 /** وصل بعد وصل بلوحة المفاتيح وحدها */
 import {
   can,
+  canQuickEnter,
   entriesTodaySchema,
   numberParam,
   quickEntryBody,
+  receiptLookupQuery,
+  receiptLookupSchema,
   shipmentSchema,
   undoEntryBody,
 } from "@dahab/shared";
@@ -40,6 +43,7 @@ export const quickEntryModule: Module = {
       },
       async (request, reply) => {
         const actor = actorOf(request);
+        if (!canQuickEnter(actor)) throw forbidden();
         // هوية الكاتب من جلسة الخادم. القيمة المرسلة تمنع حفظ وصل مفتوح بحساب تبدّل في نافذة أخرى.
         const { expectedUserId, ...body } = request.body;
         verifyWriter(actor.id, expectedUserId);
@@ -49,6 +53,14 @@ export const quickEntryModule: Module = {
       },
     );
     app.get(
+      "/api/shipments/entries/receipt",
+      {
+        onRequest: allow("shipments.read"),
+        schema: { querystring: receiptLookupQuery, response: { 200: receiptLookupSchema } },
+      },
+      async (request) => entry.receipt(actorOf(request), request.query),
+    );
+    app.get(
       "/api/shipments/entries",
       {
         onRequest,
@@ -56,6 +68,7 @@ export const quickEntryModule: Module = {
       },
       async (request) => {
         const actor = actorOf(request);
+        if (!can(actor, "shipments.read")) throw forbidden();
         verifyWriter(actor.id, request.query.expectedUserId);
         return entry.today(actor);
       },
@@ -72,6 +85,7 @@ export const quickEntryModule: Module = {
       },
       async (request) => {
         const actor = actorOf(request);
+        if (!can(actor, "shipments.read")) throw forbidden();
         verifyWriter(actor.id, request.body.expectedUserId);
         await entry.undo(actor, request.params.number, request.body.requestId);
         return done;

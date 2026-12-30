@@ -120,6 +120,11 @@ export interface PermissionHolder {
 export const can = (who: PermissionHolder, permission: Permission): boolean =>
   who.permissions.includes(permission);
 
+/** يعيد الإدخال الصف المنشأ، فتحتاج الكتابة إلى إحدى صلاحيات رؤية الصف في قاعدة البيانات. */
+export const canQuickEnter = (who: PermissionHolder): boolean =>
+  can(who, "shipments.write") &&
+  (can(who, "shipments.read") || can(who, "shipments.store") || can(who, "shipments.carry"));
+
 /** تُري ولا تفعل. السجل ليس منها: من يراجعه يحفظ بحثه ويطلب هاتفاً باسمه */
 const VIEW_PERMISSIONS: readonly Permission[] = [
   "dashboard.use",

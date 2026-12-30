@@ -1,6 +1,7 @@
 /** الإدخال المتتابع: وصل بعد وصل، وما ثُبّت يبقى للذي بعده */
 import { z } from "zod";
 import { ASSIGN_QUESTION_CODES } from "./bulk.ts";
+import { idText, text } from "./fields.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
 export const quickEntryBody = shipmentCreateBody
@@ -32,3 +33,12 @@ export const entriesTodaySchema = z.object({
 export type EntriesToday = z.infer<typeof entriesTodaySchema>;
 
 export const undoEntryBody = z.object({ requestId: z.uuid() });
+
+/** رقم الوصل كما كُتب للتاجر ومتجره، دون تحويل أرقامه إلى صيغة أخرى. */
+export const receiptLookupQuery = z.object({
+  merchantId: idText,
+  storeId: idText.optional(),
+  reference: text(60),
+});
+export const receiptLookupSchema = z.object({ number: z.string().nullable() });
+export type ReceiptLookup = z.infer<typeof receiptLookupSchema>;

@@ -1,5 +1,12 @@
 /** الإدخال المتتابع: الشحنة ومخزنها ومندوبها بضغطة واحدة، وعدد اليوم، والتراجع عما أُدخل خطأ */
-import type { AssignQuestion, EntriesToday, quickEntryBody, Shipment } from "@dahab/shared";
+import type {
+  AssignQuestion,
+  EntriesToday,
+  quickEntryBody,
+  ReceiptLookup,
+  receiptLookupQuery,
+  Shipment,
+} from "@dahab/shared";
 import { isoDayOf } from "@dahab/shared";
 import { and, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -7,6 +14,7 @@ import type { Db, Tx } from "../../db/client.ts";
 import { shipmentEntries, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import { shipmentsInScope } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
 import { giveTo, targetFor } from "../dispatch/assign-picked.ts";
 import { lockPlan } from "../dispatch/plan-rules.ts";
@@ -52,6 +60,29 @@ export class QuickEntry {
         }
       }
       return viewShipment(tx, actor, number);
+    });
+  }
+
+  /** يكفي أول طرد مرئي. يحجز الإلغاء العادي المرجع ويحرّره التراجع عن الإدخال. */
+  receipt(
+    actor: Actor,
+    { merchantId, storeId, reference }: z.output<typeof receiptLookupQuery>,
+  ): Promise<ReceiptLookup> {
+    return this.#db.asActor(actor, async (tx) => {
+      const [first] = await tx
+        .select({ number: shipments.number })
+        .from(shipments)
+        .where(
+          and(
+            shipmentsInScope(actor),
+            eq(shipments.merchantId, merchantId),
+            sql`coalesce(${shipments.storeId}, 0) = ${storeId ?? 0}`,
+            eq(shipments.reference, reference),
+          ),
+        )
+        .orderBy(sql`coalesce(${shipments.parcelNo}, 1)`)
+        .limit(1);
+      return first ?? { number: null };
     });
   }
 

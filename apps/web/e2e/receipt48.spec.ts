@@ -4,7 +4,7 @@ import { MANAGER } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 const entry = "/shipments/entry?merchantId=32&governorate=najaf";
-const lookup = /\/api\/shipments\?.*q=/;
+const lookup = /\/api\/shipments\/entries\/receipt\?/;
 
 test("يفحص الوصل عند الانتقال فقط، ويخفي التكرار القديم ويعيد الفحص دون حفظ", async ({ page }) => {
   const calls: URLSearchParams[] = [];
@@ -23,17 +23,7 @@ test("يفحص الوصل عند الانتقال فقط، ويخفي التكر
       await wait;
       return route.fulfill({ status: 422, json: { code: "validation", message: "تعذّر الطلب" } });
     }
-    const reference = params.get("q");
-    return route.fulfill({
-      json: {
-        items: [
-          { number: "OTHER", merchantId: 40, reference },
-          { number: "PARTIAL", merchantId: 32, reference: `${reference}X` },
-          { number: "S-48", merchantId: 32, reference },
-        ],
-        nextCursor: null,
-      },
-    });
+    return route.fulfill({ json: { number: "S-48" } });
   });
   await page.goto(entry);
   const receipt = page.getByLabel("رقم الوصل", { exact: true });
@@ -47,11 +37,9 @@ test("يفحص الوصل عند الانتقال فقط، ويخفي التكر
   await expect(page.getByText(/تعذّر التحقق من تكرار الوصل/)).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0]?.get("merchantId")).toBe("32");
-  expect(calls[0]?.get("q")).toBe("A48-12");
+  expect(calls[0]?.get("reference")).toBe("A48-12");
   const stores = page.getByLabel("المتجر", { exact: true });
-  expect(calls[0]?.get("storeId")).toBe(
-    (await stores.count()) ? await stores.inputValue() : "none",
-  );
+  expect(calls[0]?.get("storeId")).toBe((await stores.count()) ? await stores.inputValue() : null);
   await page.getByRole("button", { name: "أعد فحص الوصل" }).click();
   const link = page.getByRole("link", { name: "S-48" });
   await expect(link).toHaveAttribute("href", "/shipments/S-48");
@@ -62,11 +50,11 @@ test("يفحص الوصل عند الانتقال فقط، ويخفي التكر
   expect(posts).toBe(0);
 });
 
-test("لا فحص بصلاحية الكتابة وحدها، وتبقى الحقول قابلة للتحرير", async ({ page }) => {
+test("لا فحص لموظف المخزن دون صلاحية القراءة، وتبقى الحقول قابلة للتحرير", async ({ page }) => {
   let lookups = 0;
   await page.route(lookup, (route) => {
     lookups++;
-    return route.fulfill({ json: { items: [], nextCursor: null } });
+    return route.fulfill({ json: { number: null } });
   });
   await page.route("**/api/auth/me", async (route) => {
     const response = await route.fetch();

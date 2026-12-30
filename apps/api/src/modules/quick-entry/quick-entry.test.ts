@@ -254,3 +254,98 @@ test("عدد اليوم وآخر وصل يطابقان قائمة الموظف �
   expect((await undo(cookie, first)).statusCode).toBe(200);
   await check(null);
 });
+
+const receiptPath = (merchantId: number, reference: string, storeId?: number) => {
+  const query = new URLSearchParams({ merchantId: String(merchantId), reference });
+  if (storeId !== undefined) query.set("storeId", String(storeId));
+  return `/api/shipments/entries/receipt?${query}`;
+};
+const receipt = (cookie: string, merchantId: number, reference: string, storeId?: number) =>
+  w.must<{ number: string | null }>(cookie, "GET", receiptPath(merchantId, reference, storeId));
+
+test("التحقق من الوصل يحفظ شكل الأرقام ويطابق التاجر ونطاق القراءة فقط", async () => {
+  const reference = "٠٠١٢٣";
+  const number = await mustEnter(store, { reference });
+  const latin = await mustEnter(store, { reference: "00123" });
+  expect(await receipt(w.cookies.witness, shop, reference)).toEqual({ number });
+  expect(await receipt(supervisor, shop, "00123")).toEqual({ number: latin });
+  expect(await receipt(supervisor, shop, "١٢٣")).toEqual({ number: null });
+  expect(await receipt(w.cookies.admin, w.shop, reference)).toEqual({ number: null });
+  expect(await receipt(w.cookies.mosulManager, shop, reference)).toEqual({ number: null });
+  expect((await w.call(w.cookies.courier, "GET", receiptPath(shop, reference))).statusCode).toBe(
+    403,
+  );
+});
+
+test("تطابق أرقام الوصولات بين متجرين لا يخلطهما، ولا يختار متجراً عند غيابه", async () => {
+  const merchantId = w.shop2;
+  const createStore = async (name: string) =>
+    (
+      await w.must<{ id: number }>(w.cookies.admin, "POST", `/api/merchants/${merchantId}/stores`, {
+        name,
+        branchId: w.najaf.id,
+        address: "شارع الروان",
+      })
+    ).id;
+  const a = await createStore("متجر النخيل");
+  const b = await createStore("متجر الورد");
+  const cookie = w.cookies.najafStore;
+  const reference = "ش-٣١";
+  const number = await mustEnter(cookie, { merchantId, reference, storeId: a });
+  const other = await mustEnter(cookie, { merchantId, reference, storeId: b });
+  expect(await receipt(cookie, merchantId, reference, a)).toEqual({ number });
+  expect(await receipt(cookie, merchantId, reference, b)).toEqual({ number: other });
+  expect(await receipt(cookie, merchantId, reference)).toEqual({ number: null });
+});
+
+test("يرجع الطرد الأول ويحترم بقاء الوصل عند الإلغاء وتحرره عند التراجع", async () => {
+  const reference = "ملغى-٣";
+  const number = await mustEnter(store, {
+    reference,
+    moreParcels: [{ codAmount: 20_000, declaredValue: null, pieces: 1, description: null }],
+  });
+  expect(await receipt(store, shop, reference)).toEqual({ number });
+  expect((await undo(store, number)).statusCode).toBe(200);
+  expect(await receipt(store, shop, reference)).toEqual({ number: null });
+  const again = await mustEnter(store, { reference });
+  await w.mustAct(w.cookies.admin, again, "cancel", { note: "بطلب التاجر" });
+  expect(await receipt(store, shop, reference)).toEqual({ number: again });
+  expect((await enter(store, { reference })).statusCode).toBe(409);
+});
+
+const withoutRead = async (source: "operations" | "data_entry" = "operations") => {
+  const role = `writer_${source}`;
+  await w.owner.query(
+    `insert into roles (key,label,hint,permissions,grants,requires_mfa)
+     select $1,$2,hint,array_remove(permissions,'shipments.read'),grants,requires_mfa
+     from roles where key=$3 on conflict (key) do nothing`,
+    [role, source === "operations" ? "كاتب مخزن بلا قراءة" : "كاتب بلا قراءة", source],
+  );
+  await w.owner.query(
+    "insert into role_scopes(role,scope) values ($1,'branch') on conflict do nothing",
+    [role],
+  );
+  return w.signIn(await w.addPerson(role, "branch", { branchId: w.basra.id }));
+};
+
+test("صلاحيتا الكتابة والمخزن لا تكفيان للبحث برقم الوصل", async () => {
+  const cookie = await withoutRead();
+  const reference = "خاص-٥٨";
+  await mustEnter(store, { reference });
+  expect((await w.call(cookie, "GET", receiptPath(shop, reference))).statusCode).toBe(403);
+});
+
+test("كاتب المخزن بلا قراءة يحفظ ولا يعرض له عداد مضلل ولا يتراجع", async () => {
+  const cookie = await withoutRead();
+  const number = await mustEnter(cookie, { reference: "خاص-٥٩" });
+  expect((await w.call(cookie, "GET", "/api/shipments/entries")).statusCode).toBe(403);
+  expect((await undo(cookie, number)).statusCode).toBe(403);
+  expect(await planOf(number)).toMatchObject({ status: "new" });
+});
+
+test("الكتابة بلا قراءة أو مخزن أو حمل لا تكفي لإنشاء وصل وإرجاعه", async () => {
+  const cookie = await withoutRead("data_entry");
+  const reference = "خاص-٦٠";
+  expect((await enter(cookie, { reference })).statusCode).toBe(403);
+  expect(await count("shipments where reference = $1", reference)).toBe(0);
+});

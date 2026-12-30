@@ -1,6 +1,6 @@
 "use client";
 
-import type { EntriesToday, Shipment } from "@dahab/shared";
+import { canQuickEnter, type EntriesToday, type Shipment } from "@dahab/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -59,6 +59,14 @@ export function EntryScreen() {
   ]);
   const [opened] = useState(scope);
   if (!user || opened !== scope) return changed;
+  if (!canQuickEnter(user))
+    return (
+      <Page title="إدخال الطلبات" search={false}>
+        <Notice tone="warn">
+          لا تسمح صلاحياتك الحالية بحفظ الوصل واسترجاع الشحنة. راجع مسؤول الصلاحيات.
+        </Notice>
+      </Page>
+    );
   return <EntryDesk scope={scope} expectedUserId={user.id} />;
 }
 
@@ -78,6 +86,7 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
   }>();
   const [undoBlocked, setUndoBlocked] = useState(false);
   const today = useQuery({
+    enabled: pins.canReadShipments,
     queryKey: ["entries-today", scope],
     queryFn: ({ signal }) =>
       api<EntriesToday>(`/shipments/entries${queryString({ expectedUserId })}`, { signal }),
@@ -118,9 +127,9 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
       title="إدخال الطلبات"
       search={false}
       header={
-        <Headline
-          value={
-            pins.canReadShipments ? (
+        pins.canReadShipments && (
+          <Headline
+            value={
               <Link
                 prefetch={false}
                 href={`/shipments${queryString({ mine: "true", createdFrom: "today", createdTo: "today" })}`}
@@ -128,16 +137,18 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
               >
                 {today.data ? formatNumber(today.data.count) : "…"}
               </Link>
-            ) : today.data ? (
-              formatNumber(today.data.count)
-            ) : (
-              "…"
-            )
-          }
-          label="أدخلتها اليوم"
-        />
+            }
+            label="أدخلتها اليوم"
+          />
+        )
       }
     >
+      {!pins.canReadShipments && (
+        <p className="text-sm text-muted" role="status">
+          {save.isSuccess && "حُفظ الوصل السابق. "}عدّاد اليوم وفحص التكرار والتراجع تتطلب صلاحية
+          قراءة الشحنات.
+        </p>
+      )}
       <EntryRecovery save={save} />
       {/* تبقى الحقول نفسها في الصفحة، ولا تتبدل بيانات التاجر أو الطرود قبل حسم الوصل. */}
       <fieldset className="contents" disabled={locked} inert={locked}>
