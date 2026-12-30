@@ -153,11 +153,20 @@ export const ticketReadingQuery = (id: number, expectedUserId: string) =>
       api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`, { signal, expectedUserId }),
     ...LIVE,
   });
-export const ticketColleaguesQuery = (id: number, expectedUserId: string) =>
+export const ticketColleaguesQuery = (
+  id: number,
+  expectedUserId: string,
+  q: string,
+  selectedId: string,
+) =>
   queryOptions({
-    queryKey: ["ticket", id, "colleagues"],
+    // الاختيار يحدّد ترتيب التحديث التالي فقط. لا نعيد تحميل القائمة لمجرد اختيار اسم منها.
+    queryKey: ["ticket", id, "colleagues", q],
     queryFn: ({ signal }) =>
-      api<CasePerson[]>(`/tickets/${id}/colleagues`, { signal, expectedUserId }),
+      api<CasePerson[]>(
+        `/tickets/${id}/colleagues?${new URLSearchParams({ q, ...(selectedId && { selectedId }) })}`,
+        { signal, expectedUserId },
+      ),
     gcTime: 0,
     retry: false,
     ...LIVE,

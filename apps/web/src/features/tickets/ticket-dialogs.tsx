@@ -20,6 +20,7 @@ import { type ComponentProps, useEffect } from "react";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { Button, Notice, SelectField } from "@/components/ui";
 import { PersonPicker } from "@/features/cases/person-picker";
+import { useSearchText } from "@/lib/filters";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketColleaguesQuery } from "@/lib/work-queries";
@@ -116,15 +117,18 @@ function selection({ writing: { draft, set } }: Props) {
 }
 function AssignDialog(props: Props) {
   const scope = useTicketScope();
-  const base = ticketColleaguesQuery(props.ticket.id, useMe().id);
-  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
-  const people = scope && query.isSuccess ? query.data : [];
   const { value, pick } = selection(props);
+  const search = useSearchText();
+  const current = !!scope && search.text.trim() === search.settled;
+  const base = ticketColleaguesQuery(props.ticket.id, useMe().id, search.settled, value);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: current });
+  const ready = current && query.isSuccess && !query.isPlaceholderData;
+  const people = ready ? query.data.slice(0, 30) : [];
   const eligible = people.some((p) => p.id === value);
   const { draft, set } = props.writing;
   useEffect(() => {
-    if (draft && value && query.isSuccess && !eligible) set({ ...draft, choice: "" });
-  }, [draft, value, query.isSuccess, eligible, set]);
+    if (draft && value && ready && !eligible && !query.isFetching) set({ ...draft, choice: "" });
+  }, [draft, value, ready, eligible, query.isFetching, set]);
   return (
     <Choice
       {...props}
@@ -134,31 +138,30 @@ function AssignDialog(props: Props) {
       question="ماذا يحتاج أن يعرف؟"
       action="أعطها له"
     >
-      {(errors) =>
-        query.isError ? (
-          <div role="alert" className="grid gap-2">
-            تعذّر تحديث قائمة الموظفين
-            <Button type="button" busy={query.isFetching} onClick={() => void query.refetch()}>
-              أعد تحميل الموظفين
-            </Button>
-          </div>
-        ) : query.isPending ? (
-          <p role="status">جارٍ تحميل الموظفين…</p>
-        ) : !people.length ? (
-          <p role="status">لا يوجد موظف آخر مؤهل للتحويل الآن.</p>
-        ) : (
-          <>
-            {people.length >= 200 && <p>البحث ضمن أول ٢٠٠ موظف فقط.</p>}
-            <AssigneeField
-              ticket={props.ticket}
-              people={people}
-              selected={value}
-              onSelect={pick}
-              error={errors.ownerId}
-            />
-          </>
-        )
-      }
+      {(errors) => (
+        <>
+          <AssigneeField
+            ticket={props.ticket}
+            people={people}
+            selected={value}
+            onSelect={pick}
+            error={errors.ownerId}
+            search={search.text}
+            onSearch={search.setText}
+            loading={!current || query.isPending}
+            failed={current && query.isError}
+            more={ready && query.data.length > 30}
+          />
+          {current && query.isError && (
+            <div role="alert" className="grid gap-2">
+              تعذّر تحديث قائمة الموظفين
+              <Button type="button" busy={query.isFetching} onClick={() => void query.refetch()}>
+                أعد تحميل الموظفين
+              </Button>
+            </div>
+          )}
+        </>
+      )}
     </Choice>
   );
 }

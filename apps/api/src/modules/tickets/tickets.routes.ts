@@ -94,10 +94,20 @@ export const ticketsModule: Module = {
         schema: {
           headers: ticketReadHeaders,
           params: idParam,
+          querystring: z.object({
+            q: z.string().trim().max(100).optional(),
+            selectedId: z.uuid().optional(),
+          }),
           response: { 200: z.array(casePersonSchema) },
         },
       },
-      async (request, reply) => steps.colleagues(ticketReader(request, reply), request.params.id),
+      async (request, reply) =>
+        steps.colleagues(
+          ticketReader(request, reply),
+          request.params.id,
+          request.query.q,
+          request.query.selectedId,
+        ),
     );
     app.post(
       "/api/tickets/:id/phone",

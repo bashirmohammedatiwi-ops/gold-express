@@ -2,6 +2,7 @@
 import {
   type AuditAction,
   type CasePerson,
+  simplify,
   type TicketBody,
   type TicketOpened,
   type TicketStep,
@@ -9,14 +10,14 @@ import {
   type TicketStepExpectations,
   topicOf,
 } from "@dahab/shared";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { roles, ticketEvents, tickets, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
-import { usersInScope } from "../../lib/scope.ts";
+import { escapeLike, usersInScope } from "../../lib/scope.ts";
 import { noticeRepeated } from "./repeated.ts";
 import {
   addEvent,
@@ -42,6 +43,24 @@ import { canOwn, stepsFor, ticketsInScope } from "./ticket-rules.ts";
 import { type Subject, subjectOf } from "./ticket-subject.ts";
 
 const MOST_COLLEAGUES = 200;
+// يعرض المنتقي ثلاثين اسماً، والاسم التالي يعني أن عليه تضييق البحث.
+const SEARCH_COLLEAGUES = 31;
+
+// كما يطابق منتقي التحويل: كل كلمة في الاسم أو الدور، بأي ترتيب.
+const plain = (text: string) =>
+  simplify(text.replace(/[ـً-ٰٟ]/g, ""))
+    .replaceAll("ؤ", "و")
+    .replace(/[ئی]/g, "ي")
+    .replaceAll("ک", "ك");
+const LETTERS = "أإآةى٫٬ؤئیک٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹";
+function matchingColleagues(q: string | undefined) {
+  if (!q) return undefined;
+  const terms = [...new Set(plain(q).split(/\s+/).filter(Boolean))];
+  if (!terms.length) return undefined;
+  const words = sql`translate(regexp_replace(${users.fullName} || ' ' || ${roles.label}, '[ـً-ٰٟ]', '', 'g'), ${LETTERS}, ${plain(LETTERS)})`;
+  const patterns = terms.map((term) => sql`${`%${escapeLike(term)}%`}`);
+  return sql`${words} ilike all(array[${sql.join(patterns, sql`, `)}])`;
+}
 
 /** ما يدخل سجل التغييرات. البقية في سجل التذكرة وحده */
 const AUDITED: Partial<Record<TicketStep, AuditAction>> = {
@@ -146,7 +165,7 @@ export class TicketStepsService {
   }
 
   /** من يصلح أن تُعطى له */
-  colleagues(actor: Actor, id: number): Promise<CasePerson[]> {
+  colleagues(actor: Actor, id: number, q?: string, selectedId?: string): Promise<CasePerson[]> {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx
         .select()
@@ -159,9 +178,13 @@ export class TicketStepsService {
         .select({ id: users.id, name: users.fullName, role: roles.label })
         .from(users)
         .innerJoin(roles, eq(roles.key, users.role))
-        .where(canOwn(actor, row))
-        .orderBy(asc(users.fullName), asc(users.id))
-        .limit(MOST_COLLEAGUES);
+        .where(and(canOwn(actor, row), matchingColleagues(q)))
+        .orderBy(
+          ...(selectedId ? [desc(eq(users.id, selectedId))] : []),
+          asc(users.fullName),
+          asc(users.id),
+        )
+        .limit(q === undefined ? MOST_COLLEAGUES : SEARCH_COLLEAGUES);
     });
   }
 

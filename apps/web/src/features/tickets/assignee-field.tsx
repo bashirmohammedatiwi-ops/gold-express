@@ -1,52 +1,37 @@
 "use client";
 
-import { type CasePerson, simplify, type TicketDetail } from "@dahab/shared";
+import type { CasePerson, TicketDetail } from "@dahab/shared";
 import { Clock } from "lucide-react";
-import { useMemo, useState } from "react";
+
 import { ChooseOption } from "@/components/choices";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { isLate, stateOf } from "./ticket-text";
 
-const plain = (text: string) =>
-  simplify(text.replace(/[ـً-ٰٟ]/g, ""))
-    .replaceAll("ؤ", "و")
-    .replace(/[ئی]/g, "ي")
-    .replaceAll("ک", "ك")
-    .toLowerCase();
-
 export function AssigneeField({
+  search,
+  onSearch,
+  loading,
+  failed,
+  more,
   ticket,
   people,
   selected,
   onSelect,
   error,
 }: {
+  search: string;
+  onSearch: (value: string) => void;
+  loading: boolean;
+  failed: boolean;
+  more: boolean;
   ticket: TicketDetail;
   people: CasePerson[];
   selected: string;
   onSelect: (id: string) => void;
   error: string | undefined;
 }) {
-  const [search, setSearch] = useState("");
-  const index = useMemo(
-    () =>
-      people.map((person) => ({
-        person,
-        words: plain(`${person.name} ${person.role}`),
-      })),
-    [people],
-  );
-  const matching = (value: string) => {
-    const terms = plain(value).split(/\s+/).filter(Boolean);
-    return index.filter(({ words }) => terms.every((term) => words.includes(term)));
-  };
-  const matches = matching(search);
-  const chosen = matches.find(({ person }) => person.id === selected)?.person;
-  const filter = (value: string) => {
-    setSearch(value);
-    if (selected && !matching(value).some(({ person }) => person.id === selected)) onSelect("");
-  };
+  const chosen = people.find((person) => person.id === selected);
   return (
     <div className="grid min-w-0 gap-3 wrap-anywhere">
       <div className="grid gap-2 rounded-control bg-sand px-3 py-2.5 text-sm">
@@ -87,20 +72,30 @@ export function AssigneeField({
           label="بحث بالاسم أو الدور"
           type="search"
           autoComplete="off"
+          maxLength={100}
+          placeholder="مثلاً أحمد متابعة"
           value={search}
-          onChange={(event) => filter(event.target.value)}
+          onChange={(event) => onSearch(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.preventDefault();
           }}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
           <span aria-live="polite" className="text-muted">
-            {matches.length
-              ? `المعروض ${formatNumber(matches.length)} من ${formatNumber(people.length)}`
-              : "لا يوجد تطابق في هذه القائمة."}
+            {loading
+              ? "جارٍ البحث عن الموظفين…"
+              : failed
+                ? ""
+                : more
+                  ? "أول ٣٠ نتيجة. اكتب اسماً أدق أو أضف الدور."
+                  : people.length
+                    ? `عدد النتائج ${formatNumber(people.length)}`
+                    : search.trim()
+                      ? "لا يوجد تطابق. جرّب اسماً أو دوراً آخر."
+                      : "لا يوجد موظف آخر مؤهل للتحويل الآن."}
           </span>
           {search && (
-            <Button type="button" variant="quiet" className="px-2!" onClick={() => filter("")}>
+            <Button type="button" variant="quiet" className="px-2!" onClick={() => onSearch("")}>
               مسح البحث
             </Button>
           )}
@@ -110,13 +105,14 @@ export function AssigneeField({
         <SelectField
           label="لمن؟"
           name="ownerId"
+          disabled={people.length === 0}
           required
           value={chosen?.id ?? ""}
           onChange={(event) => onSelect(event.target.value)}
           error={error}
         >
           <ChooseOption />
-          {matches.map(({ person }) => (
+          {people.map((person) => (
             <option key={person.id} value={person.id}>
               {person.name}، {person.role}
             </option>

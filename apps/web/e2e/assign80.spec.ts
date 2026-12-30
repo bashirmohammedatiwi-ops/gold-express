@@ -1,5 +1,5 @@
 import { type Me, maskPhone, type TicketDetail } from "@dahab/shared";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { MANAGER } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
@@ -42,6 +42,16 @@ async function example(page: Page) {
   };
   return { ticket, user };
 }
+const colleagues = /\/api\/tickets\/8001\/colleagues(?:\?.*)?$/;
+function searchOf(route: Route, userId: string) {
+  const request = route.request();
+  expect(request.method()).toBe("GET");
+  expect(request.headers()["x-expected-user-id"]).toBe(userId);
+  const q = new URL(request.url()).searchParams.get("q") ?? "";
+  expect(q).toBe(q.trim());
+  return q;
+}
+
 async function start(page: Page) {
   const { ticket, user } = await example(page);
   const first = {
@@ -62,7 +72,7 @@ async function start(page: Page) {
   let people = [first, second];
   const sent: unknown[] = [];
   const detail = "**/api/tickets/8001";
-  const colleagues = `${detail}/colleagues`;
+  const searches: string[] = [];
   await page.route("**/api/tickets/next", (r) =>
     r.fulfill({
       json: {
@@ -75,9 +85,10 @@ async function start(page: Page) {
   await page.route(detail, (r) => r.fulfill({ json: ticket }));
   await page.route(`${detail}/reading`, (r) => r.fulfill({ json: { reading: null } }));
   await page.route(colleagues, (r) => {
-    expect(r.request().method()).toBe("GET");
-    expect(r.request().headers()["x-expected-user-id"]).toBe(user.id);
-    return r.fulfill({ json: people });
+    const q = searchOf(r, user.id);
+    searches.push(q);
+    const rows = q === "متابعه" ? [second] : q === "احمد مُشرف" ? [first] : q ? [] : people;
+    return r.fulfill({ json: rows });
   });
   await page.route(`${detail}/steps`, (r) => {
     sent.push(r.request().postDataJSON());
@@ -93,14 +104,20 @@ async function start(page: Page) {
   const submit = dialog.getByRole("button", { name: "أعطها له", exact: true });
   await field.fill(note);
   await select.selectOption(first.id);
-  await search.fill("متابعه");
+  await search.fill("  متابعه  ");
+  await expect(submit).toBeDisabled();
+  await expect.poll(() => searches.at(-1)).toBe("متابعه");
   await expect(select).toHaveValue("");
   await expect(select.locator("option")).toHaveCount(2);
+  await expect(select.locator("option").last()).toHaveText("سارة حسن، متابعة ودعم");
   await expect(submit).toBeDisabled();
   await search.fill("احمد مُشرف");
+  await expect.poll(() => searches.at(-1)).toBe("احمد مُشرف");
+  await expect(select.locator("option").last()).toHaveText("أحمد علي، مشرف الفرع");
   await expect(select).toHaveValue("");
   await select.selectOption(first.id);
   await dialog.getByRole("button", { name: "مسح البحث" }).click();
+  await expect(select.locator("option")).toHaveCount(3);
   await expect(select).toHaveValue(first.id);
   await expect(submit).toBeEnabled();
 
@@ -214,3 +231,89 @@ test("تذكرة بلا شحنة تخفي الموضوع والقضية المر
   await modal.getByLabel("ماذا حدث؟").fill("طلب مراجعة من الفرع");
   await expect(modal.getByRole("button", { name: "افتح القضية" })).toBeDisabled();
 });
+
+for (const width of [1440, 360]) {
+  test(`البحث في الخادم يتيح اختيار موظف خارج أول ثلاثين نتيجة ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 970 });
+    const { ticket, user } = await example(page);
+    const people = Array.from({ length: 31 }, (_, i) => ({
+      id: `0a020182-3a4c-405d-8769-${String(i + 1).padStart(12, "0")}`,
+      name: `أحمد سالم ${i + 1}`,
+      role: "متابعة ودعم",
+    }));
+    const target = {
+      id: "42c8fb62-15d8-454c-965f-1c6df11108bf",
+      name: "مريم كريم",
+      role: "مشرفة الاستلام",
+    };
+    const searches: string[] = [];
+    const sent: unknown[] = [];
+    await page.route("**/api/tickets/next", (route) =>
+      route.fulfill({
+        json: { ticket: sent.length ? null : ticket, mine: sent.length ? 0 : 1, doneToday: 0 },
+      }),
+    );
+    await page.route("**/api/tickets/8001", (route) => route.fulfill({ json: ticket }));
+    await page.route("**/api/tickets/8001/reading", (route) =>
+      route.fulfill({ json: { reading: null } }),
+    );
+    await page.route(colleagues, (route) => {
+      const q = searchOf(route, user.id);
+      searches.push(q);
+      const pin = new URL(route.request().url()).searchParams.get("selectedId");
+      const original = pin === target.id ? [target, ...people.slice(0, 30)] : people;
+      return route.fulfill({ json: !q ? original : q === "مريم الاستلام" ? [target] : [] });
+    });
+    await page.route("**/api/tickets/8001/steps", (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto("/support");
+    await page.getByText("أفعال أخرى").first().click();
+    await page.getByRole("button", { name: "أعطها لغيرك" }).click();
+    const dialog = page.getByRole("dialog");
+    const select = dialog.getByRole("combobox", { name: "لمن؟", exact: true });
+    const search = dialog.getByRole("searchbox", { name: "بحث بالاسم أو الدور" });
+    const submit = dialog.getByRole("button", { name: "أعطها له", exact: true });
+    const options = select.locator('option:not([value=""])');
+    await expect(options).toHaveCount(30);
+    await expect(options.last()).toHaveText("أحمد سالم 30، متابعة ودعم");
+    await expect(select).toHaveValue("");
+    await dialog.getByLabel("ماذا يحتاج أن يعرف؟").fill(note);
+    await search.fill("   مريم الاستلام   ");
+    await expect.poll(() => searches.at(-1)).toBe("مريم الاستلام");
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toHaveText("مريم كريم، مشرفة الاستلام");
+    await expect(select).toHaveValue("");
+    await expect(submit).toBeDisabled();
+    await select.selectOption(target.id);
+    await expect(submit).toBeEnabled();
+    await expect(dialog.getByText("مريم كريم · مشرفة الاستلام")).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(sent).toHaveLength(0);
+    if (process.env.PREVIEW82)
+      await page.screenshot({
+        path: `${process.env.PREVIEW82}/${width === 360 ? "phone" : "desktop"}82.png`,
+      });
+    expect(searches).toEqual(["", "مريم الاستلام"]);
+    const refresh = page.waitForResponse(colleagues);
+    await page.clock.fastForward(31_000);
+    const refreshed = await refresh;
+    expect(new URL(refreshed.url()).searchParams.get("selectedId")).toBe(target.id);
+    await dialog.getByRole("button", { name: "مسح البحث" }).click();
+    await expect(options).toHaveCount(30);
+    await expect(select).toHaveValue(target.id);
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toEqual([
+      {
+        step: "assign",
+        ownerId: target.id,
+        note,
+        expectedEventId: 71,
+        expectedUserId: user.id,
+        expectedIsMine: true,
+      },
+    ]);
+  });
+}

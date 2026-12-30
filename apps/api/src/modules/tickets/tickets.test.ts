@@ -580,6 +580,64 @@ describe("من يعمل عليها", () => {
     expect(rows).toEqual([{ after: { step: "assign", ownerId, note: "ما قيل" } }]);
   });
 
+  test("بحث الزملاء بالاسم والدور قبل حد القائمة، والرموز تُطابق حرفياً داخل النطاق", async () => {
+    const id = await open();
+    const url = `/api/tickets/${id}/colleagues`;
+    const search = (q?: string) =>
+      w.must<CasePerson[]>(
+        support,
+        "GET",
+        q === undefined ? url : `${url}?q=${encodeURIComponent(q)}`,
+      );
+    const special = "ZZ أَحـمد ۳ Target %_\\";
+    const { rows } = await w.owner.query<{ id: string }>(
+      `insert into users(full_name,phone,role,scope,branch_id)
+      select case when n>200 then $1 else 'AA '||lpad(n::text,3,'0') end,
+        '0789'||lpad(n::text,7,'0'),'support','branch',case when n=202 then $2::int else $3::int end
+      from generate_series(1,202) n returning id`,
+      [special, w.najaf.id, w.basra.id],
+    );
+    try {
+      const all = await search();
+      expect(all).toHaveLength(200);
+      expect(all.some((person) => person.name === special)).toBe(false);
+      expect(await search("")).toEqual(all.slice(0, 31));
+      expect(await search("   ")).toEqual(all.slice(0, 31));
+      expect(await search("AA")).toHaveLength(31);
+      const underscore = await search("_");
+      expect(underscore.map((p) => p.name)).toContain(special);
+      expect(underscore.every((p) => p.name.includes("_") || p.role.includes("_"))).toBe(true);
+      for (const q of ["  aRGe  ", "%", "\\"]) {
+        expect(await search(q)).toMatchObject([{ name: special }]);
+      }
+      const [hit] = await search("دَعْم احمد ٣");
+      expect(hit?.name).toBe(special);
+      expect(await search("أحمد متابعه 3")).toEqual([hit]);
+      expect(await search("احمد مدير")).toEqual([]);
+      const pinned = (q: string, selectedId: string) =>
+        w.must<CasePerson[]>(
+          support,
+          "GET",
+          `${url}?q=${encodeURIComponent(q)}&selectedId=${selectedId}`,
+        );
+      if (!hit) throw new Error("لم يظهر الزميل المطلوب");
+      const kept = await pinned("", hit.id);
+      expect(kept).toHaveLength(31);
+      expect(kept[0]).toEqual(hit);
+      expect(await pinned("AA", hit.id)).toEqual(await search("AA"));
+      expect(await pinned("", supportPerson.id)).toEqual(all.slice(0, 31));
+      expect((await w.call(support, "GET", `${url}?q=&selectedId=bad`)).statusCode).toBe(422);
+      const managers = await search("دير فر");
+      expect(managers.map((person) => person.id)).toContain(managerPerson.id);
+      expect(await search("x".repeat(100))).toEqual([]);
+      expect((await w.call(support, "GET", `${url}?q=${"x".repeat(101)}`)).statusCode).toBe(422);
+    } finally {
+      await w.owner.query("delete from users where id=any($1::uuid[])", [
+        rows.map((row) => row.id),
+      ]);
+    }
+  });
+
   test("قائمة الزملاء مرتبطة بالحساب وبإمكانية تحويل التذكرة في حالتها الحالية", async () => {
     const id = await open();
     const url = `/api/tickets/${id}/colleagues`;
