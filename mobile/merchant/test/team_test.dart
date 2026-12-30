@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -152,6 +153,7 @@ void main() {
     ('ليلاً', Brightness.dark, 1.0),
   ]) {
     testWidgets('هاتف ضيق $name: كل نص يُقرأ بخطنا وكل زر يُضغط', (tester) async {
+      await tester.runAsync(loadFonts);
       tester.view
         ..physicalSize = const Size(360, 2400)
         ..devicePixelRatio = 1;

@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -258,6 +259,7 @@ void main() {
     ('ليلاً', Brightness.dark, 1.0),
   ]) {
     testWidgets('هاتف ضيق $name: كل شاشة تُقرأ وتُضغط', (tester) async {
+      await tester.runAsync(loadFonts);
       tester.platformDispatcher
         ..platformBrightnessTestValue = brightness
         ..textScaleFactorTestValue = scale;

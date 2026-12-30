@@ -58,6 +58,23 @@ void main() {
     expect(server.allTo('POST /amounts/3/answer'), isEmpty);
   });
 
+  testWidgets('على عرض 360 وبخط 130٪ تُرسم الرئيسية بحجم الخط المطلوب', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 740)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    // حروف خط الاختبار مربّعة. قياسها يصغّر التبويب حتى إن كان النص العربي يتسع.
+    await tester.runAsync(loadFonts);
+    await tester.pumpWidget(FakeServer({'GET /me': (_) => me()}).app);
+    await tester.pumpAndSettle();
+    final label = find.text('الرئيسية');
+    expect(label.hitTestable(), findsOneWidget);
+    expect(tester.getRect(label).width, closeTo(tester.getSize(label).width, 0.1));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
   testWidgets('لا ينكسر اسم التبويب عند تكبير الخط وتبقى شارة التنبيهات مقروءة', (tester) async {
     await open(tester, large: true, unread: 124);
     expect(tester.getSize(find.byType(AppTabBar)).height, lessThanOrEqualTo(85));

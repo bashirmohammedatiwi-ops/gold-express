@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -157,6 +158,7 @@ void main() {
   });
 
   testWidgets('قواعد متجري: كل جواب يُحفظ وحده، والنسبة ضمن حدها', (tester) async {
+    await tester.runAsync(loadFonts);
     Json rules = {'allowOpen': false, 'allowPartial': true, 'minPercent': null};
     final server = FakeServer({
       'GET /me': (_) => me(),
@@ -188,6 +190,7 @@ void main() {
   });
 
   testWidgets('ليلاً بخط كبير على هاتف ضيق: بطاقة الموافقة تُقرأ وتُضغط', (tester) async {
+    await tester.runAsync(loadFonts);
     tester.platformDispatcher
       ..platformBrightnessTestValue = Brightness.dark
       ..textScaleFactorTestValue = 1.3;
