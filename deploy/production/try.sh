@@ -138,11 +138,19 @@ compose exec -T api-a mkdir /data/photos
 grep "error:" refused
 compose exec -T api-a sh -c 'rmdir /data/photos && mv /data/away /data/photos'
 
+# يختار pgBackRest نسخة انتهت قبل ثانية الهدف حصراً. بعد الاستعادة قد تكون
+# النسخة الأسبق في مسار زمني قديم، فننتظر عبور ثانية انتهاء النسخة الجديدة.
+backup_and_mark() {
+  ./production.sh backup </dev/null
+  local finished
+  finished=$(date +%s)
+  while (( $(date +%s) <= finished )); do sleep 0.1; done
+  moment=$(TZ='<+03>-3' date '+%F %T')
+  sleep 2
+}
+
 step "back to the minute before a mistake"
-./production.sh backup </dev/null
-sleep 2
-moment=$(TZ='<+03>-3' date '+%F %T')
-sleep 2
+backup_and_mark
 sql "update users set full_name = 'Mistake'" >/dev/null
 compose exec -T api-a rm /data/photos/ab/ab-2
 ./production.sh backup </dev/null
@@ -150,9 +158,7 @@ sleep 130
 echo restore | ./production.sh restore "$moment"
 is "the name before the mistake" "$(sql "select full_name from users limit 1")" "After the backup"
 is "the photo deleted after it" "$(on_disk)" "$photos"
-./production.sh backup </dev/null
-moment=$(TZ='<+03>-3' date '+%F %T')
-sleep 2
+backup_and_mark
 compose exec -T api-a rm /data/photos/ab/ab-1
 left=$(on_disk)
 ./production.sh backup </dev/null
