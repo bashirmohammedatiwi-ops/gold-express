@@ -1,10 +1,10 @@
 /** نتائج من هاتف المندوب لم تقبلها حال الشحنة. تبقى أمام المشرف، ولا يُقفل اليوم قبلها */
 import type { CourierResult, UnplacedResult } from "@dahab/shared";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
 import { shipments, unplacedResults } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { notFound } from "../../lib/errors.ts";
+import { AppError, notFound } from "../../lib/errors.ts";
 
 const isOpenOf = (courierId: string) =>
   and(eq(unplacedResults.courierId, courierId), isNull(unplacedResults.settledAt));
@@ -37,13 +37,31 @@ export async function unplacedOf(
   }));
 }
 
-/** ما قيل عنها عندما وصلت أول مرة، أو null إذا لم تصل */
-export async function unplacedMessage(tx: Tx, requestId: string): Promise<string | null> {
-  const [row] = await tx
-    .select({ message: unplacedResults.message })
-    .from(unplacedResults)
-    .where(eq(unplacedResults.requestId, requestId));
-  return row?.message ?? null;
+/** الإعادة لنفس المندوب والشحنة والنوع تأخذ الجواب الأول ولو حُسمت. تبدّل أحدها محاولة أخرى. */
+export async function unplacedMessage(
+  tx: Tx,
+  actor: Actor,
+  { requestId, number, result }: { requestId: string; number: string; result: CourierResult },
+): Promise<string | null> {
+  // المعرّف فريد بين الفروع ولو لم يرَ المندوب صف الفرع الآخر. لا تخرج الرسالة من
+  // القاعدة إلا لصاحبها في فرعها وللشحنة والنتيجة نفسيهما، ولو نُقلت الشحنة لاحقاً.
+  const [prior] = await elevated(tx, () =>
+    tx
+      .select({
+        message: sql<string | null>`case when
+        ${unplacedResults.courierId} = ${actor.id}
+        and ${unplacedResults.branchId} = ${actor.branchId}
+        and ${unplacedResults.result} = ${result}
+        and ${shipments.number} = ${number}
+        then ${unplacedResults.message} end`,
+      })
+      .from(unplacedResults)
+      .innerJoin(shipments, eq(shipments.id, unplacedResults.shipmentId))
+      .where(eq(unplacedResults.requestId, requestId)),
+  );
+  if (!prior) return null;
+  if (prior.message !== null) return prior.message;
+  throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
 }
 
 interface Unplaced {

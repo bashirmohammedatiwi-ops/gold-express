@@ -21,7 +21,7 @@ import { PAGE } from "../../lib/page.ts";
 import { inBranches, openBranchName } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { arrive, countToSend, sendOff } from "./transfer-moves.ts";
-import { mayApprove, type TransferRow, transferActions } from "./transfer-rules.ts";
+import { mayApprove, type Progress, type TransferRow, transferActions } from "./transfer-rules.ts";
 import * as store from "./transfer-store.ts";
 import {
   beforeCursor,
@@ -120,13 +120,22 @@ export class TransfersService {
 
   /** الختم والحامل والشاهدان. تغيير أي منها يعيد التأكيد من جديد */
   pack(actor: Actor, id: number, input: z.output<typeof transferParcelBody>) {
-    return this.#step(actor, id, "pack", async (tx, row) => {
+    return this.#step(actor, id, "pack", async (tx, row, progress) => {
       const { carriers, candidates } = await peopleFor(tx, row);
       const carrier = carriers.find((person) => person.id === input.carrierId);
       if (!carrier) throw invalidField("carrierId", "اختر مندوباً أو سائقاً في الفرع");
       const witnesses = candidates.filter((person) => input.witnessIds.includes(person.id));
       if (witnesses.length !== input.witnessIds.length) {
         throw invalidField("witnessIds", "الشاهد موظف في المكان، غير من عدّ ومن يحمل");
+      }
+      // قد تصل إعادة الطلب بعد تأكيد أحد الشاهدين. ترتيب الشاهدين لا يغيّر الطرد.
+      if (
+        row.seal === input.seal &&
+        row.carrierId === carrier.id &&
+        progress.witnesses.length === witnesses.length &&
+        progress.witnesses.every(({ id }) => input.witnessIds.includes(id))
+      ) {
+        return;
       }
       await store.dropWitnesses(tx, id);
       await elevated(tx, () =>
@@ -196,7 +205,7 @@ export class TransfersService {
     actor: Actor,
     id: number,
     action: TransferAction,
-    run: (tx: Tx, row: TransferRow) => Promise<unknown>,
+    run: (tx: Tx, row: TransferRow, progress: Progress) => Promise<unknown>,
   ): Promise<TransferDetail> {
     return this.#db.asActor(actor, async (tx) => {
       const here = and(eq(cashTransfers.id, id), inBranches(actor, cashTransfers.branchId));
@@ -214,7 +223,7 @@ export class TransfersService {
       if (!transferActions(actor, row, progress).includes(action)) {
         throw forbidden(NOT_NOW[action]);
       }
-      await run(tx, row);
+      await run(tx, row, progress);
       return viewTransfer(tx, actor, id);
     });
   }

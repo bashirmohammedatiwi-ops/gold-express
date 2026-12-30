@@ -10,7 +10,7 @@ import {
   type courierResultsBody,
   shotsFor,
 } from "@dahab/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
@@ -62,19 +62,24 @@ export class CourierResultsService {
       };
       answers.push({
         requestId: result.requestId,
-        ...(await this.#receiveOne(actor, result, offline)),
+        ...(await this.#db.asActor(actor, (tx) => this.#receiveOne(tx, actor, result, offline))),
       });
     }
     return answers;
   }
 
   async #receiveOne(
+    tx: Tx,
     actor: Actor,
     result: CourierResultBody,
     offline: OfflineRecord,
   ): Promise<Omit<CourierResultAnswer, "requestId">> {
+    // سجل التنفيذ وسجل المشرف منفصلان. يبقى القفل حتى لو تراجع التنفيذ لإحالتها للمشرف.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('courier_result'), hashtext(${result.requestId}::uuid::text))`,
+    );
     try {
-      const kept = await this.#db.asActor(actor, (tx) => this.#save(tx, actor, result, offline));
+      const kept = await tx.transaction((inner) => this.#save(inner, actor, result, offline));
       return kept === null
         ? { outcome: "saved", message: null }
         : { outcome: "supervisor", message: kept };
@@ -82,10 +87,8 @@ export class CourierResultsService {
       if (!(error instanceof AppError)) throw error;
       const { code, message } = error;
       const isLost = NOT_HIS.has(code) || (result.result === "deliver" && code !== ANSWER_FIRST);
-      if (!isLost) return { outcome: "again", message };
-      const isKept = await this.#db.asActor(actor, (tx) =>
-        keepForSupervisor(tx, actor, result, offline, message),
-      );
+      if (!isLost || code === "request_reused") return { outcome: "again", message };
+      const isKept = await keepForSupervisor(tx, actor, result, offline, message);
       return { outcome: isKept ? "supervisor" : "again", message };
     }
   }
@@ -107,7 +110,7 @@ export class CourierResultsService {
     }: CourierResultBody,
     received: OfflineRecord,
   ): Promise<string | null> {
-    const before = await unplacedMessage(tx, requestId);
+    const before = await unplacedMessage(tx, actor, { requestId, number, result: operation });
     if (before !== null) return before;
     if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
       return null;
@@ -183,11 +186,12 @@ async function keepForSupervisor(
   );
   if (!shipment || actor.branchId === null || (await hasTooManyUnplaced(tx, actor.id)))
     return false;
-  // ملفاتها تصل بعدها، والشحنة قد لا تكون معه الآن
-  await elevated(tx, () => expectPhotos(tx, actor, shipment, photos));
-  await keepUnplaced(tx, actor, actor.branchId, {
+  const saved = await keepUnplaced(tx, actor, actor.branchId, {
     ...{ requestId, result, collected: collected ?? feePaid ?? null, note, happenedAt, message },
     shipmentId: shipment.id,
   });
+  if (!saved.rowCount) return false;
+  // ملفاتها تصل بعدها، والشحنة قد لا تكون معه الآن
+  await elevated(tx, () => expectPhotos(tx, actor, shipment, photos));
   return true;
 }
