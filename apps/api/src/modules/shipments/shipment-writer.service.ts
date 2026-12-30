@@ -123,13 +123,14 @@ export class ShipmentWriter {
     tx: Tx,
     actor: Actor,
     input: z.output<typeof shipmentCreateBody>,
+    expectedOriginBranchId?: number,
   ): Promise<{ number: string; isNew: boolean }> {
     const { requestId, photoIds, internalNote, moreParcels, ...fields } = input;
     const claim = { id: requestId, operation: "create" as const };
     const existing = await claimRequest(tx, { actorId: actor.id }, claim);
     if (existing) return { number: existing, isNew: false };
     const [row] = await insertParcels(fields, moreParcels, (parcel, order) =>
-      this.insertIn(tx, actor, parcel, { photoIds, order }),
+      this.insertIn(tx, actor, parcel, { photoIds, order, expectedOriginBranchId }),
     );
     if (!row) throw new Error("an order has no parcels");
     await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
@@ -147,14 +148,24 @@ export class ShipmentWriter {
     {
       photoIds,
       source,
+      expectedOriginBranchId,
       order,
     }: {
       photoIds?: readonly number[];
       source?: Creator["source"];
+      expectedOriginBranchId?: number | undefined;
       order?: OrderPlace | undefined;
     },
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, actor, { merchantId, storeId });
+    // بعد حسم إعادة الطلب وفحص النطاق، وعلى المنشأ نفسه الذي يدخل في تسعير كل طرد وحفظه.
+    if (expectedOriginBranchId !== undefined && expectedOriginBranchId !== sender.originBranchId) {
+      throw new AppError(
+        409,
+        "origin_changed",
+        "تغيّر فرع المنشأ. راجع الفرع الجديد قبل حفظ الوصل.",
+      );
+    }
     await assertGoods(tx, sender.originBranchId, fields, photoIds);
     const by = { actorId: actor.id, actorName: actor.fullName, branchId: actor.branchId };
     const row = await insertShipment(

@@ -47,11 +47,22 @@ export class QuickEntry {
   /** كلها أو لا شيء: وصل حُفظ ولم يدخل المخزن لا يعرف به من يكتب الذي بعده */
   save(
     actor: Actor,
-    { isHere, courierId, accepted, ...input }: z.output<typeof quickEntryBody>,
+    {
+      isHere,
+      courierId,
+      accepted,
+      expectedOriginBranchId,
+      ...input
+    }: z.output<typeof quickEntryBody>,
     meta: RequestMeta,
   ): Promise<Shipment> {
     return this.#db.asActor(actor, async (tx) => {
-      const { number, isNew } = await this.#writer.createIn(tx, actor, input);
+      const { number, isNew } = await this.#writer.createIn(
+        tx,
+        actor,
+        input,
+        expectedOriginBranchId,
+      );
       if (isNew && isHere) {
         for (const row of await orderOf(tx, actor, number)) {
           const operation = { operation: "warehouse_in" } as const;

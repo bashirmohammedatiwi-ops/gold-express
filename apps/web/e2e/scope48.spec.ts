@@ -59,7 +59,7 @@ test("لا تُطلب تفاصيل تاجر بلا صلاحية قراءته", a
   await page.route("**/api/auth/me", async (route) => {
     const response = await route.fetch();
     const me = await response.json();
-    me.user.permissions = ["dashboard.use", "shipments.write"];
+    me.user.permissions = ["dashboard.use", "shipments.write", "shipments.read"];
     await route.fulfill({ response, json: me });
   });
   const paths: string[] = [];

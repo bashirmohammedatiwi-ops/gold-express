@@ -31,7 +31,7 @@ import type { MoreParcel, MoreParcels } from "@/features/shipments/use-more-parc
 import { api, queryString, RequestError } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
 import { useMe } from "@/lib/queries";
-import { uncertainEntry } from "./entry-recovery";
+import { originChanged, uncertainEntry } from "./entry-recovery";
 import { moveOnEnter } from "./next-field";
 import type { Pins } from "./use-pins";
 
@@ -118,8 +118,13 @@ export function EntryForm({
   const asked = pins.asked;
   const question = questionOf(save.error);
   const [changed, setChanged] = useState(false);
-  const isReady = sender !== undefined;
-  const canSave = isReady && !pins.blocked;
+  // لا تُبدّل إعادة قراءة التاجر اختيار الموظف عند مراجعة فرع المنشأ.
+  const [opening, setOpening] = useState<{ merchantId: string; allowed: boolean }>();
+  if (opening && opening.merchantId !== pins.merchantId) setOpening(undefined);
+  const review = originChanged(save.error);
+  const isReady = sender !== undefined && pins.branchId !== undefined && !pins.blocked;
+  const canSave = isReady && !review;
+  const originName = pins.store ? pins.store.branchName : merchant?.branchName;
   // الوصل أول ما يُمسح، حالما يُعرف لمن هو. ومن سبق وبدأ يكتب في حقل يبقى فيه، وإلا دخل الهاتف في رقم الوصل
   useEffect(() => {
     if (!canSave || save.isPending || save.error || form.current?.contains(document.activeElement))
@@ -133,6 +138,7 @@ export function EntryForm({
   const bodyOf = (fields: Written) => ({
     requestId,
     expectedUserId,
+    expectedOriginBranchId: pins.branchId,
     merchantId: sender?.merchantId,
     storeId: sender?.storeId ?? null,
     reference: fields.reference,
@@ -166,6 +172,11 @@ export function EntryForm({
     <form
       ref={form}
       onKeyDown={stepThrough}
+      onChange={(event) => {
+        const field = event.target;
+        if (field instanceof HTMLSelectElement && field.name === "allowOpen")
+          setOpening({ merchantId: pins.merchantId, allowed: field.value === "true" });
+      }}
       onSubmit={(event) => {
         const fields = formObject(event);
         if (!canSave || save.isPending || uncertainEntry(save.error)) return;
@@ -211,6 +222,9 @@ export function EntryForm({
             }}
             errors={errors}
             customerOf={sender?.merchantId}
+            pendingMerchantId={
+              pins.loading && pins.merchantId ? Number(pins.merchantId) : undefined
+            }
             sender={sender}
           />
         </div>
@@ -226,6 +240,7 @@ export function EntryForm({
               description: written.description,
               notes: written.notes,
               ...(written.allowOpen && { allowOpen: written.allowOpen === "true" }),
+              ...(opening && { allowOpen: opening.allowed }),
             }}
             errors={errors}
             asked={asked}
@@ -238,7 +253,7 @@ export function EntryForm({
             hint="لموظفي المكتب وحدهم: لا تُطبع، ولا يراها التاجر ولا المندوب"
             error={errors.internalNote}
           />
-          {asked && asked.photo !== "off" && merchant && (
+          {asked && (asked.photo !== "off" || photos.length > 0) && merchant && (
             <GoodsPhotos
               merchantId={merchant.id}
               photos={photos}
@@ -266,24 +281,58 @@ export function EntryForm({
           </div>
         </Notice>
       ) : (
-        !uncertainEntry(save.error) && <FormError error={save.error} />
+        !review && !uncertainEntry(save.error) && <FormError error={save.error} />
+      )}
+      {review && (
+        <Notice tone="warn">
+          <div role="alert" className="grid gap-1">
+            <b>تغيّر منشأ الوصل</b>
+            <span>
+              لم يُحفظ الوصل. ألغينا تثبيت التخزين والإسناد. راجع التاجر والمتجر والفرع وشروط البضاعة
+              قبل الحفظ.
+            </span>
+            {!isReady && (
+              <span>
+                {pins.loading ? "جارٍ تحديث بيانات المنشأ…" : "راجع اختيارات المنشأ في أعلى الصفحة."}
+              </span>
+            )}
+          </div>
+        </Notice>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-56">
-          {canSave && merchant && (
-            <p className="font-semibold wrap-anywhere">
-              للتاجر <bdi>{merchant.name}</bdi>
-              {pins.store && (
-                <>
-                  {" "}
-                  · <bdi>{pins.store.name}</bdi>
-                </>
-              )}
-              {pins.isHere && " · دخول المخزن"}
-            </p>
+          {isReady && merchant && (
+            <div className="font-semibold wrap-anywhere">
+              <p>
+                فرع المنشأ: <bdi>{originName || pins.branchId}</bdi>
+              </p>
+              <p>
+                للتاجر <bdi>{merchant.name}</bdi>
+                {pins.store && (
+                  <>
+                    {" "}
+                    · المتجر <bdi>{pins.store.name}</bdi>
+                  </>
+                )}
+                {pins.isHere && " · دخول المخزن"}
+              </p>
+            </div>
           )}
-          <p className="text-sm text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
+          {!review && (
+            <p className="text-sm text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
+          )}
         </div>
+        {review && isReady && (
+          <Button
+            variant="secondary"
+            className="max-sm:w-full"
+            onClick={() => {
+              if (isReady && review && !save.isPending) save.reset();
+            }}
+          >
+            اعتمد المنشأ الجديد
+          </Button>
+        )}
         <Button type="submit" className="max-sm:w-full" busy={save.isPending} disabled={!canSave}>
           احفظ وابدأ التالي
         </Button>

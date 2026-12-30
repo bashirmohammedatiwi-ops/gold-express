@@ -14,7 +14,7 @@ import { formatNumber } from "@/lib/format";
 import { meQuery } from "@/lib/queries";
 import { hasUnsaved } from "@/lib/unsaved";
 import { type EntryAttempt, EntryForm, type Written } from "./entry-form";
-import { EntryRecovery, uncertainEntry } from "./entry-recovery";
+import { EntryRecovery, originChanged, uncertainEntry } from "./entry-recovery";
 import { LastEntry } from "./last-entry";
 import { PinsPanel } from "./pins-panel";
 import { usePins } from "./use-pins";
@@ -97,6 +97,10 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
     networkMode: "always",
     mutationFn: ({ body }: EntryAttempt) =>
       api<Shipment>("/shipments/entries", { method: "POST", body }),
+    onError: (error) => {
+      // لا نعيد تركيب النموذج كي لا تتحول بيانات بطاقة الزبون إلى كتابة يدوية عند تغيير التاجر أو الهاتف.
+      if (originChanged(error)) pins.refreshOrigin();
+    },
     onSuccess: (shipment, { written, parcels }) => {
       setSaved({ shipment, written, parcels });
       more.reset();

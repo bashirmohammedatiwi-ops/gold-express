@@ -17,6 +17,7 @@ export function RecipientFields({
   errors,
   sender,
   customerOf,
+  pendingMerchantId,
   onAreaChange,
 }: {
   /** ما يُعرف قبل الكتابة: شحنة تُعدّل، أو رسالة قُرئت */
@@ -26,12 +27,14 @@ export function RecipientFields({
   sender: Sender | undefined;
   /** تاجر الشحنة الجديدة، فتظهر بطاقة زبونه عندما يكتمل الرقم */
   customerOf?: number | undefined;
+  /** لحفظ صلة الحقول بالتاجر أثناء التحقق فقط، ولا تُفتح به بطاقة الزبون. */
+  pendingMerchantId?: number | undefined;
   onAreaChange?: (areaId: number | null) => void;
 }) {
   const allowed = can(useMe(), "branches.read");
   const directory = useQuery({ ...areasQuery, enabled: allowed });
   const areas = allowed ? (directory.data ?? []) : [];
-  const { texts, write, fill } = useRecipient(values, customerOf);
+  const { texts, write, fill } = useRecipient(values, customerOf ?? pendingMerchantId);
   const { governorate, areaId } = texts;
   const choices = areas.filter(
     (area) => area.governorate === governorate && (area.isActive || String(area.id) === areaId),

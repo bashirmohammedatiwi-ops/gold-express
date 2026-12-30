@@ -43,6 +43,9 @@ export function GoodsPhotos({
   return (
     <div className="grid col-span-full! content-start gap-2">
       <p className="font-semibold">صورة البضاعة{asked.photo === "optional" && " (اختياري)"}</p>
+      {asked.photo === "off" && (
+        <p className="text-sm text-muted">ستُرفق الصور السابقة بالوصل ما لم تحذفها.</p>
+      )}
       {asked.photo === "range" && <p className="text-sm text-muted">{neededWithin(asked)}</p>}
       <ul aria-label="صور البضاعة" className="flex flex-wrap items-center gap-3">
         {photos.map(({ id, url }, index) => (
@@ -63,7 +66,7 @@ export function GoodsPhotos({
             </button>
           </li>
         ))}
-        {photos.length < PHOTO_LIMITS.perParcel && (
+        {asked.photo !== "off" && photos.length < PHOTO_LIMITS.perParcel && (
           <li>
             <FilePick
               label={photos.length === 0 ? "أضف صورة" : "أضف صورة أخرى"}

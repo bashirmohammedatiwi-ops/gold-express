@@ -349,3 +349,69 @@ test("الكتابة بلا قراءة أو مخزن أو حمل لا تكفي �
   expect((await enter(cookie, { reference })).statusCode).toBe(403);
   expect(await count("shipments where reference = $1", reference)).toBe(0);
 });
+
+test("نقل المتجر أثناء الكتابة يوقف كل الطرود ويقبل إعادة المحاولة بعد مراجعة المنشأ", async () => {
+  const { admin, najafStore } = w.cookies;
+  const merchantId = w.shop2;
+  const { id: storeId } = await w.must<{ id: number }>(
+    admin,
+    "POST",
+    `/api/merchants/${merchantId}/stores`,
+    {
+      name: "متجر ينتقل",
+      branchId: w.najaf.id,
+      address: null,
+    },
+  );
+  const move = (branchId: number) => w.must(admin, "PATCH", `/api/stores/${storeId}`, { branchId });
+  const reference = "نقل-٦١";
+  const requestId = randomUUID();
+  const draft = {
+    requestId,
+    merchantId,
+    storeId,
+    reference,
+    moreParcels: [{ codAmount: 20_000, declaredValue: null, pieces: 1, description: null }],
+  };
+  const original = { ...draft, expectedOriginBranchId: w.najaf.id };
+  await move(w.basra.id);
+
+  // فرع التاجر السابق لا يعرف من فحص المنشأ إن كان تخمينه صحيحاً.
+  const outside = await enter(najafStore, draft);
+  expect(outside.statusCode).toBe(422);
+  for (const expectedOriginBranchId of [w.najaf.id, w.basra.id]) {
+    const denied = await enter(najafStore, { ...draft, expectedOriginBranchId });
+    expect(denied.statusCode).toBe(outside.statusCode);
+    expect(denied.json()).toEqual(outside.json());
+  }
+
+  const mismatch = await enter(admin, original);
+  expect(mismatch.statusCode).toBe(409);
+  expect(mismatch.json()).toMatchObject({ code: "origin_changed" });
+  expect(await count("shipments where reference = $1", reference)).toBe(0);
+  expect(await count("processed_requests where id = $1", requestId)).toBe(0);
+
+  const reviewed = { ...draft, expectedOriginBranchId: w.basra.id };
+  const number = await mustEnter(admin, reviewed);
+  // فقد الرد ثم تغيّر المتجر مرة أخرى. المطلوب إعادة نفس النتيجة لا إنشاء طلب جديد.
+  await move(w.najaf.id);
+  expect(await mustEnter(admin, reviewed)).toBe(number);
+  const { rows } = await w.owner.query<{ origin: number; parcel: number }>(
+    "select origin_branch_id as origin, parcel_no as parcel from shipments where reference = $1 order by parcel_no",
+    [reference],
+  );
+  expect(rows).toEqual([
+    { origin: w.basra.id, parcel: 1 },
+    { origin: w.basra.id, parcel: 2 },
+  ]);
+  expect(await count("processed_requests where id = $1", requestId)).toBe(1);
+});
+
+test("بلا متجر يطابق المنشأ فرع التاجر ويبقى إرسال الوصل القديم بلا فرع صالحاً", async () => {
+  const reference = "منشأ-٦١";
+  const mismatch = await enter(w.cookies.admin, { reference, expectedOriginBranchId: w.najaf.id });
+  expect(mismatch.statusCode).toBe(409);
+  expect(mismatch.json()).toMatchObject({ code: "origin_changed" });
+  const number = await mustEnter(store, { reference });
+  expect(await receipt(store, shop, reference)).toEqual({ number });
+});

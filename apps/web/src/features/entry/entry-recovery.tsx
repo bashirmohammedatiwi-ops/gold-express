@@ -3,6 +3,11 @@ import { Button, Callout } from "@/components/ui";
 import { isOffline, RequestError } from "@/lib/api";
 import type { Save } from "./entry-form";
 
+export const originChanged = (error: unknown) =>
+  error instanceof RequestError &&
+  ((error.status === 409 && error.code === "origin_changed") ||
+    (error.status === 422 && !!(error.fields.merchantId || error.fields.storeId)));
+
 /** رفض الحقل جواب حاسم، أما انقطاع الرد فلا يخبرنا إن كانت المعاملة قد اكتملت. */
 export const uncertainEntry = (error: unknown) =>
   isOffline(error) ||

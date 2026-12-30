@@ -12,6 +12,9 @@ const idOf = (text: string) =>
 /** يطابق فرع المنشأ المتجر النشط، ولا يعود لفرع التاجر إن كان له متجر نشط. */
 export function usePins(scope: string) {
   const [pins, replace] = useFilters("merchantId", "storeId", "governorate", "courierId", "isHere");
+  // بعد رفض المنشأ لا تؤخذ بيانات من طلب بدأ قبل الرفض، حتى إذا بقي رقم المتجر نفسه.
+  const [revision, refresh] = useState("");
+  const directoryScope = revision ? JSON.stringify([scope, revision]) : scope;
   const [switching, startTransition] = useTransition();
   const set = (change: Parameters<typeof replace>[0]) => startTransition(() => replace(change));
   const [isMerchantKept, keepMerchant] = useState(true);
@@ -27,7 +30,7 @@ export function usePins(scope: string) {
   const file = merchantQuery(merchantId ?? 0);
   const found = useQuery({
     ...file,
-    queryKey: [...file.queryKey, scope],
+    queryKey: [...file.queryKey, directoryScope],
     enabled: read,
     retry: false,
   });
@@ -37,7 +40,7 @@ export function usePins(scope: string) {
   const directory = region && !!merchant?.isActive && can(me, "branches.read");
   const branches = useQuery({
     ...branchesQuery,
-    queryKey: [...branchesQuery.queryKey, scope],
+    queryKey: [...branchesQuery.queryKey, directoryScope],
     enabled: directory,
   });
   // عندما لا يملك موظف الإقليم دليل الفروع، يتحقق الخادم من المنشأ المختار عبر شروط البضاعة.
@@ -82,7 +85,7 @@ export function usePins(scope: string) {
   const asked = goodsAskedQuery(candidate?.merchantId ?? 0, candidate?.storeId ?? null);
   const rules = useQuery({
     ...asked,
-    queryKey: [...asked.queryKey, origin ?? null, scope],
+    queryKey: [...asked.queryKey, origin ?? null, directoryScope],
     enabled: !!candidate,
   });
   const verified = !!candidate && rules.isSuccess && !rules.isPlaceholderData;
@@ -92,7 +95,7 @@ export function usePins(scope: string) {
   const roster = courierRowsQuery(branchId ?? 0);
   const rows = useQuery({
     ...roster,
-    queryKey: [...roster.queryKey, scope],
+    queryKey: [...roster.queryKey, directoryScope],
     enabled: list,
     retry: false,
     placeholderData: undefined,
@@ -183,6 +186,12 @@ export function usePins(scope: string) {
     keepMerchant,
     set,
     changedOrigin,
+    refreshOrigin: () => {
+      fix(undefined);
+      setAgreed(undefined);
+      refresh(crypto.randomUUID());
+      set({ courierId: "", isHere: "" });
+    },
     reviewOrigin: () => {
       fix(undefined);
       setAgreed(undefined);

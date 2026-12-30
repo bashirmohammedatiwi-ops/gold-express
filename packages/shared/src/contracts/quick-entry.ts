@@ -1,11 +1,13 @@
 /** الإدخال المتتابع: وصل بعد وصل، وما ثُبّت يبقى للذي بعده */
 import { z } from "zod";
 import { ASSIGN_QUESTION_CODES } from "./bulk.ts";
-import { idText, text } from "./fields.ts";
+import { id, idText, text } from "./fields.ts";
 import { shipmentCreateBody } from "./shipments.ts";
 
 export const quickEntryBody = shipmentCreateBody
   .extend({
+    /** الفرع الذي راجعه الموظف، ويبقى اختيار المنشأ الفعلي للخادم. */
+    expectedOriginBranchId: id.optional(),
     /** الطرد أمام من يكتب، فيدخل المخزن مع حفظه */
     isHere: z.boolean().default(false),
     /** يدخل قائمته اليوم. بلا مندوب توزعها الخطة كغيرها */
