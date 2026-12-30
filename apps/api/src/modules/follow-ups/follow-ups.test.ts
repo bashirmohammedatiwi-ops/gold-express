@@ -7,6 +7,7 @@ import {
   type NextFollowUp,
   type Shipment,
 } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 
@@ -483,6 +484,59 @@ test("القائمة واللوحة تتحققان من الحساب والفر�
     expect(outside.json()).toMatchObject({ code: "not_found" });
     expect(outside.body).not.toContain(number);
   }
+});
+
+test("الانتظار والتأخر في القائمة والتصدير يطابقان لوحة الفرع حتى عند انتهاء الحجز", async () => {
+  const held = await failed();
+  const heldTask = (await next()).task;
+  expect(heldTask?.number).toBe(held);
+  const old = await failed("address_problem");
+  const recent = await failed();
+  const future = await failed();
+  const closed = await failed();
+  await w.owner.query(
+    `update follow_ups f set next_at = case s.number
+      when $1 then now()-interval '29 minutes'
+      when $2 then now()+interval '15 minutes'
+      else now()-interval '31 minutes' end
+      from shipments s where s.id=f.shipment_id and f.closed_at is null`,
+    [recent, future],
+  );
+  await w.owner.query("update follow_ups set closed_at=now(), outcome='stopped' where id=$1", [
+    (await taskOf(closed)).id,
+  ]);
+  const board = () =>
+    w.must<FollowUpBoard>(support, "GET", `/api/follow-up-board?branchId=${w.basra.id}`);
+  const matching = async (query: string, cookie = support) =>
+    (await list(cookie, query)).map((row) => row.number).sort();
+  expect(await matching("")).toEqual([old, recent, held, future].sort());
+  expect(await board()).toMatchObject({ waiting: 2, untaken: 1 });
+  expect(await matching("?timing=waiting")).toEqual([old, recent].sort());
+  expect(await matching("?timing=overdue")).toEqual([old]);
+  expect(await matching("?timing=overdue&kind=no_answer")).toEqual([]);
+  expect(await matching("?timing=waiting&kind=no_answer")).toEqual([recent]);
+  expect(await matching("?timing=overdue", najafSupport)).toEqual([]);
+  expect((await w.call(support, "GET", "/api/follow-ups?timing=invalid")).statusCode).toBe(422);
+  for (const prefix of ["/api/follow-ups?", "/api/exports/follow-ups?format=xlsx&"]) {
+    const foreign = await w.call(support, "GET", `${prefix}timing=overdue&branchId=${w.najaf.id}`);
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.body).not.toContain(old);
+  }
+  const file = await w.call(
+    support,
+    "GET",
+    `/api/exports/follow-ups?format=xlsx&timing=overdue&branchId=${w.basra.id}`,
+  );
+  expect(file.statusCode).toBe(200);
+  const [sheet] = await readXlsx(file.rawPayload);
+  const cells = sheet?.data.flat();
+  expect(cells).toContain(old);
+  for (const excluded of [recent, held, future, closed]) expect(cells).not.toContain(excluded);
+  await w.owner.query("update follow_ups set held_until=now()-interval '1 minute' where id=$1", [
+    heldTask?.id,
+  ]);
+  expect(await board()).toMatchObject({ waiting: 3, untaken: 2 });
+  expect(await matching("?timing=overdue")).toEqual([old, held].sort());
 });
 
 test("الحجوزات القديمة لا تكرر الموظف ولا تدمج موظفين بالاسم نفسه ولا تُعدّ انتظاراً", async () => {

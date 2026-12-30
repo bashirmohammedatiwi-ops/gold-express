@@ -29,11 +29,13 @@ const FIRST = 20;
 export function FollowUpBoardView() {
   const me = useMe();
   const scope = useTicketScope();
-  const [filters, setFilters] = useFilters("branchId", "kind");
+  const [filters, setFilters] = useFilters("branchId", "kind", "timing");
+  const { timing } = filters;
   const branchId = toLatinDigits(filters.branchId.trim());
   const kind = FOLLOW_UP_KINDS.find((code) => code === filters.kind);
   const allowed = !!scope && can(me, "shipments.follow_up");
   const invalid =
+    (timing !== "" && timing !== "waiting" && timing !== "overdue") ||
     !!(filters.kind && !kind) ||
     !!(
       filters.branchId &&
@@ -51,7 +53,10 @@ export function FollowUpBoardView() {
               : "تعذّر تطبيق فلاتر المتابعة ضمن نطاق عملك."}
           </p>
           {allowed && (
-            <Button variant="secondary" onClick={() => setFilters({ branchId: "", kind: "" })}>
+            <Button
+              variant="secondary"
+              onClick={() => setFilters({ branchId: "", kind: "", timing: "" })}
+            >
               إزالة الفلاتر
             </Button>
           )}
@@ -60,10 +65,11 @@ export function FollowUpBoardView() {
     );
   return (
     <Board
-      key={JSON.stringify([scope, branchId, kind])}
+      key={JSON.stringify([scope, branchId])}
       scope={scope}
       branchId={branchId}
       kind={kind}
+      timing={timing}
       change={setFilters}
     />
   );
@@ -73,33 +79,36 @@ function Board({
   scope,
   branchId,
   kind,
+  timing,
   change,
 }: {
   scope: string;
   branchId: string;
   kind?: keyof typeof FOLLOW_UPS;
-  change: (filters: { branchId?: string; kind?: string }) => void;
+  timing: string;
+  change: (filters: { branchId?: string; kind?: string; timing?: string }) => void;
 }) {
   const me = useMe();
   const client = useQueryClient();
-  const filters = { branchId, kind: kind ?? "" };
+  const filters = { branchId, kind: kind ?? "", timing };
   const summary = useQuery(followUpBoardQuery(branchId, scope, me.id));
   const base = followUpsQuery(filters, scope, me.id);
   const list = useInfiniteQuery(base);
-  const [showsAll, setShowsAll] = useState(false);
+  const [expanded, setExpanded] = useState<string>();
+  const selection = JSON.stringify([kind, timing]);
   const failed = summary.isError || list.isError;
   const board = !failed && summary.isSuccess ? summary.data : undefined;
   const ready = !!board && list.isSuccess;
   const pages = ready ? list.data.pages : [];
   const tasks = pages.flatMap((page) => page.items);
   const paged = pages.length > 1;
-  const shown = showsAll ? tasks : tasks.slice(0, FIRST);
+  const shown = expanded === selection ? tasks : tasks.slice(0, FIRST);
   const refresh = () => {
-    setShowsAll(false);
+    setExpanded(undefined);
     void client.resetQueries({ queryKey: base.queryKey, exact: true });
     void summary.refetch();
   };
-  const reset = () => change({ branchId: "", kind: "" });
+  const reset = () => change({ branchId: "", kind: "", timing: "" });
   return (
     <Page
       title="مهام المتابعة"
@@ -109,7 +118,7 @@ function Board({
         !failed &&
         !onlyReads(me) && (
           <ButtonLink href="/follow-ups/task" variant="gold">
-            {branchId || kind ? "خذ مهمة من دورك" : "خذ مهمة"}
+            {branchId || kind || timing ? "خذ مهمة من دورك" : "خذ مهمة"}
           </ButtonLink>
         )
       }
@@ -126,10 +135,28 @@ function Board({
           >
             المهام المفتوحة
           </PanelTitle>
-          {(branchId || kind) && (
+          {board && (
+            <fieldset aria-label="وقت المتابعة" className="flex flex-wrap gap-2 px-4 pb-2 text-sm">
+              <Toggle
+                pressed={timing === "waiting"}
+                onChange={(pressed) => change({ timing: pressed ? "waiting" : "" })}
+              >
+                تنتظر الآن
+                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.waiting)}</b>}
+              </Toggle>
+              <Toggle
+                pressed={timing === "overdue"}
+                onChange={(pressed) => change({ timing: pressed ? "overdue" : "" })}
+              >
+                متأخرة أكثر من 30 دقيقة
+                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.untaken)}</b>}
+              </Toggle>
+            </fieldset>
+          )}
+          {(branchId || kind || timing) && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
               <p className="text-sm text-muted">
-                التصفية للقائمة فقط. سحب المهام حسب دورك في نطاق عملك.
+                الفلاتر تخصّ القائمة والتنزيل. سحب المهام حسب دورك في نطاق عملك.
               </p>
               <Button variant="secondary" onClick={reset}>
                 إزالة الفلاتر
@@ -149,7 +176,7 @@ function Board({
                       onChange={(pressed) => change({ kind: pressed ? code : "" })}
                     >
                       {FOLLOW_UPS[code]}
-                      <b className="ms-2 tabular-nums">{formatNumber(count)}</b>
+                      {!timing && <b className="ms-2 tabular-nums">{formatNumber(count)}</b>}
                     </Toggle>
                   );
                 })}
@@ -186,13 +213,21 @@ function Board({
                 <ListState
                   query={list}
                   empty={tasks.length === 0}
-                  emptyText={kind ? "لا مهام مفتوحة من هذا النوع." : "لا شحنة تحتاج اتصالاً."}
+                  emptyText={
+                    timing === "overdue"
+                      ? "لا مهام متأخرة أكثر من نصف ساعة ضمن التصفية."
+                      : timing
+                        ? "لا مهام تنتظر الآن ضمن التصفية."
+                        : kind
+                          ? "لا مهام مفتوحة من هذا النوع."
+                          : "لا شحنة تحتاج اتصالاً."
+                  }
                 />
               )}
               {ready &&
                 (shown.length < tasks.length ? (
                   <div className="flex justify-center border-t border-line p-3">
-                    <Button variant="quiet" onClick={() => setShowsAll(true)}>
+                    <Button variant="quiet" onClick={() => setExpanded(selection)}>
                       اعرض الباقي
                     </Button>
                   </div>

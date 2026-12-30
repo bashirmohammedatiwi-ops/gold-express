@@ -45,6 +45,9 @@ export const IS_WAITING = and(
   lte(followUps.nextAt, sql`now()`),
   IS_FREE,
 );
+/** تجاوزت موعدها بأكثر من نصف ساعة ولا أحد يتولاها الآن، في اللوحة والقائمة والتصدير. */
+export const IS_OVERDUE = and(IS_WAITING, lt(followUps.nextAt, sql`now() - interval '30 minutes'`));
+const TIMING = { waiting: IS_WAITING, overdue: IS_OVERDUE };
 
 /** يمنع طلبين من تبويبين للموظف نفسه من حجز مهمتين مختلفتين. */
 const lockWorker = (tx: Tx, actor: Actor) =>
@@ -107,7 +110,7 @@ export class FollowUpQueue {
         .leftJoin(areas, eq(areas.id, shipments.areaId))
         .where(
           and(
-            isNull(followUps.closedAt),
+            query.timing ? TIMING[query.timing] : isNull(followUps.closedAt),
             inBranches(actor, followUps.branchId),
             query.branchId ? eq(followUps.branchId, query.branchId) : undefined,
             query.kind ? eq(followUps.kind, query.kind) : undefined,

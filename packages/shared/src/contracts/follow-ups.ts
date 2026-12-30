@@ -107,6 +107,8 @@ export const nextFollowUpSchema = z.object({
 export type NextFollowUp = z.infer<typeof nextFollowUpSchema>;
 
 export const followUpListQuery = placeQuery.extend({
+  /** دون تحديد تُعرض كل المفتوحة، ولو كانت محجوزة أو لم يحن موعدها. */
+  timing: z.enum(["waiting", "overdue"]).optional(),
   kind: z.enum(FOLLOW_UP_KINDS).optional(),
   cursor: z.string().max(60).optional(),
 });

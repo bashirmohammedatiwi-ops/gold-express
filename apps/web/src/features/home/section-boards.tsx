@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { Dot, type DotTone, IconTile } from "@/components/ui";
 import { openCases } from "@/features/cases/case-state";
+import { queryString } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { ledgerChecksQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
@@ -112,9 +113,13 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
   const boards: (Board | false | undefined)[] = [
     mayFollow &&
       tasks && {
-        ...{ name: "المتابعة", icon: Headset, href: `/follow-ups${at}` },
+        ...{
+          name: "المتابعة",
+          icon: Headset,
+          href: `/follow-ups${queryString({ branchId, timing: tasks.waiting ? "waiting" : undefined })}`,
+        },
         ...counting(tasks.waiting, "task", "في الانتظار"),
-        ...lateness(tasks.untaken, "لم يأخذها أحد", "كلها بيد موظف"),
+        ...lateness(tasks.untaken, "تجاوزت نصف ساعة", "لا تأخير يتجاوز نصف ساعة"),
       },
     mayRead &&
       cases && {

@@ -6,10 +6,8 @@ import { followUpCalls, followUps, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { IS_DELIVERED, inBranches } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
-import { checkFollowUpBranch, IS_WAITING } from "./follow-up-queue.service.ts";
+import { checkFollowUpBranch, IS_OVERDUE, IS_WAITING } from "./follow-up-queue.service.ts";
 
-/** حان وقتها ولم يأخذها أحد بعد هذه الدقائق */
-const UNTAKEN_MINUTES = 30;
 const SAVED = ["date", "address"] as const;
 const number = (value: SQL) => sql<number>`${value}::int`;
 
@@ -27,14 +25,13 @@ export class FollowUpBoards {
         inBranches(actor, followUps.branchId),
         branchId ? eq(followUps.branchId, branchId) : undefined,
       );
-      const long = sql`${followUps.nextAt} < now() - make_interval(mins => ${UNTAKEN_MINUTES})`;
       // الأسباب والانتظار والتأخير تصف المجموعة المفتوحة نفسها في لحظة واحدة.
       const open = await tx
         .select({
           kind: followUps.kind,
           count: count(),
           waiting: number(sql`count(*) filter (where ${IS_WAITING})`),
-          untaken: number(sql`count(*) filter (where ${IS_WAITING} and ${long})`),
+          untaken: number(sql`count(*) filter (where ${IS_OVERDUE})`),
         })
         .from(followUps)
         .where(and(isNull(followUps.closedAt), here))
