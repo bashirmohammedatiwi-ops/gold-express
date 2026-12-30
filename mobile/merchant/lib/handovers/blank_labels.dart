@@ -6,6 +6,10 @@ import 'package:uuid/uuid.dart';
 import '../session/me.dart';
 import '../shipments/copied_phone.dart';
 
+part 'blank_label_history.dart';
+
+const _labelsPath = '/merchant-app/blank-labels';
+
 bool mayIssueLabels(MemberNow now) =>
     now.isMerchantActive &&
     !now.isHeld &&
@@ -26,6 +30,40 @@ Future<void> openBlankLabels(BuildContext context, WidgetRef ref, int? storeId) 
     context,
     title: 'إصدار ملصقات فارغة',
     child: _Issue(member: now.memberId, storeId: storeId, name: name),
+  );
+}
+
+Future<void> openLabelHistory(
+  BuildContext context,
+  WidgetRef ref,
+  int? storeId, {
+  LabelPaper paper = LabelPaper.label,
+}) async {
+  final member = ref.read(nowProvider).memberId;
+  final name = _store(ref.read(nowProvider), storeId);
+  if (name == null || ref.read(workplaceProvider) != member) return;
+  final session = ref.read(_pending);
+  bool allowed(MemberNow now, int? workplace) =>
+      workplace == member && now.memberId == member && _store(now, storeId) == name;
+  void check() {
+    if (!context.mounted ||
+        !allowed(ref.read(nowProvider), ref.read(workplaceProvider)) ||
+        !identical(session, ref.read(_pending))) {
+      throw const ApiFailure(409, 'work_changed', 'تغيّر الحساب. افتح الدفعات من جديد.');
+    }
+  }
+
+  await showSheet<void>(
+    context,
+    title: 'دفعاتي السابقة',
+    child: _LabelHistory(
+      storeId: storeId,
+      storeName: name,
+      paper: paper,
+      allowed: allowed,
+      check: check,
+      session: session,
+    ),
   );
 }
 
@@ -57,6 +95,22 @@ class _CheckedDownload extends Api {
   }
 }
 
+Future<void> _shareLabels(
+  Api api,
+  void Function() check,
+  String requestId,
+  LabelPaper paper,
+) async {
+  check();
+  try {
+    await takeFile(_CheckedDownload(api, check), '$_labelsPath/$requestId', {'paper': paper.code});
+  } on ApiFailure {
+    rethrow;
+  } catch (_) {
+    throw const ApiFailure(0, 'share_failed', 'تعذّرت مشاركة الملف. أعد تنزيل نفس الملصقات.');
+  }
+}
+
 class _Issue extends ConsumerStatefulWidget {
   const _Issue({required this.member, required this.storeId, required this.name});
   final int member;
@@ -67,7 +121,6 @@ class _Issue extends ConsumerStatefulWidget {
 }
 
 class _IssueState extends ConsumerState<_Issue> with Submitting {
-  static const _path = '/merchant-app/blank-labels';
   late final _requests = ref.read(_pending);
   late _Request? _request = _requests[widget.storeId];
   late LabelPaper _paper = _request?.paper ?? LabelPaper.label;
@@ -97,7 +150,7 @@ class _IssueState extends ConsumerState<_Issue> with Submitting {
       request.paper = _paper;
       _requests[widget.storeId] = request;
       if (!request.issued) {
-        final response = await api.post(_path, {
+        final response = await api.post(_labelsPath, {
           'requestId': request.id,
           'storeId': widget.storeId,
           'count': request.count,
@@ -116,15 +169,7 @@ class _IssueState extends ConsumerState<_Issue> with Submitting {
         }
         request.issued = true;
       }
-      try {
-        await takeFile(_CheckedDownload(api, _check), '$_path/${request.id}', {
-          'paper': _paper.code,
-        });
-      } on ApiFailure {
-        rethrow;
-      } catch (_) {
-        throw const ApiFailure(0, 'share_failed', 'تعذّرت مشاركة الملف. أعد تنزيل نفس الملصقات.');
-      }
+      await _shareLabels(api, _check, request.id, _paper);
     });
   }
 
@@ -226,6 +271,17 @@ class _IssueState extends ConsumerState<_Issue> with Submitting {
                 }),
               ),
           ],
+          AppButton(
+            'دفعاتي السابقة',
+            icon: LucideIcons.history,
+            kind: ButtonKind.plain,
+            onPressed: isBusy
+                ? null
+                : () {
+                    FocusScope.of(context).unfocus();
+                    openLabelHistory(context, ref, widget.storeId, paper: _paper);
+                  },
+          ),
           AppButton(
             'إغلاق',
             kind: ButtonKind.quiet,

@@ -116,4 +116,61 @@ void main() {
     expect(find.text('تجهيز المحدد (1)'), findsOneWidget);
     expect(server.allTo('POST /labels/printed'), isEmpty);
   });
+
+  testWidgets('مراجعة المتبقي تحفظ المختار وتكتمل محلياً على هاتف ضيق بخط كبير', (tester) async {
+    final server = await open(tester);
+    await tester.tap(find.byTooltip('إغلاق البحث'));
+    await tester.pumpAndSettle();
+    final reads = server.allTo('GET /shipments').length;
+    await tap(tester, 'مريم حسن');
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(find.text('المحدد 1 من 3 محمّلة'), findsOneWidget);
+    await tap(tester, 'عرض المتبقي (2)');
+    expect(find.text('مريم حسن'), findsNothing);
+    expect(find.text('تعرض غير المحدد فقط · 2'), findsOneWidget);
+    await tap(tester, 'كرار حيدر');
+    expect(find.text('تجهيز المحدد (2)'), findsOneWidget);
+    expect(find.text('كرار حيدر'), findsNothing);
+    await tap(tester, 'حدّد المعروض');
+    expect(find.text('تجهيز المحدد (3)'), findsOneWidget);
+    expect(find.text('المحدد 3 من 3 محمّلة'), findsOneWidget);
+    expect(find.text('مريم حسن'), findsOneWidget);
+    expect(server.allTo('GET /shipments').length, reads);
+    expect(server.allTo('POST /labels/printed'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('الانتقال للموقع المكتمل يعرض عدّه دون طلب مندوب أو قراءة إضافية', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 760)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(loadFonts);
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'packing', powers: const []),
+      'GET /handover-work': (_) => handoverWork(
+        places: [
+          {...place(), 'unprinted': 4},
+          place(storeId: 2, name: 'المنصور', ready: 7),
+        ],
+      ),
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tap(tester, 'جاهزة للاستلام: 12، جهّزها');
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final reads = server.allTo('GET /handover-work').length;
+    expect(find.text('مؤكدة الطباعة: 8 من 12'), findsOneWidget);
+    expect(find.text('جاهز للنقل في كل المواقع: 7'), findsOneWidget);
+    await tap(tester, 'انتقل إلى المنصور · 7 جاهزة');
+    expect(find.text('مؤكدة الطباعة: 7 من 7'), findsOneWidget);
+    expect(find.text('بانتظار الطباعة: 4'), findsNothing);
+    expect(server.allTo('GET /handover-work').length, reads);
+    expect(server.allTo('POST /pickups'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 }

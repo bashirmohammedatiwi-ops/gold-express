@@ -148,6 +148,12 @@ class _BlankLabelStepState extends ConsumerState<BlankLabelStep> with Submitting
                 mark: const DiamondIcon(LucideIcons.printer),
                 onTap: isBusy ? null : () => openBlankLabels(context, ref, widget.storeId),
               ),
+              LineRow(
+                title: 'دفعاتي السابقة',
+                note: 'راجع الرصيد واطبع المتبقي فقط',
+                mark: const DiamondIcon(LucideIcons.history),
+                onTap: isBusy ? null : () => openLabelHistory(context, ref, widget.storeId),
+              ),
             ]),
           ],
         ],

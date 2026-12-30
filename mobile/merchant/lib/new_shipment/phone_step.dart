@@ -93,7 +93,7 @@ class PhoneStep extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final readyLabel = label;
     void chooseLabel() {
-      if (!canUseBlank(now, form.storeId)) {
+      if (!asksStore && !canUseBlank(now, form.storeId)) {
         showToast(context, 'اختر المتجر أولاً');
         return;
       }

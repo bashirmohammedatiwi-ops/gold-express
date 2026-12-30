@@ -335,6 +335,33 @@ describe("من يبلّغ ومن يرى", () => {
 });
 
 describe("الرد والإغلاق", () => {
+  test("عدد المنتظر من كامل النطاق وأقدم ثلاثة أولاً ويخرج الطلب بعد الرد", async () => {
+    const summary = (by: Device) =>
+      by.must<{ waiting: number; solved: number; items: OwnTicketList["items"] }>(
+        "GET",
+        "tickets/attention",
+      );
+    expect(await summary(owner)).toEqual({ waiting: 0, solved: 0, items: [] });
+    const ids: number[] = [];
+    for (const action of ["solve", "ask", "ask", "ask", "ask"]) {
+      const { ticket } = await report(owner, { problem: "late", number: await shipped() });
+      await staffStep(support, ticket.id, { step: action, note: "نراجع بيانات الشحنة" });
+      ids.push(ticket.id);
+    }
+    const waiting = await summary(owner);
+    expect(waiting).toMatchObject({ waiting: 4, solved: 1 });
+    expect(waiting.items.map((it) => it.id)).toEqual(ids.slice(1, 4));
+    const { device: accountant } = await hire("accountant");
+    expect(await summary(accountant)).toEqual({ waiting: 0, solved: 0, items: [] });
+    const { device: packer } = await hire("packing");
+    expect((await packer.call("GET", "tickets/attention")).statusCode).toBe(403);
+    for (const id of ids.slice(1, 3))
+      await step(owner, id, { step: "answer", note: "سأراجع الهاتف", photoIds: [] });
+    const after = await summary(owner);
+    expect(after).toMatchObject({ waiting: 2, solved: 1 });
+    expect(after.items.map((it) => it.id)).toEqual([ids[3], ids[4], ids[0]]);
+  });
+
   test("يقرأ ما كُتب له، ولا يصله ما بيننا", async () => {
     const number = await shipped();
     const { ticket } = await report(owner, { problem: "late", number });

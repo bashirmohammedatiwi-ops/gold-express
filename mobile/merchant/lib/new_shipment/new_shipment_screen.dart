@@ -90,6 +90,36 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     if (isBusy || _pending != null || _fixing) return;
     final label = _label;
     if (label == null) {
+      if (_asksStore) {
+        final member = widget.now.memberId;
+        final form = _form;
+        final id = await showSheet<int>(
+          context,
+          title: 'لأي متجر هذا الملصق؟',
+          child: Builder(
+            builder: (sheet) => AppCard.rows([
+              for (final store in widget.now.stores)
+                LineRow(
+                  title: store.name,
+                  mark: const DiamondIcon(LucideIcons.store),
+                  onTap: () => Navigator.pop(sheet, store.id),
+                ),
+            ]),
+          ),
+        );
+        if (!mounted ||
+            id == null ||
+            member != widget.now.memberId ||
+            _form != form ||
+            !_asksStore ||
+            _step != _Step.phone ||
+            !canUseBlank(widget.now, id)) {
+          return;
+        }
+        _storeId = id;
+        _form.storeId = id;
+        _form.dropOldCustomer();
+      }
       if (canUseBlank(widget.now, _form.storeId)) _go(_Step.label);
       return;
     }

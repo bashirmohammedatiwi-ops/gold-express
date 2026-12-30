@@ -94,6 +94,33 @@ test("التراجع عن الحجز عند الرفض، وموظف واحد ي�
   ).toBe(200);
 });
 
+test("يستعيد المُصدر دفعات متجره فقط ويُحدّث الباقي بعد الربط", async () => {
+  const storeId = await m.store("النخيل");
+  const other = await m.store("الربيع");
+  const { device: manager } = await m.hire("store_manager", [storeId]);
+  const { device: entry } = await m.hire("order_entry", [storeId]);
+  const path = `blank-labels?storeId=${storeId}`;
+  const requestId = randomUUID();
+  const first = await issue(requestId, storeId);
+  await issue(randomUUID(), other);
+  const last = randomUUID();
+  await issue(last, storeId, 4);
+  expect(await manager.must("GET", path)).toEqual({ batches: [] });
+  expect((await entry.call("GET", path)).statusCode).toBe(403);
+  expect((await manager.call("GET", `blank-labels?storeId=${other}`)).statusCode).toBe(422);
+  const read = () => m.owner.must<{ batches: unknown[] }>("GET", path);
+  expect((await read()).batches).toMatchObject([
+    { requestId: last, count: 4, remaining: 4 },
+    { requestId, count: 2, remaining: 2 },
+  ]);
+  await entry.must("POST", create, m.body({ storeId, labelNumber: first.numbers[0] }));
+  expect((await read()).batches).toMatchObject([
+    { requestId: last, count: 4, remaining: 4 },
+    { requestId, count: 2, remaining: 1 },
+  ]);
+  expect((await m.owner.call("GET", path)).headers["cache-control"]).toBe("no-store");
+});
+
 test("لا ينتقل الملصق بين المتاجر ولا يراه من لا ينشئ الشحنات", async () => {
   const a = await m.store("الكرادة");
   const other = await m.store("المنصور");

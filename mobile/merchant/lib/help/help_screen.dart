@@ -8,6 +8,7 @@ import '../session/me.dart';
 import '../tabs.dart';
 import 'compensation_row.dart';
 import 'help_data.dart';
+import 'ticket_attention.dart';
 import 'ticket_row.dart';
 
 /// المساعدة: ما ينتظر رده أولاً، ثم «عن ماذا؟»، ثم طلباته السابقة
@@ -28,13 +29,58 @@ class HelpScreen extends ConsumerWidget {
       );
     }
     final found = ref.watch(helpProvider);
-    final help = found.value;
+    final tickets = ref.watch(ticketsProvider);
+    final scope = (
+      member: now.memberId,
+      money: now.can(MemberPower.moneyUse),
+      owner: now.can(MemberPower.accountOwn),
+      shipments: now.can(MemberPower.shipmentsRead),
+    );
+    // الشريط يحتفظ بشاشة المساعدة في الذاكرة. لا نطلب المعاينة وراء شاشة أخرى.
+    final preview = TickerMode.valuesOf(context).enabled
+        ? ref.watch(attentionProvider(scope))
+        : null;
+    if ([
+      found.error,
+      tickets.error,
+      preview?.error,
+    ].any((error) => error is ApiFailure && (error.status == 401 || error.status == 403))) {
+      return AppScreen(
+        title: 'المساعدة',
+        onBack: () => context.go(Section.firstFor(now).path),
+        children: [
+          const Notice('تعذّر عرض طلباتك في الحساب الحالي.'),
+          AppButton(
+            'حاول مرة ثانية',
+            onPressed: () {
+              ref.invalidate(helpProvider);
+              ref.invalidate(ticketsProvider);
+              ref.invalidate(attentionProvider(scope));
+            },
+          ),
+        ],
+      );
+    }
+    final attention = preview?.value;
+    final featured = {for (final item in attention?.items ?? const <OwnTicketRow>[]) item.id};
+    final canOpen = now.can(MemberPower.shipmentsRead) && now.mayReport(OwnProblem.late);
+    final help = found.isReloading ? null : found.value;
     final phone = help?.branchPhone;
     return AppScreen(
       title: 'كيف نساعدك؟',
       onBack: Section.home.isFor(now) ? () => context.go('/home') : null,
       subtitle: help == null ? null : _hours(help),
+      actions: [
+        if (canOpen)
+          HeaderAction(
+            LucideIcons.packagePlus,
+            'تذكرة جديدة لشحنة',
+            () => context.push('/help/shipments'),
+          ),
+        HeaderAction(LucideIcons.history, 'سجل الطلبات', () => context.push('/help/tickets')),
+      ],
       onRefresh: () {
+        ref.invalidate(attentionProvider(scope));
         ref.invalidate(ticketsProvider);
         return ref.refresh(helpProvider.future);
       },
@@ -47,10 +93,12 @@ class HelpScreen extends ConsumerWidget {
           ),
       ],
       children: [
+        if (attention != null) AttentionCard(attention),
         for (final one in help?.decisions ?? const <OwnCompensation>[])
           DecisionCard(one, key: ValueKey(one.id)),
+        const SectionTitle('طلب جديد'),
         TileGrid([
-          if (now.can(MemberPower.shipmentsRead) && now.mayReport(OwnProblem.late))
+          if (canOpen)
             ChoiceTile(
               'شحنة',
               note: 'تذكرة حسب حالة الشحنة',
@@ -80,15 +128,16 @@ class HelpScreen extends ConsumerWidget {
               onTap: () => context.push('/help/write'),
             ),
         ]),
-        Loaded(
-          ref.watch(ticketsProvider),
-          onRetry: () => ref.invalidate(ticketsProvider),
-          builder: (page) => _Before(
-            tickets: page.items.take(_most).toList(),
-            hasMore: page.items.isNotEmpty || page.nextCursor != null,
-            seesCompensations: now.seesCompensations,
+        if (!tickets.isReloading)
+          Loaded(
+            tickets,
+            onRetry: () => ref.invalidate(ticketsProvider),
+            builder: (page) => _Before(
+              tickets: page.items.where((item) => !featured.contains(item.id)).take(_most).toList(),
+              hasMore: page.items.isNotEmpty || page.nextCursor != null,
+              seesCompensations: now.seesCompensations,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -128,6 +177,11 @@ class _Before extends StatelessWidget {
           onTap: () => context.push('/help/compensations'),
         ),
     ];
-    return rows.isEmpty ? const SizedBox.shrink() : AppCard.rows(rows);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [if (tickets.isNotEmpty) const SectionTitle('أحدث طلباتك'), AppCard.rows(rows)],
+    );
   }
 }

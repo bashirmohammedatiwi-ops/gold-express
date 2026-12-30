@@ -29,6 +29,99 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  const attention = 'GET /tickets/attention';
+
+  testWidgets('مركز المساعدة وحده يقرأ العد الكلي ويفتح الأقدم دون تكرار الطلبات', (tester) async {
+    final first = ticket(status: 'waiting', over: {'id': 8, 'title': 'سؤال الفرع'});
+    final answered = ticket(status: 'solved', over: {'id': 9, 'title': 'مراجعة موعد'});
+    final latest = ticket(over: {'id': 82, 'title': 'طلب حديث'});
+    var replied = false;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      attention: (_) => {
+        'waiting': replied ? 0 : 1,
+        'solved': 57,
+        'items': [if (!replied) first, answered, answered],
+      },
+      'GET /tickets': (_) => page([latest, answered]),
+      'GET /tickets/8': (_) => replied ? ticket(over: {'id': 8}) : first,
+      'POST /tickets/8/steps': (_) {
+        replied = true;
+        return ticket(over: {'id': 8});
+      },
+    });
+    await open(tester, server, large: true);
+    expect(server.allTo(attention), isEmpty);
+    await tester.tap(find.byTooltip('المساعدة'));
+    await tester.pumpAndSettle();
+    expect(server.allTo(attention), hasLength(1));
+    expect(find.text('57'), findsOneWidget);
+    expect(find.text('سؤال الفرع'), findsOneWidget);
+    expect(find.text('مراجعة موعد'), findsOneWidget);
+    expect(find.text('طلب حديث'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'ننتظر ردك · افتح الطلب');
+    expect(server.allTo('GET /tickets/8'), isNotEmpty);
+    await tester.enterText(find.byType(TextField), 'أرجو اعتماد الموعد.');
+    await tester.pump();
+    await tester.tap(find.byTooltip('أرسل'));
+    await tester.pumpAndSettle();
+    expect(replied, isTrue);
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(server.allTo(attention).length, greaterThan(1));
+    expect(find.text('سؤال الفرع'), findsNothing);
+    expect(find.text('مراجعة موعد'), findsOneWidget);
+    expect(find.text('أجبنا عنه · راجع الجواب'), findsOneWidget);
+    final add = find.byTooltip('تذكرة جديدة لشحنة');
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('أي شحنة؟'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('العودة من الطلب تجلب حالة جديدة ولو لم يرد الموظف', (tester) async {
+    var waiting = true;
+    final first = ticket(status: 'waiting');
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'customer_service', powers: []),
+      attention: (_) => {
+        'waiting': waiting ? 1 : 0,
+        'solved': 0,
+        'items': [if (waiting) first],
+      },
+      'GET /tickets/31': (_) => first,
+    });
+    await open(tester, server);
+    await tap(tester, 'المساعدة');
+    await tap(tester, 'ننتظر ردك · افتح الطلب');
+    waiting = false;
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(server.allTo(attention).length, greaterThan(1));
+    expect(find.text('ننتظر ردك · افتح الطلب'), findsNothing);
+  });
+
+  testWidgets('رفض عرض الطلبات يحجب البيانات حتى لو وصلت المعاينة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      attention: (_) => {
+        'waiting': 1,
+        'solved': 0,
+        'items': [ticket(status: 'waiting')],
+      },
+      'GET /tickets': (_) => const Refusal(403, 'forbidden', 'غير متاح'),
+    });
+    await open(tester, server);
+    await tester.tap(find.byTooltip('المساعدة'));
+    await tester.pumpAndSettle();
+    expect(find.text('تعذّر عرض طلباتك في الحساب الحالي.'), findsOneWidget);
+    expect(find.text('أين شحنتي'), findsNothing);
+    expect(find.text('ننتظر ردك · افتح الطلب'), findsNothing);
+  });
+
   testWidgets('أسباب الشحنة بالترتيب وضمن العمل، ولا يظهر طلب لشحنة أخرى أو كشف', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => me(job: 'customer_service', powers: []),
@@ -113,7 +206,9 @@ void main() {
     await tap(tester, 'مريم حسن');
     await tap(tester, 'عندي مشكلة');
     await tap(tester, 'وصلت تالفة');
+    expect(find.text('الصور المرفوعة: 0 من 2'), findsOneWidget);
     await tap(tester, 'صوّر');
+    expect(find.text('الصور المرفوعة: 1 من 2'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'شرح التلف');
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();

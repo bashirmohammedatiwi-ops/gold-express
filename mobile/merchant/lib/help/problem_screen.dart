@@ -158,11 +158,18 @@ class _SelectState extends State<_Select> {
       onBack: () => backToOrders(context),
       onRefresh: widget.onRefresh,
       children: [
-        Text(shipment.title, style: Texts.strong),
+        AppCard.rows([
+          LineRow(
+            title: shipment.title,
+            note: shipment.placeText,
+            mark: const DiamondIcon(LucideIcons.package),
+          ),
+        ]),
         if (!shipment.mayReport)
           const Notice('لم نستلم هذه الشحنة، فلا يمكن فتح بلاغ فقدان أو تلف.'),
         if (widget.tickets.isNotEmpty) _Previous(widget.tickets),
-        if (widget.choices.isNotEmpty)
+        if (widget.choices.isNotEmpty) ...[
+          const SectionTitle('اختر سبب التذكرة'),
           TileGrid([
             for (final kind in widget.choices)
               ChoiceTile(
@@ -180,8 +187,8 @@ class _SelectState extends State<_Select> {
                   _ => setState(() => _kind = kind),
                 },
               ),
-          ])
-        else if (shipment.mayReport)
+          ]),
+        ] else if (shipment.mayReport)
           const Notice('لا توجد أسباب متاحة لهذه الشحنة حالياً.'),
       ],
     );
@@ -283,7 +290,7 @@ class _DetailsState extends ConsumerState<_Details> with Submitting, Reporting, 
       ],
       children: [
         if (kind.photosNeeded > 0) ...[
-          Text(kind.photosLabel, style: Texts.strong),
+          _PhotoGuide(kind: kind, uploaded: sentPhotos.length),
           LayoutBuilder(
             builder: (context, room) {
               final side = (room.maxWidth - 10) / 2;
@@ -339,6 +346,67 @@ class _DetailsState extends ConsumerState<_Details> with Submitting, Reporting, 
               : 'عندنا القيمة المعلنة وكل حركات الشحنة. لا تكتبها.',
           style: Texts.small.copyWith(color: context.palette.muted),
         ),
+      ],
+    );
+  }
+}
+
+class _PhotoGuide extends StatelessWidget {
+  const _PhotoGuide({required this.kind, required this.uploaded});
+  final OwnProblem kind;
+  final int uploaded;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final complete = uploaded >= kind.photosNeeded;
+    final hint = complete
+        ? 'راجع الصور ثم أرسل المشكلة.'
+        : kind.photosNeeded == 1
+        ? 'صوّر ما وصلك بوضوح ومن دون بيانات الزبون.'
+        : uploaded == 0
+        ? 'ابدأ بالعلبة من الخارج من دون إظهار بيانات الزبون.'
+        : 'أضف صورة واضحة للقطعة أو محتويات العلبة.';
+    return AppCard(
+      tone: complete ? CardTone.good : CardTone.plain,
+      spacing: 8,
+      children: [
+        Row(
+          spacing: 9,
+          children: [
+            Icon(
+              complete ? LucideIcons.circleCheck : LucideIcons.camera,
+              color: complete ? palette.good : palette.link,
+              size: 22,
+            ),
+            Expanded(child: Text(kind.photosLabel, style: Texts.strong)),
+          ],
+        ),
+        Row(
+          spacing: 6,
+          children: [
+            for (var i = 0; i < kind.photosNeeded; i++)
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: i < uploaded ? palette.good : palette.controlLine,
+                    borderRadius: Shape.control,
+                  ),
+                  child: const SizedBox(height: 5),
+                ),
+              ),
+          ],
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            complete
+                ? 'اكتملت الصور المطلوبة'
+                : 'الصور المرفوعة: $uploaded من ${kind.photosNeeded}',
+            style: Texts.small.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        Text(hint, style: Texts.small.copyWith(color: palette.muted)),
       ],
     );
   }
