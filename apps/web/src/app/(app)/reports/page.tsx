@@ -4,17 +4,17 @@ import { REPORT_GROUPS, type ReportGroup } from "@dahab/shared";
 import { ChartColumn } from "lucide-react";
 import { Page } from "@/components/page";
 import { IconTile, Panel, PanelTitle, Row, Rows } from "@/components/ui";
+import { permitted } from "@/lib/nav";
 import { REPORT_TABS } from "@/lib/nav-tabs";
-import { useOpenSection, useSections } from "@/lib/use-sections";
+import { useMe } from "@/lib/queries";
 
 const GROUPS = Object.entries(REPORT_GROUPS) as [ReportGroup, string][];
 
 /** التقارير تحت الأسئلة التي تجيب عنها. ما ليس لصاحب الحساب لا يُذكر */
 export default function ReportsPage() {
-  const mine = useOpenSection(useSections()).section?.screens ?? [];
-  const reports = REPORT_TABS.filter(({ href }) => mine.some((screen) => screen.href === href));
+  const reports = permitted(useMe(), REPORT_TABS);
   return (
-    <Page title="التقارير" description="ابدأ بسؤالك. كل رقم في التقرير يُضغط فيفتح ما يعدّه.">
+    <Page title="التقارير">
       <div className="grid items-start gap-4.5 xl:grid-cols-2">
         {GROUPS.map(([group, question]) => {
           const answers = reports.filter((report) => report.group === group);

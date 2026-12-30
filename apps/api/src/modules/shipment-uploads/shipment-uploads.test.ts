@@ -85,6 +85,22 @@ beforeAll(async () => {
 });
 afterAll(() => b.close());
 
+test("تقتصر معاينة كل فئة على أول مئة سطر وتبقى الأعداد كاملة", async () => {
+  const same = line();
+  const read = await upload(entry, [
+    same,
+    ...Array.from({ length: 102 }, () => [line({ 6: "" }), same]).flat(),
+  ]);
+  expect(read).toMatchObject({ rows: 205, ready: 1, refused: 102, doubtful: 102 });
+  expect(read.refusedRows.map(({ line }) => line)).toEqual(
+    Array.from({ length: 100 }, (_, i) => 3 + i * 2),
+  );
+  expect(read.doubtfulRows.map(({ line }) => line)).toEqual(
+    Array.from({ length: 100 }, (_, i) => 4 + i * 2),
+  );
+  expect(read.doubtfulRows.at(-1)).toMatchObject({ name: same[1], phone: same[2] });
+});
+
 test("الصحيح يُنشأ، والمرفوض يبقى بسببه ورقم سطره", async () => {
   const good = line({ 0: "A-1" });
   const read = await upload(entry, [good, line({ 2: "0770" }), line({ 6: "" })]);
@@ -161,7 +177,11 @@ test("ملف كبير يُنشأ على دفعات", async () => {
     entry,
     Array.from({ length: 130 }, () => line()),
   );
+  const before = await get(entry, id);
+  expect(before).toMatchObject({ ready: 130, readyAmount: 130 * 45_000 });
+  expect(before.readyRows).toHaveLength(10);
   expect(await create(entry, id)).toEqual({ created: 100, left: 30 });
+  expect(await get(entry, id)).toMatchObject({ created: 100, ready: 30, readyAmount: 30 * 45_000 });
   expect(await create(entry, id)).toEqual({ created: 130, left: 0 });
 });
 
@@ -276,6 +296,7 @@ describe("الأعمدة", () => {
     const read = await upload(entry, [line({ 0: "AREA", 4: "حي لا نعرفه" })]);
     expect(read).toMatchObject({ ready: 1, withoutArea: 1 });
     await create(entry, read.id);
+    expect(await get(entry, read.id)).toMatchObject({ ready: 0, withoutArea: 0 });
     const { rows } = await b.owner.query(
       "select area_id, area_text, fee from shipments where reference = 'AREA'",
     );
@@ -350,4 +371,45 @@ describe("من يراه", () => {
     expect((await entry.call("GET", `shipment-uploads/${id}`)).statusCode).toBe(404);
     expect(await shipmentsOf("OLD-FILE")).toHaveLength(1);
   });
+});
+
+test("نقل متجر التاجر بعد رفع الملف لا يغيّر فرع الشحنات ضمنياً", async () => {
+  const ref = "MOVE-62";
+  const file = await upload(entry, [line({ 0: ref })]);
+  const move = (branchId: number) =>
+    b.must(b.cookies.admin, "PATCH", `/api/stores/${karrada}`, { branchId });
+  await move(b.basra.id);
+  try {
+    const result = await entry.call("POST", `shipment-uploads/${file.id}/create`, {
+      withDoubtful: true,
+    });
+    expect(result.statusCode).toBe(409);
+    expect(result.json()).toMatchObject({ code: "origin_changed" });
+    expect(await get(entry, file.id)).toMatchObject({ ready: 1, created: 0, refused: 0 });
+    expect(await shipmentsOf(ref)).toEqual([]);
+  } finally {
+    await move(b.najaf.id);
+  }
+});
+
+test("نقل موظف التاجر لمتجر آخر يحجب ملف متجره السابق عن القائمة والقراءة والإنشاء", async () => {
+  const { id } = await upload(entry, [line()]);
+  const switchTo = (storeId: number) =>
+    b.owner.query(
+      "update merchant_member_stores set store_id=$1 where member_id=(select member_id from shipment_uploads where id=$2)",
+      [storeId, id],
+    );
+  expect((await switchTo(mansour)).rowCount).toBe(1);
+  try {
+    const list = await entry.must<UploadSummary[]>("GET", "shipment-uploads");
+    expect(list.some((file) => file.id === id)).toBe(false);
+    expect((await entry.call("GET", `shipment-uploads/${id}`)).statusCode).toBe(404);
+    expect(
+      (await entry.call("POST", `shipment-uploads/${id}/create`, { withDoubtful: false }))
+        .statusCode,
+    ).toBe(404);
+    expect((await get(owner, id)).ready).toBe(1);
+  } finally {
+    await switchTo(karrada);
+  }
 });

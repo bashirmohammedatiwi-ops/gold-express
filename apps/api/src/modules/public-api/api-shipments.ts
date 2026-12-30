@@ -5,6 +5,8 @@ import type {
   ApiAnswerWays,
   ApiCounts,
   ApiCountsQuery,
+  ApiOrder,
+  ApiOrderInput,
   ApiShipment,
   ApiShipmentEdit,
   ApiShipmentInput,
@@ -23,7 +25,17 @@ export interface ApiShipments {
     input: ApiShipmentInput,
     meta: RequestMeta,
   ) => Promise<{ isNew: boolean; shipment: ApiShipment }>;
+  /** كل طرد من الطلب شحنة، وتُنشأ كلها أو لا يُنشأ شيء */
+  createOrder: (
+    member: Member,
+    input: ApiOrderInput,
+    meta: RequestMeta,
+  ) => Promise<{ isNew: boolean; order: ApiOrder }>;
+  /** برقم أي طرد منه */
+  getOrder: (member: Member, number: string) => Promise<ApiOrder>;
   get: (member: Member, number: string) => Promise<ApiShipmentPage>;
+  /** صورة التسليم نفسها */
+  photo: (member: Member, number: string) => Promise<Buffer>;
   list: (member: Member, query: ApiShipmentsQuery) => Promise<ApiShipmentList>;
   counts: (member: Member, query: ApiCountsQuery) => Promise<ApiCounts>;
   edit: (

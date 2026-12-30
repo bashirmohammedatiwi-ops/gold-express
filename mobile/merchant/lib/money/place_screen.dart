@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'due_rows.dart';
 import 'hero_amount.dart';
 import 'money_data.dart';
+import 'wallet_privacy.dart';
 
 /// أسماء خانات الرصيد التي تُفتح
 const placeTitles = {
@@ -21,6 +22,7 @@ class PlaceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(walletHiddenProvider)) return HiddenWallet(onBack: () => context.go('/money'));
     final DueFilter lines = (payoutId: null, place: place, kind: null);
     final amount = switch (ref.watch(ownMoneyProvider).value) {
       OwnMoney(:final waiting) when place == DuePlace.waiting => waiting,
@@ -29,6 +31,7 @@ class PlaceScreen extends ConsumerWidget {
       _ => null,
     };
     return AppScreen(
+      actions: const [WalletVisibility()],
       title: placeTitles[place] ?? 'مالي',
       subtitle: place == DuePlace.waiting ? 'سُلّمت، ويصل نقدها إلى الفرع' : null,
       below: amount == null ? null : HeroAmount(amount),

@@ -8,6 +8,7 @@ import '../session/me.dart';
 import 'money_data.dart';
 import 'part_screen.dart';
 import 'withdrawal.dart';
+import 'wallet_privacy.dart';
 
 /// يطلب ماله: المبلغ كله، ومن أين ومتى ولمن. الجزء والطريقة لمن يريد غير المعتاد
 class WithdrawScreen extends ConsumerWidget {
@@ -15,6 +16,7 @@ class WithdrawScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(walletHiddenProvider)) return HiddenWallet(onBack: () => _leave(context));
     final found = ref.watch(ownMoneyProvider);
     if (found.value case final money? when withdrawalOf(money, ref.watch(nowProvider)) == .open) {
       return _Withdraw(money);

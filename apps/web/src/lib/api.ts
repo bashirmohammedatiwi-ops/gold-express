@@ -1,4 +1,4 @@
-import type { ApiError } from "@dahab/shared";
+import { type ApiError, HOME_WORK, WORK_HEADER } from "@dahab/shared";
 
 export class RequestError extends Error {
   readonly status: number;
@@ -23,24 +23,39 @@ export const isOffline = (error: unknown): boolean =>
   error instanceof RequestError && error.code === OFFLINE.code;
 
 export interface RequestOptions {
+  expectedUserId?: string;
   method?: string;
+  signal?: AbortSignal;
   /** ملف يُرسل كما هو، وغيره JSON */
   body?: unknown;
 }
 
-const encoded = (body: unknown): RequestInit =>
+const encoded = (body: unknown): { type: string; body: BodyInit } =>
   body instanceof Blob
-    ? { headers: { "Content-Type": "application/octet-stream" }, body }
-    : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    ? { type: "application/octet-stream", body }
+    : { type: "application/json", body: JSON.stringify(body) };
+
+/** بأي عمل فُتحت هذه الصفحة. يُرسل مع كل طلب، فلا يُنفذ في فرع ما كُتب لفرع آخر */
+let work: string | undefined;
+export const workAs = (coverId: number | null): void => {
+  work = String(coverId ?? HOME_WORK);
+};
 
 export async function request(
   path: string,
-  { method = "GET", body }: RequestOptions = {},
+  { method = "GET", body, signal, expectedUserId }: RequestOptions = {},
 ): Promise<Response> {
+  const sent = body === undefined ? undefined : encoded(body);
   try {
     return await fetch(`/api${path}`, {
       method,
-      ...(body === undefined ? {} : encoded(body)),
+      headers: {
+        ...(expectedUserId && { "x-expected-user-id": expectedUserId }),
+        ...(work && { [WORK_HEADER]: work }),
+        ...(sent && { "Content-Type": sent.type }),
+      },
+      ...(sent && { body: sent.body }),
+      ...(signal && { signal }),
     });
   } catch {
     throw new RequestError(0, OFFLINE);

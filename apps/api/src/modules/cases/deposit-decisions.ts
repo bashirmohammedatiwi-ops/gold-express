@@ -17,6 +17,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { relieve, repayFromDeposit } from "../charges/charge-debt.ts";
+import { deliveryStands } from "../money/delivery-stands.ts";
 import { addEvent, type CaseRow, closeCase, lockCase, saveCase } from "./case-file.ts";
 import { reopen } from "./case-steps.service.ts";
 import { reopenShortage } from "./late-cash.ts";
@@ -150,7 +151,7 @@ async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
         .select({
           closingId: merchantDues.closingId,
           commission: merchantDues.commission,
-          voidAt: merchantDues.voidAt,
+          isStanding: deliveryStands(tx),
         })
         .from(merchantDues)
         .where(
@@ -164,7 +165,7 @@ async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
         .limit(1),
     );
     // رجعت قطعة أو قُبضت زيادة، والتوصيل تم: عمولته له كلها
-    if (due.voidAt === null) return { isStanding: true, closingId: due.closingId, commission: 0 };
+    if (due.isStanding) return { isStanding: true, closingId: due.closingId, commission: 0 };
     // ما أُلغي من عمولته مع التسليم، أو حُسم من قبل، لم يأخذه
     const { rows } = await tx.execute<{ undone: string }>(sql`
       select coalesce(sum(l.amount), 0) as undone

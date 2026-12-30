@@ -25,14 +25,12 @@ import { LimitCell } from "./limit-bar";
 /** كل الشركات: من يدفع لمن، وكم بقي لها من حدها. ما يحتاج قراراً فوقها، وواحد فقط */
 export function CarrierList() {
   const me = useMe();
-  const _isOffice = me.scope !== "branch";
   const query = useQuery(carriersQuery);
   const carriers = query.data?.items ?? [];
   const waiting = carriers.find(({ unknownCodes }) => unknownCodes > 0);
   return (
     <Page
       title="شركات التوصيل"
-      description="نسلّمها شحنات، ونستلم منها"
       download={{ name: "carriers" }}
       actions={
         me.scope === "company" &&
@@ -82,7 +80,7 @@ function Totals({ carriers }: { carriers: CarrierRow[] }) {
   const decisions = sum(carriers, (one) => one.unknownCodes + one.disputedLines);
   const silent = { label: "بلا خبر منذ يوم", value: formatNumber(sum(carriers, (c) => c.silent)) };
   if (carriers.some(({ net }) => net === null)) {
-    return <Headline value={formatNumber(held)} label="شحنة بعهدتها الآن" figures={[silent]} />;
+    return <Headline value={formatNumber(held)} label="بعهدتها الآن" figures={[silent]} />;
   }
   const net = sum(carriers, (one) => one.net ?? 0);
   return (
@@ -90,7 +88,7 @@ function Totals({ carriers }: { carriers: CarrierRow[] }) {
       value={formatNumber(Math.abs(net))}
       label={net < 0 ? "صافي ما لها عندنا" : "صافي ما لنا عندها"}
       figures={[
-        { label: "شحنة بعهدتها الآن", value: formatNumber(held) },
+        { label: "بعهدتها الآن", value: formatNumber(held) },
         { label: "تنتظر قرارك", value: formatNumber(decisions), isAlert: decisions > 0 },
       ]}
     />

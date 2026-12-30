@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'ground.dart';
@@ -11,6 +13,7 @@ class ChoiceChips<T> extends StatelessWidget {
     required this.chosen,
     required this.onChoose,
     this.wraps = false,
+    this.revealSelection = false,
   });
   final List<(T, String)> options;
   final T? chosen;
@@ -19,11 +22,20 @@ class ChoiceChips<T> extends StatelessWidget {
   /// كلها ظاهرة في أسطر، لما لا بد أن يختار منه
   final bool wraps;
 
+  /// يمكن أن تفتح الرئيسية تبويباً خارج الجزء المرئي من قائمة أفقية.
+  final bool revealSelection;
+
   @override
   Widget build(BuildContext context) {
     final chips = [
       for (final (option, label) in options)
-        _Chip(label, isChosen: option == chosen, onTap: () => onChoose(option)),
+        if (revealSelection && !wraps && option == chosen)
+          _RevealChip(
+            key: ValueKey(option),
+            child: _Chip(label, isChosen: true, onTap: () => onChoose(option)),
+          )
+        else
+          _Chip(label, isChosen: option == chosen, onTap: () => onChoose(option)),
     ];
     if (wraps) {
       return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: chips);
@@ -33,6 +45,41 @@ class ChoiceChips<T> extends StatelessWidget {
       child: Row(spacing: 8, children: chips),
     );
   }
+}
+
+/// تحريك الشريط وحده، من دون القفز بموضع القائمة العمودي.
+class _RevealChip extends StatefulWidget {
+  const _RevealChip({super.key, required this.child});
+  final Widget child;
+  @override
+  State<_RevealChip> createState() => _RevealChipState();
+}
+
+class _RevealChipState extends State<_RevealChip> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bar = Scrollable.maybeOf(context, axis: Axis.horizontal);
+      final chip = context.findRenderObject();
+      final viewport = bar?.context.findRenderObject();
+      if (bar == null ||
+          chip is! RenderBox ||
+          viewport is! RenderBox ||
+          !chip.hasSize ||
+          !bar.position.hasViewportDimension) {
+        return;
+      }
+      final x = chip.localToGlobal(Offset.zero, ancestor: viewport).dx;
+      if (x < 0 || x + chip.size.width > bar.position.viewportDimension) {
+        unawaited(bar.position.ensureVisible(chip, alignment: 0.5));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Chip extends StatelessWidget {

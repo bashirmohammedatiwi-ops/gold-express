@@ -30,8 +30,10 @@ export const isLate = (s: ShipmentSummary): boolean =>
 
 function Idle({ shipment: s }: { shipment: ShipmentSummary }) {
   if (FINAL_STATUSES.includes(s.status)) return null;
-  const days = Math.floor((Date.now() - Date.parse(s.statusChangedAt)) / (24 * HOUR));
-  if (days < 1) return <span className="text-muted">تحركت اليوم</span>;
+  const hours = Math.floor((Date.now() - Date.parse(s.statusChangedAt)) / HOUR);
+  if (hours < 24)
+    return <span className="text-muted">{hours < 1 ? "أقل من ساعة" : counted(hours, "hour")}</span>;
+  const days = Math.floor(hours / 24);
   return <span className="font-semibold text-bad">{counted(days, "day")}</span>;
 }
 

@@ -82,6 +82,36 @@ void main() {
     expect(phone.countTo(_reports), 1);
   });
 
+  testWidgets('وصل البلاغ وانقطع الاتصال قبل قراءة اليوم، فيبقى إلى أن ينجح التحديث بنفس الرقم', (
+    tester,
+  ) async {
+    final phone = await openHelp(tester);
+    final usual = phone.answers[_reports]!;
+    phone.answers[_reports] = (body) {
+      final answer = usual(body);
+      phone.isOffline = true;
+      return answer;
+    };
+    await press(tester, 'حادث أو خطر عليّ');
+    await press(tester, 'أرسل موقعي للفرع الآن');
+    expect(find.textContaining('محفوظ في هاتفك'), findsOneWidget);
+    expect(find.text('أرسل موقعي للفرع الآن'), findsNothing);
+    final first = phone.lastTo(_reports)['requestId'];
+    phone.answers[_reports] = usual;
+    phone.isOffline = false;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(phone.countTo(_reports), 2);
+    expect(phone.lastTo(_reports)['requestId'], first);
+    expect(find.text('وصل بلاغك إلى الفرع'), findsOneWidget);
+    phone.day = day([]);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(phone.countTo(_reports), 2);
+    expect(find.textContaining('محفوظ في هاتفك'), findsNothing);
+    expect(find.text('أرسل موقعي للفرع الآن'), findsOneWidget);
+  });
+
   testWidgets('شحنة مفقودة: يختارها من التي معه', (tester) async {
     final phone = await openHelp(
       tester,

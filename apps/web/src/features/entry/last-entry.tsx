@@ -10,41 +10,55 @@ import { useSave } from "@/lib/queries";
 
 /** آخر ما حُفظ والتراجع عنه. قبل النموذج، فيصله Shift+Tab من حقل الوصل */
 export function LastEntry({
+  canRead,
   last,
+  expectedUserId,
+  onFailure,
   onUndone,
 }: {
+  expectedUserId: string;
+  onFailure: (error: unknown) => void;
+  canRead: boolean;
   last: EntriesToday["last"] | undefined;
   onUndone: (number: string) => void;
 }) {
   const [undone, setUndone] = useState<string>();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+    // قبل أول وصل لا سطر هنا: العدد فوقه صفر، وحقل الوصل يقول «امسحه»
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 has-[>p:empty:only-child]:hidden">
       <p aria-live="polite" className="flex-1 basis-64">
         {undone && (
           <span className="block text-muted">
             تراجعت عن <bdi dir="ltr">{undone}</bdi>، ورقم وصلها صالح من جديد.
           </span>
         )}
-        {last ? (
+        {last && (
           <>
             آخر ما أدخلته{" "}
-            <Link href={`/shipments/${last.number}`} className={textLink}>
+            {canRead ? (
+              <Link prefetch={false} href={`/shipments/${last.number}`} className={textLink}>
+                <bdi dir="ltr">{last.number}</bdi>
+              </Link>
+            ) : (
               <bdi dir="ltr">{last.number}</bdi>
-            </Link>
+            )}
             {last.reference && (
               <>
                 ، وصل <bdi dir="ltr">{last.reference}</bdi>
               </>
             )}
+            {last.numbers.length > 1 && `، وعدد طرودها ${last.numbers.length}`}
           </>
-        ) : (
-          last === null && !undone && "لم تدخل شيئاً اليوم. امسح أول وصل."
         )}
       </p>
       {last && (
         <Undo
+          canRead={canRead}
+          expectedUserId={expectedUserId}
+          onFailure={onFailure}
           key={last.number}
           number={last.number}
+          numbers={last.numbers}
           onDone={() => {
             setUndone(last.number);
             onUndone(last.number);
@@ -55,7 +69,22 @@ export function LastEntry({
   );
 }
 
-function Undo({ number, onDone }: { number: string; onDone: () => void }) {
+function Undo({
+  canRead,
+  number,
+  expectedUserId,
+  onFailure,
+  numbers,
+  onDone,
+}: {
+  expectedUserId: string;
+  onFailure: (error: unknown) => void;
+  canRead: boolean;
+  number: string;
+  /** أكثر من واحد لوصل بعدة طرود، ويتراجع عنها كلها */
+  numbers: readonly string[];
+  onDone: () => void;
+}) {
   // انقطاع الإنترنت بعد الضغط لا يجعل الثانية تراجعاً آخر
   const [requestId] = useState(() => crypto.randomUUID());
   const undo = useSave(async (body: object) => {
@@ -65,10 +94,16 @@ function Undo({ number, onDone }: { number: string; onDone: () => void }) {
   });
   return (
     <>
-      <LabelsLink numbers={[number]} variant="secondary">
-        اطبع ملصقها
-      </LabelsLink>
-      <Button variant="secondary" busy={undo.isPending} onClick={() => undo.mutate({ requestId })}>
+      {canRead && (
+        <LabelsLink numbers={numbers} variant="secondary">
+          {numbers.length > 1 ? "اطبع ملصقات طرودها" : "اطبع ملصقها"}
+        </LabelsLink>
+      )}
+      <Button
+        variant="secondary"
+        busy={undo.isPending}
+        onClick={() => undo.mutate({ requestId, expectedUserId }, { onError: onFailure })}
+      >
         تراجع عنها
       </Button>
       {undo.error && (

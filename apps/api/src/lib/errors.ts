@@ -26,10 +26,14 @@ export const notFound = (what = "السجل") => new AppError(404, "not_found", 
 export const invalidField = (field: string, message: string) =>
   new AppError(422, "invalid", message, { [field]: message });
 
+export const caseAlreadyOpen = () =>
+  new AppError(409, "already_reported", "توجد قضية مفتوحة من النوع نفسه لهذه الشحنة.");
+
 const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   users_phone_unique: ["phone", "رقم الموبايل مستعمل في حساب آخر"],
   branches_code_unique: ["code", "رمز الفرع مستعمل"],
   branches_name_unique: ["name", "يوجد فرع بهذا الاسم"],
+  branch_routes_way_unique: ["toBranchId", "المسار بين هذين الفرعين مضاف"],
   stations_branch_name: ["name", "توجد محطة بهذا الاسم في الفرع"],
   areas_governorate_name: ["name", "توجد منطقة بهذا الاسم في المحافظة"],
   merchants_phone_unique: ["phone", "رقم الموبايل مستعمل لتاجر آخر"],
@@ -37,6 +41,7 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   stores_merchant_name: ["name", "للتاجر متجر بهذا الاسم"],
   agreement_rates_target: ["rates", "سعران للوجهة نفسها في الاتفاق"],
   price_list_links_one_pending: ["priceListId", "لهذا التاجر طلب ينتظر الموافقة"],
+  partner_commissions_one_waiting: ["value", "لهذا الشريك عمولة تنتظر الموافقة"],
   price_requests_one_pending: ["fee", "لهذه الوجهة سعر ينتظر الموافقة"],
   floor_requests_one_pending: ["minFee", "لهذه الوجهة حد ينتظر الموافقة"],
   reasons_label: ["label", "يوجد سبب بهذا الاسم"],
@@ -48,7 +53,15 @@ const UNIQUE_MESSAGES: Record<string, [field: string, message: string]> = {
   regions_name_unique: ["name", "يوجد إقليم بهذا الاسم"],
 };
 
-const refusalIn = (error: unknown): { code?: string; constraint?: string } =>
+/** منعته القاعدة وحدها. الفحص الشامل يبحث عنه: دور من أدوارنا لا يصل إليه أبداً */
+export const GUARDED = "guarded";
+
+interface Refusal {
+  code?: string;
+  constraint?: string;
+  message?: string;
+}
+const refusalIn = (error: unknown): Refusal =>
   ((error instanceof Error && error.cause) || error || {}) as object;
 
 /** ما رفضته القاعدة لأن ما أُرسل لا يصح. غيره عطل عندنا */
@@ -57,11 +70,16 @@ export function fromDatabase(
   log: { warn: (error: unknown, message: string) => void },
 ): AppError | null {
   const taken = fromUniqueViolation(error);
-  const { code } = refusalIn(error);
+  const { code, message } = refusalIn(error);
   // عملان معاً على الشيء نفسه، أوقفت القاعدة أحدهما. إعادته تنجح
   if (code === "40P01") {
     log.warn(error, "a deadlock was broken");
     return new AppError(503, "busy", "شخص آخر يغيّر الشيء نفسه الآن. أعد المحاولة");
+  }
+  // دور أضافته الشركة بصلاحية أوسع من نطاقه: السيرفر سمح له والقاعدة منعته، وهي الأدق
+  if (code === "42501" || message === "not allowed") {
+    log.warn(error, "the database refused what the route allowed");
+    return new AppError(403, GUARDED, "هذا العمل خارج نطاق عملك");
   }
   if (taken || code !== "23503") return taken;
   // قد يكون الرقم الناقص مما نكتبه نحن لا مما اختاره، فيبقى له أثر
@@ -72,6 +90,7 @@ export function fromDatabase(
 /** يحوّل تعارض القيم الفريدة إلى رسالة على الحقل الصحيح */
 export function fromUniqueViolation(error: unknown): AppError | null {
   const { code, constraint } = refusalIn(error);
+  if (code === "23505" && constraint === "cases_one_open") return caseAlreadyOpen();
   const known = code === "23505" && constraint ? UNIQUE_MESSAGES[constraint] : undefined;
   return known ? new AppError(409, "conflict", known[1], { [known[0]]: known[1] }) : null;
 }

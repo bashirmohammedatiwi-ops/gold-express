@@ -37,3 +37,9 @@ export function assertOffice(may: boolean): void {
 export async function assertWorksAt(tx: Tx, actor: Actor, branchId: number): Promise<void> {
   if (!worksIn(await operatorOf(tx, actor), branchId)) throw forbidden("هذا عمل فرع آخر");
 }
+
+/** يطابق كشفها ويتابع فروقه: من يتفق معها أو يحسم أو يسوّي */
+export const reconciles = (actor: Actor): boolean =>
+  manages(actor) || settles(actor) || decides(actor);
+/** والذي يفتح المسار. النطاق تفحصه الخدمة */
+export const RECONCILES: Permissions = ["partners.write", "cash.receive", "differences.decide"];

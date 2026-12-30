@@ -13,7 +13,9 @@ import { auditModule } from "./audit/audit.routes.ts";
 import { authModule } from "./auth/auth.routes.ts";
 import { branchAlertsModule } from "./branch-alerts/branch-alerts.routes.ts";
 import { branchCashModule } from "./branch-cash/branch-cash.routes.ts";
+import { branchRoutesModule } from "./branch-routes/branch-routes.routes.ts";
 import { bulkModule } from "./bulk/bulk.routes.ts";
+import { carrierPortalModule } from "./carrier-portal/carrier-portal.routes.ts";
 import { carrierCareModule } from "./carriers/carrier-care.routes.ts";
 import { carriersModule } from "./carriers/carriers.routes.ts";
 import { casesModule } from "./cases/cases.routes.ts";
@@ -44,10 +46,13 @@ import { merchantBusinessModule } from "./merchant-business/merchant-business.ro
 import { merchantHelpModule } from "./merchant-help/merchant-help.routes.ts";
 import { merchantKeysModule } from "./merchant-keys/merchant-keys.routes.ts";
 import { merchantMoneyModule } from "./merchant-money/merchant-money.routes.ts";
+import { merchantPresetsModule } from "./merchant-presets/merchant-presets.routes.ts";
 import { merchantShipmentsModule } from "./merchant-shipments/merchant-shipments.routes.ts";
 import { merchantShopModule } from "./merchant-shop/merchant-shop.routes.ts";
 import { merchantTeamModule } from "./merchant-team/merchant-team.routes.ts";
 import { merchantsModule } from "./merchants/merchants.routes.ts";
+import { messagesModule } from "./messages/messages.routes.ts";
+import { phoneMessagesModule } from "./messages/phone-messages.routes.ts";
 import { moduleSwitchesModule } from "./module-switches/module-switches.routes.ts";
 import { moneyModule } from "./money/money.routes.ts";
 import { moneyReportsModule } from "./money-reports/money-reports.routes.ts";
@@ -102,6 +107,7 @@ export const MODULES: readonly Module[] = [
   labelsModule,
   trackingModule,
   merchantShipmentsModule,
+  merchantPresetsModule,
   merchantShopModule,
   merchantBusinessModule,
   shipmentUploadsModule,
@@ -111,6 +117,7 @@ export const MODULES: readonly Module[] = [
   workRulesModule,
   reasonsModule,
   tripsModule,
+  branchRoutesModule,
   moneyModule,
   carrierCareModule,
   casesModule,
@@ -126,6 +133,7 @@ export const MODULES: readonly Module[] = [
   cashModule,
   payoutsModule,
   carriersModule,
+  carrierPortalModule,
   merchantHelpModule,
   merchantMoneyModule,
   earlyPayModule,
@@ -147,6 +155,8 @@ export const MODULES: readonly Module[] = [
   scansModule,
   handoversModule,
   noticesModule,
+  messagesModule,
+  phoneMessagesModule,
   storeWorkModule,
   returnsModule,
   reportsModule,

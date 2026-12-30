@@ -15,7 +15,8 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { branchNameOf, IS_DELIVERED, usersInScope } from "../../lib/scope.ts";
+import { colleaguesInScope } from "../../lib/covers.ts";
+import { branchNameOf, IS_DELIVERED } from "../../lib/scope.ts";
 import { WITH_CUSTOMER } from "./money-place.ts";
 
 type Paper = ShipmentMoney["papers"][number];
@@ -124,7 +125,7 @@ async function colleaguesIn(tx: Tx, actor: Actor, steps: Step[]): Promise<Set<st
   const rows = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(inArray(users.id, ids), usersInScope(actor)));
+    .where(and(inArray(users.id, ids), colleaguesInScope(actor)));
   return new Set(rows.map(({ id }) => id));
 }
 

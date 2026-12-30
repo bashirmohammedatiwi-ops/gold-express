@@ -1,21 +1,17 @@
 "use client";
 
-import {
-  RETURN_LIST_HINTS,
-  RETURN_LISTS,
-  RETURN_SIZE_LABELS,
-  type ReturnGroup,
-  type ReturnList,
-} from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { RETURN_LISTS, RETURN_SIZE_LABELS, type ReturnGroup, type ReturnList } from "@dahab/shared";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useTransition } from "react";
 import { LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { FilterSelect, ListState, LoadMore, Panel } from "@/components/ui";
+import { Button, FilterSelect, FormError, ListState, LoadMore, Panel } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
+import { useStartScan } from "@/features/scan/use-start-scan";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
-import { useMe } from "@/lib/queries";
+import { meQuery, useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { returnCountsQuery, returnGroupsQuery, returnsQuery } from "@/lib/work-queries";
 import { ReturnNext } from "./return-next";
@@ -47,40 +43,76 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
   const list = RETURN_LISTS.find((one) => one === filters.list) ?? "in_store";
   const { merchantId, toBranchId, tripId, size } = filters;
   const shown = { branchId: id, list, size, merchantId, toBranchId, tripId };
-  const counts = useQuery(returnCountsQuery(id)).data;
-  const groups = useQuery(returnGroupsQuery(id, list)).data ?? [];
-  const query = useInfiniteQuery({ ...returnsQuery(shown), placeholderData: keepPreviousData });
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const [changing, transition] = useTransition();
+  const change = (patch: Partial<typeof filters>) => transition(() => setFilters(patch));
+  const me = useMe();
+  const cover = useQuery(meQuery).data?.cover?.id;
+  const scope = [me.id, cover, me.scope, me.regionId, me.role, me.permissions];
+  const scoped = <T extends { queryKey: readonly unknown[] }>(base: T) => ({
+    ...base,
+    queryKey: [...base.queryKey, scope],
+    retry: false,
+    refetchOnMount: "always" as const,
+  });
+  const counts = useQuery(scoped(returnCountsQuery(id, size)));
+  const destinations = useQuery(scoped(returnGroupsQuery(id, list, size)));
+  const groups = destinations.isSuccess ? destinations.data : [];
+  const query = useInfiniteQuery(scoped(returnsQuery(shown)));
+  const rows =
+    changing || query.isError ? [] : (query.data?.pages.flatMap((page) => page.items) ?? []);
   const chosenKey = queryString({ merchantId, toBranchId, tripId });
   const next = groups.find((group) => (chosenKey ? keyOf(group) === chosenKey : group.waiting > 0));
-  const canScan = worksAt(useMe(), id, "shipments.store");
+  const ready =
+    rows.length > 0 &&
+    counts.isSuccess &&
+    counts.data[list] > 0 &&
+    destinations.isSuccess &&
+    (!chosenKey || !!next);
+  const paused =
+    changing ||
+    counts.isPaused ||
+    destinations.isPaused ||
+    query.isPaused ||
+    query.isFetching ||
+    counts.isFetching ||
+    destinations.isFetching;
+  // تبقى عملية فتح المسح حيّة حتى لو تغيرت الجهة المقترحة أثناء تحديث القوائم.
+  const scan = useStartScan("/returns");
+  const locked = useRef(false);
+  useEffect(() => {
+    if (scan.error) locked.current = false;
+  }, [scan.error]);
+  const canScan = worksAt(me, id, "shipments.store");
   const choose = (key: string) => {
     const group = groups.find((one) => keyOf(one) === key);
-    setFilters({ ...NO_GROUP, ...(group && filterOf(group)) });
+    change({ ...NO_GROUP, ...(group && filterOf(group)) });
   };
   return (
     <Page
       title="الراجع"
       description={name}
       {...(back && { back })}
-      download={{ name: "returns", filters: shown }}
+      {...(ready && !paused && { download: { name: "returns", filters: shown } })}
       header={
         <ReturnTabs
-          counts={counts}
+          counts={counts.isSuccess ? counts.data : undefined}
           open={list}
-          hrefOf={(to) => `/returns${queryString({ branchId: filters.branchId, list: to })}`}
+          hrefOf={(to) => `/returns${queryString({ branchId: filters.branchId, list: to, size })}`}
         />
       }
     >
-      {canScan && next && next.waiting > 0 && <ReturnNext group={next} branchId={id} />}
+      {counts.isError && <ListState query={counts} empty emptyText="" />}
+      {destinations.isError && <ListState query={destinations} empty emptyText="" />}
       <div className="flex flex-wrap items-center gap-2.5">
         {(groups.length > 1 || chosenKey) && (
           <FilterSelect
             label={list === "from_branches" ? "الرحلة" : "لمن يذهب"}
             value={chosenKey}
+            disabled={changing || !destinations.isSuccess}
             onChange={(event) => choose(event.target.value)}
           >
             <option value="">{list === "from_branches" ? "كل الرحلات" : "كل الجهات"}</option>
+            {chosenKey && !next && <option value={chosenKey}>الجهة غير متاحة</option>}
             {groups.map((group) => (
               <option key={keyOf(group)} value={keyOf(group)}>
                 {group.kind === "load" && "فرع "}
@@ -94,21 +126,64 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
         <FilterSelect
           label="النوع"
           value={size}
-          onChange={(event) => setFilters({ size: event.target.value })}
+          disabled={changing}
+          onChange={(event) => change({ size: event.target.value })}
         >
           <option value="">كلي وجزئي</option>
           <LabelOptions labels={RETURN_SIZE_LABELS} />
         </FilterSelect>
-        <p className="min-w-0 flex-1 basis-64 text-muted">{RETURN_LIST_HINTS[list]}</p>
+        {(chosenKey || size) && (
+          <Button variant="secondary" onClick={() => change({ ...NO_GROUP, size: "" })}>
+            مسح الفلاتر
+          </Button>
+        )}
+        {rows.length > 0 && (
+          <span className="text-sm text-muted lg:ms-auto" role="status">
+            المعروض {formatNumber(rows.length)}
+            {ready && <> من {formatNumber(chosenKey && next ? next.count : counts.data[list])}</>}
+          </span>
+        )}
       </div>
+      <FormError error={scan.error} />
+      {canScan &&
+        ready &&
+        next &&
+        next.waiting > 0 &&
+        (size ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            جلسة المسح تشمل الراجع الكلي والجزئي.
+            <Button variant="secondary" onClick={() => change({ size: "" })}>
+              عرض النوعين للمسح
+            </Button>
+          </div>
+        ) : (
+          <ReturnNext
+            key={JSON.stringify([id, list, chosenKey, keyOf(next), next.subjectId])}
+            paused={paused}
+            scan={{
+              ...scan,
+              start: (body, back) => {
+                if (locked.current) return;
+                locked.current = true;
+                scan.start(body, back);
+              },
+            }}
+            group={next}
+            branchId={id}
+          />
+        ))}
       <Panel>
         {rows.length > 0 && <ReturnTable rows={rows} />}
         <ListState
-          query={query}
+          query={{
+            isPending: changing || query.isPending,
+            error: query.error,
+            refetch: query.refetch,
+          }}
           empty={rows.length === 0}
           emptyText={chosenKey || size ? "لا شيء بهذا الفلتر." : EMPTY[list]}
         />
-        <LoadMore query={query} />
+        {!query.isError && !changing && <LoadMore query={query} />}
       </Panel>
     </Page>
   );

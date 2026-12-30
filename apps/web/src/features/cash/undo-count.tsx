@@ -5,13 +5,18 @@ import { useEffect, useState } from "react";
 import { Button, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
 /** ثوانٍ لمن ضغط قبل أن يراجع عدّه. الوقت يُحسب من ظهور الزر، فساعة جهازه لا تغيّره */
 export function UndoCount({ check }: { check: BoxCheck }) {
+  const { id: expectedUserId } = useMe();
   const [left, setLeft] = useState(UNDO_SECONDS);
   const undo = useSave(() =>
-    api<BoxCheck>(`/box-checks/${check.id}/undo`, { method: "POST", body: { note: null } }),
+    api<BoxCheck>(`/box-checks/${check.id}/undo`, {
+      expectedUserId,
+      method: "POST",
+      body: { note: null },
+    }),
   );
   useEffect(() => {
     const timer = setInterval(() => setLeft((seconds) => seconds - 1), 1000);

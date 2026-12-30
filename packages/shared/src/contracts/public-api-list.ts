@@ -19,8 +19,10 @@ const statuses = z.string().transform((list, ctx) => {
   ctx.addIssue(apiProblem("invalid"));
   return z.NEVER;
 });
+/** ما ليس يوماً يقف هنا، فلا تُحسب به المدة */
+const day = z.iso.date({ abort: true }).optional();
 /** أيام بغداد، والاثنان داخلان فيها */
-const created = { created_from: z.iso.date().optional(), created_to: z.iso.date().optional() };
+const created = { created_from: day, created_to: day };
 
 export const apiShipmentsQuery = z
   .object({

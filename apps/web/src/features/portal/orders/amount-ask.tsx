@@ -30,9 +30,9 @@ export function AmountAsk({
       icon={Banknote}
       title={
         <>
-          {titleOf(ask)}: {formatMoney(ask.after)}
+          {titleOf(ask)}: <span className="whitespace-nowrap">{formatMoney(ask.after)}</span>
           {ask.after !== ask.before && (
-            <span className="ms-2 text-base font-normal text-muted">
+            <span className="ms-2 text-base font-normal whitespace-nowrap text-muted">
               بدل {formatNumber(ask.before)}
             </span>
           )}

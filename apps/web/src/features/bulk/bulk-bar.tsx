@@ -1,12 +1,16 @@
 "use client";
 
-import { BULK_ACTIONS, type BulkAction, can, counted, MOST_BULK } from "@dahab/shared";
-import { X } from "lucide-react";
+import { BULK_ACTIONS, type BulkAction, can, counted, MOST_BULK, onlyReads } from "@dahab/shared";
+import { UserRoundCheck, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Button, Menu, MenuButton, StickyBar } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { useMe } from "@/lib/queries";
-import { BulkDialog } from "./bulk-dialog";
+
+const BulkDialog = dynamic(() => import("./bulk-dialog").then((module) => module.BulkDialog), {
+  loading: () => <p role="status">جارٍ فتح المعاينة…</p>,
+});
 
 const IN_MENU: readonly BulkAction[] = ["confirm_return", "resend", "cancel"];
 
@@ -15,61 +19,103 @@ export function BulkBar({
   numbers,
   onChanged,
   onClear,
+  disabled = false,
 }: {
   numbers: readonly string[];
   /** ما تغير يخرج من التحديد */
   onChanged: (numbers: string[]) => void;
+  disabled?: boolean;
   onClear: () => void;
 }) {
   const me = useMe();
   const [doing, setDoing] = useState<{ action: BulkAction; numbers: readonly string[] }>();
-  const may = (action: BulkAction) => can(me, BULK_ACTIONS[action].permission);
+  const may = (action: BulkAction) => !onlyReads(me) && can(me, BULK_ACTIONS[action].permission);
   const more = IN_MENU.filter(may);
+  const canAssign = may("assign");
+  const canAct = canAssign || more.length > 0;
   const isTooMany = numbers.length > MOST_BULK;
-  const start = (action: BulkAction) => setDoing({ action, numbers });
+  const start = (action: BulkAction) => {
+    if (!disabled && !isTooMany && may(action)) setDoing({ action, numbers: [...numbers] });
+  };
   return (
     <>
       {numbers.length > 0 && (
         <StickyBar
           stick="sticky bottom-3 max-lg:bottom-18"
-          className="on-blue z-20 flex flex-wrap items-center gap-2.5 rounded-panel bg-hero p-3 ps-5"
+          className="on-blue z-20 rounded-panel bg-hero p-2 shadow-lg sm:p-3 sm:ps-5"
         >
-          <p role="status" className="me-auto font-bold">
-            حددت {counted(numbers.length, "shipment", "object")}
-            {isTooMany && (
-              <span className="block text-xs font-normal">
-                {MOST_BULK} كحد أقصى في المرة. ألغِ بعضها
-              </span>
+          <fieldset
+            aria-label="إجراءات الشحنات المحددة"
+            className="flex min-w-0 flex-wrap items-center gap-2"
+          >
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-1.5 sm:basis-72 sm:gap-3 max-sm:[&>a]:px-3">
+              <p
+                role="status"
+                aria-atomic="true"
+                className="min-w-0 flex-1 ps-1 font-bold tabular-nums wrap-anywhere"
+              >
+                حددت {counted(numbers.length, "shipment", "object")}
+                {isTooMany ? (
+                  <span className="block text-xs font-normal">
+                    {MOST_BULK} كحد أقصى في المرة. ألغِ بعضها
+                  </span>
+                ) : (
+                  disabled && (
+                    <span className="block text-xs font-normal">
+                      انتظر تحديث القائمة قبل المتابعة
+                    </span>
+                  )
+                )}
+              </p>
+              {!disabled && !isTooMany && (
+                <LabelsLink variant={canAct ? "secondary" : "primary"} numbers={numbers}>
+                  الملصقات
+                </LabelsLink>
+              )}
+              <Button
+                variant="quiet"
+                aria-label="ألغِ تحديدها كلها"
+                title="ألغِ تحديدها كلها"
+                onClick={onClear}
+                className="size-11 px-0!"
+              >
+                <X aria-hidden className="size-5" />
+              </Button>
+            </div>
+            {!disabled && !isTooMany && canAct && (
+              <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:grow">
+                {canAssign && (
+                  <Button onClick={() => start("assign")} className="max-sm:px-3">
+                    <UserRoundCheck aria-hidden className="size-4.5" />
+                    {BULK_ACTIONS.assign.label}
+                  </Button>
+                )}
+                {more.length > 0 && (
+                  <Menu
+                    label="المزيد"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-white/15 px-3 font-bold hover:bg-white/25"
+                  >
+                    {more.map((action) => (
+                      <MenuButton key={action} onPick={() => start(action)}>
+                        {BULK_ACTIONS[action].label}
+                      </MenuButton>
+                    ))}
+                  </Menu>
+                )}
+              </div>
             )}
-          </p>
-          {!isTooMany && (
-            <>
-              {may("assign") && (
-                <Button onClick={() => start("assign")}>{BULK_ACTIONS.assign.label}</Button>
-              )}
-              <LabelsLink variant="secondary" numbers={numbers}>
-                الملصقات
-              </LabelsLink>
-              {more.length > 0 && (
-                <Menu
-                  label="المزيد"
-                  className="inline-flex h-11 items-center gap-2 rounded-control bg-white/15 px-4 font-bold hover:bg-white/25"
-                >
-                  {more.map((action) => (
-                    <MenuButton key={action} onPick={() => start(action)}>
-                      {BULK_ACTIONS[action].label}
-                    </MenuButton>
-                  ))}
-                </Menu>
-              )}
-            </>
-          )}
-          <Button variant="quiet" aria-label="ألغِ تحديدها كلها" onClick={onClear} className="px-3!">
-            <X aria-hidden className="size-5" />
-          </Button>
+          </fieldset>
         </StickyBar>
       )}
-      {doing && <BulkDialog {...doing} onDone={onChanged} onClose={() => setDoing(undefined)} />}
+      {doing && may(doing.action) && (
+        <BulkDialog
+          disabled={disabled}
+          currentNumbers={numbers}
+          {...doing}
+          onDone={onChanged}
+          onClose={() => setDoing(undefined)}
+        />
+      )}
     </>
   );
 }

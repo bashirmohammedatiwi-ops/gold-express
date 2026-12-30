@@ -5,7 +5,14 @@
 import type { PhoneClash } from "@dahab/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchantMembers, merchants, phoneClashes, users } from "../../db/schema/index.ts";
+import {
+  branches,
+  carrierUsers,
+  merchantMembers,
+  merchants,
+  phoneClashes,
+  users,
+} from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
@@ -24,7 +31,7 @@ interface Wanted {
 /** التاجر لا يعرف السبب، فلا نخبره من يعمل عندنا */
 const MESSAGES: Record<Side, string> = {
   merchant: "لا يمكن إضافة هذا الرقم، تواصل معنا",
-  staff: "هذا الرقم في فريق تاجر أو لصاحب حساب تاجر. وصل الطلب إلى الإدارة العامة لتقرر",
+  staff: "هذا الرقم في فريق تاجر أو شركة توصيل. وصل الطلب إلى الإدارة العامة لتقرر",
 };
 
 /** خطأ يُحفظ طلبه بعد أن تُلغى معاملة الإضافة */
@@ -41,6 +48,9 @@ class PhoneTaken extends AppError {
 
 const isInTeam = (phone: string) =>
   and(eq(merchantMembers.phone, phone), isNull(merchantMembers.stoppedAt));
+
+const isInPortal = (phone: string) =>
+  and(eq(carrierUsers.phone, phone), isNull(carrierUsers.stoppedAt));
 
 /** null لتاجر جديد لم يُحفظ بعد */
 const isAskedBy = (merchantId: number | null) =>
@@ -66,7 +76,8 @@ export const assertPhoneFree = (tx: Tx, side: Side, wanted: Wanted): Promise<voi
     const isTaken =
       side === "merchant"
         ? (await tx.$count(users, eq(users.phone, phone))) > 0
-        : (await tx.$count(merchantMembers, isInTeam(phone))) > 0;
+        : (await tx.$count(merchantMembers, isInTeam(phone))) > 0 ||
+          (await tx.$count(carrierUsers, isInPortal(phone))) > 0;
     if (!isTaken) return;
     const [asked] = await tx
       .select({ isAllowed: phoneClashes.isAllowed })
@@ -96,7 +107,11 @@ const ask = (db: Db, { side, wanted }: PhoneTaken): Promise<void> =>
   db.asSystem(async (tx) => {
     const [asked] = await tx
       .insert(phoneClashes)
-      .values({ side, ...wanted })
+      .values({
+        ...{ side, ...wanted },
+        // موظف فرع يُفتح الآن: أُلغي فتحه مع رفض الرقم، فلا فرع يشير إليه الطلب
+        branchId: sql`(select id from ${branches} where id = ${wanted.branchId})`,
+      })
       .onConflictDoNothing()
       .returning();
     if (!asked) return;

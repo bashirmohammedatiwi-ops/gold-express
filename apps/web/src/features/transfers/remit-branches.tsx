@@ -17,10 +17,12 @@ import {
 import { DownloadButton } from "@/features/downloads/download-button";
 import { amountText, formatMoment, formatNumber } from "@/lib/format";
 import { remitBranchesQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 /** ما على الفروع كلها. ما أُخفي منه لا يدخل المجموع، فلا يُعرض معه */
 export function RemitTotals() {
-  const { data: branches } = useQuery(remitBranchesQuery);
+  const read = useQuery(remitBranchesQuery(useMoneyReader()));
+  const branches = read.isSuccess ? read.data : undefined;
   if (!branches || branches.some(({ required }) => required === null)) return null;
   const sum = (amounts: (number | null)[]) =>
     formatNumber(amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0));
@@ -42,10 +44,10 @@ const SHOWN = 20;
 
 /** المطلوب من كل فرع. يُفتح الفرع منه ليُعتمد توريده أو يُتابع */
 export function RemitBranches() {
-  const query = useQuery(remitBranchesQuery);
+  const query = useQuery(remitBranchesQuery(useMoneyReader()));
   const [search, setSearch] = useState("");
   const [onlyOver, setOnlyOver] = useState(false);
-  const branches = query.data ?? [];
+  const branches = query.isSuccess ? query.data : [];
   const over = branches.filter(({ isOverLimit }) => isOverLimit);
   const found = (onlyOver ? over : branches).filter(({ branchName }) =>
     branchName.includes(search.trim()),
@@ -53,7 +55,7 @@ export function RemitBranches() {
   const shown = found.slice(0, SHOWN);
   return (
     <Panel>
-      <PanelTitle aside={<DownloadButton name="remit-branches" filters={{}} />}>
+      <PanelTitle aside={query.isSuccess && <DownloadButton name="remit-branches" filters={{}} />}>
         المطلوب من كل فرع
       </PanelTitle>
       <div className="flex flex-wrap gap-2.5 px-5 pb-4">

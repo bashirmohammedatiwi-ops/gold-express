@@ -24,6 +24,7 @@ const IN_PERSON: Partial<Record<CodePurpose, string>> = {
   password: "الكلمة المؤقتة يعطيها صاحب الحساب لموظفه، والفرع لصاحب الحساب",
   amount_change: "الرسائل مغلقة. قل له أن يوافق من تطبيقه، ولا تطلب منه رمزاً",
   new_phone: "يُنقل الحساب إلى رقم آخر بحضورك في الفرع ومعك هويتك",
+  carrier_password: "الرسائل مغلقة. اطلب كلمة مؤقتة من مدير شركتك أو من ذهب اكسبرس",
 };
 
 export class AppCodes implements PhoneCodes {

@@ -1,5 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,12 +7,18 @@ import '../shipments/order_row.dart';
 import '../shipments/shipment_data.dart';
 
 /// يفتح «شحناتي» على قسم منها
-void openOrders(BuildContext context, WidgetRef ref, OwnView view) {
-  ref.read(ordersViewProvider.notifier).choose(view);
+void openOrders(
+  BuildContext context,
+  WidgetRef ref,
+  OwnView view, {
+  bool today = false,
+  OrderSlice? slice,
+}) {
+  ref.read(ordersViewProvider.notifier).choose(view, slice: today ? OrderSlice.today : slice);
   context.go('/orders');
 }
 
-/// أين شحناته الآن: ثلاثة أعداد، كل واحد يفتح قائمته
+/// كل رقم يفتح ما يدخل في عدّه. غير المطبوع جزء مما عند التاجر.
 class WhereNow extends ConsumerWidget {
   const WhereNow({super.key});
 
@@ -20,33 +26,114 @@ class WhereNow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Loaded(
     ref.watch(countsProvider),
     onRetry: () => ref.invalidate(countsProvider),
-    builder: (counts) => Row(
-      spacing: 10,
-      children: [
-        for (final (view, label, count, mark) in [
-          (
-            OwnView.running,
-            'جارية',
-            counts.running,
-            const DiamondIcon(LucideIcons.bike, tone: Tone.warn),
+    builder: (counts) {
+      final p = context.palette;
+      final cards = [
+        (OrderSlice.unprinted, counts.unprinted, LucideIcons.printer, p.goldText, p.goldWash),
+        (OrderSlice.yours, counts.yours, LucideIcons.package, p.link, p.wash),
+        (OrderSlice.company, counts.company, LucideIcons.warehouse, p.link, p.wash),
+        (OrderSlice.courier, counts.courier, LucideIcons.bike, p.link, p.wash),
+        (OrderSlice.today, counts.deliveredToday, LucideIcons.circleCheck, p.good, p.goodWash),
+        (null, counts.returning, LucideIcons.packageOpen, p.back, p.backWash),
+      ];
+      return LayoutBuilder(
+        builder: (context, box) {
+          final single = box.maxWidth < 278 || MediaQuery.textScalerOf(context).scale(1) > 1.45;
+          final width = single ? box.maxWidth : (box.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (slice, count, icon, color, fill) in cards)
+                SizedBox(
+                  width: width,
+                  child: _Status(
+                    name: slice == OrderSlice.today ? 'سُلّمت اليوم' : slice?.label ?? 'راجعة',
+                    count: count,
+                    icon: icon,
+                    color: color,
+                    fill: fill,
+                    onTap: () =>
+                        openOrders(context, ref, slice?.view ?? OwnView.returning, slice: slice),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _Status extends StatelessWidget {
+  const _Status({
+    required this.name,
+    required this.count,
+    required this.icon,
+    required this.color,
+    required this.fill,
+    required this.onTap,
+  });
+  final String name;
+  final int count;
+  final IconData icon;
+  final Color color;
+  final Color fill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: Material(
+        color: context.palette.panel,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: context.palette.line),
+          borderRadius: Shape.control,
+        ),
+        child: InkWell(
+          borderRadius: Shape.control,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Row(
+                  spacing: 8,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(color: fill, borderRadius: Shape.pill),
+                      child: Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: Icon(icon, size: 18, color: color),
+                      ),
+                    ),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          formatNumber(count),
+                          style: Texts.figure.copyWith(fontSize: 24, color: context.palette.ink),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  name,
+                  style: Texts.small.copyWith(
+                    color: context.palette.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
-          (
-            OwnView.delivered,
-            'سُلّمت اليوم',
-            counts.deliveredToday,
-            const DiamondIcon(LucideIcons.check, tone: Tone.good),
-          ),
-          (
-            OwnView.returning,
-            'راجعة',
-            counts.returning,
-            const DiamondIcon.back(LucideIcons.packageOpen),
-          ),
-        ])
-          Expanded(
-            child: CountCard(label, count, mark: mark, onTap: () => openOrders(context, ref, view)),
-          ),
-      ],
+        ),
+      ),
     ),
   );
 }
@@ -55,7 +142,7 @@ class WhereNow extends ConsumerWidget {
 class NewestRunning extends ConsumerWidget {
   const NewestRunning({super.key});
 
-  static const OrdersFilter _running = (view: OwnView.running, q: '');
+  static const OrdersFilter _running = (view: OwnView.running, q: '', slice: null);
   static const _most = 3;
 
   @override

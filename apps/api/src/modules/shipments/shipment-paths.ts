@@ -1,7 +1,6 @@
 /** الطرق إلى الشحنات: كل طريق له فهرسه، ونجمعها بـ union، لأن or يدفع القاعدة إلى المرور على ملايين الشحنات */
 import {
   addDays,
-  COUNTED_SHIPMENTS,
   dayOfText,
   isShipmentNumber,
   type MoneyFilter,
@@ -12,28 +11,22 @@ import {
 } from "@dahab/shared";
 import { and, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { shipments, storeEntries } from "../../db/schema/index.ts";
+import { shipmentEvents, shipments, storeEntries } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { branchIdsOfRegion, escapeLike, IS_DELIVERED, IS_OPEN } from "../../lib/scope.ts";
-import { isMany, latestPaid, moneyOf, pathToMoney } from "./money-place.ts";
-import { onDays } from "./shipment-filters.ts";
+import { isMany, latestPaid, moneyOf, pathToMoney, UNTIL_ENOUGH } from "./money-place.ts";
+import { isEntryOf, onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
 
-/**
- * مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض.
- * بقدر ما يعدّه المجموع، فلا يقول واحدة والقائمة فارغة.
- */
-export const FILTERED_DEPTH = COUNTED_SHIPMENTS + 1;
-
-/** كم نأخذ من كل طريق بحث، وقبل أي شحنة */
+/** نقيّد كل مسار بالنطاق والشروط والمؤشر قبل الحد كي لا تضيع المطابقات الأقدم. */
 interface Slice {
   depth: number;
-  before: number | undefined;
+  where: SQL | undefined;
 }
-const latestFirst = ({ depth, before }: Slice, id: SQL) => ({
-  where: before === undefined ? sql`true` : sql`${id} < ${before}`,
-  end: sql`order by ${id} desc limit ${depth}`,
+const latestFirst = ({ depth, where }: Slice) => ({
+  where: where ?? sql`true`,
+  end: sql`order by ${shipments.id} desc limit ${depth}`,
 });
 
 /** الشحنة برقمها عندنا، أو في النظام القديم، أو رقم وصل تاجرها */
@@ -58,7 +51,7 @@ export function matching(actor: Actor, q: string, slice: Slice): SQL {
   const phone = normalizeIraqiMobile(q);
   const paths = numbered(q);
   if (phone) {
-    const { where, end } = latestFirst(slice, sql`id`);
+    const { where, end } = latestFirst(slice);
     for (const column of [sql`recipient_phone`, sql`recipient_phone2`]) {
       paths.push(sql`(select id from shipments where ${column} = ${phone} and ${where} ${end})`);
     }
@@ -74,20 +67,20 @@ export function matching(actor: Actor, q: string, slice: Slice): SQL {
  * وإلا مررنا على كل شحنات التاجر في الفروع الأخرى بحثاً عن القليل الذي يراه.
  */
 function ofMerchantNamed(actor: Actor, name: string, slice: Slice): SQL[] {
-  const { where: inSlice, end } = latestFirst(slice, sql`s.id`);
+  const { where: inSlice, end } = latestFirst(slice);
   const latest = (merchantIds: SQL, where: SQL) => sql`select recent.id
     from (${merchantIds}) as m(id)
-    cross join lateral (select s.id from shipments s
-      where s.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
+    cross join lateral (select shipments.id from shipments
+      where shipments.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
   const named = sql`select * from merchant_ids_named(${name})`;
   if (actor.scope === "company") return [latest(named, sql`true`)];
   const mine = sql`select id from merchants where name ilike ${name} order by id desc limit 100`;
   const branchIds = sql`any ((select app_branch_ids())::integer[])`;
   return [
-    latest(mine, sql`s.origin_branch_id = ${branchIds}`),
-    latest(named, sql`s.destination_branch_id = ${branchIds}`),
-    sql`select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
-      and merchant_id in (${named})`,
+    latest(mine, sql`shipments.origin_branch_id = ${branchIds}`),
+    latest(named, sql`shipments.destination_branch_id = ${branchIds}`),
+    sql`(select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
+      and merchant_id in (${named}) and ${inSlice} ${end})`,
   ];
 }
 
@@ -152,6 +145,19 @@ export function someAt(places: Place[], where: SQL | undefined, depth: number): 
     limit ${depth * places.length})`;
 }
 
+/** في العمود الواحد لا تتكرر الشحنة بين الفروع. إذا كفى العمود الأول للعد فلا حاجة لبقية الأعمدة.
+ * لا نستعمل هذا الاختصار عند إخفاء النقد لأن عدد المخفي يعتمد على عينة الشحنات نفسها. */
+export function enoughAt(places: Place[], where: SQL | undefined, depth: number): SQL | undefined {
+  if (places.length < 2) return someAt(places, where, depth);
+  const [first, ...rest] = ofEach(places, where, depth);
+  return sql`(with initial as materialized (${first} limit ${depth})
+    select id from initial
+    union all
+    select id from (${sql.join(rest, sql` union all `)}) as remaining(id)
+    where (select count(*) from initial) < ${depth}
+    limit ${depth * places.length})`;
+}
+
 const isOfOneBranch = (actor: Actor, { atBranchId, branchId }: Filters): boolean =>
   actor.scope === "branch" || atBranchId !== undefined || branchId !== undefined;
 
@@ -176,13 +182,36 @@ function pathOfMoney(actor: Actor, filters: Filters, money: MoneyFilter): Path |
   if (money === "paid") {
     return isOne && isBroad(filters) ? undefined : { left: filters, latest: latestPaid };
   }
-  return money === "customer" ? undefined : { left, latest: pathToMoney(money) };
+  // تسليم يومين خمسون ألفاً، وما لم ينته أمره في الشركة مئات الآلاف: تُقرأ أيامه ويُسأل عن مالها
+  if (money === "customer" || (isMany(money) && isOfFewDays(filters))) return undefined;
+  const { atBranchId, branchId, regionId, money: _, ...narrow } = filters;
+  const isNarrow = Object.values(narrow).some((value) => value !== undefined);
+  return { left, latest: pathToMoney(money, isNarrow) };
 }
 
 /** أكثر ما يُرتَّب كله من الأيام. فوقها المرور من الأحدث أسرع، فالشحنات كثيرة */
 const SORTED_DAYS = 7;
 const isShort = (from: string | undefined, to = dayOfText("today")): boolean =>
   from !== undefined && to < addDays(from, SORTED_DAYS);
+const isOfFewDays = (filters: Filters): boolean =>
+  isShort(filters.deliveredFrom, filters.deliveredTo) ||
+  isShort(filters.movedFrom, filters.movedTo) ||
+  isShort(filters.endedFrom, filters.endedTo) ||
+  isShort(filters.outFrom, filters.outTo);
+
+/** ما دخل مخزن فرع: من يرى قليلاً منه كانت القاعدة تمر على شحنات الشركة كلها لتملأ له الصفحة */
+function pathOfPassed({ passedBranchId, ...left }: Filters): Path | undefined {
+  if (passedBranchId === undefined) return undefined;
+  return {
+    left,
+    latest: (where, depth) => sql`(select entry.id from (
+        select e.shipment_id as id from ${shipmentEvents} e where ${isEntryOf(passedBranchId)}
+        group by e.shipment_id order by e.shipment_id desc limit ${UNTIL_ENOUGH}) as entry
+      where exists (select from ${shipments}
+        where ${and(sql`${shipments.id} = entry.id`, where)} offset 0)
+      order by entry.id desc limit ${depth})`,
+  };
+}
 
 /**
  * ما مالُه لم ينته أمره، ثم ما سُلّم أو تحرك أو دخل المخزن في أيام قليلة.
@@ -192,12 +221,7 @@ export function pathOf(actor: Actor, filters: Filters): Path | undefined {
   const { money, storedFrom, storedTo, ...others } = filters;
   const toMoney = money && pathOfMoney(actor, filters, money);
   if (toMoney) return toMoney;
-  if (
-    isShort(others.deliveredFrom, others.deliveredTo) ||
-    isShort(others.movedFrom, others.movedTo) ||
-    isShort(others.endedFrom, others.endedTo) ||
-    isShort(others.outFrom, others.outTo)
-  ) {
+  if (isOfFewDays(others)) {
     return {
       left: filters,
       latest: (where, depth) =>
@@ -205,7 +229,7 @@ export function pathOf(actor: Actor, filters: Filters): Path | undefined {
           order by ${shipments.id} + 0 desc limit ${depth})`,
     };
   }
-  if (!isShort(storedFrom, storedTo)) return undefined;
+  if (!isShort(storedFrom, storedTo)) return pathOfPassed(filters);
   const entered = and(...onDays(storeEntries.at, storedFrom, storedTo));
   return {
     left: { ...others, money },

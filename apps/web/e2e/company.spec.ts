@@ -1,12 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { resetRequestCounts } from "../../api/test/e2e-database.ts";
 import { ADMIN, enterPassword, MANAGER, openSection, shot } from "./helpers.ts";
+
+test.beforeAll(resetRequestCounts);
 
 test.describe("الإدارة العامة", () => {
   test.use({ storageState: ADMIN.session });
 
   test("ترى كل الفروع وتفتح فرعاً جديداً", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("فرع ميسان بلا مدير")).toBeVisible();
+    await expect(page.getByText(/فرع ميسان بلا مدير|فروع بلا مدير/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "أين النقد الآن (د.ع)" })).toBeVisible();
     await expect(page.getByRole("region", { name: "لوحات الأقسام" })).toContainText("المتابعة");
     await shot(page, "home-company", true);
@@ -20,15 +23,27 @@ test.describe("الإدارة العامة", () => {
     await shot(page, "cases-company");
 
     await openSection(page, "الفروع");
-    await expect(page.locator("tbody tr")).toHaveCount(18);
+    // ثمانية عشر فرعاً في بيانات التجربة، وفرع يفتحه اختبار الإقفال إن سبق هذا
+    const rows = page.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const response = await page.request.get("/api/branches");
+    expect(response.ok()).toBe(true);
+    const branches: { id: number }[] = await response.json();
+    const all = branches.length;
+    expect(all).toBeGreaterThanOrEqual(18);
+    const allButton = page.getByRole("button", { name: /^الكل/ });
+    await expect(allButton).toHaveText(`الكل ${all}`);
+    // الشاشة تعرض عشرين فرعاً في الصفحة
+    await expect(rows).toHaveCount(Math.min(all, 20));
     // عددها يتبع ساعة التشغيل: قبل السادسة صباحاً يُسأل عن يوم قبل أمس
     const unclosed = page.getByRole("button", { name: /^لم ينتهِ يومها/ });
     const count = Number((await unclosed.innerText()).replace(/\D/g, ""));
     expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThan(18);
+    expect(count).toBeLessThan(all);
     await unclosed.click();
-    await expect(page.locator("tbody tr")).toHaveCount(count);
-    await page.getByRole("button", { name: /^الكل/ }).click();
+    await expect(rows).toHaveCount(Math.min(count, 20));
+    await allButton.click();
+    await expect(rows).toHaveCount(Math.min(all, 20));
     await shot(page, "branches");
     await page.getByRole("link", { name: "فرع جديد" }).click();
     const form = page.locator("form");
@@ -41,8 +56,8 @@ test.describe("الإدارة العامة", () => {
     await form.getByLabel("الرمز").fill("kfa");
     await shot(page, "branch-new");
     await form.getByRole("button", { name: "فتح الفرع" }).click();
-    await page.waitForURL(/\/branches$/);
-
+    await page.waitForURL(/\/branches\/\d+$/);
+    await page.goto("/branches");
     await page.getByLabel("اسم الفرع أو رمزه").fill("المشخاب");
     await page.getByRole("link", { name: "فتح فرع المشخاب" }).click();
     await page.getByRole("link", { name: "تعديل الفرع" }).click();
@@ -99,7 +114,7 @@ test.describe("مدير الفرع", () => {
       await expect(row).toContainText("فرع النجف");
     }
     await shot(page, "users");
-    await page.getByRole("button", { name: "مستخدم جديد" }).click();
+    await page.getByRole("button", { name: "موظف جديد" }).click();
     const form = page.getByRole("dialog");
     const roles = await form.getByLabel("الدور").locator("option").allTextContents();
     expect(roles).not.toContain("مدير فرع");
@@ -108,7 +123,7 @@ test.describe("مدير الفرع", () => {
     await form.getByLabel("رقم الموبايل").fill("٠٧٨٠ ٥٥٥ ٠٠١١");
     await form.getByLabel("الدور").selectOption({ label: "عمليات ومخزن" });
     await shot(page, "user-new");
-    await form.getByRole("button", { name: "إضافة المستخدم" }).click();
+    await form.getByRole("button", { name: "إضافة الموظف" }).click();
     const temporary = (await form.locator("code").textContent()) ?? "";
     expect(temporary).toMatch(/^\w{4}-\w{4}-\w{4}$/);
     await page.getByRole("button", { name: "سلّمتها، إغلاق" }).click();

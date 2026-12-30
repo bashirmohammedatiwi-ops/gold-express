@@ -58,6 +58,7 @@ export const SCAN_REFUSALS = {
   previous_day_open: "لم ينتهِ يوم المندوب السابق",
   elsewhere: "ليست في هذا المخزن حسب السجل",
   before_its_date: "موعدها لم يأتِ بعد",
+  order_apart: "طرد من طلب، وبقيته ليست هنا",
   other_store: "لمتجر آخر من متاجر هذا التاجر",
   in_handover: "في كشف آخر ينتظر تأكيد التاجر",
   held_back: "أبقاها التاجر عنده، فلا تأخذها. يعيدها لك من تطبيقه أولاً",
@@ -207,6 +208,7 @@ const scansOf = z.object({ branchId: idText, from: dayText, to: dayText });
 export const scanListQuery = scansOf.extend({
   outcome: z.enum(SCAN_OUTCOMES).optional(),
   reason: z.string().max(60).optional(),
+  code: scanBody.shape.code.optional(),
   sessionId: idText.optional(),
   /** لشاشة المراقبة: ما جاء بعد هذه المسحة وحده */
   after: z.coerce.number().int().min(0).optional(),
@@ -230,9 +232,22 @@ export const scanListSchema = z.object({
   nextCursor: z.number().int().nullable(),
 });
 
-export const scanRefusalsQuery = scansOf;
+export const MIN_SCAN_REFUSALS = 3;
+export const REFUSAL_PAGE_SIZE = 10;
+export const scanRefusalsQuery = scansOf.extend({
+  codePage: z.coerce.number().int().positive().max(1_000_000).optional(),
+});
 export const scanRefusalsSchema = z.object({
   outcomes: z.record(z.enum(SCAN_OUTCOMES), z.number().int()),
+  /** تكرار الرفض للرمز نفسه عبر أعمال الفرع، دون الأسئلة والمسحات المكررة */
+  recurring: z.array(
+    z.object({
+      code: z.string(),
+      count: z.number().int(),
+      lastAt: z.string(),
+    }),
+  ),
+  hasMoreCodes: z.boolean(),
   /** المرفوضة وحدها، والأكثر أولاً */
   reasons: z.array(z.object({ reason: z.string(), count: z.number().int() })),
 });

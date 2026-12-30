@@ -3,7 +3,7 @@ import { type CaseKind, DELIVERED_STATUSES, shipmentValue } from "@dahab/shared"
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, movedShipments, shipments } from "../../db/schema/index.ts";
-import { AppError } from "../../lib/errors.ts";
+import { caseAlreadyOpen } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { moveClaims } from "../compensations/move-claims.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
@@ -50,7 +50,7 @@ export async function openShipmentCase(
   { kind, actor, note, branchId, holder = holderOf(row) }: AboutShipment,
 ): Promise<number> {
   const [open] = await openCasesOf(tx, row.id, [kind]);
-  if (open) throw new AppError(409, "already_reported", `لها قضية مفتوحة رقمها ${open.id}`);
+  if (open) throw caseAlreadyOpen();
   const here = branchId ?? row.nextBranchId ?? row.currentBranchId;
   const other = [row.currentBranchId, row.originBranchId, row.destinationBranchId].find(
     (id) => id !== null && id !== here,

@@ -25,28 +25,34 @@ import {
 import { CountLines, Difference } from "@/features/cash/difference";
 import { CountPanel } from "@/features/cash/note-counter";
 import { DownloadButton } from "@/features/downloads/download-button";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { transferQuery } from "@/lib/money-queries";
-import { useSave } from "@/lib/queries";
+import { useMoneyReader } from "@/lib/money-reader";
+import { useMe, useSave } from "@/lib/queries";
 import { ParcelForm } from "./parcel-form";
 import { RequiredSums } from "./required-sums";
 
 /** نقل واحد من اعتماده إلى استلامه. الشاشة تعرض الخطوة التي ينتظرها هذا المستخدم */
 export function TransferWork({ id }: { id: number }) {
-  const query = useQuery(transferQuery(id));
+  const query = useQuery(transferQuery(id, useMoneyReader()));
   const [again, setAgain] = useState(false);
-  const { data: transfer } = query;
+  const transfer = query.isSuccess && query.data.id === id ? query.data : undefined;
   if (!transfer) {
     return (
       <Panel>
-        <ListState query={query} empty={false} emptyText="" />
+        <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
       </Panel>
     );
   }
   const { status, actions } = transfer;
   const isFirstReceive = actions.includes("receive") && transfer.receiveCounts.length === 0;
-  if (again || (status === "approved" && actions.includes("count")) || isFirstReceive) {
+  if (
+    (again &&
+      (actions.includes("count") || actions.includes("receive") || actions.includes("pack"))) ||
+    (status === "approved" && actions.includes("count")) ||
+    isFirstReceive
+  ) {
     return (
       <Counting transfer={transfer} {...(again ? { onClose: () => setAgain(false) } : {})}>
         <Intro transfer={transfer} />
@@ -94,8 +100,9 @@ function Counting({
   children,
 }: Props & { onClose?: () => void; children: ReactNode }) {
   const step = status === "sent" ? "receive" : "count";
+  const expectedUserId = useMe().id;
   const save = useSave(({ notes }: CountInput) =>
-    api(`/cash-transfers/${id}/${step}`, { method: "POST", body: { notes } }),
+    api(`/cash-transfers/${id}/${step}`, { expectedUserId, method: "POST", body: { notes } }),
   );
   return (
     <CountPanel
@@ -188,11 +195,14 @@ function Path({ transfer }: Props) {
 function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
   const { id, actions, sent, sendCounts } = transfer;
   const [cancelling, setCancelling] = useState(false);
+  const expectedUserId = useMe().id;
   const step = useSave(({ name, body }: { name: string; body?: object }) =>
-    api(`/cash-transfers/${id}/${name}`, { method: "POST", ...(body && { body }) }),
+    api(`/cash-transfers/${id}/${name}`, { expectedUserId, method: "POST", ...(body && { body }) }),
   );
   const has = (action: TransferAction) => actions.includes(action);
   const amount = formatNumber(sent ?? sendCounts.at(-1)?.total ?? 0);
+  // الإرسال لن ينجح مهما ضغطه، فيبقى له العدّ وحده
+  const mustRecount = step.error instanceof RequestError && step.error.code === "box_moved";
   if (actions.length === 0) return null;
   const now = (name: string, label: string, body?: object) => (
     <Button
@@ -208,10 +218,10 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
     <>
       <FormError error={step.error} />
       {has("witness") && now("witness", `أشهد: ${amount}، والختم سليم`)}
-      {has("send") && now("send", `أرسل ${amount}`)}
+      {has("send") && !mustRecount && now("send", `أرسل ${amount}`)}
       {has("accept") && now("accept", "أشهد على الفرق", { note: null })}
       {(has("count") || has("receive")) && (
-        <Button size="main" variant="secondary" onClick={onRecount}>
+        <Button size="main" variant={mustRecount ? "gold" : "secondary"} onClick={onRecount}>
           عدّ مرة ثانية
         </Button>
       )}
@@ -222,6 +232,7 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
       )}
       {cancelling && (
         <NoteDialog
+          expectedUserId={expectedUserId}
           path={`/cash-transfers/${id}/cancel`}
           title="إلغاء النقل"
           description="يبقى النقد في صندوقه"

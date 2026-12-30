@@ -1,20 +1,23 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CircleHelp, RefreshCw } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState } from "react";
+import type { FirstDay } from "@/features/help/first-day";
 import type { ScreenHelp } from "@/features/help/screens";
+import type { Summary } from "@/features/help/summary";
 import { formatTime } from "@/lib/format";
 import { useIsRefreshing, useUpdatedAt } from "@/lib/freshness";
 import { useShortcut } from "@/lib/shortcuts";
-
-const TOOL =
-  "-my-1.5 -ms-2 flex min-h-11 items-center gap-1.5 rounded-control px-2 hover:bg-white/10 hover:text-white";
+import { FirstDayTool } from "./first-day-tool";
+import { SHEET, TOOL } from "./screen-tools-style";
 
 interface Tools {
-  help: ScreenHelp | undefined;
+  help: ScreenHelp | Summary | undefined;
+  /** في رئيسية عمله وحدها */
+  firstDay?: FirstDay | undefined;
   /** ما يعمل من لوحة المفاتيح في هذا الموقع */
   shortcuts: readonly { keys: readonly string[]; does: string }[];
 }
@@ -23,6 +26,7 @@ interface Tools {
 export const ScreenTools = (tools: Tools) => (
   <>
     <Explained {...tools} />
+    {tools.firstDay && <FirstDayTool steps={tools.firstDay} />}
     <Freshness />
   </>
 );
@@ -36,7 +40,9 @@ function Explained({ help, shortcuts }: Tools) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className={TOOL}>
         <CircleHelp aria-hidden className="size-4.5" />
-        شرح الشاشة
+        <span>
+          شرح<span className="max-sm:sr-only"> الشاشة</span>
+        </span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -44,23 +50,13 @@ function Explained({ help, shortcuts }: Tools) {
           align="start"
           sideOffset={6}
           collisionPadding={12}
-          className="on-panel z-40 max-h-(--radix-popover-content-available-height) w-104 max-w-[calc(100vw-1.5rem)] overflow-y-auto card p-5 shadow-ticket outline-none"
+          className={SHEET}
         >
-          <ul className="flex flex-col gap-2.5">
-            {help.lines.map((line, index) => (
-              <li key={line} className="flex gap-3">
-                <span
-                  aria-hidden
-                  className="mt-2 size-2 shrink-0 rotate-45 rounded-[1px] bg-link"
-                />
-                <span className={clsx(index === 0 && "font-semibold")}>{line}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 rounded-field bg-gold-wash px-3.5 py-2.5">
-            <b className="text-gold-text">مثال: </b>
-            {help.example}
-          </p>
+          {"lines" in help ? (
+            <Explanation help={help} />
+          ) : (
+            <StaffExplanation key={help.path} summary={help} />
+          )}
           <dl
             aria-label="اختصارات لوحة المفاتيح"
             className="mt-4 grid gap-2 border-t border-line pt-4 text-xs pointer-coarse:hidden"
@@ -108,5 +104,46 @@ function Freshness() {
       <span className="sr-only">آخر تحديث </span>
       {formatTime(at)}
     </button>
+  );
+}
+
+function StaffExplanation({ summary }: { summary: Summary }) {
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["staff-help", summary.path],
+    queryFn: async () => (await import("@/features/help/screens")).explanation(summary.path),
+    staleTime: Infinity,
+    retry: false,
+    networkMode: "always",
+  });
+  if (data) return <Explanation help={data} />;
+  return (
+    <div role="status">
+      <p className="font-semibold">{summary.about}</p>
+      {isError ? (
+        <button type="button" className="mt-3 text-link underline" onClick={() => void refetch()}>
+          تعذّر تحميل الشرح، أعد المحاولة
+        </button>
+      ) : (
+        <p className="mt-3 text-muted">جارٍ تحميل التفاصيل…</p>
+      )}
+    </div>
+  );
+}
+function Explanation({ help }: { help: ScreenHelp }) {
+  return (
+    <>
+      <ul className="flex flex-col gap-2.5">
+        {help.lines.map((line, index) => (
+          <li key={line} className="flex gap-3">
+            <span aria-hidden className="mt-2 size-2 shrink-0 rotate-45 rounded-[1px] bg-link" />
+            <span className={clsx(index === 0 && "font-semibold")}>{line}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 rounded-field bg-gold-wash px-3.5 py-2.5">
+        <b className="text-gold-text">مثال: </b>
+        {help.example}
+      </p>
+    </>
   );
 }

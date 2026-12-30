@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { geoPointSchema } from "../delivery-place.ts";
 import { DIRECT_OPERATIONS, OPERATION_CODES } from "../operations.ts";
+import { MOST_PARCELS } from "../order-parcels.ts";
 import {
   DIRECTIONS,
   ENTRY_SOURCES,
@@ -26,7 +27,9 @@ import {
   phoneSchema,
   searchText,
   text,
+  writtenText,
 } from "./fields.ts";
+import { parcelPlaceSchema, siblingSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSentQuery } from "./photos.ts";
 import { pricingSchema } from "./prices.ts";
 import { automaticStepSchema } from "./reasons.ts";
@@ -50,6 +53,17 @@ const shipmentFields = {
   allowOpen: z.boolean(),
 };
 
+/** ما يخص الطرد وحده من طلب في عدة طرود. الزبون وعنوانه واحد لها كلها */
+export const parcelFields = {
+  codAmount: shipmentFields.codAmount,
+  declaredValue: shipmentFields.declaredValue,
+  pieces: shipmentFields.pieces,
+  description: shipmentFields.description,
+};
+const moreParcels = z
+  .array(z.object(parcelFields).strict())
+  .max(MOST_PARCELS - 1, `الطلب ${MOST_PARCELS} طرود أو أقل`);
+
 /** يولده التطبيق لكل عملية، فإذا أُرسلت مرتين لا تُنفذ مرتين */
 const requestId = z.uuid();
 
@@ -61,6 +75,8 @@ export const shipmentCreateBody = z.object({
   reference: optionalText(60),
   ...shipmentFields,
   photoIds: parcelPhotoIds.default([]),
+  /** بقية طرود الطلب بعد هذا، لكل منها رقمه ومبلغه */
+  moreParcels: moreParcels.default([]),
   /** بيننا وحدنا: لا يُطبع ولا يراه التاجر ولا المندوب */
   internalNote: optionalText(400).default(null),
 });
@@ -140,6 +156,8 @@ export const shipmentSummarySchema = z.object({
   /** كما كُتب لحظة تسجيله. للتأجيل أيضاً */
   reasonText: z.string().nullable(),
   postponedTo: z.string().nullable(),
+  /** ترتيبها في طلب من عدة طرود. null لما أُرسل وحده */
+  parcel: parcelPlaceSchema.nullable(),
   createdAt: z.string(),
   statusChangedAt: z.string(),
 });
@@ -173,6 +191,8 @@ export const shipmentEventSchema = z.object({
   status: z.enum(STATUSES),
   actorName: z.string().nullable(),
   branchName: z.string().nullable(),
+  /** فعله من يغطي هذا الفرع، وعمله في غيره */
+  isCover: z.boolean(),
   reason: z.enum(FAILURE_REASON_CODES).nullable(),
   note: z.string().nullable(),
   /** أين كان المندوب، لما سجله من هاتفه */
@@ -200,6 +220,7 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** ملاحظتنا. null أيضاً لمن لا يدخل لوحة المكتب */
   internalNote: z.string().nullable(),
   allowOpen: z.boolean(),
+  handling: z.string().nullable(),
   /** ما دفعه من أجرة التوصيل من لم يأخذها. null إذا لم يدفع، ولمن يعدّ نقد المندوب حتى يُعدّ */
   feePaid: z.number().int().nullable(),
   /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */
@@ -217,6 +238,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   /** الشحنة التي رجعت هذه منها، وما رجع من هذه */
   splitFrom: z.string().nullable(),
   parts: z.array(shipmentPartSchema),
+  /** بقية طرود طلبها */
+  siblings: z.array(siblingSchema),
   /** شركة التوصيل التي هي عندها أو سلّمتها، ورقمها هناك */
   carrier: z.object({ id, name: z.string(), number: z.string().nullable() }).nullable(),
   money: shipmentMoneySchema,
@@ -283,6 +306,8 @@ export const shipmentListQuery = z.object({
   postponed: z.enum(POSTPONED).optional(),
   /** مفتوحة ولم تتحرك منذ هذه الأيام */
   idleDays: z.coerce.number().int().min(1).max(365).optional(),
+  /** في المخزن منذ أكثر من هذه الساعات من آخر تغيير للمرحلة، كما في تنبيه الفرع */
+  idleHours: z.coerce.number().int().min(1).max(720).optional(),
   /** مع المندوب منذ أكثر من هذه الساعات. من خروجها، ولو نُقلت بعده إلى مندوب آخر */
   withCourierHours: z.coerce.number().int().min(1).max(720).optional(),
   reason: z.enum(FAILURE_REASON_CODES).optional(),
@@ -325,7 +350,7 @@ export const shipmentListQuery = z.object({
   /** عند التاجر أو مع من يستلم منه */
   notStored: z.stringbool().optional(),
   /** رقم شحنة: كل ما لزبونها من متجرها نفسه في محافظتها، بلا ما أُلغي ولا ما رجع جزءاً */
-  sameAs: z.string().trim().toUpperCase().max(30).optional(),
+  sameAs: writtenText().toUpperCase().max(30).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });
 /** ما يضيّق القائمة، بلا الصفحة */

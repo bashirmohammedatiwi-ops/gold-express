@@ -5,6 +5,9 @@ import { api } from "@/lib/api";
 
 export type Step = "enter" | "forgot" | "password" | "link" | "linked" | "code" | "lost-app";
 
+/** لكل بوابة دخولها، والخطوات نفسها */
+export type LoginDoor = "merchant-app" | "carrier-app";
+
 interface Typed {
   phone: string;
   password: string;
@@ -14,7 +17,7 @@ interface Typed {
  * الدخول خطوة بعد خطوة. السيرفر يقول ما بقي: كلمة بدل المؤقتة، أو ربط تطبيق المصادقة، أو رمز.
  * الكلمة تُرسل مع كل خطوة، فتبقى في الذاكرة حتى يدخل ولا تُكتب في مكان آخر.
  */
-export function useMemberLogin(onIn: () => void) {
+export function useMemberLogin(onIn: () => void, door: LoginDoor = "merchant-app") {
   const [step, setStep] = useState<Step>("enter");
   const [typed, setTyped] = useState<Typed>({ phone: "", password: "" });
   const [left, setLeft] = useState<MemberLogin>();
@@ -26,7 +29,7 @@ export function useMemberLogin(onIn: () => void) {
     }: Partial<Typed> & { code?: string; newPassword?: string }) => {
       const login = { ...typed, ...fields };
       setTyped(login);
-      return api<MemberLogin>("/merchant-app/auth/login", {
+      return api<MemberLogin>(`/${door}/auth/login`, {
         method: "POST",
         body: { ...login, ...(code && { code }), ...(newPassword && { newPassword }) },
       });

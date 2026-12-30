@@ -4,9 +4,10 @@ import { CASH_STOPS, type CashStop, type CashStopCode } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import Link from "next/link";
-import { Panel, PanelTitle, textLink } from "@/components/ui";
+import { ListState, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { cashLineQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 
 const ABOUT: Record<CashStopCode, { note: string; bar: string }> = {
   couriers: { note: "يُسلّم حين ينتهي يومهم", bar: "bg-link" },
@@ -17,21 +18,37 @@ const ABOUT: Record<CashStopCode, { note: string; bar: string }> = {
 
 /** أين كل دينار الآن. طول الشريط حصته من النقد كله */
 export function CashPanel({ branchId }: { branchId: string }) {
-  const { data: stops } = useQuery(cashLineQuery(branchId));
-  if (!stops) return null;
-  const total = stops.reduce((sum, { amount }) => sum + Math.max(0, amount ?? 0), 0);
+  const query = useQuery({
+    ...cashLineQuery(branchId, useMoneyReader()),
+    placeholderData: undefined,
+  });
+  const stops = query.data;
+  if (!stops || query.isError)
+    return (
+      <Panel>
+        <PanelTitle>أين النقد الآن (د.ع)</PanelTitle>
+        <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
+      </Panel>
+    );
+  const total = stops.every(({ amount }) => amount !== null && amount >= 0)
+    ? stops.reduce((sum, { amount }) => sum + (amount ?? 0), 0)
+    : 0;
   return (
-    <Panel>
+    <Panel className="flex flex-col">
       <PanelTitle
         aside={
-          <Link href={`/money${branchId && `?branchId=${branchId}`}`} className={textLink}>
+          <Link
+            prefetch={false}
+            href={`/money${branchId && `?branchId=${branchId}`}`}
+            className={textLink}
+          >
             من يحمله
           </Link>
         }
       >
         أين النقد الآن (د.ع)
       </PanelTitle>
-      <ul className="grid gap-3.5 px-5 pb-5">
+      <ul className="grid flex-1 content-around gap-3.5 px-5 pb-5">
         {stops.map((stop) => (
           <Stop key={stop.code} stop={stop} total={total} />
         ))}
@@ -55,12 +72,14 @@ function Stop({ stop: { code, amount }, total }: { stop: CashStop; total: number
           <b className="figure text-lg">{formatNumber(amount)}</b>
         )}
       </p>
-      <span aria-hidden className="mt-1.5 block h-1 rounded-sm bg-sand">
-        <span
-          className={clsx("block h-full rounded-sm", bar)}
-          style={{ width: `${total > 0 ? (Math.max(0, amount ?? 0) / total) * 100 : 0}%` }}
-        />
-      </span>
+      {total > 0 && (
+        <span aria-hidden className="mt-1.5 block h-1 rounded-sm bg-sand">
+          <span
+            className={clsx("block h-full rounded-sm", bar)}
+            style={{ width: `${total > 0 ? (Math.max(0, amount ?? 0) / total) * 100 : 0}%` }}
+          />
+        </span>
+      )}
     </li>
   );
 }

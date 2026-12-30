@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تطبيق التاجر الجديد</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--lap:light-dark(#1f2e9e,#1b2788);--lap2:light-dark(#2f43c9,#4a5df0);--on2:#d3d9fc;--gold:#f2b01e;--goldink:#171b45;
+--goldtx:light-dark(#7a4e00,#ffd276);--goldw:light-dark(#fff1cc,#3a3226);--bg:light-dark(#f5f6fd,#0b0f2e);--card:light-dark(#fff,#182058);
+--tint:light-dark(#e9ecfd,#262f78);--line:light-dark(#dfe3f6,#2f3981);--edge:light-dark(#8087b3,#7f89cf);--ink:light-dark(#11163c,#f1f3ff);--mut:light-dark(#50567d,#b7beea);
+--link:light-dark(#1f2e9e,#b7c1ff);--good:light-dark(#0b6b43,#7be0b0);--goodw:light-dark(#def4e8,#12393a);--bad:light-dark(#b3261c,#ffaaa1);--badw:light-dark(#fde7e4,#472244);
+--ret:light-dark(#95400a,#ffb985);--retw:light-dark(#fdeadb,#432c3d);--disp:Alexandria,"IBM Plex Sans Arabic",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:light-dark(#dfe3f6,#05071a);color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;justify-content:center;align-items:center;gap:36px}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}h1,h2,h3{font-family:var(--disp);line-height:1.35;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}svg{flex:none;display:block}
+#phone{position:relative;width:min(400px,100%);height:min(820px,calc(100% - 32px));background:var(--bg);border-radius:34px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 9px #0a0e2b,0 30px 60px -20px #0b104099}
+#view{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+#demo{width:290px}
+@media(max-width:760px){body{display:block}#phone{width:100%;height:100%;border-radius:0;box-shadow:none}#demo{display:none}}
+@media(min-width:761px){.onlyphone{display:none!important}}
+/* رأس الشاشة */
+header{background:var(--lap);color:#fff;padding:16px 16px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:3}
+header h1{font-size:21px}header p{color:var(--on2);font-size:14px}header .x{flex:1}
+.hb{min-height:44px;min-width:44px;display:grid;place-items:center;border-radius:13px;background:#ffffff24;position:relative;color:#fff}
+.hb.t{display:flex;gap:7px;padding:0 13px;font-weight:600;font-size:15px;align-items:center}
+.hb b{position:absolute;top:-5px;inset-inline-start:-5px;min-width:21px;height:21px;border-radius:11px;background:var(--gold);color:var(--goldink);font-size:13px;display:grid;place-items:center;padding:0 5px}
+.body{padding:16px;display:grid;gap:14px;align-content:start;flex:1}
+.foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:10px;z-index:3}
+/* القطع */
+.c{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:12px;border:1px solid var(--line)}
+.c.hot{border:2px solid var(--gold)}.c h2{font-size:19px}.c h3{font-size:17px}
+.st{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px}.st h2{font-size:18px}.lk{color:var(--link);font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.r{display:flex;align-items:center;gap:12px}.r>.x{flex:1}.m{color:var(--mut);font-size:15px}.s{font-size:14px}.b{font-weight:600}.g{color:var(--good)}.bd{color:var(--bad)}.o{color:var(--ret)}.y{color:var(--goldtx)}
+.n{font-family:var(--disp);font-weight:700;white-space:nowrap}.n.l{font-size:34px;line-height:1.15}.ltr{direction:ltr;unicode-bidi:isolate}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:6px 16px;border-radius:14px;font-weight:600;text-align:center;background:var(--tint);color:var(--link)}
+.btn.au{background:var(--gold);color:var(--goldink)}.btn.no{background:var(--badw);color:var(--bad)}.btn.sm{min-height:46px;font-size:15px}
+.btn:active{transform:scale(.98)}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--tint);color:var(--link);flex:none}
+.ic.y{background:var(--goldw);color:var(--goldtx)}.ic.g{background:var(--goodw);color:var(--good)}.ic.o{background:var(--retw);color:var(--ret)}.ic.bd{background:var(--badw);color:var(--bad)}
+.p{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:8px;font-size:14px;font-weight:600;background:var(--tint);color:var(--link);width:fit-content}
+.p.y{background:var(--goldw);color:var(--goldtx)}.p.g{background:var(--goodw);color:var(--good)}.p.o{background:var(--retw);color:var(--ret)}.p.bd{background:var(--badw);color:var(--bad)}
+.nt{border-radius:14px;padding:12px 14px;background:var(--tint);font-size:15px}.nt.y{background:var(--goldw)}.nt.g{background:var(--goodw)}.nt.bd{background:var(--badw)}
+.rows{padding:0 16px;gap:0}.rows>*{padding:13px 0;border-top:1px solid var(--line);width:100%}.rows>:first-child{border:0}
+/* الطريق: عندك، الشركة، المندوب، الزبون */
+.way{display:grid;grid-template-columns:repeat(4,1fr)}
+.way button,.way li{display:grid;justify-items:center;gap:5px;position:relative;text-align:center;font-size:14px;padding:4px 0;color:var(--mut);align-content:start;line-height:1.3}
+.way .q{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--tint);color:var(--link);font:700 18px var(--disp);z-index:1}
+.way .now .q{background:var(--gold);color:var(--goldink)}.way .ok .q{background:var(--lap2);color:#fff}.way .now{color:var(--ink);font-weight:600}
+.way>*:not(:last-child)::after{content:"";position:absolute;top:26px;inset-inline-start:calc(50% + 23px);width:calc(100% - 46px);height:3px;background:var(--line)}.way .ok::after{background:var(--lap2)!important}
+/* المعادلة */
+.eq{display:grid;gap:0}.eq>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;align-items:baseline}.eq>div:last-child{border-top:2px solid var(--line);margin-top:4px;padding-top:12px;font-weight:600}.eq>div:last-child .n{font-size:24px;color:var(--good)}
+/* الحقول */
+.f{display:grid;gap:6px}.f>span,.lb{font-weight:600}.f :is(input,textarea),.pick{width:100%;min-height:52px;border:1.5px solid var(--edge);border-radius:14px;background:var(--card);padding:10px 14px}
+.f input.big{font:700 26px var(--disp);min-height:60px}.f.err :is(input,.pick),.pick.err{border:2px solid var(--bad)}.er{color:var(--bad);font-size:14px;font-weight:600}
+.pick{display:flex;justify-content:space-between;align-items:center}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button{min-height:46px;padding:0 15px;border-radius:13px;background:var(--card);border:1.5px solid var(--line);font-weight:600}.ch [aria-pressed=true]{background:var(--lap2);border-color:var(--lap2);color:#fff}
+.sw{display:flex;gap:12px;align-items:center;min-height:48px;width:100%}.sw i{width:50px;height:30px;border-radius:15px;background:var(--edge);position:relative;flex:none}.sw i::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;inset-inline-start:3px;transition:inset-inline-start .15s}.sw[aria-checked=true] i{background:var(--lap2)}.sw[aria-checked=true] i::after{inset-inline-start:23px}
+.seg{flex:none;display:flex;overflow-x:auto;gap:8px;padding:12px 16px;scrollbar-width:none;background:var(--card);border-bottom:1px solid var(--line)}.seg button{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:var(--tint);color:var(--link);font-weight:600}.seg [aria-pressed=true]{background:var(--lap2);color:#fff}
+/* خطوات */
+.sp{display:grid;gap:0}.sp li{display:grid;grid-template-columns:32px 1fr;gap:12px;padding-bottom:16px;position:relative}.sp li:last-child{padding-bottom:0}
+.sp li:not(:last-child)::before{content:"";position:absolute;inset-inline-start:15px;top:32px;bottom:0;width:2.5px;background:var(--line)}
+.sp .k{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 15px var(--disp);background:var(--tint);color:var(--link)}.sp .ok .k{background:var(--good);color:var(--card)}.sp .now .k{background:var(--gold);color:var(--goldink)}.sp .x{display:grid;gap:3px;padding-top:3px}
+/* الأسفل */
+#tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 4px 8px;z-index:4}#tabs[hidden]{display:none}
+#tabs button{display:grid;justify-items:center;gap:3px;font-size:14px;color:var(--mut);padding:5px 0;position:relative;min-height:54px;border-radius:12px}#tabs [aria-current]{color:var(--link);font-weight:700;background:var(--tint)}
+#tabs .add{color:var(--ink);font-weight:600}#tabs .add span{width:44px;height:44px;margin-top:-20px;border-radius:13px;background:var(--gold);color:var(--goldink);display:grid;place-items:center;box-shadow:0 6px 14px -5px #0b104080}
+#tabs b{position:absolute;top:0;inset-inline-start:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--gold);color:var(--goldink);font-size:13px;display:grid;place-items:center}
+/* الورقة التي تصعد */
+#over:empty{display:none}#over{position:absolute;inset:0;background:#070a24a6;z-index:9;display:flex;align-items:flex-end}
+.sh{background:var(--bg);width:100%;max-height:88%;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px 16px;display:grid;gap:13px;animation:u .2s}.sh h2{font-size:21px}
+@keyframes u{from{transform:translateY(40px);opacity:0}}
+#toast{position:absolute;top:12px;inset-inline:16px;background:#0a0e2b;color:#fff;border-radius:14px;padding:13px 16px;z-index:10;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center;font-weight:600}#toast.on{opacity:1}
+/* الملصق كما يُطبع */
+.lab{background:#fff;color:#000;width:min(236px,100%);margin:auto;padding:12px;display:grid;gap:8px;font-weight:700;border-radius:4px;box-shadow:0 6px 22px -8px #0b104080}.lab .top{display:flex;gap:10px;align-items:center;border-bottom:2px solid;padding-bottom:7px;line-height:1.3}.lab .top b{font:700 30px var(--disp)}
+.lab .bar{height:42px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 3px,#000 3px 4px,#fff 4px 7px,#000 7px 10px,#fff 10px 12px)}.lab .am{background:#000;color:#fff;text-align:center;font-size:20px;padding:3px}.lab small{font-weight:400;font-size:13px}.lab .no{text-align:center;letter-spacing:1px}
+.saved{background:var(--lap);color:#fff;padding:26px 16px 22px;text-align:center;display:grid;gap:6px;justify-items:center}.saved .tick{width:64px;height:64px;rotate:45deg;border-radius:14px;background:var(--gold);display:grid;place-items:center;color:var(--goldink);margin-bottom:12px}.saved .tick svg{rotate:-45deg}.saved h1{font-size:24px}.saved p{color:var(--on2)}
+.meter{height:12px;border-radius:6px;overflow:hidden;display:flex;gap:2px;background:var(--tint)}.meter i{background:var(--good)}.meter i.o{background:var(--ret)}.meter i.y{background:var(--gold)}
+#demo .c{gap:10px}#demo h2{font-size:20px}
+.empty{text-align:center;display:grid;gap:10px;justify-items:center;padding:34px 12px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<main id="phone"><div id="view"></div><nav id="tabs"></nav><div id="over"></div><div id="toast" role="status"></div></main>
+<aside id="demo"></aside>
+<script>
+// أيقونات lucide 0.460 (رخصة ISC)
+const ICONS={
+'arrow-down':'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+'arrow-left-right':'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+'arrow-right':'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+'arrow-up':'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+'badge-percent':'<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/>',
+'ban':'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+'banknote':'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+'bell':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+'bike':'<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
+'book-open':'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+'box':'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+'boxes':'<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/>',
+'briefcase':'<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+'building-2':'<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+'calendar-check':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+'calendar-clock':'<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/>',
+'calendar-off':'<path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/>',
+'camera':'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+'chart-column':'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+'check':'<path d="M20 6 9 17l-5-5"/>',
+'chevron-down':'<path d="m6 9 6 6 6-6"/>',
+'chevron-left':'<path d="m15 18-6-6 6-6"/>',
+'chevron-right':'<path d="m9 18 6-6-6-6"/>',
+'chevrons-left':'<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+'circle-help':'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+'circle-x':'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+'clipboard-list':'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+'clipboard-paste':'<path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10"/><path d="m17 10 4 4-4 4"/>',
+'clock':'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+'clock-3':'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16.5 12"/>',
+'code':'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+'columns-3':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+'copy':'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+'delete':'<path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/>',
+'diff':'<path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/>',
+'download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+'eye':'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+'eye-off':'<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+'file-spreadsheet':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
+'file-text':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+'files':'<path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/>',
+'flask-conical':'<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+'folder-down':'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m15 13-3 3-3-3"/>',
+'frown':'<circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+'gem':'<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+'hand':'<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+'hand-coins':'<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
+'headset':'<path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/>',
+'history':'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+'hourglass':'<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+'house':'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+'info':'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+'key':'<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+'key-round':'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+'keyboard':'<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+'layout-dashboard':'<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+'layout-grid':'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+'life-buoy':'<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/>',
+'link':'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+'link-2-off':'<path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" x2="12" y1="12" y2="12"/><line x1="2" x2="22" y1="2" y2="22"/>',
+'list':'<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+'list-filter':'<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
+'list-ordered':'<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+'lock':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+'log-out':'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+'map':'<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+'map-pin':'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+'map-pin-off':'<path d="M12.75 7.09a3 3 0 0 1 2.16 2.16"/><path d="M17.072 17.072c-1.634 2.17-3.527 3.912-4.471 4.727a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 1.432-4.568"/><path d="m2 2 20 20"/><path d="M8.475 2.818A8 8 0 0 1 20 10c0 1.183-.31 2.377-.81 3.533"/><path d="M9.13 9.13a3 3 0 0 0 3.74 3.74"/>',
+'meh':'<circle cx="12" cy="12" r="10"/><line x1="8" x2="16" y1="15" y2="15"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+'menu':'<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+'message-circle':'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+'message-square':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+'minus':'<path d="M5 12h14"/>',
+'moon':'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+'navigation':'<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+'package':'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',
+'package-check':'<path d="m16 16 2 2 4-4"/><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/>',
+'package-open':'<path d="M12 22v-9"/><path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/><path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/><path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z"/>',
+'package-plus':'<path d="M16 16h6"/><path d="M19 13v6"/><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/>',
+'package-search':'<path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/><circle cx="18.5" cy="15.5" r="2.5"/><path d="M20.27 17.27 22 19"/>',
+'package-x':'<path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/><path d="m17 13 5 5m-5 0 5-5"/>',
+'pen-line':'<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+'pencil':'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+'phone':'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+'phone-call':'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/><path d="M14.05 2a9 9 0 0 1 8 7.94"/><path d="M14.05 6A5 5 0 0 1 18 10"/>',
+'phone-missed':'<line x1="22" x2="16" y1="2" y2="8"/><line x1="16" x2="22" y1="2" y2="8"/><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+'phone-off':'<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" x2="2" y1="2" y2="22"/>',
+'play':'<polygon points="6 3 20 12 6 21 6 3"/>',
+'plug':'<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+'plus':'<path d="M5 12h14"/><path d="M12 5v14"/>',
+'printer':'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+'puzzle':'<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
+'receipt':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
+'refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+'repeat':'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+'ribbon':'<path d="M12 11.22C11 9.997 10 9 10 8a2 2 0 0 1 4 0c0 1-.998 2.002-2.01 3.22"/><path d="m12 18 2.57-3.5"/><path d="M6.243 9.016a7 7 0 0 1 11.507-.009"/><path d="M9.35 14.53 12 11.22"/><path d="M9.35 14.53C7.728 12.246 6 10.221 6 7a6 5 0 0 1 12 0c-.005 3.22-1.778 5.235-3.43 7.5l3.557 4.527a1 1 0 0 1-.203 1.43l-1.894 1.36a1 1 0 0 1-1.384-.215L12 18l-2.679 3.593a1 1 0 0 1-1.39.213l-1.865-1.353a1 1 0 0 1-.203-1.422z"/>',
+'rotate-ccw':'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+'route':'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+'scan':'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
+'scan-barcode':'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/>',
+'scissors':'<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+'search':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+'send':'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+'settings':'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+'share-2':'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+'sheet':'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="3" x2="21" y1="15" y2="15"/><line x1="9" x2="9" y1="9" y2="21"/><line x1="15" x2="15" y1="9" y2="21"/>',
+'shield-alert':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+'shield-check':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+'ship':'<path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M12 10v4"/><path d="M12 2v3"/>',
+'shuffle':'<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>',
+'siren':'<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>',
+'sliders-horizontal':'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+'smartphone':'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+'smile':'<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+'store':'<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
+'text':'<path d="M17 6.1H3"/><path d="M21 12.1H3"/><path d="M15.1 18H3"/>',
+'ticket':'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+'tickets':'<path d="m4.5 8 10.58-5.06a1 1 0 0 1 1.342.488L18.5 8"/><path d="M6 10V8"/><path d="M6 14v1"/><path d="M6 19v2"/><rect x="2" y="8" width="20" height="13" rx="2"/>',
+'timer':'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+'truck':'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+'undo':'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+'undo-2':'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+'upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+'user-check':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+'user-plus':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+'user-round':'<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+'user-x':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>',
+'users':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+'wallet':'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+'warehouse':'<path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/>',
+'webhook':'<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>',
+'wifi-off':'<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+'wrench':'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+'x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+'zap':'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'
+};
+
+</script>
+<script>
+/* بيانات وهمية. كل عدد ومبلغ في الشاشات يُحسب من هذه القائمة */
+const GOVS={'النجف':4500,'كربلاء':5000,'بابل':5000,'بغداد':5000,'الديوانية':5000,'المثنى':5000,'واسط':5500,'ذي قار':5500,'البصرة':6000,'ميسان':6000,'ديالى':6000,'صلاح الدين':6000,'الأنبار':6000,'كركوك':6000,'نينوى':6500,'أربيل':7000,'السليمانية':7000,'دهوك':7000};
+const CODES={'النجف':'NJF','كربلاء':'KRB','بابل':'BBL','بغداد':'BGD','البصرة':'BSR'};
+const AREAS={'النجف':['حي الأمير','حي الجامعة','حي السلام','حي الزهراء','المركز','الكوفة','المشخاب'],'كربلاء':['حي الحسين','حي الموظفين','المركز','الحر'],'بغداد':['الكرادة','المنصور','الأعظمية','الدورة','مدينة الصدر'],'بابل':['المركز','حي الجزائر','المسيب'],'البصرة':['العشار','الجزائر','الزبير']};
+const areasOf=g=>AREAS[g]||['المركز','القضاء الشمالي','القضاء الجنوبي'];
+/* أين الطلب: mine عندك، ware عند الشركة، road مع المندوب، done وصل، back راجع */
+const O=(id,name,tail,gov,area,mark,amt,at,more={})=>({id:1000060000+id,name,phone:'0770555'+tail,gov,area,mark,amt,fee:GOVS[gov],at,pieces:1,goods:'ملابس',...more});
+const seed=()=>({
+  tab:'home',stack:[],list:'mine',q:'',sel:null,printed:null,fmt:'label',pickup:null,slot:0,asked:null,open:null,cash:null,
+  draft:null,errs:{},last:null,given:[{n:7,when:'أمس، 4:20 م',who:'علي حميد'}],
+  paid:[{id:180,sum:298000,n:8,when:'الخميس 24 كانون الأول'},{id:174,sum:412500,n:11,when:'الاثنين 21 كانون الأول'}],
+  read:false,
+  orders:[
+    O(742,'علي حسين','0011','النجف','حي الأمير','قرب الجامع',35000,'mine',{print:false,when:'اليوم 9:40 ص'}),
+    O(741,'سجى عادل','0243','كربلاء','حي الحسين','خلف المدرسة',38000,'mine',{print:false,when:'اليوم 9:22 ص'}),
+    O(740,'نور كاظم','0256','النجف','حي السلام','مقابل الصيدلية',27000,'mine',{print:true,when:'اليوم 9:05 ص'}),
+    O(731,'هدى قاسم','0311','النجف','المركز','شارع الصادق',30000,'ware',{say:'في مخزن النجف، ويخرج للتوصيل اليوم'}),
+    O(730,'وسام نجم','0312','النجف','حي الجامعة','قرب البريد',65000,'ware',{say:'في مخزن النجف، ويخرج للتوصيل اليوم'}),
+    O(729,'لمى سعد','0602','بغداد','الكرادة','خلف الحديقة',40000,'ware',{say:'في الطريق من النجف إلى بغداد'}),
+    O(728,'حيدر جواد','0314','البصرة','العشار','قرب السوق',55000,'ware',{say:'في الطريق من النجف إلى البصرة'}),
+    O(725,'بتول ناصر','0315','النجف','حي الزهراء','شارع 9',35000,'road',{who:'جعفر ستار',need:'price',offer:30000}),
+    O(724,'كرار حيدر','0316','النجف','حي الجامعة','قرب الملعب',60000,'road',{who:'جعفر ستار',need:'silent'}),
+    O(723,'زهراء علي','0317','النجف','الكوفة','قرب الجسر',42000,'road',{who:'جعفر ستار'}),
+    O(722,'عمر فائز','0318','كربلاء','المركز','شارع العباس',48000,'road',{who:'حسن رضا'}),
+    O(715,'رنا محمود','0319','النجف','حي الأمير','شارع 4',50000,'done',{cash:'courier',when:'اليوم 11:10 ص'}),
+    O(714,'سيف رائد','0320','النجف','المركز','قرب المحكمة',33500,'done',{cash:'courier',when:'اليوم 10:35 ص'}),
+    O(709,'أم علي','0321','النجف','حي السلام','شارع 12',61500,'done',{cash:'branch',when:'أمس 5:13 م'}),
+    O(708,'هبة منير','0322','كربلاء','حي الموظفين','قرب المدرسة',57000,'done',{cash:'branch',when:'أمس 4:30 م'}),
+    O(707,'محمد سالم','0323','النجف','حي الجامعة','شارع 7',51000,'done',{cash:'branch',when:'أمس 2:37 م'}),
+    O(702,'منتظر علي','0324','النجف','حي الجامعة','قرب الفرن',50000,'back',{why:'رفض الطلب',ready:true}),
+    O(701,'ضحى سالم','0325','بغداد','المنصور','شارع 14',55000,'back',{why:'لا يرد بعد 3 محاولات',ready:false}),
+  ],
+});
+/* زبائن تعرفهم المنظومة، يُكتب هاتفهم فتظهر بياناتهم */
+const KNOWN={'07705550121':{name:'مريم حسن',gov:'النجف',area:'حي الأمير',mark:'شارع 9، قرب المخبز',ok:5,no:2,miss:1,pc:62},'07705550311':{name:'هدى قاسم',gov:'النجف',area:'المركز',mark:'شارع الصادق',ok:9,no:0,miss:1,pc:92}};
+const SLOTS=['اليوم بعد الظهر','غداً صباحاً','غداً بعد الظهر'];
+const MSG='السلام عليكم اريد القميص الازرق\nسارة جبار 07705550177\nالنجف حي الأمير قرب جامع الرشيد\n45 الف مع التوصيل';
+
+</script>
+<script>
+let S=seed();
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ic=(n,z=22)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||ICONS.package}</svg>`;
+const nf=x=>Number(x).toLocaleString('en');
+const N=(x,c='')=>`<span class="n ltr ${c}">${nf(x)}</span>`;
+const tel=p=>`<span class="ltr">${esc(p.replace(/^(\d{4})(\d{3})(\d{4})$/,'$1 $2 $3'))}</span>`;
+const net=o=>o.amt-o.fee,sum=(l,f=net)=>l.reduce((a,o)=>a+f(o),0);
+const at=(...k)=>S.orders.filter(o=>k.includes(o.at)),get=id=>S.orders.find(o=>o.id===+id);
+const mine=()=>at('mine'),going=()=>mine().filter(o=>!o.hold),bare=()=>going().filter(o=>!o.print),needs=()=>S.orders.filter(o=>o.need);
+const cash=k=>at('done').filter(o=>o.cash===k);
+const cnt=n=>!n?'لا طلبات':n===1?'طلب واحد':n===2?'طلبان':n%100>2&&n%100<11?`${n} طلبات`:`${n} طلباً`;
+/* a(اسم، قيمة): ما تفعله الضغطة */
+const a=(f,v='')=>`data-a="${f}" data-v="${esc(v)}"`;
+const B=(t,f,{v='',i='',c='',x=''}={})=>`<button class="btn ${c}" ${a(f,v)} ${x}>${i?ic(i,20):''}<span>${t}</span></button>`;
+const head=(t,p='',r='')=>`<header><button class="hb" ${a('back')} aria-label="رجوع">${ic('arrow-right')}</button><div class="x"><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>${r}</header>`;
+const root=(t,p='',r='')=>`<header><div class="x"><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>${r}</header>`;
+const eq=(amt,fee)=>`<div class="eq"><div><span>يدفع الزبون</span>${N(amt)}</div><div><span>أجرة التوصيل</span><span class="n ltr">− ${nf(fee)}</span></div><div><span>الصافي لك</span>${N(amt-fee)}</div></div>`;
+
+/* حال الطلب بجملة واحدة: أين هو، وما التالي */
+function where(o){
+  if(o.at==='mine'){
+    if(o.hold)return{t:'عندك، أجّلته أنت',d:'لا يأخذه المندوب حتى تعيده.',c:'',i:'store',s:0};
+    if(S.pickup)return{t:'عندك، والمندوب قادم لأخذه',d:`ضمن موعد المندوب: ${SLOTS[S.pickup.slot]}.`,c:'',i:'bike',s:0};
+    return{t:'عندك، لم يُرسل بعد',d:'اطلب المندوب حتى يأخذه منك.',c:'y',i:'store',s:0};
+  }
+  if(o.at==='ware')return{t:'عند شركة التوصيل',d:(o.say||'استلمه المندوب منك')+'.',c:'',i:'warehouse',s:1};
+  if(o.at==='road')return o.need==='price'?{t:'الزبون يريد أن يدفع أقل',d:'المندوب عنده الآن وينتظر جوابك.',c:'y',i:'triangle-alert',s:2}:o.need==='silent'?{t:'الزبون لا يرد',d:'اتصل به المندوب مرتين اليوم. ماذا نفعل؟',c:'y',i:'phone-missed',s:2}:{t:'مع المندوب إلى الزبون',d:`المندوب ${o.who||'جعفر ستار'}${o.day?`، ويوصله ${o.day}`:'، ويوصله اليوم'}.`,c:'',i:'bike',s:2};
+  if(o.at==='done')return{t:'وصل للزبون',d:`${o.when}. ${o.cash==='courier'?'المبلغ عند المندوب، ولم يصل الفرع بعد.':o.cash==='branch'?'المبلغ في الفرع وجاهز لك.':o.cash==='asked'?'المبلغ ضمن طلبك من الفرع.':'استلمت مبلغه.'}`,c:'g',i:'check',s:3};
+  if(o.at==='gone')return{t:'ملغى',d:'ألغيته قبل أن يأخذه المندوب.',c:'bd',i:'x',s:-1};
+  return{t:o.ready?'راجع، وجاهز لتستلمه':'راجع إليك',d:`السبب: ${o.why}. ${o.ready?'يجلبه المندوب معه في موعده القادم.':'في الطريق إلى فرع النجف.'}`,c:'o',i:'rotate-ccw',s:-1};
+}
+const row=o=>{const w=where(o);return`<button class="r" ${a('order',o.id)}><span class="ic ${w.c}">${ic(w.i,21)}</span><span class="x"><span class="b">${esc(o.name)}</span><br><span class="m s">${esc(o.gov)}، ${esc(o.area)}</span><br><span class="s b ${w.c}">${w.t}</span></span><span style="text-align:end">${N(o.amt)}${o.at==='mine'?`<br><span class="s ${o.print?'g':'y'} b">${o.print?'مطبوع':'بلا ملصق'}</span>`:''}</span></button>`};
+const list=l=>`<div class="c rows">${l.map(row).join('')}</div>`;
+const way=(s,tap)=>[['عندك','store','mine',mine().length],['عند الشركة','warehouse','ware',at('ware').length],['مع المندوب','bike','road',at('road').length],['وصل للزبون','check','done',at('done').length]].map(([t,i,k,n],x)=>tap?`<button class="${x===0&&n?'now':''}" ${a('list',k)}><span class="q">${n}</span>${t}</button>`:`<li class="${x<s?'ok':x===s?'now':''}"><span class="q">${ic(i,20)}</span>${t}</li>`).join('');
+
+const news=()=>[[725,'بتول ناصر يريد أن يدفع أقل','المندوب ينتظر جوابك','triangle-alert','y'],[724,'كرار حيدر لا يرد على المندوب','اختر ماذا نفعل','phone-missed','y'],[715,'وصل طلب رنا محمود','اليوم 11:10 ص','check','g'],[702,'رجع طلب منتظر علي','يجلبه المندوب معه','rotate-ccw','o']].filter(([id])=>get(1000060000+id));
+const V={};
+/* ── الرئيسية ── */
+V.home=()=>{
+  const all=mine().length,g=going().length,b=bare().length,p=S.pickup,ready=sum(cash('branch'));
+  const next=p?.here?`<section class="c hot"><div class="r"><span class="ic y">${ic('bike')}</span><div class="x"><h2>المندوب عندك الآن</h2><p class="m">عدّ ${cnt(g)}. تأكد من العدد وسلّمه.</p></div></div>${B('أكّد العدد وسلّم','confirm',{c:'au',i:'check'})}</section>`
+  :p?`<section class="c"><div class="r"><span class="ic g">${ic('calendar-check')}</span><div class="x"><h2>المندوب يأتيك ${SLOTS[p.slot]}</h2><p class="m">يأخذ منك ${cnt(g)}${b?`، منها ${b} بلا ملصق`:'، وكلها مطبوعة'}</p></div></div>${b?B(`اطبع ${b===1?'الملصق الناقص':'الملصقات الناقصة'} (${b})`,'print',{c:'au',i:'printer'}):''}${B('افتح موعد المندوب','tab',{v:'hand'})}</section>`
+  :all?`<section class="c hot"><div class="r"><span class="ic y">${ic('package')}</span><div class="x"><h2>${cnt(all)} عندك، لم تُرسل بعد</h2><p class="m">${b?`${b===1?'واحد يحتاج':b+' تحتاج'} ملصقاً، ثم تطلب المندوب`:'كلها مطبوعة. بقي أن تطلب المندوب'}</p></div></div>${B('جهّزها للمندوب','tab',{v:'hand',c:'au',i:'bike'})}</section>`
+  :`<section class="c"><div class="r"><span class="ic">${ic('package-plus')}</span><div class="x"><h2>لا طلبات عندك الآن</h2><p class="m">أضف طلباً، ثم اطبع ملصقه، ثم اطلب المندوب.</p></div></div>${B('أضف طلباً','new',{c:'au',i:'plus'})}</section>`;
+  return root('أزياء ليان','النجف، المتجر الأول',`<button class="hb" ${a('go','news')} aria-label="الإشعارات">${ic('bell')}${S.read||!news().length?'':`<b>${news().length}</b>`}</button><button class="hb t" ${a('go','more')}>${ic('menu',20)}المزيد</button>`)+`<div class="body">${next}
+  ${needs().length?`<div class="st"><h2>طلبات تنتظر جوابك</h2></div>${needs().map(need).join('')}`:''}
+  <div class="st"><h2>أين طلباتك الآن</h2></div>
+  <section class="c"><div class="way">${way(0,1)}</div>${at('back').length?`<button class="r nt" style="background:var(--retw)" ${a('list','back')}>${ic('rotate-ccw',20)}<span class="x b">راجعة إليك: ${at('back').length}</span>${ic('chevron-left',20)}</button>`:''}</section>
+  <div class="st"><h2>مالك</h2></div>
+  <section class="c"><div class="r"><div class="x"><p class="m">${S.asked?'طلبته من الفرع':'جاهز لك في الفرع الآن'}</p><p>${N(S.asked?S.asked.sum:ready,'l')} <span class="m">دينار</span></p></div>${B('افتح المال','tab',{v:'cash',c:'sm'})}</div></section>
+  <div class="two">${[['scan','امسح ملصقاً','scan-barcode'],['prices','أسعار التوصيل','banknote'],['people','زبائني','users'],['help','المساعدة','headset']].map(([v,t,i])=>B(t,'go',{v,i,c:'sm'})).join('')}</div>
+  <button class="lk onlyphone" style="justify-content:center" ${a('demo')}>${ic('play',18)}جرّب ما يحدث بعد ذلك</button></div>`};
+const need=o=>o.need==='price'?`<section class="c"><div class="r"><div class="x"><h3>${esc(o.name)} يريد أن يدفع أقل</h3><p class="m">المندوب عنده الآن وينتظر جوابك</p></div></div><div class="eq"><div><span>المبلغ الأصلي</span>${N(o.amt)}</div><div><span>يريد أن يدفع</span>${N(o.offer)}</div><div><span>الصافي لك إذا وافقت</span>${N(o.offer-o.fee)}</div></div><div class="two">${B('وافق','yes',{v:o.id,c:'au'})}${B('ارفض','no',{v:o.id})}</div></section>`
+ :`<section class="c"><h3>${esc(o.name)} لا يرد على المندوب</h3><p class="m">اتصل به مرتين اليوم. ماذا نفعل بالطلب؟</p>${B('حاولوا غداً','again',{v:o.id,c:'au'})}<div class="two">${B('رقم آخر','phone2',{v:o.id})}${B('أرجعوه لي','return',{v:o.id})}</div></section>`;
+
+/* ── طلب جديد: شاشة واحدة ── */
+const D=()=>S.draft??={way:'write',phone:'',name:'',gov:'النجف',area:'',mark:'',amt:'',incl:true,free:false,val:'',goods:'',pieces:1,note:'',open:true,more:false};
+const total=d=>d.free?0:(+d.amt||0)+(d.incl?0:GOVS[d.gov]);
+const eqNew=()=>{const d=D(),t=total(d),f=GOVS[d.gov];return d.free?`<p class="b">لا نأخذ من الزبون شيئاً</p><p class="m s">أجرة التوصيل ${nf(f)} تُحسب عليك.</p>`:t?eq(t,f)+(t<f?`<p class="er">المبلغ أقل من أجرة التوصيل</p>`:''):`<p class="m">أجرة التوصيل إلى ${d.gov}: <b>${nf(f)}</b> دينار. اكتب المبلغ لترى الصافي لك.</p>`};
+const lookup=()=>{const d=D(),k=KNOWN[d.phone];if(d.phone.length<11)return'';if(!k)return`<p class="m s">زبون جديد، لا طلبات سابقة.</p>`;return`<div class="c"><div class="r"><div class="x"><p class="b">${k.name}</p><p class="m s">${k.gov}، ${k.area}، ${k.mark}</p></div><div style="text-align:center">${`<span class="n ${k.pc>75?'g':'y'}" style="font-size:24px">${k.pc}%</span>`}<p class="s m">يستلم</p></div></div><div class="meter"><i style="flex:${k.ok}"></i><i class="o" style="flex:${k.no}"></i><i class="y" style="flex:${k.miss}"></i></div><p class="s">استلم ${k.ok}، رفض ${k.no}، لم يرد ${k.miss}</p>${d.used?`<p class="g b">${'امتلأت بياناته. راجعها.'}</p>`:B('استعمل اسمه وعنوانه','use',{c:'sm',i:'check'})}</div>`};
+const F=(k,t,ph='',x='')=>`<label class="f ${S.errs[k]?'err':''}" id="f-${k}"><span>${t}</span><input id="i-${k}" data-k="${k}" value="${esc(D()[k])}" placeholder="${ph}" ${x}>${S.errs[k]?`<small class="er">${S.errs[k]}</small>`:''}</label>`;
+const NUM='inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:right"';
+V.new=()=>{const d=D(),near=['النجف','كربلاء','بغداد'],vneed=d.free||total(d)>250000;
+  return head(S.edit?'تعديل الطلب':'طلب جديد',S.edit?'لم يأخذه المندوب بعد، فتعدّل ما تريد':'')+(S.edit?'':`<div class="seg">${[['write','أكتبه'],['paste','ألصق رسالة الزبون'],['file','ملف Excel']].map(([v,t])=>`<button aria-pressed="${d.way===v}" ${a('way',v)}>${t}</button>`).join('')}</div>`)+
+  (d.way==='paste'?`<div class="body"><label class="f"><span>رسالة الزبون</span><textarea id="i-msg" data-k="msg" rows="6" placeholder="الصق الرسالة هنا">${esc(d.msg??'')}</textarea></label>${d.msg?'':B('ضع رسالة للتجربة','msg',{c:'sm'})}<p class="m">نأخذ منها الاسم والهاتف والعنوان والمبلغ، وتراجعها قبل الحفظ.</p></div><div class="foot">${B('املأ الطلب منها','read',{c:'au',i:'check'})}</div>`
+  :d.way==='file'?`<div class="body"><section class="c"><h2>كل طلباتك من ملف واحد</h2><ol class="sp">${['نزّل الملف الجاهز','املأه: سطر لكل طلب','ارفعه، ونعرض لك أي خطأ قبل الحفظ'].map((t,i)=>`<li><span class="k">${i+1}</span><p class="x">${t}</p></li>`).join('')}</ol></section>${B('نزّل الملف الجاهز','say',{v:'في التطبيق الحقيقي يُنزَّل الملف هنا',i:'download'})}</div><div class="foot">${B('ارفع ملفك','say',{v:'في التطبيق الحقيقي تختار ملفك هنا',c:'au',i:'upload'})}</div>`
+  :`<div class="body"><section class="c"><h2>الزبون</h2>${F('phone','هاتف الزبون','07xx xxx xxxx',NUM+' maxlength="11"')}<div id="look">${lookup()}</div>${F('name','اسم الزبون','','autocomplete="off"')}
+  <div class="f"><span class="lb">المحافظة</span><div class="ch">${[...new Set([...near,d.gov])].map(g=>`<button aria-pressed="${d.gov===g}" ${a('gov',g)}>${g}</button>`).join('')}<button ${a('govs')}>غيرها</button></div></div>
+  <div class="f" id="f-area"><span class="lb">المنطقة في ${d.gov}</span><button class="pick ${S.errs.area?'err':''}" ${a('areas')}><span class="${d.area?'b':'m'}">${esc(d.area)||'اختر المنطقة'}</span>${ic('chevron-down',20)}</button>${S.errs.area?`<small class="er">${S.errs.area}</small>`:''}</div>
+  ${F('mark','أقرب نقطة دالة','مثل: قرب جامع الرشيد','autocomplete="off"')}</section>
+  <section class="c"><h2>المبلغ</h2>${d.free?'':F('amt','كم يدفع الزبون؟','0',NUM+' class="big"')+`<div class="f"><span class="lb">هذا المبلغ</span><div class="ch"><button aria-pressed="${d.incl}" ${a('incl','1')}>مع أجرة التوصيل</button><button aria-pressed="${!d.incl}" ${a('incl','')}>من دون الأجرة</button></div></div>`}
+  <button class="sw" role="switch" aria-checked="${d.free}" ${a('free')}><i></i><span>الزبون دفع لي مسبقاً</span></button>
+  <div id="val">${vneed?F('val','قيمة البضاعة','0',NUM)+'<p class="m s">نعوضك بها إذا ضاعت أو تلفت.</p>':''}</div><div id="eq" class="nt">${eqNew()}</div></section>
+  <section class="c"><button class="r" ${a('more')}><span class="x"><span class="b">تفاصيل إضافية</span><br><span class="m s">البضاعة، عدد القطع، ملاحظة للمندوب</span></span><span class="m s">اختيارية</span>${ic(d.more?'minus':'plus',20)}</button>${d.more?F('goods','البضاعة','مثل: قميص أزرق')+F('pieces','عدد القطع','1',NUM)+F('note','ملاحظة للمندوب','')+`<button class="sw" role="switch" aria-checked="${d.open}" ${a('allow')}><i></i><span>الزبون يفتح الطلب قبل أن يدفع</span></button>`:''}</section></div>
+  <div class="foot">${B(S.edit?'احفظ التعديل':'احفظ الطلب','save',{c:'au',i:'check'})}</div>`)};
+
+/* ── بعد الحفظ: أين الطلب، وما التالي ── */
+V.saved=()=>{const o=get(S.last),p=S.pickup,steps=[['أضفت الطلب',`رقمه ${o.id}`,'ok'],['اطبع ملصقه والصقه',o.print?'طُبع':'حتى يعرف المندوب لمن الطلب',o.print?'ok':'now'],['المندوب يأخذه منك',p?`موعده: ${SLOTS[p.slot]}. هذا الطلب ضمنه.`:'لم تطلب المندوب بعد',o.print&&!p?'now':'']];
+  return`<div class="saved"><span class="tick">${ic('check',34)}</span><h1>حُفظ طلب ${esc(o.name)}</h1><p>الطلب عندك الآن، ولم يُرسل بعد</p></div><div class="body"><section class="c"><ol class="sp">${steps.map(([t,d,c],i)=>`<li class="${c}"><span class="k">${c==='ok'?ic('check',18):i+1}</span><div class="x"><p class="b">${t}</p><p class="m s">${d}</p></div></li>`).join('')}</ol></section>
+  <section class="c">${o.free?`<p class="b">الزبون دافع مسبقاً</p>`:eq(o.amt,o.fee)}</section></div>
+  <div class="foot">${o.print?(p?B('افتح موعد المندوب','tab',{v:'hand',c:'au',i:'bike'}):B(`اطلب المندوب (${cnt(going().length)})`,'tab',{v:'hand',c:'au',i:'bike'})):B('اطبع الملصق','print',{v:o.id,c:'au',i:'printer'})}<div class="two">${B('طلب آخر','new',{i:'plus',c:'sm'})}${B('لاحقاً','tab',{v:'home',c:'sm'})}</div></div>`};
+
+/* ── الطباعة ── */
+V.print=()=>{const l=S.printing.map(get),o=l[0],n=l.length;
+  return head(n>1?n===2?'طباعة ملصقين':`طباعة ${n} ${n<11?'ملصقات':'ملصقاً'}`:'طباعة الملصق',n>1?'ملصق لكل طلب':esc(o.name))+`<div class="body"><div class="lab"><div class="top"><b class="ltr">${CODES[o.gov]||'IRQ'}</b><span>${esc(o.gov)}<br><small>${esc(o.area)}</small></span></div><div class="bar"></div><div class="no">${o.id}</div><div class="am">${o.amt?nf(o.amt)+' د.ع':'مدفوع، لا تقبض'}</div><div><small>إلى</small> ${esc(o.name)}<br><small>العنوان</small> ${esc(o.mark)}<br><small>من</small> أزياء ليان</div></div>${n>1?`<p class="m s" style="text-align:center">هذا أول ملصق: ${esc(o.name)}. وبعده: ${l.slice(1).map(x=>esc(x.name)).join('، ')}</p>`:''}
+  <div class="f"><span class="lb">نوع الورق</span><div class="ch"><button aria-pressed="${S.fmt==='label'}" ${a('fmt','label')}>ملصقات 10×15</button><button aria-pressed="${S.fmt==='a4'}" ${a('fmt','a4')}>ورق عادي A4</button></div><p class="m s">${S.fmt==='label'?'لطابعة الملصقات الصغيرة':'أربعة ملصقات في الورقة، تقصّها وتلصقها'}</p></div></div>
+  <div class="foot">${B(n>1?`اطبع (${n})`:'اطبع','doprint',{c:'au',i:'printer'})}${B('أرسل الملف لمن يطبعه','say',{v:'في التطبيق الحقيقي ترسله بواتساب أو أي تطبيق',c:'sm',i:'share-2'})}</div>`};
+
+/* ── للمندوب ── */
+V.hand=()=>{const g=going(),b=bare(),p=S.pickup,h=mine().filter(o=>o.hold),bk=at('back').filter(o=>o.ready);
+  if(!g.length)return root('للمندوب','ما تسلّمه للمندوب وما تستلمه منه')+`<div class="body"><div class="empty"><span class="ic">${ic('package')}</span><h2>لا طلبات جاهزة للمندوب</h2><p class="m">كل طلب جديد تحفظه يظهر هنا وحده.</p>${B('أضف طلباً','new',{c:'au',i:'plus'})}</div>${h.length?`<div class="st"><h2>أجّلتها</h2></div>${h.map(hold).join('')}`:''}${backs(bk)}${past()}</div>`;
+  const s1=b.length?'now':'ok',s2=p?'ok':b.length?'':'now',s3=p?.here?'now':'';
+  return root('للمندوب',`${cnt(g.length)} عندك ${p?'ضمن موعد المندوب':'لم تُرسل بعد'}`)+`<div class="body"><section class="c"><ol class="sp">
+  <li class="${s1}"><span class="k">${b.length?1:ic('check',18)}</span><div class="x"><p class="b">${b.length?'اطبع الملصقات والصقها':'كل الملصقات مطبوعة'}</p>${b.length?`<p class="m s">${b.length===1?'طلب واحد':b.length+' منها'} بلا ملصق</p>${B(`اطبع الناقص (${b.length})`,'print',{c:p?.here?'':'au',i:'printer'})}`:''}</div></li>
+  <li class="${s2}"><span class="k">${p?ic('check',18):2}</span><div class="x">${p?`<p class="b">المندوب يأتيك ${SLOTS[p.slot]}</p><p class="m s">يأخذ كل الطلبات التي تحت</p>${p.here?'':`<div class="two">${B('غيّر الموعد','slots',{c:'sm'})}${B('ألغِ الموعد','unask',{c:'sm no'})}</div>`}`:`<p class="b">اطلب المندوب</p><p class="m s">متى يأتيك؟</p><div class="ch">${SLOTS.map((t,i)=>`<button aria-pressed="${S.slot===i}" ${a('slot',i)}>${t}</button>`).join('')}</div>${B('اطلب المندوب','ask',{c:b.length?'':'au',i:'bike'})}`}</div></li>
+  <li class="${s3}"><span class="k">3</span><div class="x"><p class="b">سلّمه الطلبات وأكّد العدد</p><p class="m s">${p?.here?'المندوب عندك الآن':'يعدّها معك، ثم تؤكد من هنا'}</p>${p?.here?B('أكّد العدد وسلّم','confirm',{c:'au',i:'check'}):''}</div></li></ol></section>
+  <div class="st"><h2>الطلبات التي يأخذها (${g.length})</h2></div><div class="c rows">${g.map(o=>`<div class="r"><button class="x" ${a('order',o.id)}><span class="b">${esc(o.name)}</span><br><span class="m s">${esc(o.gov)}، ${esc(o.area)}</span><br><span class="s b ${o.print?'g':'y'}">${o.print?'مطبوع':'بلا ملصق'}</span></button>${N(o.amt)}${`<button class="lk" ${a('hold',o.id)}>أجّله</button>`}</div>`).join('')}</div>
+  ${h.length?`<div class="st"><h2>أجّلتها، لا يأخذها المندوب</h2></div>${h.map(hold).join('')}`:''}${backs(bk)}${past()}<button class="lk onlyphone" style="justify-content:center" ${a('demo')}>${ic('play',18)}جرّب ما يحدث بعد ذلك</button></div>`};
+const hold=o=>`<div class="c"><div class="r"><div class="x"><p class="b">${esc(o.name)}</p><p class="m s">${esc(o.gov)}، ${esc(o.area)}</p></div>${B('أعده للمندوب','hold',{v:o.id,c:'sm'})}</div></div>`;
+const backs=l=>l.length?`<div class="st"><h2>رواجع تستلمها من المندوب</h2></div>${l.map(o=>`<div class="c"><div class="r"><span class="ic o">${ic('rotate-ccw')}</span><div class="x"><p class="b">${esc(o.name)}</p><p class="m s">${o.why}. افتحه وتأكد منه أمام المندوب.</p></div></div><div class="two">${B('استلمته سليماً','gotback',{v:o.id,c:'sm'})}${B('فيه مشكلة','say',{v:'في التطبيق الحقيقي تختار: تالف، ناقص، أو ليس بضاعتي، وتصوّره',c:'sm no'})}</div></div>`).join('')}`:'';
+const past=()=>S.given.length?`<div class="st"><h2>ما سلّمته سابقاً</h2></div><div class="c rows">${S.given.map(x=>`<div class="r"><span class="ic g">${ic('check',20)}</span><div class="x"><p class="b">سلّمت ${cnt(x.n)}</p><p class="m s">${x.when}، للمندوب ${x.who}</p></div></div>`).join('')}</div>`:'';
+
+/* ── الطلبات ── */
+const TABS=[['mine','عندك'],['ware','عند الشركة'],['road','مع المندوب'],['done','وصلت'],['back','راجعة']];
+const SAY={mine:'لم يأخذها المندوب منك بعد.',ware:'أخذها المندوب منك، وتخرج إلى الزبائن.',road:'خرجت إلى الزبائن اليوم.',done:'استلمها الزبائن ودفعوا.',back:'لم يستلمها الزبائن، وترجع إليك.'};
+const found=()=>{const q=S.q.trim().replace(/\s/g,'');return S.orders.filter(o=>o.name.replace(/\s/g,'').includes(q)||o.phone.includes(q)||String(o.id).includes(q))};
+const results=()=>{if(S.q.trim()){const f=found();return f.length?list(f):`<div class="empty"><h2>لا طلب بهذا الاسم أو الرقم</h2></div>`}
+  const l=at(S.list);return`<p class="m">${SAY[S.list]}</p>${l.length?list(l):`<div class="empty"><span class="ic">${ic('package')}</span><h2>لا طلبات هنا الآن</h2></div>`}${S.list==='mine'&&going().length?B(S.pickup?'افتح موعد المندوب':'جهّزها للمندوب','tab',{v:'hand',c:'au',i:'bike'}):''}`};
+V.orders=()=>root('الطلبات','',`<button class="hb t" ${a('go','scan')}>${ic('scan-barcode',20)}امسح</button>`)+`<div class="seg">${TABS.map(([k,t])=>`<button aria-pressed="${S.list===k}" ${a('list',k)}>${t} ${at(k).length}</button>`).join('')}</div><div class="body"><label class="f"><input id="i-q" data-k="q" value="${esc(S.q)}" placeholder="ابحث بالاسم أو الهاتف أو رقم الطلب" aria-label="ابحث" autocomplete="off"></label><div id="res" class="body" style="padding:0">${results()}</div></div>`;
+
+V.order=()=>{const o=get(S.sel),w=where(o),m=o.at==='mine';
+  return head(esc(o.name),`طلب رقم ${o.id}`)+`<div class="body"><section class="c ${w.c==='y'?'hot':''}"><div class="r"><span class="ic ${w.c}">${ic(w.i)}</span><div class="x"><h2>${w.t}</h2><p class="m">${w.d}</p></div></div>${w.s>=0?`<ol class="way">${way(w.s)}</ol>`:''}
+  ${m&&!o.hold?(o.print?(S.pickup?'':B('اطلب المندوب','tab',{v:'hand',c:'au',i:'bike'})):B('اطبع الملصق','print',{v:o.id,c:'au',i:'printer'})):''}${o.hold?B('أعده للمندوب','hold',{v:o.id,c:'au'}):''}</section>
+  ${o.need?need(o):''}
+  ${o.need==='price'?'':`<section class="c"><h3>المبلغ</h3>${o.at==='back'?`<p>لم يُؤخذ من الزبون مبلغ، فلا شيء لك من هذا الطلب.</p>`:o.at==='gone'?`<p>لا مبلغ على طلب ملغى.</p>`:o.free?`<p>الزبون دافع مسبقاً. أجرة التوصيل ${nf(o.fee)} عليك.</p>`:eq(o.amt,o.fee)}</section>`}
+  <section class="c"><h3>الزبون</h3><p>${tel(o.phone)}<br>${esc(o.gov)}، ${esc(o.area)}، ${esc(o.mark)}</p>${o.goods?`<p class="m">${esc(o.goods)}، ${o.pieces>1?`${nf(o.pieces)} قطع`:'قطعة واحدة'}</p>`:''}<div class="two">${B('اتصل','say',{v:'في التطبيق الحقيقي يُفتح الاتصال',i:'phone',c:'sm'})}${B('أرسل له رابط التتبع','say',{v:'في التطبيق الحقيقي يُفتح واتساب برسالة جاهزة',i:'message-circle',c:'sm'})}</div></section>
+  <section class="c rows">${[m?['عدّل الطلب','edit','pencil']:['ware','road'].includes(o.at)?['غيّر العنوان أو الموعد أو المبلغ','change','pencil']:0,m&&o.print?['اطبع الملصق مرة أخرى','print','printer']:0,m||o.at==="gone"?0:['عندي مشكلة في هذا الطلب','trouble','triangle-alert'],m?['ألغِ الطلب','cancel','x','bd']:['ware','road'].includes(o.at)?['أرجعوا الطلب إليّ','return','rotate-ccw','bd']:0].filter(Boolean).map(([t,f,i,c=''])=>`<button class="r ${c}" ${a(f,o.id)}>${ic(i,20)}<span class="x b">${t}</span>${ic('chevron-left',20)}</button>`).join('')||'<p class="m">لا شيء تفعله هنا.</p>'}</section></div>`};
+
+/* ── المال: ثلاثة أسطر، وكل سطر يفتح طلباته ── */
+const lines=l=>`<div class="rows" style="padding:0">${l.map(o=>`<button class="r" ${a('order',o.id)}><span class="x">${esc(o.name)}<br><span class="m s">${nf(o.amt)} − أجرة ${nf(o.fee)}</span></span>${N(net(o))}</button>`).join('')||'<p class="m">لا طلبات.</p>'}</div>`;
+const part=(k,t,d,l,c,i)=>`<section class="c"><button class="r" ${a('part',k)}><span class="ic ${c}">${ic(i)}</span><span class="x"><span class="b">${t}</span><br><span class="m s">${d}</span></span><span style="text-align:end">${N(sum(l),'b')}<br><span class="m s">${cnt(l.length)}</span></span></button>${S.cash===k?`${lines(l)}`:''}</section>`;
+V.cash=()=>{const r=cash('branch'),t=sum(r),q=S.asked;
+  return root('المال','بعد خصم أجرة التوصيل')+`<div class="body">${q?`<section class="c hot"><p class="m">طلبت من الفرع</p><p>${N(q.sum,'l')} <span class="m">دينار</span></p><ol class="sp"><li class="ok"><span class="k">${ic('check',18)}</span><div class="x"><p class="b">وصل طلبك</p></div></li><li class="now"><span class="k">2</span><div class="x"><p class="b">الفرع يجهّز المبلغ</p><p class="m s">يرد عليك غداً قبل الظهر</p></div></li><li><span class="k">3</span><div class="x"><p class="b">تستلمه نقداً من فرع النجف</p><p class="m s">باسم سيف كاظم، ومعه هويته</p></div></li></ol>${B('ألغِ طلب المبلغ','uncash',{c:'sm no'})}</section>`
+  :`<section class="c ${t?'hot':''}"><p class="b">جاهز لك الآن</p><p>${N(t,'l')} <span class="m">دينار</span></p><p class="m">${t?`من ${cnt(r.length)}. وصل نقدها إلى فرع النجف.`:'لا مبلغ في الفرع الآن.'}</p>${t?B('اطلب المبلغ','askcash',{c:'au',i:'hand-coins'})+B(S.cash==='branch'?'أخفِ الطلبات':'اعرض هذه الطلبات','part',{v:'branch',c:'sm'})+(S.cash==='branch'?lines(r):''):''}</section>`}
+  <div class="st"><h2>يأتيك بعده</h2></div>
+  ${part('courier','عند المندوبين','دفعه الزبائن، ويصل الفرع قريباً',cash('courier'),'y','bike')}
+  ${part('way','طلبات لم تصل بعد','يصير لك إذا استلمها الزبائن',at('ware','road'),'','package')}
+  <button class="lk" ${a('go','how')}>${ic('circle-help',20)}كيف نحسب الصافي لك؟</button>
+  ${S.paid.length?`<div class="st"><h2>ما استلمته سابقاً</h2></div><div class="c rows">${S.paid.map(p=>`<button class="r" ${a('bill',p.id)}><span class="ic g">${ic('check',20)}</span><span class="x"><span class="b">كشف ${p.id}</span><br><span class="m s">${p.when}، ${cnt(p.n)}</span></span>${N(p.sum)}</button>`).join('')}</div>`:''}<button class="lk onlyphone" style="justify-content:center" ${a('demo')}>${ic('play',18)}جرّب ما يحدث بعد ذلك</button></div>`};
+V.how=()=>head('كيف نحسب الصافي لك؟')+`<div class="body"><section class="c"><p>المبلغ الذي يدفعه الزبون، ننقص منه أجرة التوصيل، والباقي لك.</p>${eq(35000,4500)}<p class="m s">مثال: طلب إلى النجف.</p></section><section class="c"><h3>متى يصير المبلغ جاهزاً؟</h3><ol class="sp">${[['الزبون يستلم ويدفع','المبلغ عند المندوب'],['المندوب يسلّم النقد إلى الفرع','في نهاية يومه'],['المبلغ جاهز لك','تطلبه من شاشة المال']].map(([t,d],i)=>`<li><span class="k">${i+1}</span><div class="x"><p class="b">${t}</p><p class="m s">${d}</p></div></li>`).join('')}</ol></section></div>`;
+
+/* ── المزيد وما فيه ── */
+V.more=()=>head('المزيد','أزياء ليان')+`<div class="body">${[['عملك',[['people','زبائني','users'],['prices','أسعار التوصيل','banknote'],['report','تقرير الشهر','chart-column'],['scan','امسح ملصقاً','scan-barcode']]],['حسابك',[['!موظفوك وصلاحياتهم','موظفيّ','user-round'],['!ربط المتجر الإلكتروني','ربط متجري الإلكتروني','plug'],['!اسمك وهاتفك ومن يستلم مالك','بيانات الحساب','settings']]],['نساعدك',[['guide','كيف يعمل التطبيق','book-open'],['help','المساعدة','headset']]]].map(([h,l])=>`<div class="st"><h2>${h}</h2></div><div class="c rows">${l.map(([v,t,i])=>`<button class="r" ${v[0]==='!'?a('say',v.slice(1)+': هذه الشاشة ليست في النموذج بعد'):a('go',v)}>${ic(i,21)}<span class="x b">${t}</span>${ic('chevron-left',20)}</button>`).join('')}</div>`).join('')}</div>`;
+V.prices=()=>head('أسعار التوصيل','من النجف إلى كل محافظة')+`<div class="body"><div class="c rows">${Object.entries(GOVS).map(([g,f])=>`<div class="r"><span class="x">${g}</span>${N(f)}</div>`).join('')}</div><p class="m s">الأسعار للتجربة، وليست أسعار الشركة.</p></div>`;
+V.people=()=>{const l=Object.values(S.orders.reduce((m,o)=>((m[o.phone]??={...o,k:0}).k++,m),{}));return head('زبائني',`${l.length} في هذه القائمة`)+`<div class="body">${l.length?`<div class="c rows">${l.map(o=>`<div class="r"><div class="x"><p class="b">${esc(o.name)}</p><p class="m s">${tel(o.phone)}، ${esc(o.gov)}</p></div>${B('طلب جديد له','for',{v:o.id,c:'sm'})}</div>`).join('')}</div>`:'<div class="empty"><h2>لا زبائن بعد</h2><p class="m">يُحفظ كل زبون مع أول طلب له.</p></div>'}</div>`};
+V.report=()=>head('تقرير الشهر','كانون الأول 2026')+`<div class="body"><section class="c"><p class="m">الصافي لك من الطلبات التي وصلت</p><p>${N(3184500,'l')}</p></section><section class="c"><h3>من كل 100 طلب</h3><div class="meter"><i style="flex:81"></i><i class="o" style="flex:19"></i></div><p><b class="g">81 وصلت</b> و<b class="o">19 رجعت</b></p></section><section class="c"><h3>لماذا رجعت الطلبات؟</h3>${[['الزبون لا يرد',9],['رفض الطلب',6],['العنوان خطأ',4]].map(([t,n])=>`<div><div class="r"><span class="x">${t}</span><b>${n}</b></div><div class="meter"><i class="o" style="flex:${n}"></i><i style="flex:${19-n};background:none"></i></div></div>`).join('')}</section><p class="m s">أرقام للتجربة.</p>${B('نزّل التقرير','say',{v:'في التطبيق الحقيقي تختار Excel أو PDF',i:'download'})}</div>`;
+V.help=()=>head('المساعدة','من 9 صباحاً إلى 9 مساءً')+`<div class="body"><div class="c rows">${[['طلب تأخر أو ضاع','package-search','orders'],['طلب وصل تالفاً أو ناقصاً','package-x','orders'],['مبلغ غير صحيح','banknote','cash'],['شكوى على موظف أو مندوب','user-x',''],['سؤال آخر','message-circle','']].map(([t,i,v])=>`<button class="r" ${v?a('pickfor',v+'|'+t):a('say','في التطبيق الحقيقي تكتب هنا ويرد عليك موظف')}>${ic(i,21)}<span class="x b">${t}</span>${ic('chevron-left',20)}</button>`).join('')}</div></div><div class="foot">${B('اتصل بفرع النجف','say',{v:'في التطبيق الحقيقي يُفتح الاتصال',c:'au',i:'phone'})}</div>`;
+V.news=()=>head('الإشعارات')+`<div class="body">${news().length?`<div class="c rows">${news().map(([id,t,d,i,c])=>`<button class="r" ${a('order',1000060000+id)}><span class="ic ${c}">${ic(i,20)}</span><span class="x"><span class="b">${t}</span><br><span class="m s">${d}</span></span></button>`).join('')}</div>`:'<div class="empty"><h2>لا إشعارات بعد</h2></div>'}</div>`;
+V.guide=()=>head('كيف يعمل التطبيق')+`<div class="body"><section class="c"><ol class="sp">${[['أضف الطلب','اكتب هاتف الزبون وعنوانه والمبلغ. يبقى الطلب عندك.'],['اطبع ملصقه','والصقه على الطرد.'],['اطلب المندوب','يأتي ويأخذ كل ما جهّزته مرة واحدة.'],['تابع الطلب','تعرف دائماً أين هو: عندك، عند الشركة، مع المندوب، أو وصل.'],['استلم مالك','ما يدفعه الزبون ناقص أجرة التوصيل.']].map(([t,d],i)=>`<li><span class="k">${i+1}</span><div class="x"><p class="b">${t}</p><p class="m">${d}</p></div></li>`).join('')}</ol></section></div><div class="foot">${B('أضف أول طلب','new',{c:'au',i:'plus'})}</div>`;
+V.scan=()=>head('امسح ملصقاً')+`<div class="body"><div style="height:230px;border-radius:18px;background:#b98d5c;display:grid;place-items:center"><div class="lab" style="width:190px"><div class="bar"></div><div class="no">1000060723</div></div></div><p class="m">وجّه الكاميرا إلى ملصق الطلب، فيُفتح وحده.</p>${B('جرّب: امسح هذا الملصق','order',{v:1000060723,c:'au',i:'scan-barcode'})}</div>`;
+
+</script>
+<script>
+{
+const $=q=>document.querySelector(q),view=$('#view'),over=$('#over');
+const cur=()=>S.stack.at(-1)||S.tab;
+const TB=[['home','الرئيسية','house'],['orders','الطلبات','package'],['new','طلب جديد','plus'],['hand','للمندوب','bike'],['cash','المال','wallet']];
+let shown='';
+function draw(top){$('#toast').classList.remove('on');const k=cur(),y=view.scrollTop;view.innerHTML=V[k]();const full=S.stack.length>0;
+  $('#tabs').hidden=full;$('#tabs').innerHTML=TB.map(([v,t,i])=>v==='new'?`<button class="add" ${a('new')}><span>${ic(i,26)}</span>${t}</button>`:`<button ${S.tab===v?'aria-current="page"':''} ${a('tab',v)}>${ic(i,23)}${t}${v==='hand'&&going().length?`<b>${going().length}</b>`:''}</button>`).join('');
+  view.scrollTop=top||shown!==k?0:y;shown=k;demo()}
+const go=k=>{S.stack.push(k);draw(1)},close=()=>over.innerHTML='';
+const sheet=h=>{over.innerHTML=`<div class="sh" role="dialog" aria-modal="true">${h}</div>`;over.querySelector('button,input')?.focus({preventScroll:true})};
+let tm;const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>e.classList.remove('on'),2800)};
+const x=B('إغلاق','close',{c:'sm'});
+/* ما يحدث خارج يد التاجر */
+const DEMO=[['here','المندوب وصل إليك',()=>S.pickup&&!S.pickup.here],['ship','خرجت طلباتك مع المندوب',()=>at('ware').length],['deliver','الزبائن استلموا ودفعوا',()=>at('road').some(o=>!o.need)],['tobranch','وصل النقد إلى الفرع',()=>cash('courier').length],['pay','الفرع سلّمك المبلغ',()=>S.asked]];
+const demoList=()=>DEMO.map(([f,t,ok])=>`<button class="btn sm" ${a('d-'+f)} ${ok()?'':'disabled style="opacity:.45"'}>${t}</button>`).join('')+`<div class="two">${B('تاجر جديد','d-fresh',{c:'sm'})}${B('من البداية','d-reset',{c:'sm'})}</div>`;
+const demo=()=>$('#demo').innerHTML=`<div class="c"><h2>جرّب ما يحدث بعد ذلك</h2><p class="m s">نموذج ببيانات وهمية. هذه الأزرار تحرّك ما ليس بيد التاجر.</p>${demoList()}</div>`;
+const lookNew=()=>{$('#look').innerHTML=lookup()},money=()=>{$('#eq').innerHTML=eqNew()};
+const clean=v=>v.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');
+const leave=()=>{S.stack=[];S.edit=0;S.errs={}};
+
+const A={
+  back(){const was=S.stack.pop();if(was==='new'){S.edit=0;S.errs={}}draw(1)},close,
+  tab(v){leave();S.tab=v;draw(1)},go(v){if(v==='news')S.read=true;go(v)},demo(){sheet(`<h2>جرّب ما يحدث بعد ذلك</h2><p class="m">هذه الأزرار تحرّك ما ليس بيد التاجر.</p>${demoList()}${x}`)},
+  say:toast,list(v){leave();S.tab='orders';S.list=v;S.q='';draw(1)},order(v){S.sel=+v;get(v)?go('order'):toast('هذا الطلب ليس في القائمة')},
+  new(){leave();S.draft=null;go('new')},
+  for(v){const o=get(v);leave();S.draft=null;Object.assign(D(),{phone:o.phone,name:o.name,gov:o.gov,area:o.area,mark:o.mark});go('new')},
+  way(v){D().way=v;draw(1)},gov(v){const d=D();if(d.gov!==v){d.gov=v;d.area=''}close();draw()},
+  govs(){sheet(`<h2>المحافظة</h2><div class="ch">${Object.keys(GOVS).map(g=>`<button aria-pressed="${D().gov===g}" ${a('gov',g)}>${g}</button>`).join('')}</div>`)},
+  areas(){const g=D().gov;sheet(`<h2>المنطقة في ${g}</h2><div class="c rows">${areasOf(g).map(r=>`<button ${a('area',r)} class="b">${r}</button>`).join('')}</div>${x}`)},
+  area(v){D().area=v;delete S.errs.area;close();draw()},incl(v){D().incl=!!v;draw()},free(){D().free=!D().free;draw()},more(){D().more=!D().more;draw()},allow(){D().open=!D().open;draw()},
+  use(){const d=D(),k=KNOWN[d.phone];Object.assign(d,{name:k.name,gov:k.gov,area:k.area,mark:k.mark,used:1});S.errs={};draw()},
+  msg(){D().msg=MSG;draw()},
+  read(){const d=D(),t=(d.msg||'').trim();if(!t)return toast('الصق الرسالة أولاً');const p=t.match(/07\d{9}/)?.[0]||'',g=Object.keys(GOVS).find(k=>t.includes(k)),m=t.match(/(\d+)\s*(الف|ألف)/),line=t.split('\n').find(l=>p&&l.includes(p))||'';
+    const gov=g||d.gov,area=areasOf(gov).find(r=>t.replace(/أ/g,'ا').includes(r.replace(/أ/g,'ا')))||'',mark=t.match(/(قرب|خلف|مقابل)[^\n]*/)?.[0]||'';
+    Object.assign(d,{way:'write',phone:p,name:line.replace(p,'').trim(),gov,area,mark,amt:m?m[1]*1000+'':'',incl:!/بدون|من دون/.test(t)});S.errs={};draw(1);toast('امتلأ الطلب من الرسالة. راجعه ثم احفظه')},
+  save(){const d=D(),e=S.errs={},t=total(d);
+    if(!/^07\d{9}$/.test(d.phone))e.phone=d.phone?'الرقم 11 رقماً ويبدأ بـ07':'اكتب هاتف الزبون';if(d.name.trim().length<2)e.name='اكتب اسم الزبون';if(!d.area)e.area='اختر المنطقة';if(d.mark.trim().length<3)e.mark='اكتب أقرب نقطة دالة';
+    if(!d.free){if(!+d.amt)e.amt='اكتب المبلغ';else if(+d.amt<1000)e.amt=`اكتب المبلغ كاملاً: ${nf(d.amt*1000)}؟`;else if(d.amt%250)e.amt='المبلغ من مضاعفات 250'}
+    if((d.free||t>250000)&&+(d.val||0)<Math.max(t,1000))e.val=d.val?'لا تقل عن مبلغ الطلب':'اكتب قيمة البضاعة';
+    const first=Object.keys(e)[0];if(first){draw();$('#f-'+first)?.scrollIntoView({block:'center'});return toast(Object.keys(e).length>1?`بقيت ${Object.keys(e).length} خانات`:e[first])}
+    const f={phone:d.phone,name:d.name.trim(),gov:d.gov,area:d.area,mark:d.mark.trim(),amt:t,fee:GOVS[d.gov],free:d.free,goods:d.goods,pieces:+d.pieces||1,note:d.note,val:d.val};
+    if(S.edit){const o=get(S.edit),was=o.print;Object.assign(o,f,{print:false});S.edit=0;S.stack.pop();draw(1);return toast(was?'حُفظ التعديل. اطبع ملصقاً جديداً':'حُفظ التعديل')}
+    const id=Math.max(1000060742,...S.orders.map(o=>o.id))+1;S.orders.unshift({id,at:'mine',print:false,when:'الآن',...f});S.last=id;S.draft=null;S.stack=['saved'];draw(1)},
+  print(v){S.printing=v?[+v]:bare().map(o=>o.id);if(S.printing.length)go('print')},fmt(v){S.fmt=v;draw()},
+  doprint(){const n=S.printing.length;sheet(`<h2>تُفتح هنا شاشة الطباعة في هاتفك</h2><p class="m">تختار طابعتك وتطبع. ثم نسألك:</p><h2>${n>1?'هل خرجت الملصقات كلها؟':'هل خرج الملصق؟'}</h2>${B('نعم، طُبع','printed',{c:'au',i:'check'})}${B('لا، أعد الطباعة','close')}`)},
+  printed(){S.printing.forEach(i=>get(i).print=true);close();S.stack.pop();draw(1);toast('سجّلنا أنها مطبوعة')},
+  hold(v){const o=get(v);o.hold=!o.hold;if(!going().length)S.pickup=null;draw();toast(o.hold?`لن يأخذ المندوب طلب ${o.name}`:`عاد طلب ${o.name} إلى طلبات المندوب`)},
+  slot(v){S.slot=+v;if(S.pickup)S.pickup.slot=+v;close();draw()},slots(){sheet(`<h2>متى يأتيك المندوب؟</h2>${SLOTS.map((t,i)=>B(t,'slot',{v:i,c:S.pickup.slot===i?'au':''})).join('')}${x}`)},
+  ask(){S.pickup={slot:S.slot};const b=bare().length;draw(1);toast(b?`طلبت المندوب. بقي ${b} بلا ملصق`:'طلبت المندوب، وكل شيء جاهز')},unask(){S.pickup=null;draw();toast('ألغيت الموعد. طلباتك باقية عندك')},
+  confirm(){const g=going();sheet(`<h2>المندوب عدّ ${cnt(g.length)}</h2><p class="m">قارنها بما سلّمته، ثم أكّد. بعدها تصير الطلبات عند الشركة.</p><div class="c rows">${g.map(o=>`<div class="r"><span class="x">${esc(o.name)}</span>${N(o.amt)}</div>`).join('')}</div>${B('العدد صحيح، سلّمتها','given',{c:'au',i:'check'})}${B('العدد مختلف','recount',{c:'no'})}`)},
+  recount(){close();toast('طلبنا من المندوب أن يعدّها معك من جديد')},
+  given(){const g=going();g.forEach(o=>Object.assign(o,{at:'ware',say:'استلمه المندوب منك الآن'}));S.given.unshift({n:g.length,when:'الآن',who:'علي حميد'});S.pickup=null;close();leave();S.tab='hand';draw(1);toast(`سلّمت ${cnt(g.length)}. صارت عند الشركة`)},
+  gotback(v){S.orders=S.orders.filter(o=>o.id!==+v);draw();toast('سجّلنا أنك استلمته')},
+  yes(v){const o=get(v);o.amt=o.offer;delete o.need;draw();toast(`وافقت. يدفع ${nf(o.amt)}`)},no(v){delete get(v).need;draw();toast('رفضت. أخبرنا المندوب أن المبلغ لا يتغير')},
+  again(v){const o=get(v);delete o.need;o.day='غداً';draw();toast('نحاول معه غداً')},
+  phone2(v){sheet(`<h2>رقم آخر للزبون</h2><label class="f"><span>الهاتف</span><input id="p2" ${NUM} maxlength="11"></label>${B('أرسله للمندوب','sendphone',{v,c:'au'})}${x}`)},
+  sendphone(v){const p=clean($('#p2').value);if(!/^07\d{9}$/.test(p))return toast('الرقم 11 رقماً ويبدأ بـ07');const o=get(v);o.phone=p;delete o.need;close();draw();toast('وصل الرقم إلى المندوب')},
+  return(v){sheet(`<h2>نرجع الطلب إليك؟</h2><p class="m">لا يصل إلى الزبون، ولا يدفع شيئاً.</p>${B('نعم، أرجعوه','doreturn',{v,c:'no'})}${B('لا','close')}`)},
+  doreturn(v){const o=get(v);delete o.need;Object.assign(o,{at:'back',why:'طلبت إرجاعه',ready:false});close();draw();toast('يرجع إليك')},
+  cancel(v){sheet(`<h2>تلغي الطلب؟</h2><p class="m">لم يأخذه المندوب بعد، فلا أجرة عليك.</p>${B('نعم، ألغه','docancel',{v,c:'no'})}${B('لا','close')}`)},
+  docancel(v){get(v).at='gone';if(!going().length)S.pickup=null;close();draw(1)},
+  edit(v){const o=get(v);S.draft=null;Object.assign(D(),{phone:o.phone,name:o.name,gov:o.gov,area:o.area,mark:o.mark,amt:o.amt?o.amt+'':'',free:!!o.free,goods:o.goods,pieces:o.pieces,note:o.note||'',val:o.val||''});S.edit=+v;go('new')},
+  change(){sheet(`<h2>ماذا تغيّر؟</h2>${['العنوان','الموعد','المبلغ','الهاتف'].map(t=>B(t,'say',{v:'في التطبيق الحقيقي تكتب التغيير، ونخبرك حين يصل المندوب'})).join('')}${x}`)},
+  trouble(){sheet(`<h2>ما المشكلة؟</h2>${['تأخر أو ضاع','وصل تالفاً أو ناقصاً','ليس بضاعتي','المبلغ غير صحيح'].map(t=>B(t,'say',{v:'في التطبيق الحقيقي تكتب التفاصيل، ويرد عليك موظف'})).join('')}${x}`)},
+  pickfor(v){const [k,t]=v.split('|');leave();S.tab=k;draw(1);toast(k==='orders'?'اختر الطلب، ثم «عندي مشكلة»':'افتح الطلب الذي مبلغه غير صحيح')},
+  part(v){S.cash=S.cash===v?null:v;draw()},
+  bill(v){const p=S.paid.find(b=>b.id===+v);sheet(`<h2>كشف ${p.id}</h2><p class="m">${p.when}. استلمه سيف كاظم من فرع النجف.</p><p>${N(p.sum,'l')} <span class="m">دينار، من ${cnt(p.n)}</span></p>${B('نزّل الكشف','say',{v:'في التطبيق الحقيقي تختار Excel أو PDF',i:'download'})}${x}`)},
+  askcash(){const l=cash('branch');sheet(`<h2>تطلب ${nf(sum(l))} دينار؟</h2><div class="c rows"><div class="r"><span class="x m">من</span><b>${cnt(l.length)} وصلت</b></div><div class="r"><span class="x m">تستلمه</span><b>نقداً من فرع النجف</b></div><div class="r"><span class="x m">يستلمه</span><b>سيف كاظم</b></div><div class="r"><span class="x m">يرد عليك الفرع</span><b>غداً قبل الظهر</b></div></div>${B('نعم، اطلبه','docash',{c:'au',i:'check'})}${B('ليس الآن','close')}`)},
+  docash(){const l=cash('branch');S.asked={sum:sum(l),n:l.length};l.forEach(o=>o.cash='asked');close();draw(1);toast('وصل طلبك إلى الفرع')},uncash(){cash('asked').forEach(o=>o.cash='branch');S.asked=null;draw(1)},
+  'd-here'(){S.pickup.here=true;leave();S.tab='home';close();draw(1);toast('المندوب وصل')},
+  'd-ship'(){at('ware').forEach(o=>Object.assign(o,{at:'road',who:'حسن رضا'}));close();draw();toast('خرجت الطلبات إلى الزبائن')},
+  'd-deliver'(){at('road').filter(o=>!o.need).forEach(o=>Object.assign(o,{at:'done',cash:'courier',when:'الآن'}));close();draw();toast('استلم الزبائن ودفعوا')},
+  'd-tobranch'(){cash('courier').forEach(o=>o.cash='branch');close();draw();toast('وصل النقد إلى الفرع')},
+  'd-pay'(){S.paid.unshift({id:181,sum:S.asked.sum,n:S.asked.n,when:'الآن'});cash('asked').forEach(o=>o.cash='paid');S.asked=null;close();leave();S.tab='cash';draw(1);toast('استلمت المبلغ')},
+  'd-fresh'(){S=seed();S.orders=[];S.given=[];S.paid=[];close();S.stack=['guide'];draw(1)},'d-reset'(){S=seed();close();draw(1)},
+};
+document.addEventListener('click',e=>{if(e.target===over)return close();const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;let v=e.target.value;
+  if(k==='q'){S.q=v;$('#res').innerHTML=results();return}
+  if(['phone','amt','val','pieces'].includes(k))e.target.value=v=clean(v);const d=D();d[k]=v;
+  if(S.errs[k]){delete S.errs[k];const f=$('#f-'+k);f.classList.remove('err');f.querySelector('.er')?.remove()}
+  if(k==='phone'){d.used=0;lookNew()}if(k==='amt'){money();const need=total(d)>250000;if(need!==!!$('#i-val'))$('#val').innerHTML=need?F('val','قيمة البضاعة','0',NUM)+'<p class="m s">نعوضك بها إذا ضاعت أو تلفت.</p>':''}});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+const start=d=>{if(d?.orders)S=d;const h=location.hash.slice(1);if(!d?.orders&&V[h]&&!['order','saved','print'].includes(h))TB.some(([k])=>k===h&&k!=='new')?S.tab=h:S.stack=[h];draw(1)};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+
+</script>
+
+</body>
+</html>

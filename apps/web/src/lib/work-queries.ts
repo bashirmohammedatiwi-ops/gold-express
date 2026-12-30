@@ -4,6 +4,7 @@ import type {
   Bag,
   BranchAlert,
   BranchName,
+  BranchRouteList,
   Case,
   CaseCounts,
   CaseDetail,
@@ -66,53 +67,77 @@ interface Listed<T, Cursor> {
 export const listQuery = <T, Cursor extends number | string = number>(
   name: string,
   filters: Filters,
+  scope?: string,
+  expectedUserId?: string,
 ) =>
   infiniteQueryOptions({
-    queryKey: [name, filters],
-    queryFn: ({ pageParam }) =>
+    queryKey: scope === undefined ? [name, filters] : [name, filters, scope],
+    queryFn: (context) =>
       api<Listed<T, Cursor>>(
-        `/${name}${queryString({ ...filters, cursor: pageParam as Cursor | null })}`,
+        `/${name}${queryString({ ...filters, cursor: context.pageParam as Cursor | null })}`,
+        expectedUserId ? { expectedUserId, signal: context.signal } : undefined,
       ),
     initialPageParam: null as Cursor | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 export const tripsQuery = (filters: Filters) => listQuery<Trip>("trips", filters);
+export const branchRoutesQuery = (filters: Filters) =>
+  queryOptions({
+    queryKey: ["branch-routes", filters],
+    queryFn: () => api<BranchRouteList>(`/branch-routes${queryString(filters)}`),
+  });
 export const scanSessionsQuery = (filters: Filters) =>
   listQuery<ScanSessionRow>("scan-sessions", filters);
-export const followUpsQuery = (filters: Filters) => ({
-  ...listQuery<FollowUp, string>("follow-ups", filters),
-  ...LIVE,
-});
-export const followUpBoardQuery = (branchId: string) =>
+export const followUpsQuery = (filters: Filters, scope: string, expectedUserId: string) =>
+  infiniteQueryOptions({
+    queryKey: ["follow-ups", filters, scope],
+    queryFn: ({ pageParam, signal }) =>
+      api<Listed<FollowUp, string>>(
+        `/follow-ups${queryString({ ...filters, cursor: pageParam })}`,
+        { expectedUserId, signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    refetchInterval: (q) => ((q.state.data?.pages.length ?? 0) > 1 ? false : LIVE.refetchInterval),
+    refetchOnWindowFocus: (q) => (q.state.data?.pages.length ?? 0) <= 1,
+  });
+export const followUpBoardQuery = (branchId: string, scope: string, expectedUserId: string) =>
   queryOptions({
-    queryKey: ["follow-ups", "board", branchId],
-    queryFn: () => api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`),
+    queryKey: ["follow-ups", "board", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`, {
+        expectedUserId,
+        signal,
+      }),
     ...LIVE,
   });
-export const myFollowUpQuery = queryOptions({
-  queryKey: ["follow-ups", "mine"],
-  queryFn: () => api<NextFollowUp>("/follow-ups/mine"),
-  ...LIVE,
-});
-export const nextTicketQuery = queryOptions({
-  queryKey: ["tickets", "next"],
-  queryFn: () => api<NextTicket>("/tickets/next"),
-  ...LIVE,
-});
+export const myFollowUpQuery = (scope: string, expectedUserId: string) =>
+  queryOptions({
+    queryKey: ["follow-ups", "mine", scope],
+    gcTime: 0,
+    queryFn: ({ signal }) => api<NextFollowUp>("/follow-ups/mine", { signal, expectedUserId }),
+    ...LIVE,
+  });
+export const nextTicketQuery = (expectedUserId: string) =>
+  queryOptions({
+    queryKey: ["tickets", "next"],
+    queryFn: ({ signal }) => api<NextTicket>("/tickets/next", { signal, expectedUserId }),
+    ...LIVE,
+  });
 export const ticketsQuery = (filters: Filters) => ({
   ...listQuery<Ticket, string>("tickets", filters),
   ...LIVE,
 });
-export const ticketCountsQuery = (branchId: string | number) =>
+export const ticketCountsQuery = (branchId: string | number, scope: string) =>
   queryOptions({
-    queryKey: ["tickets", "counts", branchId],
+    queryKey: ["tickets", "counts", branchId, scope],
     queryFn: () => api<TicketCounts>(`/ticket-counts${queryString({ branchId })}`),
     ...LIVE,
   });
-export const ticketQuery = (id: number) =>
+export const ticketQuery = (id: number, expectedUserId: string) =>
   queryOptions({
     queryKey: ["ticket", id],
-    queryFn: () => api<TicketDetail>(`/tickets/${id}`),
+    queryFn: ({ signal }) => api<TicketDetail>(`/tickets/${id}`, { signal, expectedUserId }),
     ...LIVE,
   });
 /** تحت مفتاح التذكرة، فيتجدد معها */
@@ -121,16 +146,31 @@ export const customerPrivacyQuery = (id: number) =>
     queryKey: ["ticket", id, "customer-card"],
     queryFn: () => api<CustomerPrivacy>(`/tickets/${id}/customer-card`),
   });
-export const ticketReadingQuery = (id: number) =>
+export const ticketReadingQuery = (id: number, expectedUserId: string) =>
   queryOptions({
     queryKey: ["ticket", id, "reading"],
-    queryFn: () => api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`),
+    queryFn: ({ signal }) =>
+      api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`, { signal, expectedUserId }),
     ...LIVE,
   });
-export const ticketColleaguesQuery = (id: number) =>
+export const colleaguesQuery = (
+  resource: "ticket" | "case",
+  id: number,
+  expectedUserId: string,
+  q: string,
+  selectedId: string,
+) =>
   queryOptions({
-    queryKey: ["ticket", id, "colleagues"],
-    queryFn: () => api<CasePerson[]>(`/tickets/${id}/colleagues`),
+    // الاختيار يحدّد ترتيب التحديث التالي فقط. لا نعيد تحميل القائمة لمجرد اختيار اسم منها.
+    queryKey: [resource, id, "colleagues", q],
+    queryFn: ({ signal }) =>
+      api<CasePerson[]>(
+        `/${resource}s/${id}/colleagues?${new URLSearchParams({ q, ...(selectedId && { selectedId }) })}`,
+        { signal, expectedUserId },
+      ),
+    gcTime: 0,
+    retry: false,
+    ...LIVE,
   });
 export const urgentWordsQuery = queryOptions({
   queryKey: ["urgent-words"],
@@ -158,10 +198,15 @@ export const deliveryProofQuery = (number: string) =>
     queryFn: () => api<DeliveryProof>(`/shipments/${number}/proof`),
     ...LIVE,
   });
-const reportsQuery = (about: { branchId: number } | { caseId: number }) =>
+export const reportsQuery = (
+  about: { branchId: number } | { caseId: number },
+  scope: string,
+  expectedUserId: string,
+) =>
   queryOptions({
-    queryKey: ["courier-reports", about],
-    queryFn: () => api<CourierReport[]>(`/courier-reports${queryString(about)}`),
+    queryKey: ["courier-reports", about, scope],
+    queryFn: ({ signal }) =>
+      api<CourierReport[]>(`/courier-reports${queryString(about)}`, { signal, expectedUserId }),
     ...LIVE,
   });
 export const deviceRequestsQuery = (where: { branchId: number } | { courierId: string }) =>
@@ -170,8 +215,6 @@ export const deviceRequestsQuery = (where: { branchId: number } | { courierId: s
     queryFn: () => api<DeviceRequest[]>(`/device-requests${queryString(where)}`),
     ...LIVE,
   });
-export const waitingReportsQuery = (branchId: number) => reportsQuery({ branchId });
-export const caseReportsQuery = (caseId: number) => reportsQuery({ caseId });
 export const valueChecksQuery = queryOptions({
   queryKey: ["pickup-checks"],
   queryFn: () => api<ValueCheck[]>("/pickup-checks"),
@@ -207,28 +250,48 @@ export const manifestQuery = (id: number) =>
     queryFn: () => api<ManifestFile>(`/manifests/${id}`),
     ...LIVE,
   });
-export const casesQuery = (filters: Filters) => listQuery<Case, string>("cases", filters);
-export const caseCountsQuery = (branchId: string | number) =>
+export const casesQuery = (filters: Filters, scope: string, expectedUserId: string) =>
+  listQuery<Case, string>("cases", filters, scope, expectedUserId);
+export const caseCountsQuery = (
+  branchId: string | number,
+  scope: string,
+  kind = "",
+  view: "closed" | undefined,
+  expectedUserId: string,
+) =>
   queryOptions({
-    queryKey: ["cases", "counts", branchId],
-    queryFn: () => api<CaseCounts>(`/case-counts${queryString({ branchId })}`),
+    queryKey: ["cases", "counts", branchId, kind, view, scope],
+    queryFn: ({ signal }) =>
+      api<CaseCounts>(`/case-counts${queryString({ branchId, kind, view })}`, {
+        expectedUserId,
+        signal,
+      }),
+    // عدّ الأرشيف يواكب تحميل قائمته ولا يُعاد دورياً على كامل السنوات.
+    ...(view === "closed" ? { refetchInterval: false as const } : LIVE),
+  });
+export const caseQuery = (id: number, scope: string, expectedUserId: string) =>
+  queryOptions({
+    queryKey: ["case", id, scope],
+    queryFn: ({ signal }) => api<CaseDetail>(`/cases/${id}`, { signal, expectedUserId }),
     ...LIVE,
   });
-export const caseQuery = (id: number) =>
+export const casePeopleQuery = (
+  q: string,
+  scope: string,
+  expectedUserId: string,
+  purpose?: "charge",
+  offset = 0,
+) =>
   queryOptions({
-    queryKey: ["case", id],
-    queryFn: () => api<CaseDetail>(`/cases/${id}`),
-    ...LIVE,
-  });
-export const caseColleaguesQuery = (id: number) =>
-  queryOptions({
-    queryKey: ["case", id, "colleagues"],
-    queryFn: () => api<CasePerson[]>(`/cases/${id}/colleagues`),
-  });
-export const casePeopleQuery = (q: string) =>
-  queryOptions({
-    queryKey: ["case-people", q],
-    queryFn: () => api<CasePerson[]>(`/case-people${queryString({ q })}`),
+    queryKey: ["case-people", q, scope, purpose ?? "report", expectedUserId, offset],
+    queryFn: ({ signal }) =>
+      api<CasePerson[]>(`/case-people${queryString({ q, purpose, offset: offset || undefined })}`, {
+        signal,
+        expectedUserId,
+      }),
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
     enabled: q.length > 1,
   });
 export const chargesQuery = (filters: Filters) => listQuery<Charge>("charges", filters);
@@ -267,17 +330,17 @@ export const storeWorkQuery = (branchId: number) =>
     ...LIVE,
   });
 /** عدد كل قائمة من قوائم الراجع */
-export const returnCountsQuery = (branchId: number) =>
+export const returnCountsQuery = (branchId: number, size: string) =>
   queryOptions({
-    queryKey: ["returns", "counts", branchId],
-    queryFn: () => api<ReturnCounts>(`/return-counts${queryString({ branchId })}`),
+    queryKey: ["returns", "counts", branchId, size],
+    queryFn: () => api<ReturnCounts>(`/return-counts${queryString({ branchId, size })}`),
     ...LIVE,
   });
 /** لمن يذهب ما في القائمة، أو من أين يأتي */
-export const returnGroupsQuery = (branchId: number, list: ReturnList) =>
+export const returnGroupsQuery = (branchId: number, list: ReturnList, size: string) =>
   queryOptions({
-    queryKey: ["returns", "groups", branchId, list],
-    queryFn: () => api<ReturnGroup[]>(`/return-groups${queryString({ branchId, list })}`),
+    queryKey: ["returns", "groups", branchId, list, size],
+    queryFn: () => api<ReturnGroup[]>(`/return-groups${queryString({ branchId, list, size })}`),
     ...LIVE,
   });
 export const returnsQuery = (filters: Filters) => ({
@@ -289,7 +352,7 @@ export const scansQuery = (filters: Filters) => listQuery<ScanRow>("scans", filt
 export const scanRefusalsQuery = (filters: Filters) =>
   queryOptions({
     queryKey: ["scans", "refusals", filters],
-    queryFn: () => api<ScanRefusals>(`/scan-refusals${queryString(filters)}`),
+    queryFn: ({ signal }) => api<ScanRefusals>(`/scan-refusals${queryString(filters)}`, { signal }),
   });
 export const tripQuery = (id: number) =>
   queryOptions({
@@ -340,10 +403,11 @@ export const areaCouriersQuery = (branchId: number) =>
     queryKey: ["area-couriers", branchId],
     queryFn: () => api<AreaCouriersList>(`/dispatch/areas${queryString({ branchId })}`),
   });
-export const branchAlertsQuery = (branchId: number) =>
+export const branchAlertsQuery = (branchId: number, scope: string, expectedUserId: string) =>
   queryOptions({
-    queryKey: ["branch-alerts", branchId],
-    queryFn: () => api<BranchAlert[]>(`/branch-alerts${queryString({ branchId })}`),
+    queryKey: ["branch-alerts", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<BranchAlert[]>(`/branch-alerts${queryString({ branchId })}`, { signal, expectedUserId }),
     ...LIVE,
   });
 /** null: أرقام الشركة كلها */

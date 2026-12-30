@@ -7,6 +7,7 @@ import { actorOf, type Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
 import { expectedOf, sumsOf } from "./balances.ts";
 import { readyOf } from "./dues.ts";
+import { countPayouts } from "./payout-list.ts";
 
 let w: BranchWork;
 let courier: Person;
@@ -421,5 +422,26 @@ test("رصيد التاجر يُقرأ من شحناته وحدها، مهما �
     expect(await rowsRead(tx, "merchant_dues", () => sumsOf(tx, his))).toBeLessThan(20);
     expect(await rowsRead(tx, "merchant_dues", () => readyOf(tx, his))).toBeLessThan(20);
     expect(await rowsRead(tx, "merchant_dues", () => sumsOf(tx, shop))).toBeGreaterThan(OTHERS - 1);
+  });
+});
+
+test("ما ينتظر من الدفعات يُعدّ من المفتوح وحده، ولو دُفع قبله الآلاف", async () => {
+  await theExample();
+  const { id } = await asked();
+  await w.owner.query(
+    `insert into payouts overriding system value
+     select r.* from (select * from payouts where id = $1) p, generate_series(1, 300) n,
+       jsonb_populate_record(null::payouts, to_jsonb(p) || jsonb_build_object('id', 1000000 + n,
+         'status', 'paid', 'request_id', gen_random_uuid())) r`,
+    [id],
+  );
+  await w.owner.query("analyze payouts");
+  const accountant = actorOf("accountant", courier.id, { branchId: w.basra.id });
+  await w.db.asActor(accountant, async (tx) => {
+    const read = await rowsRead(tx, "payouts", async () => {
+      const { review, approve, hand } = await countPayouts(tx, accountant, undefined);
+      expect(review + approve + hand).toBe(1);
+    });
+    expect(read).toBeLessThan(10);
   });
 });

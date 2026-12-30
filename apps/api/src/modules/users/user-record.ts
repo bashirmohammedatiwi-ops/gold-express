@@ -1,5 +1,5 @@
 /** المستخدم مع أسماء مكانه: قراءته وعرضه ووصفه في السجل */
-import { canGrant, SCOPE_LABELS, type TargetPlace, type User } from "@dahab/shared";
+import { can, canGrant, SCOPE_LABELS, type TargetPlace, type User } from "@dahab/shared";
 import { eq, type SQL } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { branches, regions, roles, stations, users } from "../../db/schema/index.ts";
@@ -26,7 +26,7 @@ const placementOf = (row: UserRecord): TargetPlace & { role: string } => ({
 
 /** لا أحد يدير حسابه من هنا: يمنع رفع صلاحيته أو إقفال النظام على الإدارة بالخطأ */
 export const canManage = (actor: Actor, row: UserRecord) =>
-  row.user.id !== actor.id && canGrant(actor, placementOf(row));
+  can(actor, "users.write") && row.user.id !== actor.id && canGrant(actor, placementOf(row));
 
 export const toView = (actor: Actor, row: UserRecord): User => ({
   id: row.user.id,

@@ -4,7 +4,7 @@ import { TRANSFER_WITNESSES, type TransferDetail } from "@dahab/shared";
 import { type ReactNode, useState } from "react";
 import { Button, FormError, fieldErrors, TextField, Toggle, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
 /** بعد العدّ: ختم الكيس، ومن يحمله، ومن يشهد. الشاهدان يؤكدان من حسابيهما قبل أن يخرج */
 export function ParcelForm({
@@ -19,8 +19,13 @@ export function ParcelForm({
   const [seal, setSeal] = useState("");
   const [carrierId, setCarrierId] = useState("");
   const [witnessIds, setWitnessIds] = useState<string[]>([]);
+  const expectedUserId = useMe().id;
   const save = useSave(() =>
-    api(`/cash-transfers/${id}/parcel`, { method: "POST", body: { seal, carrierId, witnessIds } }),
+    api(`/cash-transfers/${id}/parcel`, {
+      expectedUserId,
+      method: "POST",
+      body: { seal, carrierId, witnessIds },
+    }),
   );
   const errors = fieldErrors(save.error);
   const isReady =

@@ -4,6 +4,7 @@ import type {
   BoxStatement,
   CallsReport,
   CouriersReport,
+  DailyReport,
   EnteredReport,
   MapReport,
   MerchantsReport,
@@ -19,6 +20,7 @@ import type {
   StaffReport,
   StagesReport,
   StuckReport,
+  TransportReport,
 } from "@dahab/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api, queryString } from "./api";
@@ -31,9 +33,17 @@ const ROWS_OF = ["by", "courierId", "merchantId", "enteredBy"];
  * يبقى الرقم القديم حتى يصل الجديد، إلا إذا صارت الصفوف شيئاً آخر:
  * أسماء المندوبين تحت عنوان «اليوم» خطأ، وقراءتها أياماً توقف الشاشة.
  */
-const reportQuery = <Report extends object>(name: string, filters: Filters) => ({
+const reportQuery = <Report extends object>(
+  name: string,
+  filters: Filters,
+  expectedUserId?: string,
+) => ({
   queryKey: ["reports", name, filters] as const,
-  queryFn: () => api<Report>(`/reports/${name}${queryString(filters)}`),
+  queryFn: () =>
+    api<Report>(
+      `/reports/${name}${queryString(filters)}`,
+      expectedUserId ? { expectedUserId } : undefined,
+    ),
   placeholderData: (
     shown: Report | undefined,
     last: { queryKey: readonly [string, string, Filters] } | undefined,
@@ -47,6 +57,10 @@ const reportQuery = <Report extends object>(name: string, filters: Filters) => (
 export const mapReportQuery = (filters: Filters) => ({
   ...reportQuery<MapReport>("map", filters),
   ...LIVE,
+});
+export const dailyReportQuery = (filters: Filters) => ({
+  ...reportQuery<DailyReport>("daily", filters),
+  placeholderData: undefined,
 });
 export const stagesReportQuery = (filters: Filters) => reportQuery<StagesReport>("stages", filters);
 export const outcomesReportQuery = (filters: Filters) =>
@@ -64,14 +78,18 @@ export const pickupsReportQuery = (filters: Filters) =>
   reportQuery<PickupsReport>("pickups", filters);
 export const staffReportQuery = (filters: Filters) => reportQuery<StaffReport>("staff", filters);
 export const callsReportQuery = (filters: Filters) => reportQuery<CallsReport>("calls", filters);
-export const profitsQuery = (filters: Filters) => reportQuery<ProfitReport>("profits", filters);
+export const profitsQuery = (filters: Filters, expectedUserId?: string) =>
+  reportQuery<ProfitReport>("profits", filters, expectedUserId);
 export const profitLinesQuery = (filters: Filters) =>
   reportQuery<ProfitLines>("profits/lines", filters);
-export const positionQuery = (day: string) => reportQuery<Position>("position", { day });
+export const transportReportQuery = (filters: Filters) =>
+  reportQuery<TransportReport>("transport", filters);
+export const positionQuery = (day: string, expectedUserId?: string) =>
+  reportQuery<Position>("position", { day }, expectedUserId);
 export const positionAccountsQuery = (filters: Filters) =>
   reportQuery<PositionAccounts>("position/accounts", filters);
-export const settlementsQuery = (filters: Filters) =>
-  reportQuery<Settlements>("settlements", filters);
+export const settlementsQuery = (filters: Filters, expectedUserId?: string) =>
+  reportQuery<Settlements>("settlements", filters, expectedUserId);
 export const settlementStatementQuery = (filters: Filters) =>
   reportQuery<SettlementStatement>("settlements/statement", filters);
 

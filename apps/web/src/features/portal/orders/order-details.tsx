@@ -1,6 +1,6 @@
 "use client";
 
-import { GOVERNORATES, inOrderWords, type OwnShipment } from "@dahab/shared";
+import { GOVERNORATES, inOrderWords, type OwnShipment, parcelHandling } from "@dahab/shared";
 import { Facts } from "@/components/facts";
 import { FilePick } from "@/components/file-pick";
 import { PhotoStrip } from "@/components/photo-strip";
@@ -10,63 +10,57 @@ import { useSave } from "@/lib/queries";
 import { own } from "../api";
 import { IMAGES, OWN_PHOTOS } from "../photos/photo-picker";
 import { shrinkPhoto } from "../photos/shrink";
+import { changeableIn } from "./changes";
 import { MoneyLines, MoneyWarning } from "./money-lines";
+import { asIs, type Say } from "./where";
 
 /** كم منه، كما في شاشة الإضافة. ما لا يمشي إلى الزبون لا يُوعد صاحبه بمال منه */
-export function OrderMoney({ order }: { order: OwnShipment }) {
+export function OrderMoney({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
   const isGoing = order.place !== "back" && order.place !== "ended";
   return (
     <Ticket>
       <h2 className="mb-2 text-lg">{isGoing ? "المال" : "كان على الزبون"}</h2>
       {isGoing ? (
         <>
-          <MoneyLines paid={order.codAmount} fee={order.fee} net={order.net} />
-          <MoneyWarning paid={order.codAmount} fee={order.fee} />
+          <MoneyLines paid={order.codAmount} fee={order.fee} net={order.net} say={say} />
+          <MoneyWarning paid={order.codAmount} fee={order.fee} say={say} />
         </>
       ) : (
         <p className="figure text-2xl text-muted">{formatMoney(order.codAmount)}</p>
       )}
       {order.amount.text && !order.amount.ask && (
         <p className={order.amount.tone === "bad" ? "mt-2 text-bad" : "mt-2 text-muted"}>
-          {inOrderWords(order.amount.text)}
+          {say(inOrderWords(order.amount.text))}
         </p>
       )}
     </Ticket>
   );
 }
 
-export function OrderFacts({ order }: { order: OwnShipment }) {
+export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
+  // ما يظهر فوقها مع زر تغييره لا يُكتب هنا مرة ثانية
+  const isAbove = changeableIn(order).length > 0;
+  const place = [GOVERNORATES[order.governorate], order.areaName];
   return (
     <Panel>
-      <PanelTitle>الزبون والطرد</PanelTitle>
+      <PanelTitle>{isAbove ? "بقية بياناته" : "الزبون والطرد"}</PanelTitle>
       <Facts
         items={[
-          [
-            "هاتف الزبون",
-            <a key="phone" href={`tel:${order.recipientPhone}`} className="text-link">
-              <bdi>{order.recipientPhone}</bdi>
-            </a>,
-          ],
-          ...(order.recipientPhone2
-            ? ([["هاتف ثانٍ", <bdi key="phone2">{order.recipientPhone2}</bdi>]] as [
-                string,
-                React.ReactNode,
-              ][])
-            : []),
-          [
-            "العنوان",
-            [GOVERNORATES[order.governorate], order.areaName, order.address]
-              .filter(Boolean)
-              .join("، "),
-          ],
+          ...(isAbove
+            ? ([["المنطقة", place.filter(Boolean).join("، ")]] as [string, string][])
+            : reached(order, place)),
           ["ما في الطرد", order.description],
           ["عدد القطع", formatNumber(order.pieces)],
-          ["ملاحظة للمندوب", order.notes],
+          ["مناولة الطرد", parcelHandling(order)],
+          ["قناة البيع", order.channelName],
+          ...(isAbove ? [] : ([["ملاحظة للمندوب", order.notes]] as [string, string | null][])),
           ["فتح الطرد قبل الدفع", order.allowOpen ? "مسموح" : "غير مسموح"],
           ...(order.declaredValue === null
             ? []
             : ([["قيمة البضاعة", formatMoney(order.declaredValue)]] as [string, string][])),
-          ...(order.reference ? ([["رقم الوصل عندك", order.reference]] as [string, string][]) : []),
+          ...(order.reference
+            ? ([[say("رقم الوصل عندك"), order.reference]] as [string, string][])
+            : []),
           ...(order.storeName ? ([["المتجر", order.storeName]] as [string, string][]) : []),
           ...(order.oldNumber
             ? ([["رقمه في النظام القديم", order.oldNumber]] as [string, string][])
@@ -76,6 +70,25 @@ export function OrderFacts({ order }: { order: OwnShipment }) {
       <ParcelPhotos order={order} />
     </Panel>
   );
+}
+
+/** كيف نصل إلى زبونه */
+function reached(order: OwnShipment, place: (string | null)[]): [string, React.ReactNode][] {
+  return [
+    [
+      "هاتف الزبون",
+      <a key="phone" href={`tel:${order.recipientPhone}`} className="text-link">
+        <bdi>{order.recipientPhone}</bdi>
+      </a>,
+    ],
+    ...(order.recipientPhone2
+      ? ([["هاتف ثانٍ", <bdi key="phone2">{order.recipientPhone2}</bdi>]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
+    ["العنوان", [...place, order.address].filter(Boolean).join("، ")],
+  ];
 }
 
 /** كيف خرج الطرد من عنده، فإذا قيل إنه وصل تالفاً عرفنا أين */
@@ -107,14 +120,14 @@ function ParcelPhotos({ order }: { order: OwnShipment }) {
   );
 }
 
-export const OrderMoves = ({ order: { steps } }: { order: OwnShipment }) => (
+export const OrderMoves = ({ order: { steps }, say = asIs }: { order: OwnShipment; say?: Say }) => (
   <Panel className="px-5 py-2">
     <More label={`كل ما حدث له (${formatNumber(steps.length)})`}>
       <ol className="divide-y divide-line pb-3">
         {steps.map(({ at, title, by }) => (
           <li key={`${at}${title}`} className="flex flex-wrap justify-between gap-x-6 py-2.5">
             <span>
-              <b className="font-semibold">{inOrderWords(title)}</b>
+              <b className="font-semibold">{say(inOrderWords(title))}</b>
               {by && <span className="block text-xs text-muted">{by}</span>}
             </span>
             <time dateTime={at} className="text-xs text-muted">

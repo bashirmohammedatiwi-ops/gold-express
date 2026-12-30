@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge, Button, Dot, type DotTone, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber, namedDay } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 
@@ -66,7 +66,8 @@ export function HeldPanel({ day }: { day: CourierDay }) {
             detail={detailOf(shipment)}
             aside={
               <span className="flex flex-wrap items-center justify-end gap-2">
-                <HeldBadge shipment={shipment} />
+                {/* أزرار النتائج تقول إنها بلا نتيجة */}
+                {!(mayWitness && shipment.needs === "result") && <HeldBadge shipment={shipment} />}
                 {mayWitness &&
                   actionsFor(shipment, can(me, "couriers.supervise")).map((operation) => (
                     <Button
@@ -113,7 +114,7 @@ const detailOf = (s: HeldShipmentRow): string =>
     formatMoney(s.codAmount),
     `اليوم ${formatNumber(s.dayNumber)} معه`,
     s.isExtended && "مُددت",
-    s.postponedTo && `مؤجلة إلى ${formatDate(s.postponedTo)}`,
+    s.postponedTo && `مؤجلة إلى ${namedDay(s.postponedTo)}`,
     reasonShown(s),
     s.mustReturn && RETURN_REASONS[s.mustReturn],
   ]

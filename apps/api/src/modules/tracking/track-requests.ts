@@ -1,9 +1,16 @@
 /** ما يطلبه الزبون قبل وصول شحنته: يرسل موقعه، ويختار يوماً غير موعده */
-import { changeWay, FINAL_STATUSES, type TrackDayBody, type TrackPlaceBody } from "@dahab/shared";
-import { eq } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import {
+  type ApiLocation,
+  changeWay,
+  FINAL_STATUSES,
+  type TrackDayBody,
+  type TrackPlaceBody,
+} from "@dahab/shared";
+import { and, eq } from "drizzle-orm";
+import { elevated, type Tx } from "../../db/client.ts";
 import { shipmentChanges, trackingLinks } from "../../db/schema/index.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import type { ShipmentListener } from "../../lib/events.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { situationOf } from "../changes/change-facts.ts";
 import { tellSupport } from "../changes/change-file.ts";
@@ -15,7 +22,7 @@ import { signerOf } from "./tracked.ts";
 /** من يحمل الرابط يستطيع أن يختار، والمندوب يحمله. فلا يُكتب كاتصال مع الزبون */
 const FROM_PAGE = "اختير من صفحة التتبع";
 
-const moved = () => new AppError(409, "shipment_moved", "تغيّرت حال الشحنة. حدّث الصفحة");
+const moved = () => new AppError(409, "shipment_moved", "تغيّرت حال الطلب. حدّث الصفحة");
 
 /** آخر موقع أرسله هو ما يراه المندوب */
 export async function savePlace(
@@ -25,12 +32,40 @@ export async function savePlace(
 ): Promise<void> {
   const isOnWay = !FINAL_STATUSES.includes(row.status) && row.status !== "new";
   if (!isOnWay || row.direction === "return" || row.returnDecidedAt) throw moved();
-  const place = { lat, lng, accuracy: Math.round(accuracy), placedAt: new Date() };
+  const place = {
+    ...{ lat, lng, accuracy: Math.round(accuracy), placedAt: new Date() },
+    fromMerchant: false,
+  };
   await tx
     .insert(trackingLinks)
     .values({ shipmentId: row.id, ...place })
     .onConflictDoUpdate({ target: trackingLinks.shipmentId, set: place });
 }
+
+/** ما عرفه التاجر عند إنشائها. للمندوب وحده، ويُحذف مع غيره بعد مدته */
+export async function placeFromMerchant(
+  tx: Tx,
+  rows: readonly Pick<ShipmentRow, "id">[],
+  { lat, lng }: ApiLocation,
+): Promise<void> {
+  const place = { lat, lng, accuracy: 0, placedAt: new Date(), fromMerchant: true };
+  await elevated(tx, () =>
+    tx.insert(trackingLinks).values(rows.map(({ id }) => ({ shipmentId: id, ...place }))),
+  );
+}
+
+/** عنوان جديد ليس في الموقع القديم. وتحديد منطقة لم تُعرف ليس انتقالاً */
+export const forgetMerchantPlace: ShipmentListener = async (tx, { before, after }) => {
+  if (!before) return;
+  const isElsewhere =
+    before.address !== after.address ||
+    before.governorate !== after.governorate ||
+    (before.areaId !== null && before.areaId !== after.areaId);
+  if (!isElsewhere) return;
+  const his = and(eq(trackingLinks.shipmentId, after.id), trackingLinks.fromMerchant);
+  const nowhere = { lat: null, lng: null, accuracy: null, placedAt: null, fromMerchant: false };
+  await elevated(tx, () => tx.update(trackingLinks).set(nowhere).where(his));
+};
 
 /** يومه يحل محل ما كتبه غيره. وما فوق حد التغيير يصل المتابعة لتقرره */
 export async function chooseDay(

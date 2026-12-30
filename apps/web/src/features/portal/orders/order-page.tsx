@@ -24,6 +24,7 @@ import { ChangesPanel } from "./changes-panel";
 import { useHoldBack } from "./hold-back";
 import { OrderFacts, OrderMoney, OrderMoves } from "./order-details";
 import { OrderRoad } from "./order-road";
+import { OrderTogether } from "./order-together";
 import { PrintLabels } from "./print-labels";
 import { orderQuery } from "./queries";
 import { nextHref } from "./where";
@@ -49,6 +50,7 @@ export function OrderPage({ number }: { number: string }) {
       {order && (
         <>
           <NextStep order={order} />
+          <OrderTogether order={order} />
           <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
             <div className="grid min-w-0 gap-4.5 max-lg:order-last">
               {!order.mayEdit && <ChangesPanel order={order} />}

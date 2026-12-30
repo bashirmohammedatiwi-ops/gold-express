@@ -6,13 +6,15 @@ import { BranchField } from "@/components/choices";
 import { Dialog, FormActions, fieldErrors, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
 /** الإدارة ترسل نقداً إلى فرع. يعدّه محاسب الإدارة، ثم يعدّه الفرع عند وصوله */
 export function FundDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const expectedUserId = useMe().id;
   const save = useSave(({ branchId, amount }: Record<string, string>) =>
     api<TransferDetail>("/cash-transfers", {
+      expectedUserId,
       method: "POST",
       body: { kind: "fund", branchId: Number(branchId), amount: Number(amount) },
     }),

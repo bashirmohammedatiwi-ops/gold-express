@@ -13,6 +13,7 @@ import {
   idParam,
   leaveBody,
   leaveSchema,
+  mainCourierBody,
   settleUnplacedBody,
   unplacedParam,
 } from "@dahab/shared";
@@ -24,6 +25,7 @@ import { courierDayExports } from "./courier-days.exports.ts";
 import { CourierDaysService, followDays } from "./courier-days.service.ts";
 import { courierPay, setCourierPay } from "./courier-pay.ts";
 import { CouriersService } from "./couriers.service.ts";
+import { setMainCourier } from "./main-courier.ts";
 
 export const courierDaysModule: Module = {
   name: "courier-days",
@@ -52,6 +54,18 @@ export const courierDaysModule: Module = {
       async (request) => {
         const { params, body } = request;
         await couriers.setUp(actorOf(request), params.courierId, body, metaOf(request));
+        return done;
+      },
+    );
+    app.put(
+      "/api/couriers/:courierId/main",
+      {
+        onRequest: allow("couriers.supervise"),
+        schema: { params: courierParam, body: mainCourierBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await setMainCourier(db, actorOf(request), params.courierId, body, metaOf(request));
         return done;
       },
     );

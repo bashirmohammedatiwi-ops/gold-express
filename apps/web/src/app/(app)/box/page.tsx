@@ -5,7 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { Trail } from "@/components/trail";
-import { ListState, LoadMore, Panel, PanelTitle } from "@/components/ui";
+import { Button, ListState, LoadMore, Panel, PanelTitle } from "@/components/ui";
 import { BoxesToWitness } from "@/features/cash/absent-box";
 import { BoxChecks } from "@/features/cash/box-checks";
 import { BoxMoves } from "@/features/cash/box-moves";
@@ -14,23 +14,37 @@ import { OldCashPanel } from "@/features/cash/old-cash";
 import { OwnBox } from "@/features/cash/own-box";
 import { useFilters } from "@/lib/filters";
 import { boxChecksQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
+import { cashBranch, useMoneyReader } from "@/lib/money-reader";
 
 /** المحاسب يجرد صندوقه، والمدير يرى الجرد والحركات */
 export default function BoxPage() {
-  const me = useMe();
+  const reader = useMoneyReader();
+  const { me, scope } = reader;
   const [filters, setFilters] = useFilters("branchId", "check");
-  const branchId = me.branchId ?? (Number(filters.branchId) || null);
+  const filter = cashBranch(me, filters.branchId);
+  const branchId = me.branchId ?? (filter ? Number(filter) : null);
   const inBranch: Record<string, number> = branchId === null ? {} : { branchId };
   const isOne = filters.check !== "";
-  const query = useInfiniteQuery(boxChecksQuery(isOne ? { id: filters.check } : inBranch));
-  const checks = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const enabled = !!scope && filter !== null;
+  const key = JSON.stringify([scope, branchId, filters.check]);
+  const query = useInfiniteQuery({
+    ...boxChecksQuery(isOne ? { ...inBranch, id: filters.check } : inBranch, reader),
+    enabled,
+  });
+  if (!enabled)
+    return (
+      <Page title="جرد الصندوق">
+        <p role="alert">تعذّر التحقق من نطاق الفرع.</p>
+        <Button onClick={() => setFilters({ branchId: "" })}>إزالة الفلتر</Button>
+      </Page>
+    );
+  const checks = query.isSuccess ? query.data.pages.flatMap((page) => page.items) : [];
   const mine = checks.filter(({ ownerId }) => ownerId === me.id);
   const list = (
     <>
-      <BoxChecks checks={checks} />
+      <BoxChecks key={key} checks={checks} />
       <ListState query={query} empty={checks.length === 0} emptyText="لا جرد بعد." />
-      <LoadMore query={query} />
+      {query.isSuccess && <LoadMore query={query} />}
     </>
   );
   if (isOne) {
@@ -45,28 +59,31 @@ export default function BoxPage() {
     <Page
       narrow
       title="جرد الصندوق"
-      download={{ name: "box-checks", filters: inBranch }}
+      download={query.isSuccess ? { name: "box-checks", filters: inBranch } : undefined}
       actions={
-        <BranchFilter
-          value={filters.branchId}
-          onChange={(chosen) => setFilters({ branchId: chosen })}
-        />
+        <BranchFilter value={filter} onChange={(chosen) => setFilters({ branchId: chosen })} />
       }
     >
-      {can(me, "cash.receive") && query.data && (
+      {can(me, "cash.receive") && query.isSuccess && (
         <OwnBox
+          key={key}
           open={mine.find(({ closedAt }) => closedAt === null)}
           last={mine.find(({ undone }) => !undone)}
         />
       )}
-      {(can(me, "cash.receive") || can(me, "cash.approve")) && <OldCashPanel />}
-      <BoxesToWitness />
-      {branchId !== null && <FlagsPanel branchId={branchId} />}
+      {(can(me, "cash.receive") || can(me, "cash.approve")) && query.isSuccess && (
+        <OldCashPanel key={key} />
+      )}
+      {query.isSuccess && <BoxesToWitness key={key} />}
+      {query.isSuccess && branchId !== null && <FlagsPanel key={key} branchId={branchId} />}
       <Panel>
         <PanelTitle>الجرد السابق</PanelTitle>
         {list}
       </Panel>
-      {branchId !== null && can(me, "money.read") && <BoxMoves branchId={branchId} />}
+      {query.isSuccess &&
+        branchId !== null &&
+        can(me, "money.read") &&
+        !can(me, "cash.receive") && <BoxMoves key={key} branchId={branchId} />}
     </Page>
   );
 }

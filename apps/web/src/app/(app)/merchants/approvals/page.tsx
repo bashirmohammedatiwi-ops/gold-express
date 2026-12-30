@@ -2,8 +2,9 @@
 
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { CountedHeadline } from "@/components/counted-headline";
 import { Page } from "@/components/page";
-import { Headline, ListState, Panel } from "@/components/ui";
+import { ListState, Panel } from "@/components/ui";
 import { ApprovalWork } from "@/features/merchants/approval-work";
 import { formatNumber } from "@/lib/format";
 import { merchantApprovalsQuery, useMe } from "@/lib/queries";
@@ -13,6 +14,7 @@ export default function MerchantApprovalsPage() {
   const me = useMe();
   const query = useQuery(merchantApprovalsQuery);
   const { activations = [], payees = [] } = query.data ?? {};
+  const waiting = activations.length + payees.length;
   const mayDecide = me.scope === "company" && can(me, "merchants.write");
   return (
     <Page
@@ -23,19 +25,23 @@ export default function MerchantApprovalsPage() {
           : "تتصل بهم الإدارة العامة. حتى ذلك لا يخرج مالهم."
       }
       header={
-        <Headline
-          value={formatNumber(activations.length + payees.length)}
-          label="تنتظر اتصالاً"
-          figures={[
-            { label: "تفعيل حساب", value: formatNumber(activations.length) },
-            { label: "تغيير من يستلم المال", value: formatNumber(payees.length) },
-          ]}
-        />
+        // حين لا ينتظر أحد تقولها البطاقة وحدها
+        waiting > 0 && (
+          <CountedHeadline
+            count={waiting}
+            noun="request"
+            rest="بانتظار اتصالنا"
+            figures={[
+              { label: "تفعيل حساب", value: formatNumber(activations.length) },
+              { label: "تغيير من يستلم المال", value: formatNumber(payees.length) },
+            ]}
+          />
+        )
       }
       download={{ name: "merchant-approvals" }}
     >
       {query.data && <ApprovalWork approvals={query.data} mayDecide={mayDecide} />}
-      {activations.length + payees.length === 0 && (
+      {waiting === 0 && (
         <Panel>
           <ListState query={query} empty emptyText="لا تاجر ينتظر اتصالاً." />
         </Panel>

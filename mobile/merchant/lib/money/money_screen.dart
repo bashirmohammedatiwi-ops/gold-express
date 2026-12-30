@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../home/where_now.dart';
 import '../session/me.dart';
-import 'hero_amount.dart';
+import 'balance_card.dart';
 import 'money_data.dart';
 import 'money_path.dart';
 import 'old_balance_card.dart';
@@ -14,6 +14,7 @@ import 'open_request.dart';
 import 'place_screen.dart';
 import 'statement_row.dart';
 import 'withdrawal.dart';
+import 'wallet_privacy.dart';
 
 /// مالي: كم يسحب الآن ومن كم، ثم أين الباقي، ثم آخر الكشوف
 class MoneyScreen extends ConsumerWidget {
@@ -24,26 +25,25 @@ class MoneyScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(walletHiddenProvider)) return const HiddenWallet();
     final now = ref.watch(nowProvider);
     final found = ref.watch(ownMoneyProvider);
     final money = found.value;
     final old = now.can(MemberPower.accountOwn) ? ref.watch(oldBalanceProvider).value : null;
     // المفتوح له بطاقته فوقها
-    final statements = [
-      ...?ref.watch(statementsProvider).value?.items.where((one) => one.id != money?.open?.id),
-    ];
+    final history = ref.watch(statementsProvider);
+    final statements =
+        history.value?.items.where((one) => one.id != money?.open?.id).take(_most).toList() ??
+        const <OwnPayout>[];
     return AppScreen(
       title: 'مالي',
-      actions: [if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money')],
-      below: money == null
-          ? null
-          : HeroAmount(
-              money.available,
-              label: availableLabel(money),
-              note: money.due == money.available
-                  ? null
-                  : 'من كل المستحق لك: ${formatNumber(money.due)}',
-            ),
+      actions: [
+        const WalletVisibility(),
+        if (now.can(MemberPower.exportsDownload)) const DownloadAction('my-money'),
+      ],
+      subtitle: money?.branchName,
+      scrollBelow: money != null,
+      below: money == null ? null : BalanceCard(money),
       onRefresh: () {
         ref
           ..invalidate(statementsProvider)
@@ -77,12 +77,16 @@ class MoneyScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (statements.isNotEmpty) ...[
-          TitleWithAll(
-            'كشوفك',
-            onAll: statements.length > _most ? () => context.go('/money/statements') : null,
-          ),
-          AppCard.rows([for (final one in statements.take(_most)) StatementRow(one)]),
+        if (history.value?.items.isNotEmpty == true || history.hasError) ...[
+          TitleWithAll('كشوفك', onAll: () => context.go('/money/statements')),
+          if (statements.isNotEmpty)
+            AppCard.rows([for (final one in statements) StatementRow(one)]),
+          if (history.hasError && statements.isEmpty)
+            AppButton(
+              'أعد تحميل الكشوف',
+              kind: ButtonKind.quiet,
+              onPressed: () => ref.invalidate(statementsProvider),
+            ),
         ],
         if (old?.statement != null && !needsAnswer(old!)) OldBalanceCard(old),
       ],
@@ -93,7 +97,9 @@ class MoneyScreen extends ConsumerWidget {
 /// لماذا لا يخرج ماله الآن
 Widget? _whyNotNow(OwnMoney money, Withdrawal withdrawal) {
   final OwnMoney(:destination, :payeeName, :minimum) = money;
-  if (payeeName != null) return Notice('يستلم مالك $payeeName مع مال تجاره، ويدفعه لك هو.');
+  if (payeeName != null) {
+    return Notice('يستلم مالك $payeeName مع مال تجاره، ويدفعه لك هو.');
+  }
   if (destination.waiting != null) {
     return const Notice(
       'مستلم جديد ينتظر موافقتنا، فلا يخرج مال حتى نتصل بك على رقم عقدك.',
@@ -160,10 +166,16 @@ class _Amount extends StatelessWidget {
   final int amount;
 
   @override
-  Widget build(BuildContext context) => Text(
-    formatNumber(amount),
-    textDirection: TextDirection.ltr,
-    style: Texts.figure.copyWith(fontSize: 20, color: amount < 0 ? context.palette.bad : null),
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .40),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        formatNumber(amount),
+        textDirection: TextDirection.ltr,
+        style: Texts.figure.copyWith(fontSize: 20, color: amount < 0 ? context.palette.bad : null),
+      ),
+    ),
   );
 }
 

@@ -13,7 +13,7 @@ async function noAnswerThen(page: Page, action: string) {
 
 /** يفتح «لم تُسلَّم» لشحنة مع مندوب بلا نتيجة، ويعيد رابط صفحتها */
 async function openFailure(page: Page, skip = 0) {
-  const day = await dayWithWork(page);
+  const day = await dayWithWork(page, skip);
   await page.goto(`/couriers/${day.courierId}`);
   const button = page.getByRole("button", { name: "لم تُسلَّم" });
   const row = page.getByRole("listitem").filter({ has: button }).nth(skip);
@@ -22,14 +22,14 @@ async function openFailure(page: Page, skip = 0) {
   return { dialog: page.getByRole("dialog"), href };
 }
 
-/** يوم مندوب معه ما لم تُسجل نتيجته */
-async function dayWithWork(page: Page): Promise<CourierDay> {
+/** يوم مندوب معه ما لم تُسجل نتيجته، بعد أن يُترك منه skip. اختبارات قبله قد تسجل نتائج مندوب فلا يبقى معه غير واحدة */
+async function dayWithWork(page: Page, skip: number): Promise<CourierDay> {
   const read = async <T>(path: string): Promise<T> =>
     (await page.request.get(`/api${path}`)).json();
   const { user } = await read<Me>("/auth/me");
   for (const { courierId } of await read<CourierRow[]>(`/couriers?branchId=${user.branchId}`)) {
     const day = await read<CourierDay>(`/couriers/${courierId}/day`);
-    if (day.held.some((s) => s.needs === "result")) return day;
+    if (day.held.filter((s) => s.needs === "result").length > skip) return day;
   }
   throw new Error("no courier has a parcel without a result");
 }

@@ -1,6 +1,7 @@
 /** طلب المندوب: يطلبه التاجر أو من يسجل عنه، ويسنده الفرع، ويعود إلى الفرع إذا لم يتم */
 import {
   formatDate,
+  isoDayOf,
   type OwnPickupBody,
   PICKUP_PARTS,
   type PickupBody,
@@ -10,13 +11,14 @@ import {
   pickupTimes,
   pickupTimeText,
 } from "@dahab/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchants, pickups } from "../../db/schema/index.ts";
+import { courierLeaves, merchants, pickups, stores, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
+import { holdersOf } from "../../lib/roles.ts";
 import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { usualCourier } from "../merchants/places.service.ts";
@@ -24,6 +26,8 @@ import { courierAt } from "../shipments/operations.service.ts";
 import { assertAt, worksAtAll } from "./own-places.ts";
 import { findPlace, isAt, type MerchantPlace } from "./places.ts";
 
+// التواريخ هنا نصوص ISO. للطلب المتأخر نتحقق من إجازة اليوم.
+const serviceDayOf = (day: string | undefined, today: string) => (day && day > today ? day : today);
 type PickupRow = typeof pickups.$inferSelect;
 type Values = Partial<typeof pickups.$inferInsert>;
 
@@ -34,15 +38,61 @@ export class PickupsService {
     this.#db = db;
   }
 
+  /** ما يلزم لاختيار الموعد والمندوب فقط، بلا تفاصيل يومه أو حمولته. */
+  options(actor: Actor, branchId: number, day?: string) {
+    if (actor.scope !== "branch" || actor.branchId !== branchId) throw notFound("الفرع");
+    return this.#db.asActor(actor, async (tx) => {
+      const place = await workplaceOf(tx, branchId);
+      const serviceDay = serviceDayOf(day, place.today);
+      const absent = tx
+        .select({ id: courierLeaves.courierId })
+        .from(courierLeaves)
+        .where(and(lte(courierLeaves.from, serviceDay), gte(courierLeaves.to, serviceDay)));
+      // يبقى المجاز في النتائج لعرض اسم المندوب المسند إليه سابقاً.
+      const couriers = await tx
+        .select({
+          courierId: users.id,
+          courierName: users.fullName,
+          onLeave: sql<boolean>`${inArray(users.id, absent)}`,
+        })
+        .from(users)
+        .where(and(eq(users.branchId, branchId), users.isActive, holdersOf("shipments.carry")))
+        .orderBy(asc(users.fullName), asc(users.id));
+      return { times: pickupTimes(new Date(), place), couriers };
+    });
+  }
+
   /** تاجر اتصل بنا بدل أن يفتح تطبيقه */
   askFor(actor: Actor, body: PickupBody, meta: RequestMeta): Promise<{ id: number }> {
     return this.#db.asActor(actor, async (tx) => {
+      // قد يراه الموظف لأن له متجراً عنده، لكن مكان الاستلام المحدد نفسه يجب أن يكون في نطاقه.
       const [merchant] = await tx
-        .select({ id: merchants.id, name: merchants.name })
+        .select({ name: merchants.name, branchId: merchants.branchId })
         .from(merchants)
-        .where(and(eq(merchants.id, body.merchantId), merchantsInScope(actor)));
-      if (!merchant) throw invalidField("merchantId", "اختر تاجراً من هذا الفرع");
-      const branchId = await branchOf(tx, body);
+        .where(
+          and(
+            eq(merchants.id, body.merchantId),
+            merchants.isActive,
+            body.storeId === null ? inBranches(actor, merchants.branchId) : merchantsInScope(actor),
+          ),
+        );
+      if (!merchant) throw invalidField("merchantId", "اختر تاجراً فعالاً من هذا الفرع");
+      let branchId = merchant.branchId;
+      if (body.storeId !== null) {
+        const [store] = await tx
+          .select({ branchId: stores.branchId })
+          .from(stores)
+          .where(
+            and(
+              eq(stores.id, body.storeId),
+              eq(stores.merchantId, body.merchantId),
+              stores.isActive,
+              inBranches(actor, stores.branchId),
+            ),
+          );
+        if (!store) throw invalidField("storeId", "اختر متجراً فعالاً في نطاق عملك");
+        branchId = store.branchId;
+      }
       const by = { askedBy: actor.id, askedByName: actor.fullName };
       const id = await add(tx, { ...body, branchId }, by);
       await writeAudit(tx, meta, {
@@ -82,7 +132,7 @@ export class PickupsService {
   moveOwn(member: Member, id: number, time: PickupTimeBody, meta: RequestMeta): Promise<void> {
     return this.#db.asMember(member, async (tx) => {
       const row = await lockOwnPickup(tx, member, id);
-      await save(tx, id, await timeValues(tx, row.branchId, time));
+      await save(tx, id, await rescheduled(tx, row, time));
       await logOwn(tx, meta, member, "pickup.moved", { id, ...time });
     });
   }
@@ -96,12 +146,16 @@ export class PickupsService {
   }
 
   move(actor: Actor, id: number, time: PickupTimeBody): Promise<void> {
-    return this.#change(actor, id, (tx, row) => timeValues(tx, row.branchId, time));
+    return this.#change(actor, id, (tx, row) => rescheduled(tx, row, time));
   }
 
   assign(actor: Actor, id: number, courierId: string): Promise<void> {
     return this.#change(actor, id, async (tx, row) => {
+      if (row.courierId === courierId) return null;
       const courier = await courierAt(tx, courierId, row.branchId);
+      const today = isoDayOf(new Date());
+      if (await onLeave(tx, courierId, serviceDayOf(row.day, today)))
+        throw invalidField("courierId", "المندوب في إجازة يوم الاستلام. اختر غيره");
       return { status: "assigned", courierId, courierName: courier.fullName };
     });
   }
@@ -130,12 +184,13 @@ export class PickupsService {
   #change(
     actor: Actor,
     id: number,
-    valuesFor: (tx: Tx, row: PickupRow) => Promise<Values>,
+    valuesFor: (tx: Tx, row: PickupRow) => Promise<Values | null>,
   ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const where = and(eq(pickups.id, id), inBranches(actor, pickups.branchId));
       const row = await lock(tx, where);
-      await save(tx, id, await valuesFor(tx, row));
+      const values = await valuesFor(tx, row);
+      if (values) await save(tx, id, values);
     });
   }
 }
@@ -182,6 +237,33 @@ async function timeValues(tx: Tx, branchId: number, { day, part }: PickupTimeBod
   return { day, part, dueAt: pickupEnds({ day, part }, office) };
 }
 
+async function onLeave(tx: Tx, courierId: string, day: string) {
+  const [leave] = await tx
+    .select({ id: courierLeaves.id })
+    .from(courierLeaves)
+    .where(
+      and(
+        eq(courierLeaves.courierId, courierId),
+        lte(courierLeaves.from, day),
+        gte(courierLeaves.to, day),
+      ),
+    )
+    .limit(1);
+  return !!leave;
+}
+
+async function rescheduled(tx: Tx, row: PickupRow, time: PickupTimeBody) {
+  const values = await timeValues(tx, row.branchId, time);
+  const courierId = row.courierId;
+  if (courierId && (await elevated(tx, () => onLeave(tx, courierId, time.day)))) {
+    throw invalidField(
+      "day",
+      "المندوب غير متاح في هذا اليوم. اختر موعداً آخر أو تواصل مع الفرع لتغيير المندوب",
+    );
+  }
+  return values;
+}
+
 type NewPickup = OwnPickupBody & { merchantId: number; branchId: number };
 type By = Pick<Values, "askedBy" | "askedByMember"> & { askedByName: string };
 async function add(
@@ -198,7 +280,9 @@ async function add(
   );
   if (before) return before.id;
   const time = await timeValues(tx, branchId, { day, part });
-  const courier = await usualCourier(tx, { ...place, branchId });
+  const usual = await usualCourier(tx, { ...place, branchId });
+  const courier =
+    usual && !(await elevated(tx, () => onLeave(tx, usual.id, day))) ? usual : undefined;
   const [created] = await elevated(tx, () =>
     tx
       .insert(pickups)

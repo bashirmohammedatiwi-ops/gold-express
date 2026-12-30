@@ -36,6 +36,8 @@ const FILES: Record<string, string> = {
   "/api/audit": "audit",
   "/api/branches": "branches",
   "/api/branches/{id}/couriers": "overview",
+  "/api/branches/{id}/closing": "branch-closing",
+  "/api/branches/{id}/closing-items": "branch-closing",
   "/api/fee-shares": "fee-shares",
   "/api/merchants": "merchants",
   "/api/merchant-places": "merchant-places",
@@ -61,9 +63,12 @@ const FILES: Record<string, string> = {
   "/api/shipment-uploads/{id}/lines": "shipment-upload",
   "/api/stations": "stations",
   "/api/users": "users",
+  "/api/covers": "covers",
   "/api/work-rules": "work-rules",
   "/api/reasons": "reasons",
   "/api/trips": "trips",
+  "/api/branch-routes": "branch-routes",
+  "/api/reports/transport": "report-transport",
   "/api/trips/{id}": "trip",
   "/api/bags": "bags",
   "/api/cases": "cases",
@@ -120,6 +125,7 @@ const FILES: Record<string, string> = {
   "/api/return-counts": "returns",
   "/api/return-groups": "returns",
   "/api/reports/map": "report-map",
+  "/api/reports/daily": "report-daily",
   "/api/reports/stages": "report-stages",
   "/api/reports/profits": "report-profits",
   "/api/reports/profits/lines": "report-profits-lines",
@@ -145,11 +151,19 @@ const FILES: Record<string, string> = {
   "/api/branch-alerts": "branch-alerts",
   "/api/downloads": "downloads",
   "/api/merchants/{id}/partner/merchants": "partner-merchants",
+  "/api/merchants/{id}/partner/commissions": "partner-commissions",
+  "/api/announcements": "announcements",
+  "/api/messages": "phone-messages",
+  "/api/messages/templates": "message-templates",
+  "/api/messages/stops": "message-stops",
   "/api/carriers": "carriers",
   "/api/carriers/{id}": "carrier",
   "/api/carriers/{id}/lines": "carrier-lines",
   "/api/carriers/{id}/parcels": "carrier-parcels",
   "/api/carriers/{id}/settlements": "carrier-settlements",
+  "/api/carriers/{id}/reconciliations": "carrier-reconciliations",
+  "/api/carrier-reconciliations/{id}": "carrier-reconciliation",
+  "/api/carrier-reconciliations/{id}/rows": "carrier-reconciliation",
   "/api/carrier-batches/{id}": "carrier-batch",
 };
 /** ملفات تطبيق التاجر بجلسة أخرى، فيجربها اختبار قسمها */
@@ -169,22 +183,52 @@ const MEMBER_FILES: Record<string, string> = {
   "/api/merchant-app/dues": "my-money",
   "/api/merchant-app/payouts": "my-payouts",
   "/api/merchant-app/payouts/{id}": "my-payout",
+  "/api/merchant-app/partner": "my-commission",
+  "/api/merchant-app/partner/merchants": "partner-shops",
+  "/api/merchant-app/partner/merchants/{id}/shipments": "partner-shop-shipments",
+  "/api/merchant-app/partner/merchants/{id}/dues": "partner-shop-money",
   "/api/merchant-app/tickets": "my-tickets",
   "/api/merchant-app/tickets/{id}": "my-ticket",
   "/api/merchant-app/compensations": "my-compensations",
   "/api/merchant-app/compensations/{id}": "my-compensation",
 };
+/** وملفات بوابة شركات التوصيل */
+const CARRIER_FILES: Record<string, string> = {
+  "/api/carrier-app/parcels": "portal-parcels",
+  "/api/carrier-app/lines": "portal-lines",
+  "/api/carrier-app/reconciliations": "portal-reconciliations",
+  "/api/carrier-app/reconciliations/{id}": "portal-reconciliation",
+  "/api/carrier-app/reconciliations/{id}/rows": "portal-reconciliation",
+};
 const WITHOUT_FILE: Record<string, string> = {
+  "/api/dispatch/available": "خيارات المندوب المتاح عند الإسناد، ونتيجة التوزيع في ملف dispatch",
+  "/api/pickups/options": "خيارات نموذج الاستلام حسب الفرع واليوم، والطلبات نفسها في ملف pickups",
+  "/api/carrier-app/auth": "من أين يأتي الرمز، قبل الدخول",
+  "/api/carrier-app/me": "حساب المستخدم نفسه",
+  "/api/carrier-app/home": "أعداد ما ينتظر الآن، وكل عدد يفتح قائمته ولها ملفها",
+  "/api/carrier-app/parcels/{number}": "شحنة واحدة أمام من يعمل عليها، وكلها في ملف portal-parcels",
+  "/api/carrier-app/account": "مجموع اللحظة، وبنوده في ملف portal-lines",
+  "/api/carrier-app/settlements": "سطر لكل تسوية، وبنود كل واحدة في ملف portal-lines برقمها",
+  "/api/carrier-app/users": "من يدخل البوابة في شاشة واحدة، وتغييراتهم في سجل النشاط",
+  "/api/carriers/{id}/users": "من يدخل بوابة شركة واحدة، وتغييراتهم في ملف سجل النشاط",
   "/api/merchant-app/notices/unread": "عدد على الجرس",
+  "/api/merchant-app/partner/merchants/{id}":
+    "أرقام فوق شاشة تاجر الشريك، وتفاصيلها في partner-shop-shipments وpartner-shop-money",
+  "/api/merchant-app/partner/merchants/{id}/shipments/{number}":
+    "يفتحها ليجيب تاجره الآن، والقائمة كلها في partner-shop-shipments",
   "/api/courier-app/notices/unread": "عدد على الجرس",
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
   "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",
   "/api/merchants/{id}/merge": "ما سيتغير قبل ضم حسابين، ويُكتب في السجل بعد الضم",
+  "/api/shipments/entries/receipt":
+    "استعلام للتحقق من رقم الوصل يعيد رقم الشحنة وحده، وبياناتها في ملف shipment",
   "/api/shipments/entries":
     "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
+  "/api/merchant-app/presets": "إعدادات لإدخال طلب جديد، وتظهر القناة المستعملة في ملف الطلبات",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",
+  "/api/courier-app/team": "من يعمل تحته الآن وما مع كل منهم، وما سلّموه في ملفه my-days",
   "/api/courier-app/manifests": "كشوف المندوب نفسه، وكل كشف ينزل وحده في ملف my-manifest",
   "/api/carrier-work": "عدد ما ينتظر كل شركة على رف المخزن الآن",
   "/api/carriers/{id}/work": "ما أمام عامل المخزن الآن، وقائمته نفسها في ملف carrier-batch",
@@ -203,6 +247,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/areas/template": "قالب فارغ يُملأ ويُرفع",
   "/api/prices/template": "قالب فارغ يُملأ ويُرفع",
   "/api/auth/device": "حال هاتف المندوب قبل أن يدخل",
+  "/api/branches/{id}/needs": "ما ينقص فرعاً واحداً قبل أن يبدأ، ويفرغ ببدايته",
   "/api/merchants/{id}/activation": "جزء من صفحة التاجر، وما ينتظرنا في ملف merchant-approvals",
   "/api/activations/{id}/paper": "ملف PDF بنفسه",
   "/api/merchant-app/stores": "أسماء متاجره في شاشة واحدة، وتغييراتها في ملف سجل فريقه",
@@ -220,6 +265,10 @@ const WITHOUT_FILE: Record<string, string> = {
     "تنتظر قرار صاحب الحساب وتزول به، وما أُنشئ منها في ملف الشحنات",
   "/api/merchants/{id}/partner":
     "اتفاق شريك واحد، وتغييراته في سجل التدقيق، وتجاره في ملف partner-merchants",
+  "/api/announcements/waiting": "ما ينتظر قراره الآن، وكلها في ملف announcements",
+  "/api/messages/state": "هل تعمل الرسائل، وعددها هذا الشهر. والرسائل نفسها في ملف phone-messages",
+  "/api/merchant-app/phone-messages": "مفتاح واحد في حساب صاحبه: يريد رسائلنا أم لا",
+  "/api/partner-commissions/waiting": "ما ينتظر قراره الآن، وكلها في ملف partner-commissions",
   "/api/merchants/{id}/keys": "عشرة أسطر على الأكثر، وتغييراتها في سجل التدقيق",
   "/api/merchant-app/shipment-uploads": "ملفات أيام قليلة، وكل واحد تنزل نتيجته من صفحته",
   "/api/merchant-app/shipment-uploads/template": "هو ملف",
@@ -265,6 +314,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/health": "فحص للسيرفر",
   "/api/health/alarms": "لخدمة المراقبة",
   "/api/auth/me": "حساب المستخدم نفسه",
+  "/api/auth/work": "ما يختار منه المستخدم أين يعمل الآن. وتغطياته كلها في ملف التغطية المؤقتة",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",
   "/api/auth/security": "أحداث حساب المستخدم نفسه",
   "/api/agreements/counts": "أرقام على أزرار القائمة",
@@ -392,7 +442,16 @@ async function openCarrier() {
       .values({ carrierId: id, branchId: w.najaf.id, ...by })
       .returning(),
   );
-  return { id, batchId: batch?.id };
+  const file = "رقم الوصل,الحالة,المبلغ\n1,واصل,5000";
+  const query = `from=today-6&to=today&name=x.csv&requestId=${randomUUID()}`;
+  const { json } = await w.app.inject({
+    ...{ method: "POST", url: `/api/carriers/${id}/reconciliations?${query}`, payload: file },
+    ...{
+      cookies: { dahab_session: admin },
+      headers: { "content-type": "application/octet-stream" },
+    },
+  });
+  return { id, batchId: batch?.id, reconciliationId: json().id };
 }
 
 const openHandover = () =>
@@ -576,7 +635,7 @@ describe("لكل مكان ملفاه", () => {
     );
     const exported = read.filter((path) => path.startsWith("/api/exports/"));
     const shown = read.filter((path) => !exported.includes(path));
-    const files = { ...FILES, ...MEMBER_FILES };
+    const files = { ...FILES, ...MEMBER_FILES, ...CARRIER_FILES };
     expect(shown.filter((path) => !(path in files) && !(path in WITHOUT_FILE))).toEqual([]);
     for (const name of Object.values(files)) expect(exported).toContain(`/api/exports/${name}`);
   });
@@ -648,14 +707,19 @@ describe("لكل مكان ملفاه", () => {
     queries["scan-refusals"] = `&branchId=${branchId}&from=today&to=today`;
     queries.dispatch = `&branchId=${branchId}&day=2099-01-01`;
     queries["cash-desk"] = `&branchId=${branchId}`;
+    queries["branch-closing"] = `&branchId=${branchId}`;
     queries["payable-merchants"] = `&branchId=${branchId}`;
     queries["partner-merchants"] = `&id=${merchant.id}`;
+    queries["partner-commissions"] = `&id=${merchant.id}`;
     queries["merchant-money"] = `&id=${merchant.id}`;
     const carrier = await openCarrier();
     for (const name of ["carrier", "carrier-lines", "carrier-parcels", "carrier-settlements"]) {
       queries[name] = `&id=${carrier.id}`;
     }
     queries["carrier-batch"] = `&id=${carrier.batchId}`;
+    queries["carrier-reconciliations"] = `&id=${carrier.id}`;
+    queries["carrier-statement"] = `&id=${carrier.id}&from=today-6&to=today`;
+    queries["carrier-reconciliation"] = `&id=${carrier.reconciliationId}`;
     const closingId = await openClosing();
     await w.owner.query(
       `insert into cash_counts (closing_id, position, notes, total, counted_by, counted_by_name)
@@ -684,7 +748,7 @@ describe("لكل مكان ملفاه", () => {
       "my-manifest": hisApp,
       "carrier-batch": najaf,
     };
-    for (const name of [...new Set(Object.values(FILES)), "merchant-prices"]) {
+    for (const name of [...new Set(Object.values(FILES)), "merchant-prices", "carrier-statement"]) {
       const reader = readers[name] ?? admin;
       const pdf = await download(reader, name, queries[name], "pdf");
       expect([name, pdf.statusCode]).toEqual([name, 200]);
@@ -807,4 +871,22 @@ test("لحظة منتصف الليل تُكتب بيوم بغداد وساعته
   });
   const [first] = await readXlsx(file);
   expect(first?.data[1]?.[0]).toEqual(new Date("2026-12-25T00:30:00.000Z"));
+});
+
+test("اسم طويل أو مكرر أو فيه علامة لا يقبلها Excel لا يمنع الملف", async () => {
+  const long = `عند ${"محمد عبد الحسين الموسوي ".repeat(4)}`.trim();
+  const titles = [long, long, "متجر [النور]: الفرع/2", "عن الملف", "'"];
+  const file = await toXlsx({
+    title: "x",
+    about: [],
+    sheets: titles.map((title) =>
+      sheet(title, [{ label: "الاسم", kind: "text", value: (name: string) => name }], [title]),
+    ),
+  });
+  const read = await readXlsx(file);
+  const names = read.map((one) => one.sheet);
+  expect(new Set(names).size).toBe(titles.length + 1);
+  expect(names.every((name) => name.length <= 31)).toBe(true);
+  // الاسم كاملاً داخل الورقة
+  expect(read.slice(0, 5).map(({ data }) => data[1]?.[0])).toEqual(titles);
 });

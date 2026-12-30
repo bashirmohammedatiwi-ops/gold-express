@@ -19,7 +19,7 @@ const HOUR = 3_600_000;
 /** دقائق في متصفحه وحده، فلا تُحمّل من جديد كلما عاد إلى الصفحة */
 const KEPT_IN_BROWSER = "private, max-age=300";
 
-const send = (reply: FastifyReply, bytes: Buffer) =>
+export const sendPhoto = (reply: FastifyReply, bytes: Buffer) =>
   reply.type("image/webp").header("cache-control", KEPT_IN_BROWSER).send(bytes);
 
 export const photosModule: Module = {
@@ -58,7 +58,7 @@ export const photosModule: Module = {
         schema: { params: idParam, querystring: photoFileQuery },
       },
       async (request, reply) =>
-        send(
+        sendPhoto(
           reply,
           await service.openForMember(memberOf(request), request.params.id, request.query.size),
         ),
@@ -70,7 +70,7 @@ export const photosModule: Module = {
         schema: { params: idParam, querystring: photoFileQuery },
       },
       async (request, reply) =>
-        send(
+        sendPhoto(
           reply,
           await service.openForStaff(actorOf(request), request.params.id, request.query.size),
         ),

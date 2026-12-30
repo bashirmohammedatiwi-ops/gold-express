@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
   test,
@@ -25,24 +26,40 @@ export async function shot(page: Page, name: string, fullPage = false): Promise<
   await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
 }
 
+/** ملف للمراجعة بجانب الصور، كملصق أو كشف */
+export function keepFile(name: string, body: Buffer): void {
+  if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/${name}`, body);
+}
+
 const LOOKS = [
   { look: "phone", width: 360, height: 780, theme: "light" },
   { look: "night", width: 1440, height: 900, theme: "dark" },
   { look: "desktop", width: 1440, height: 900, theme: "light" },
 ];
 /** الشاشة نفسها على الهاتف وفي الليل. الأخيرة نهارية، فيكمل الاختبار عليها */
-export async function shotAll(page: Page, name: string) {
+export async function shotAll(page: Page, name: string, focus?: Locator) {
   if (!process.env.SHOTS) return;
   for (const { look, width, height, theme } of LOOKS) {
     await page.setViewportSize({ width, height });
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
     }, theme);
+    await focus?.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
     await shot(page, `${name}-${look}`);
   }
 }
 
-/** رئيسية الفرع تعرض ثلاثة أمور، وما بعدها خلف سطر */
+/** حال لا يصل إليها فحص الصفحات: لا يخرج شيء من عرض هاتف ضيق، ثم صورها */
+export async function fitsPhone(page: Page, name: string, focus?: Locator): Promise<void> {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 780 });
+  const wide = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  expect(await page.evaluate(wide), name).toBe(0);
+  if (before) await page.setViewportSize(before);
+  await shotAll(page, name, focus);
+}
+
+/** الرئيسية تعرض أهم الأمور، ثلاثة في الفرع وستة في الإدارة، وما بعدها خلف سطر */
 export const showAllDecisions = (page: Page) => page.getByText(/^ينتظر أيضاً/).click();
 
 /** هاتف مندوب دخل تطبيقه، بلا شاشته */
@@ -107,6 +124,17 @@ export async function createShipment(page: Page): Promise<string> {
   await page.getByRole("button", { name: "حفظ وفتح الشحنة" }).click();
   await page.waitForURL(/\/shipments\/\d{10}$/);
   return page.url().slice(-10);
+}
+
+/** لا نعتمد على ما تركته الاختبارات السابقة في أول صفحة من شحنات الفرع */
+export async function storeShipment(page: Page) {
+  const number = await createShipment(page);
+  const stored = await page.request.post(`/api/shipments/${number}/operations`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { requestId: crypto.randomUUID(), operation: "warehouse_in" },
+  });
+  expect(stored.ok(), await stored.text()).toBe(true);
+  return number;
 }
 
 type StoredSession = Awaited<ReturnType<APIRequestContext["storageState"]>>;

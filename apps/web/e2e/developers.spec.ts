@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot } from "./helpers.ts";
+import { fitsPhone, shot } from "./helpers.ts";
 
 test("مبرمج التاجر يقرأ الدليل بلا دخول، بالعربية والإنكليزية، وينسخ مثاله", async ({
   page,
@@ -27,6 +27,23 @@ test("مبرمج التاجر يقرأ الدليل بلا دخول، بالعر
   const link = page.getByRole("link", { name: "OpenAPI" });
   const openApi = await page.request.get((await link.getAttribute("href")) ?? "");
   expect((await openApi.json()).paths["/v1/shipments"]).toBeTruthy();
+});
+
+test("يقرأ طلباً في عدة طرود، ومن عند الباب، والراجع، وفتح متجر، بأمثلتها", async ({ page }) => {
+  await page.goto("/developers");
+  const sections = ["طلب في عدة طرود", "المندوب وصورة التسليم", "الراجع وكشوفه", "متاجرك"];
+  for (const [i, name] of sections.entries()) {
+    const section = page.getByRole("region", { name, exact: true });
+    await expect(section.getByRole("heading", { name, exact: true })).toBeVisible();
+    await page.goto(`/developers#${await section.getAttribute("id")}`);
+    await fitsPhone(page, `link-guide-${i + 1}`);
+  }
+  await page.goto("/developers/en");
+  const orders = page.getByRole("region", { name: "An order in several parcels" });
+  await orders.getByRole("button", { name: "Python" }).click();
+  await expect(orders.locator("pre").first()).toContainText("/v1/orders");
+  await orders.scrollIntoViewIfNeeded();
+  await fitsPhone(page, "link-guide-en");
 });
 
 test("يعرف المبرمج من صفحة الحال هل العطل عندنا، ولو كان سيرفرنا لا يجيب", async ({ page }) => {

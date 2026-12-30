@@ -1,15 +1,21 @@
 "use client";
 
 import type { SettlementRow, Settlements } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ListState, Panel, textLink } from "@/components/ui";
 import { BranchStatement } from "@/features/money-reports/branch-statement";
+import {
+  type BranchReview,
+  branchReview,
+  pending,
+  sumBranches,
+} from "@/features/money-reports/settlement-review";
 import { ReportPage } from "@/features/reports/report-page";
 import { type ReportColumn, ReportTable } from "@/features/reports/report-table";
 import { useReport } from "@/features/reports/use-report";
 import { queryString } from "@/lib/api";
-import { amountText } from "@/lib/format";
+import { amountText, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { settlementStatementQuery, settlementsQuery } from "@/lib/report-queries";
 
@@ -18,20 +24,33 @@ type Row = Omit<SettlementRow, "id"> & { id: number | null };
 /** ما بين كل فرع والإدارة: كل الفروع، ثم كشف الفرع سطراً سطراً */
 export default function SettlementsPage() {
   const me = useMe();
-  const { filters: chosen, set, period } = useReport();
+  const {
+    filters: { review, ...chosen },
+    set,
+    period,
+  } = useReport("review");
+  const choice = branchReview(review);
   const filters = { ...chosen, branchId: chosen.branchId || String(me.branchId ?? "") };
   const isOne = filters.branchId !== "";
   const query = useQuery({
     ...settlementsQuery(filters),
-    placeholderData: keepPreviousData,
+    placeholderData: undefined,
     enabled: !isOne,
   });
   const statement = useQuery({
     ...settlementStatementQuery(filters),
-    placeholderData: keepPreviousData,
+    placeholderData: undefined,
     enabled: isOne,
   });
   const { data } = query;
+  const all = data?.items ?? [];
+  const groups = { all, sent: all.filter(pending), missing: all.filter((row) => row.missing > 0) };
+  const rows = groups[choice];
+  const choices = [
+    ["all", "كل الفروع"],
+    ["sent", "في الطريق"],
+    ["missing", "نقص عند الاستلام"],
+  ] as const;
   return (
     <ReportPage
       name="settlements"
@@ -58,7 +77,10 @@ export default function SettlementsPage() {
     >
       {isOne ? (
         <BranchStatement
+          key={[filters.branchId, filters.from, filters.to].join("/")}
           query={statement}
+          review={review === "extra" ? "extra" : choice}
+          onReview={(next) => set({ review: next === "all" ? "" : next })}
           {...(me.branchId === null
             ? { back: `/reports/settlements${queryString({ ...chosen, branchId: "" })}` }
             : {})}
@@ -66,14 +88,51 @@ export default function SettlementsPage() {
       ) : (
         <Panel>
           {data && data.items.length > 0 && (
-            <ReportTable
-              columns={columnsOf(
-                (id) => `/reports/settlements${queryString({ ...chosen, branchId: id })}`,
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <h2 className="text-base">متابعة الفروع</h2>
+                <div className="flex flex-wrap gap-1 rounded-control bg-sand p-1">
+                  {choices.map(([key, label]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      aria-pressed={choice === key}
+                      onClick={() => set({ review: key === "all" ? "" : key })}
+                      className="flex min-h-11 items-center gap-1.5 rounded-field px-2 text-xs font-semibold text-muted aria-pressed:bg-panel aria-pressed:text-link aria-pressed:shadow-sm sm:px-4"
+                    >
+                      {label}
+                      <span className="tabular-nums">{formatNumber(groups[key].length)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {choice !== "all" && (
+                <div
+                  aria-live="polite"
+                  className="border-t border-line px-4 py-3 text-sm text-muted"
+                >
+                  {rows.length
+                    ? "الجدول يجمع حركات الفروع المعروضة. أرقام الأعلى والتنزيل لكل الفروع في النطاق."
+                    : "لا فروع بهذه الحالة في الفترة المحددة."}
+                </div>
               )}
-              rows={data.items as Row[]}
-              keyOf={({ id }) => id ?? 0}
-              total={{ id: null, name: "", regionName: null, ...data.total }}
-            />
+              {rows.length > 0 && (
+                <ReportTable
+                  columns={columnsOf(
+                    (id, review) =>
+                      `/reports/settlements${queryString({ ...chosen, branchId: id, review })}`,
+                  )}
+                  rows={rows as Row[]}
+                  keyOf={({ id }) => id ?? 0}
+                  total={{
+                    id: null,
+                    name: "",
+                    regionName: null,
+                    ...(choice === "all" ? data.total : sumBranches(rows)),
+                  }}
+                />
+              )}
+            </>
           )}
           <ListState
             query={query}
@@ -95,8 +154,12 @@ const figuresOf = ({ total }: Pick<Settlements, "total">) => [
     : []),
 ];
 
-function columnsOf(hrefOf: (id: number) => string): ReportColumn<Row>[] {
-  const amount = (label: string, of: (row: Row) => number | null): ReportColumn<Row> => ({
+function columnsOf(hrefOf: (id: number, review?: BranchReview) => string): ReportColumn<Row>[] {
+  const amount = (
+    label: string,
+    of: (row: Row) => number | null,
+    review?: BranchReview,
+  ): ReportColumn<Row> => ({
     label,
     cell: (row) => {
       const value = of(row);
@@ -105,7 +168,7 @@ function columnsOf(hrefOf: (id: number) => string): ReportColumn<Row>[] {
       return row.id === null ? (
         text
       ) : (
-        <Link href={hrefOf(row.id)} className={textLink}>
+        <Link href={hrefOf(row.id, review)} className={textLink}>
           {text}
         </Link>
       );
@@ -123,7 +186,7 @@ function columnsOf(hrefOf: (id: number) => string): ReportColumn<Row>[] {
     },
     amount("ورّده الفرع", ({ remitted }) => remitted),
     amount("أرسلته الإدارة", ({ funded }) => funded),
-    amount("في الطريق", ({ onTheWay }) => onTheWay),
-    amount("نقص عند الاستلام", ({ missing }) => missing),
+    amount("في الطريق", ({ onTheWay }) => onTheWay, "sent"),
+    amount("نقص عند الاستلام", ({ missing }) => missing, "missing"),
   ];
 }

@@ -3,6 +3,7 @@ import {
   type BranchAlert,
   type BranchAlertKind,
   can,
+  counted,
   type Overview,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -34,10 +35,13 @@ import {
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
 import { dayName, defaultDay } from "@/features/dispatch/dispatch-day";
+import { type Health, track } from "@/features/home/decision-health";
 import { type Decision, usePeopleDecisions } from "@/features/home/decisions";
 import { useMoneyDecisions } from "@/features/home/money-decisions";
-import { formatNumber, isoDate } from "@/lib/format";
+import { formatNumber, isoDate, namedDay } from "@/lib/format";
+import { closedTo } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { branchAlertsQuery, dispatchQuery, workRulesQuery } from "@/lib/work-queries";
 
 interface AlertLook {
@@ -45,7 +49,7 @@ interface AlertLook {
   tone: TileTone;
   action: string;
   /** أين يُحل. الواحد يُفتح مباشرة */
-  href: (branchId: number) => string;
+  href: (branchId: number, idleHours?: number) => string;
   one?: (id: string) => string;
 }
 const couriers = (branchId: number) => `/couriers?branchId=${branchId}`;
@@ -102,14 +106,17 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     icon: Warehouse,
     tone: "warn",
     action: "راجعها",
-    href: (branchId) => `/shipments?status=at_warehouse&late=true&atBranchId=${branchId}`,
+    href: (branchId, hours) =>
+      hours
+        ? `/shipments?atBranchId=${branchId}&idleHours=${hours}`
+        : `/shipments?atBranchId=${branchId}&status=at_warehouse`,
     one: shipment,
   },
   no_area: {
     icon: MapPinOff,
     tone: "warn",
     action: "حددها",
-    href: (branchId) => `/shipments?needsArea=true&atBranchId=${branchId}`,
+    href: (branchId) => `/shipments?needsArea=true&status=at_warehouse&atBranchId=${branchId}`,
     one: shipment,
   },
   branch_day_open: {
@@ -192,35 +199,70 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
 };
 
 const NAMED = 3;
-function toDecision({ kind, count, first }: BranchAlert, branchId: number): Decision {
+function toDecision({ kind, count, first, idleHours }: BranchAlert, branchId: number): Decision {
   const { icon, tone, action, href, one } = LOOKS[kind];
-  const names = first.slice(0, NAMED).map(({ label }) => label);
+  // اليوم الذي لم ينتهِ رقمه تاريخه، وأكثره أمس
+  const names = first
+    .slice(0, NAMED)
+    .map(({ id, label }) => (kind === "branch_day_open" ? `منذ ${namedDay(String(id))}` : label));
   const [only] = first;
   return {
     key: kind,
     icon,
     tone,
     title: `${BRANCH_ALERTS[kind]}: ${formatNumber(count)}`,
-    detail: names.join("، ") + (count > names.length ? "، وغيرها" : ""),
+    detail:
+      (kind === "idle" && idleHours ? `أكثر من ${counted(idleHours, "hour", "object")} · ` : "") +
+      names.join("، ") +
+      (count > names.length ? "، وغيرها" : ""),
     action,
-    href: count === 1 && one && only ? one(only.id) : href(branchId),
+    href: count === 1 && one && only ? one(only.id) : href(branchId, idleHours),
   };
 }
 
 /** ما ينتظر قراراً في الفرع: عمل اليوم أولاً، ثم توزيع القادم، ثم الأسعار والفريق */
-export function useBranchDecisions(data: Overview, branchId: number): Decision[] {
+export function useBranchDecisions(health: Health, data: Overview, branchId: number): Decision[] {
   const me = useMe();
-  const alerts = useQuery(branchAlertsQuery(branchId)).data ?? [];
-  const calendar = useQuery(workRulesQuery(branchId)).data;
+  const scope = useTicketScope();
+  const inScope = !!scope && (me.scope !== "branch" || me.branchId === branchId);
+  const mayAlert =
+    inScope &&
+    (can(me, "branches.read") ||
+      can(me, "shipments.store") ||
+      can(me, "couriers.witness") ||
+      can(me, "couriers.supervise"));
+  const alertQuery = useQuery({ ...branchAlertsQuery(branchId, scope, me.id), enabled: mayAlert });
+  track(health, "تنبيهات الفرع", mayAlert, alertQuery);
+  const alerts =
+    mayAlert && alertQuery.isSuccess && !alertQuery.isPaused && !alertQuery.isPlaceholderData
+      ? alertQuery.data
+      : [];
+  const mayPlan = inScope && can(me, "couriers.supervise") && can(me, "branches.read");
+  const calendarQuery = useQuery({ ...workRulesQuery(branchId), enabled: mayPlan });
+  track(health, "تقويم التوزيع", mayPlan, calendarQuery);
+  const calendar =
+    mayPlan &&
+    calendarQuery.isSuccess &&
+    !calendarQuery.isPaused &&
+    !calendarQuery.isPlaceholderData
+      ? calendarQuery.data
+      : undefined;
   const day = calendar ? defaultDay(calendar) : isoDate();
-  const plan = useQuery({
+  const shouldFetchPlan = calendar !== undefined;
+  const planQuery = useQuery({
     ...dispatchQuery(branchId, day),
-    enabled: calendar !== undefined && can(me, "couriers.supervise"),
-  }).data;
-  const money = useMoneyDecisions(branchId);
-  const people = usePeopleDecisions(data, branchId);
+    enabled: shouldFetchPlan,
+  });
+  track(health, "خطة التوزيع", shouldFetchPlan, planQuery);
+  const plan =
+    shouldFetchPlan && planQuery.isSuccess && !planQuery.isPaused && !planQuery.isPlaceholderData
+      ? planQuery.data
+      : undefined;
+  const money = useMoneyDecisions(health, branchId, inScope);
+  const people = usePeopleDecisions(health, data, branchId);
+  if (!inScope) return [];
   const unplanned: Decision[] =
-    plan && plan.unplanned > 0
+    mayPlan && plan && plan.unplanned > 0
       ? [
           {
             key: "unplanned",
@@ -241,10 +283,23 @@ export function useBranchDecisions(data: Overview, branchId: number): Decision[]
     ...alerts
       // للمدير سطر واحد بما يستطيع أن يقرره منها
       .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
+      .filter(
+        ({ kind }) =>
+          kind !== "courier_reports" || can(me, "couriers.supervise") || can(me, "cases.decide"),
+      )
       .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
       .map((alert) => toDecision(alert, branchId)),
     ...money,
     ...unplanned,
     ...people,
-  ];
+  ].filter(({ href }) => {
+    const path = href.split("?")[0] ?? href;
+    if (
+      (path.startsWith("/shipments/") || path.startsWith("/trips/")) &&
+      !can(me, "shipments.read")
+    )
+      return false;
+    if (path.startsWith("/merchants/") && !can(me, "merchants.read")) return false;
+    return !closedTo(me, path);
+  });
 }

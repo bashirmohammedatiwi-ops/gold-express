@@ -1,0 +1,81 @@
+import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  setUp(startEmptyPhone);
+
+  Future<FakeServer> open(WidgetTester tester, {bool large = false}) async {
+    tester.view
+      ..physicalSize = Size(large ? 320 : 360, 720)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher
+      ..textScaleFactorTestValue = large ? 1.8 : 1
+      ..platformBrightnessTestValue = large ? Brightness.dark : Brightness.light;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.runAsync(loadFonts);
+    final server = FakeServer({'GET /me': (_) => me()});
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    return server;
+  }
+
+  for (final (label, place, mark) in [
+    ('جاهز للطباعة', 'yours', 'unprinted'),
+    ('عندك', 'yours', null),
+    ('عند الشركة', 'company', null),
+    ('مع المندوب', 'courier', null),
+  ]) {
+    testWidgets('من الرئيسية إلى $label، يفتح العدد نفسه ويبقى اختياره ظاهراً', (tester) async {
+      final server = await open(tester);
+      final button = find.text(label).first;
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final expected = {'view': 'running', 'place': place, 'mark': ?mark};
+      expect(server.queries['GET /shipments'], expected);
+      expect(tester.widget<DownloadAction>(find.byType(DownloadAction)).filters, expected);
+      final choice = find.text(label).first;
+      expect(choice.hitTestable(), findsOneWidget);
+      final rect = tester.getRect(choice);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(360));
+      await tester.tap(find.byTooltip('ابحث'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'مريم');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(server.queries['GET /shipments'], {'view': 'running', 'q': 'مريم'});
+    });
+  }
+
+  testWidgets('الرصيد يختفي من البطاقة وقارئ الشاشة ولا تختفي أدوات الحساب عند التمرير', (
+    tester,
+  ) async {
+    await open(tester, large: true);
+    const amount = '2,150,000 د.ع';
+    expect(find.text(amount), findsOneWidget);
+    await tester.tap(find.byTooltip('أخفِ الرصيد'));
+    await tester.pumpAndSettle();
+    expect(find.text(amount), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('2,150,000')), findsNothing);
+    await tester.ensureVisible(find.text('راجعة').first);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('حسابي').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('إنشاء شحنة من الاختصار والعودة من دون حفظ', (tester) async {
+    final server = await open(tester);
+    await tester.tap(find.text('إنشاء شحنة'));
+    await tester.pumpAndSettle();
+    expect(find.text('هاتف الزبون'), findsOneWidget);
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+    expect(find.text('أين شحناتك الآن'), findsOneWidget);
+    expect(server.allTo('POST /shipments'), isEmpty);
+  });
+}

@@ -24,7 +24,7 @@ const WORDS = {
     unreachable: "الخدمة لا تجيب الآن. العطل عندنا، ونعمل على إصلاحه.",
     ours: "العطل عندنا، ونعمل على إصلاحه. ما لم يصل من الإشعارات نرسله بعده.",
     yours:
-      "لا عطل عندنا الآن. راجع سجل مفتاحك في تطبيق التاجر: حسابي، ثم «الربط مع أنظمتك». تجد فيه كل طلب مرفوض وسببه.",
+      "لا عطل عندنا الآن. راجع سجل مفتاحك من «الربط» في بوابة التاجر. تجد فيه كل طلب مرفوض وسببه.",
     checked: "آخر فحص",
     days: `آخر ${STATUS_DAYS} يوماً`,
     up: "عملت",
@@ -42,7 +42,7 @@ const WORDS = {
     unreachable: "The service is not answering. The problem is ours and we are fixing it.",
     ours: "The problem is ours and we are fixing it. Webhooks that did not reach you will follow.",
     yours:
-      "No problem on our side. See your key's log in the merchant app: My account, then «الربط مع أنظمتك» (Integration). It lists every refused request with the reason.",
+      "No problem on our side. See your key's log in «الربط» (Integration) in the merchant portal. It lists every refused request with the reason.",
     checked: "Last checked",
     days: `Last ${STATUS_DAYS} days`,
     up: "up",

@@ -1,5 +1,5 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { queryString } from "./api";
 
 /** الفلاتر في العنوان، فيبقى الرابط صالحاً للمشاركة وللرجوع إليه */
@@ -11,9 +11,19 @@ export function useFilters<K extends string>(...keys: K[]) {
     K,
     string
   >;
-  const setFilters = (change: Partial<Record<K, string>>) =>
-    router.replace(`${pathname}${queryString({ ...filters, ...change })}`, { scroll: false });
-  return [filters, setFilters] as const;
+  // قد يتغيّر حقلان قبل وصول العنوان الأول. نجمعهما في هذه الشاشة وحدها،
+  // ونعود إلى قيم الرابط عند اكتمال الانتقال أو الرجوع من سجل المتصفح.
+  const [switching, startTransition] = useTransition();
+  const latest = useRef({ pathname, filters });
+  useLayoutEffect(() => {
+    if (!switching || latest.current.pathname !== pathname) latest.current = { pathname, filters };
+  }, [switching, pathname, filters]);
+  const setFilters = (change: Partial<Record<K, string>>) => {
+    const next = { ...latest.current.filters, ...change };
+    latest.current = { pathname, filters: next };
+    startTransition(() => router.replace(`${pathname}${queryString(next)}`, { scroll: false }));
+  };
+  return [filters, setFilters, switching] as const;
 }
 
 /** نص يتغير مع الكتابة، ونسخة منه تصل بعد التوقف حتى لا نرسل طلباً لكل حرف. initial ما جاء في الرابط */

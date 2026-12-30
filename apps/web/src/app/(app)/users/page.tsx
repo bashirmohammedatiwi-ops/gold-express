@@ -1,55 +1,85 @@
 "use client";
 
 import { can, SCOPE_LABELS, type UserWithPassword } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { BranchFilter } from "@/components/choices";
+import { BranchFilter, LabelOptions } from "@/components/choices";
+import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import { PasswordDialog } from "@/components/password-dialog";
 import {
   Badge,
   Button,
-  FilterSelect,
+  ButtonLink,
   ListState,
   LoadMore,
   OpenLink,
   Panel,
   SearchInput,
+  SelectField,
   Table,
   Toggle,
 } from "@/components/ui";
 import { UserDialog } from "@/features/users/user-dialog";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { formatDateTime } from "@/lib/format";
-import { rolesQuery, useMe, usersQuery } from "@/lib/queries";
+import { formatMoment, formatNumber } from "@/lib/format";
+import { branchesQuery, rolesQuery, useMe, usersQuery } from "@/lib/queries";
 
-const PENDING = { mfa: "بلا تحقق بخطوتين", first_login: "لم يدخلوا بعد" };
+const STATES = { active: "فعال", inactive: "متوقف" };
+const PENDING = { mfa: "بانتظار تفعيل الخطوتين", first_login: "لم يدخلوا بعد" };
+
+function RoleFilter({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  const roles = useQuery(rolesQuery);
+  return (
+    <SelectField label="الدور" value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">كل الأدوار</option>
+      {value && !roles.data?.some((r) => r.key === value) && (
+        <option value={value}>الدور المحدد</option>
+      )}
+      {roles.data?.map((role) => (
+        <option key={role.key} value={role.key}>
+          {role.label}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
 
 export default function UsersPage() {
   const me = useMe();
   const canWrite = can(me, "users.write");
   const search = useSearchText();
   const [filters, setFilters] = useFilters("role", "branchId", "status", "pending");
-  const query = useInfiniteQuery({
-    ...usersQuery({ ...filters, q: search.settled }),
-    placeholderData: keepPreviousData,
+  const waiting = search.text.trim() !== search.settled;
+  const applied = { ...filters, q: search.settled };
+  const query = useInfiniteQuery({ ...usersQuery(applied), enabled: !waiting });
+  const roles = useQuery({ ...rolesQuery, enabled: Boolean(filters.role) }).data ?? [];
+  const mayReadBranches = can(me, "branches.read");
+  const directory = useQuery({
+    ...branchesQuery,
+    enabled: mayReadBranches && Boolean(filters.branchId),
   });
-  const roles = useQuery(rolesQuery).data ?? [];
-  const users = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const branches = mayReadBranches ? (directory.data ?? []) : [];
+  const users = waiting ? [] : (query.data?.pages.flatMap((page) => page.items) ?? []);
+  const ready = !waiting && query.isSuccess;
+  const active = Object.values(filters).some(Boolean) || Boolean(search.text);
+  const reset = () => {
+    search.setText("");
+    setFilters({ role: "", branchId: "", pending: "", status: "" });
+  };
   const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<UserWithPassword>();
 
   return (
     <Page
       title="الموظفون"
-      description="الدور يحدد ما يفعله الشخص، والنطاق يحدد ما يراه."
-      download={{ name: "users", filters: { ...filters, q: search.settled } }}
+      {...(ready && users.length > 0 && { download: { name: "users", filters: applied } })}
       actions={
         canWrite && (
           <Button variant="gold" onClick={() => setAdding(true)}>
             <Plus aria-hidden className="size-4" />
-            مستخدم جديد
+            موظف جديد
           </Button>
         )
       }
@@ -61,55 +91,89 @@ export default function UsersPage() {
             value={search.text}
             onChange={search.setText}
           />
-          <FilterSelect
-            label="الدور"
-            value={filters.role}
-            onChange={(event) => setFilters({ role: event.target.value })}
+          <FiltersButton
+            title="من تعرض القائمة؟"
+            empty={mayReadBranches ? "بالدور أو الفرع" : "بالدور أو الحالة"}
+            chosen={[
+              filters.role && (roles.find(({ key }) => key === filters.role)?.label ?? "دور محدد"),
+              filters.branchId &&
+                (branches.find(({ id }) => String(id) === filters.branchId)?.name ?? "فرع محدد"),
+              STATES[filters.status as keyof typeof STATES],
+              PENDING[filters.pending as keyof typeof PENDING],
+            ]}
           >
-            <option value="">كل الأدوار</option>
-            {roles.map((role) => (
-              <option key={role.key} value={role.key}>
-                {role.label}
-              </option>
-            ))}
-          </FilterSelect>
-          <BranchFilter
-            value={filters.branchId}
-            onChange={(branchId) => setFilters({ branchId })}
-          />
-          <FilterSelect
-            label="الحالة"
-            value={filters.status}
-            onChange={(event) => setFilters({ status: event.target.value })}
-            className="sm:w-36!"
-          >
-            <option value="">كل الحالات</option>
-            <option value="active">فعال</option>
-            <option value="inactive">متوقف</option>
-          </FilterSelect>
-          {Object.entries(PENDING).map(([key, label]) => (
-            <Toggle
-              key={key}
-              pressed={filters.pending === key}
-              onChange={(pressed) => setFilters({ pending: pressed ? key : "" })}
+            <RoleFilter value={filters.role} onChange={(role) => setFilters({ role })} />
+            <BranchFilter
+              value={filters.branchId}
+              onChange={(branchId) => setFilters({ branchId })}
+            />
+            <SelectField
+              label="الحالة"
+              value={filters.status}
+              onChange={(event) => setFilters({ status: event.target.value })}
             >
-              {label}
+              <option value="">كل الحالات</option>
+              <LabelOptions labels={STATES} />
+            </SelectField>
+            <SelectField
+              label="ما لم يكمله"
+              value={filters.pending}
+              onChange={(event) => setFilters({ pending: event.target.value })}
+            >
+              <option value="">الكل</option>
+              <LabelOptions labels={PENDING} />
+            </SelectField>
+          </FiltersButton>
+          {active && (
+            <Button variant="quiet" onClick={reset}>
+              مسح البحث والشروط
+            </Button>
+          )}
+          <ButtonLink className="sm:ms-auto" variant="quiet" href="/users/covers?state=ending">
+            تغطيات تنتهي اليوم أو غدًا
+          </ButtonLink>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+          <fieldset aria-label="متابعة الحسابات" className="flex min-w-0 flex-wrap gap-2">
+            <Toggle pressed={!filters.pending} onChange={() => setFilters({ pending: "" })}>
+              الكل
             </Toggle>
-          ))}
+            {Object.entries(PENDING).map(([value, label]) => (
+              <Toggle
+                key={value}
+                pressed={filters.pending === value}
+                onChange={(pressed) => setFilters({ pending: pressed ? value : "" })}
+              >
+                {label}
+              </Toggle>
+            ))}
+          </fieldset>
+          <span role="status" className="text-sm text-muted sm:ms-auto">
+            {waiting || query.isPending
+              ? "جارٍ البحث…"
+              : ready &&
+                (query.hasNextPage
+                  ? `المعروض حتى الآن · ${formatNumber(users.length)}`
+                  : `عدد النتائج · ${formatNumber(users.length)}`)}
+          </span>
         </div>
         {users.length > 0 && (
-          <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", "الحالة", ""]}>
+          <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", ""]}>
             {users.map((user) => (
               <tr key={user.id}>
                 <td>
-                  <span className="block font-medium">{user.fullName}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-semibold">
+                    {user.fullName}
+                    {/* العادي بلا علامة، فيُرى المتوقف وحده */}
+                    {!user.isActive && <Badge tone="bad">متوقف</Badge>}
+                  </span>
                   <span dir="ltr" className="text-xs text-muted tabular-nums">
                     {user.phone}
                   </span>
                 </td>
                 <td className="whitespace-nowrap">{user.roleLabel}</td>
                 <td>
-                  {user.branchName ?? user.regionName ?? SCOPE_LABELS.company}
+                  {user.branchName ?? user.regionName ?? SCOPE_LABELS[user.scope]}
                   {user.stationName && (
                     <span className="block text-xs text-muted">{user.stationName}</span>
                   )}
@@ -117,21 +181,13 @@ export default function UsersPage() {
                 <td>
                   {user.mfaEnabled ? (
                     <Badge tone="good">مفعّل</Badge>
-                  ) : user.requiresMfa ? (
-                    <Badge tone="warn">بانتظار الإعداد</Badge>
                   ) : (
-                    <span className="text-xs text-muted">غير مطلوب</span>
+                    // من لا يلزمه لا يُكتب عنه شيء
+                    user.requiresMfa && <Badge tone="warn">بانتظار الإعداد</Badge>
                   )}
                 </td>
                 <td className="text-xs whitespace-nowrap text-muted">
-                  {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "لم يدخل بعد"}
-                </td>
-                <td>
-                  {user.isActive ? (
-                    <Badge tone="good">فعال</Badge>
-                  ) : (
-                    <Badge tone="bad">متوقف</Badge>
-                  )}
+                  {user.lastLoginAt ? formatMoment(user.lastLoginAt) : "لم يدخل بعد"}
                 </td>
                 <td className="text-end">
                   <OpenLink href={`/users/${user.id}`} label={`ملف ${user.fullName}`} />
@@ -140,12 +196,12 @@ export default function UsersPage() {
             ))}
           </Table>
         )}
-        <ListState
-          query={query}
-          empty={users.length === 0}
-          emptyText="لا يوجد مستخدم بهذا البحث."
-        />
-        <LoadMore query={query} />
+        {!waiting && (
+          <>
+            <ListState query={query} empty={users.length === 0} emptyText="لا موظف بهذا البحث." />
+            <LoadMore query={query} />
+          </>
+        )}
       </Panel>
       {adding && (
         <UserDialog

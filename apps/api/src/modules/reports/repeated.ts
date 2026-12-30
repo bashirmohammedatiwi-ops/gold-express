@@ -8,13 +8,43 @@ import {
   type RepeatedReport,
   type RepeatedReportQuery,
 } from "@dahab/shared";
-import { and, inArray, isNull, sql } from "drizzle-orm";
-import type { Db } from "../../db/client.ts";
-import { shipmentFacts, shipments } from "../../db/schema/index.ts";
+import { and, type SQL, sql } from "drizzle-orm";
+import type { Db, Tx } from "../../db/client.ts";
+import { repeatOrders, shipmentFacts, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { cohort, factsInScope, touching, withRoom } from "./cohort.ts";
+import { startOf } from "../../lib/today.ts";
+import { onDays } from "../shipments/shipment-filters.ts";
+import { factsInScope, touching, withRoom } from "./cohort.ts";
+import { summedUntil } from "./entry-sums.ts";
 
-const { id, status, merchantId, storeId, recipientPhone, governorate, splitFromId } = shipmentFacts;
+const { id, status, merchantId, storeId, recipientPhone, governorate, splitFromId, createdAt } =
+  shipmentFacts;
+
+/**
+ * من تكرر في هذه الأيام: كل شحنة والتي قبلها، فتكتمل المجموعة ولو كانت عشراً. أكثر من 95% من
+ * الزبائن لا يتكررون، فلا تُقرأ شحنات الشهر كلها. وما لم يصل إليه الجمع بعد تُسأل كل واحدة منه.
+ * ليس فيه جزء راجع من شحنة، ولا الطرد الثاني من طلب: ليسا طلباً آخر (previous_order).
+ */
+async function repeatedIn(tx: Tx, { from, to }: RepeatedReportQuery): Promise<SQL> {
+  const { shipmentId, previousId, at, previousAt } = repeatOrders;
+  const until = await summedUntil(tx, "repeat_orders");
+  return sql`with pair as materialized (
+      select ${shipmentId} as id, ${previousId} as before_id from ${repeatOrders}
+      where ${and(...onDays(at, from, to))} and ${at} < ${until}
+        and ${previousAt} >= ${startOf(from)}
+      union all
+      select fresh.id, before.id from (
+        select ${id}, ${merchantId}, ${recipientPhone}, ${createdAt} from ${shipmentFacts}
+        where ${and(...onDays(createdAt, from, to))} and ${createdAt} >= ${until}
+          and ${splitFromId} is null
+      ) fresh cross join lateral previous_order(
+        fresh.recipient_phone, fresh.merchant_id, fresh.created_at, fresh.id) before
+      where before.created_at >= ${startOf(from)}
+        and not exists (select 1 from ${shipments} parcel
+          where parcel.id = fresh.id and parcel.parcel_no > 1 offset 0)
+    )
+    select id from pair union select before_id from pair`;
+}
 
 export const repeatedReport = (
   db: Db,
@@ -24,35 +54,6 @@ export const repeatedReport = (
 ): Promise<RepeatedReport> =>
   db.asActor(actor, async (tx) => {
     await withRoom(tx);
-    // ما أُلغي أُدخل بدله، والجزء الراجع من شحنته
-    const wanted = and(
-      factsInScope(actor),
-      touching(query),
-      sql`${status} <> 'cancelled'`,
-      isNull(splitFromId),
-    );
-    const period = { basis: "created", from: query.from, to: query.to } as const;
-    // أكثر من 95% من الزبائن لا يتكررون. نجد من تكرر برقم صغير بدل نص الهاتف، ثم نعدّه وحده
-    const all = await cohort(tx, {
-      ...{ ...period, where: wanted },
-      columns: [id, merchantId, recipientPhone],
-    });
-    const { rows: again } = await tx.execute<{ one: string }>(
-      sql`select min(${id}) as one from ${all}
-        group by hashtextextended(${recipientPhone}, ${merchantId}) having count(*) > 1`,
-    );
-    const phones = await tx
-      .selectDistinct({ phone: shipments.recipientPhone })
-      .from(shipments)
-      .where(sql`${shipments.id} = any (${sql.param(again.map(({ one }) => one))}::bigint[])`);
-    const source = await cohort(tx, {
-      ...period,
-      columns: [id, status, merchantId, storeId, recipientPhone, governorate],
-      where: and(
-        wanted,
-        sql`${recipientPhone} = any (${sql.param(phones.map(({ phone }) => phone))}::text[])`,
-      ),
-    });
     const { rows } = await tx.execute<{
       last: string;
       count: number;
@@ -64,24 +65,28 @@ export const repeatedReport = (
       from (select max(${id}) as last, count(*)::int as count,
           (count(*) filter (where ${status} in
             ('new', 'picked_up', 'at_warehouse', 'in_transit', 'out_for_delivery')))::int as open
-        from ${source}
+        from (${await repeatedIn(tx, query)}) again(id) cross join lateral (
+          select * from ${shipmentFacts} where ${and(
+            sql`${id} = again.id`,
+            factsInScope(actor),
+            touching(query),
+            // ما أُلغي أُدخل بدله
+            sql`${status} <> 'cancelled'`,
+            ...onDays(createdAt, query.from, query.to),
+            // شحنة شحنة برقمها: من تكرر قليل، والقاعدة تظنه كثيراً فتقرأ الشهر كله
+          )} offset 0) as ${sql.identifier("shipment_facts")}
         group by ${merchantId}, ${storeId}, ${recipientPhone}, ${governorate}
         having count(*) > 1) as groups
       order by count desc, last desc limit ${size} offset ${(query.page - 1) * size}`);
-    const known = rows.length
-      ? await tx
-          .select()
-          .from(shipments)
-          .where(
-            inArray(
-              shipments.id,
-              rows.map(({ last }) => Number(last)),
-            ),
-          )
+    // في الملف عشرات الآلاف: رقم لكل منها في الاستعلام يتجاوز ما تقبله القاعدة
+    const ids = sql.param(rows.map(({ last }) => last));
+    const found = rows.length
+      ? await tx.select().from(shipments).where(sql`${shipments.id} = any (${ids}::bigint[])`)
       : [];
+    const known = new Map(found.map((row) => [row.id, row]));
     return {
       items: rows.flatMap(({ last, count, open }) => {
-        const one = known.find((row) => row.id === Number(last));
+        const one = known.get(Number(last));
         if (!one) return [];
         const { number, merchantName, storeName, recipientName, createdAt } = one;
         return {

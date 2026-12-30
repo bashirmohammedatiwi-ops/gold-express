@@ -9,13 +9,14 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { CountedHeadline } from "@/components/counted-headline";
 import { Page } from "@/components/page";
 import {
   Button,
-  Headline,
   ListState,
   LoadMore,
   Panel,
+  Strip,
   Table,
   Toggle,
   textLink,
@@ -25,6 +26,7 @@ import { carrierParcelsQuery } from "@/lib/carrier-queries";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { CarrierResultDialog } from "./carrier-result-dialog";
+import { saidText } from "./carrier-words";
 import { backToFile } from "./with-carrier";
 
 const FILTERS = Object.keys(CARRIER_PARCEL_FILTERS) as CarrierParcelFilter[];
@@ -42,20 +44,21 @@ export function CarrierParcels({ carrier }: { carrier: CarrierFile }) {
       back={backToFile(carrier)}
       download={{ name: "carrier-parcels", filters: { id: carrier.id, filter } }}
       header={
-        <Headline
-          value={formatNumber(carrier.held)}
-          label="شحنة بعهدتها الآن"
+        <CountedHeadline
+          count={carrier.held}
+          noun="shipment"
+          rest="بعهدتها الآن"
           figures={[{ label: "بلا خبر منذ يوم", value: formatNumber(carrier.silent) }]}
         />
       }
     >
-      <div className="flex flex-wrap gap-2.5">
+      <Strip>
         {FILTERS.map((one) => (
           <Toggle key={one} pressed={filter === one} onChange={() => setFilters({ filter: one })}>
             {CARRIER_PARCEL_FILTERS[one]}
           </Toggle>
         ))}
-      </div>
+      </Strip>
       <Panel>
         {parcels.length > 0 && (
           <Table head={["الشحنة", "الزبون", "المبلغ", "حالها", "آخر خبر", ""]}>
@@ -86,7 +89,7 @@ export function CarrierParcels({ carrier }: { carrier: CarrierFile }) {
                   {parcel.heardAt ? formatMoment(parcel.heardAt) : "لا خبر بعد"}
                   {parcel.lastCode && (
                     <span className="block text-xs text-muted">
-                      قالت: <bdi>{parcel.lastCode}</bdi>
+                      قالت: <bdi>{saidText(carrier.link, parcel.lastCode)}</bdi>
                     </span>
                   )}
                 </td>

@@ -10,17 +10,25 @@ import {
   REPORT_ROWS,
 } from "@dahab/shared";
 import { and, eq, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
 import { entryFacts, shipmentFacts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { sumFields } from "../dashboard/figures.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
+import { ENTRIES, entriesOf } from "./entry-sums.ts";
 import { NAMES, namesFrom } from "./report-names.ts";
 import { inPlace } from "./report-places.ts";
 
-const DAY = sql`(${entryFacts.at} at time zone 'Asia/Baghdad')::date`;
 const KEYS: Record<EnteredBy, SQL> = {
-  day: DAY,
+  day: ENTRIES.day,
+  who: ENTRIES.userId,
+  merchant: ENTRIES.merchantId,
+  branch: ENTRIES.branchId,
+};
+/** المفتاح نفسه لشحنة واحدة */
+const KEY_OF_ONE: Record<EnteredBy, SQL> = {
+  day: sql`(${entryFacts.at} at time zone 'Asia/Baghdad')::date`,
   who: sql`${entryFacts.userId}`,
   merchant: sql`${entryFacts.merchantId}`,
   branch: sql`${entryFacts.branchId}`,
@@ -51,7 +59,8 @@ export const enteredReport = (
       }));
       return { items, total, rows: items.length };
     }
-    rows.sort((a, b) => b.total - a.total);
+    // المتساوون بترتيب ثابت، وإلا ظهر أحدهم في صفحتين
+    rows.sort((a, b) => b.total - a.total || (a.key ?? "").localeCompare(b.key ?? ""));
     const shown = rows.slice((page - 1) * size, page * size);
     const names = await namesFrom(
       tx,
@@ -75,13 +84,23 @@ const pick = (row: Group | undefined): EnteredCounts =>
 const daysBetween = (from: string, to: string): string[] =>
   Array.from({ length: REPORT_DAYS }, (_, n) => addDays(from, n)).filter((day) => day <= to);
 
-const wanted = (actor: Actor, { from, to, merchantId, enteredBy, ...place }: EnteredReportQuery) =>
-  and(
-    inPlace(actor, entryFacts.branchId, place),
-    merchantId ? eq(entryFacts.merchantId, merchantId) : undefined,
-    enteredBy ? eq(entryFacts.userId, enteredBy) : undefined,
-    ...onDays(entryFacts.at, from, to),
-  );
+type Columns = Record<"branchId" | "merchantId" | "userId", PgColumn>;
+const wanted =
+  (actor: Actor, { regionId, branchId, merchantId, enteredBy }: EnteredReportQuery) =>
+  (columns: Columns) =>
+    and(
+      inPlace(actor, columns.branchId, { regionId, branchId }),
+      merchantId ? eq(columns.merchantId, merchantId) : undefined,
+      enteredBy ? eq(columns.userId, enteredBy) : undefined,
+    );
+const entries = (tx: Tx, actor: Actor, query: EnteredReportQuery): Promise<SQL> =>
+  entriesOf(tx, {
+    ...{ from: query.from, to: query.to, where: wanted(actor, query) },
+    needs: {
+      user: query.by === "who" || query.enteredBy !== undefined,
+      merchant: query.by === "merchant" || query.merchantId !== undefined,
+    },
+  });
 
 /** عدد كل يوم لكل صف ظاهر، بمفتاح «الصف اليوم» */
 async function perDayOf(
@@ -95,37 +114,36 @@ async function perDayOf(
   const isPage = shown.length <= REPORT_ROWS;
   const keys = shown.flatMap((row) => row.key ?? []);
   const { rows } = await tx.execute<{ key: string | null; day: string; n: number }>(
-    sql`select ${key}::text as key, ${DAY}::text as day, count(*)::int as n from ${entryFacts}
-      where ${and(
-        wanted(actor, query),
-        isPage
-          ? sql`(${key}::text = any (${sql.param(keys)}::text[]) or ${key} is null)`
-          : undefined,
-      )} group by ${key}, ${DAY}`,
+    sql`select ${key}::text as key, ${ENTRIES.day}::text as day, sum(${ENTRIES.count})::int as n
+      from ${await entries(tx, actor, query)}
+      where ${isPage ? sql`(${key}::text = any (${sql.param(keys)}::text[]) or ${key} is null)` : sql`true`}
+      group by ${key}, ${ENTRIES.day}`,
   );
   return new Map(rows.map((row) => [`${row.key} ${row.day}`, row.n]));
 }
 
 async function groupsOf(tx: Tx, actor: Actor, query: EnteredReportQuery): Promise<Group[]> {
   const key = KEYS[query.by];
-  const entered = wanted(actor, query);
+  const count = sql`coalesce(sum(${ENTRIES.count})`;
   const sources = ENTRY_SOURCES.map(
     (source) =>
-      sql`(count(*) filter (where ${entryFacts.source} = ${source}))::int as ${sql.identifier(source)}`,
+      sql`${count} filter (where ${ENTRIES.source} = ${source}), 0)::int as ${sql.identifier(source)}`,
   );
   const { rows } = await tx.execute<Omit<Group, "notStored"> & Record<string, unknown>>(
-    sql`select ${key}::text as key, count(*)::int as total, ${sql.join(sources, sql`, `)},
-        max(${entryFacts.shipmentId}) as sample
-      from ${entryFacts} where ${entered} group by ${key}`,
+    sql`select ${key}::text as key, sum(${ENTRIES.count})::int as total, ${sql.join(sources, sql`, `)},
+        max(${ENTRIES.lastId}) as sample
+      from ${await entries(tx, actor, query)} group by ${key}`,
   );
   // المفتوح قليل وله فهرسه، فيُبدأ منه
+  const one = KEY_OF_ONE[query.by];
   const { rows: waiting } = await tx.execute<{ key: string | null; n: number }>(
-    sql`select ${key}::text as key, count(*)::int as n
+    sql`select ${one}::text as key, count(*)::int as n
       from (select ${shipmentFacts.id} from ${shipmentFacts}
         where ${shipmentFacts.status} in ('new', 'picked_up')
           and ${and(...onDays(shipmentFacts.createdAt, query.from, query.to))} offset 0) as fresh
       join ${entryFacts} on ${entryFacts.shipmentId} = fresh.id
-      where ${entered} group by ${key}`,
+      where ${and(wanted(actor, query)(entryFacts), ...onDays(entryFacts.at, query.from, query.to))}
+      group by ${one}`,
   );
   const notStored = new Map(waiting.map((row) => [row.key, row.n]));
   return rows.map((row) => ({ ...row, notStored: notStored.get(row.key) ?? 0 }) as Group);

@@ -5,6 +5,8 @@ import { AreasBoard } from "@/features/dispatch/areas-board";
 
 export default function DispatchAreasPage() {
   return (
-    <WithBranch title="من يأخذ المناطق">{(branch) => <AreasBoard branch={branch} />}</WithBranch>
+    <WithBranch title="توزيع المندوبين على المناطق">
+      {(branch) => <AreasBoard branch={branch} />}
+    </WithBranch>
   );
 }

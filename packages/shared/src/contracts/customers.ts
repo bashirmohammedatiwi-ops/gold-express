@@ -1,14 +1,14 @@
 /** بطاقة الزبون: بحث بالهاتف يعيد المنطقة فقط، ثم موافقة تعيد العنوان */
 import { z } from "zod";
 import { SCORE_LEVEL_CODES } from "../customer-score.ts";
-import { governorate, id, phoneSchema } from "./fields.ts";
+import { governorate, id, phoneSchema, writtenText } from "./fields.ts";
 
 /** الموافقة تعيد الرقم والتاجر معها، حتى يتأكد السيرفر أنها للبحث نفسه */
 export const customerLookupBody = z.object({ merchantId: id, phone: phoneSchema });
 /** من تطبيق التاجر، والتاجر معروف من حسابه */
 export const ownCustomerLookupBody = customerLookupBody.pick({ phone: true });
 /** رقم شحنة: زبونها وحده إن كان في سجل التاجر. ولا هاتف في الرابط */
-export const ownCustomersQuery = z.object({ number: z.string().max(40).optional() });
+export const ownCustomersQuery = z.object({ number: writtenText().max(40).optional() });
 
 export const LOOKUP_OUTCOMES = [
   /** من زبائن هذا التاجر */

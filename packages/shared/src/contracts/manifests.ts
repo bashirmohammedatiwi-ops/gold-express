@@ -9,7 +9,7 @@ export const manifestListQuery = z.object({
   /** رقم الكشف، أو رقم أي شحنة فيه */
   q: text(60).optional(),
   day: dayText.optional(),
-  cursor: z.coerce.number().int().positive().optional(),
+  cursor: idText.optional(),
 });
 export type ManifestFilters = Omit<z.output<typeof manifestListQuery>, "cursor">;
 

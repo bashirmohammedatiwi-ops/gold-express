@@ -12,8 +12,10 @@ import {
   storeBody,
   storeUpdateBody,
 } from "@dahab/shared";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { AppError } from "../../lib/errors.ts";
 import { merchantActivity } from "./merchant-activity.ts";
 import { merchantExports } from "./merchants.exports.ts";
 import { MerchantsService } from "./merchants.service.ts";
@@ -36,9 +38,20 @@ export const merchantsModule: Module = {
       "/api/merchants",
       {
         onRequest: allow("merchants.read"),
-        schema: { querystring: merchantListQuery, response: { 200: merchantListSchema } },
+        schema: {
+          headers: z.looseObject({ "x-expected-user-id": z.uuid().optional() }),
+          querystring: merchantListQuery,
+          response: { 200: merchantListSchema },
+        },
       },
-      async (request) => merchants.list(actorOf(request), request.query),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const actor = actorOf(request);
+        const expected = request.headers["x-expected-user-id"];
+        if (expected && expected !== actor.id)
+          throw new AppError(409, "work_changed", "تغيّر حساب الموظف. أعد فتح قائمة التجار.");
+        return merchants.list(actor, request.query);
+      },
     );
     app.get(
       "/api/merchants/:id",

@@ -24,6 +24,7 @@ import {
   Pages,
   Panel,
   SearchInput,
+  Strip,
   Table,
   Toggle,
 } from "@/components/ui";
@@ -38,7 +39,7 @@ const SHOW: Record<BranchFilter, string> = {
   unclosed: "لم ينتهِ يومها",
   late: "فيها متأخر",
   headless: "بلا مدير",
-  stopped: "متوقفة",
+  stopped: "مغلقة",
 };
 const PAGE_SIZE = 20;
 
@@ -109,17 +110,19 @@ export default function BranchesPage() {
           }}
         />
         {/* من لا يرى نقد الفروع لا يعرف ما أُقفل، فلا يُعرض له صفر */}
-        {BRANCH_FILTERS.filter(
-          (key) => key !== "unclosed" || show === key || (data?.counts.unclosed ?? 0) > 0,
-        ).map((key) => (
-          <Toggle
-            key={key}
-            pressed={show === key}
-            onChange={() => setFilters({ show: key === "all" ? "" : key, page: "" })}
-          >
-            {SHOW[key]} {data && formatNumber(data.counts[key])}
-          </Toggle>
-        ))}
+        <Strip>
+          {BRANCH_FILTERS.filter(
+            (key) => key !== "unclosed" || show === key || (data?.counts.unclosed ?? 0) > 0,
+          ).map((key) => (
+            <Toggle
+              key={key}
+              pressed={show === key}
+              onChange={() => setFilters({ show: key === "all" ? "" : key, page: "" })}
+            >
+              {SHOW[key]} {data && formatNumber(data.counts[key])}
+            </Toggle>
+          ))}
+        </Strip>
       </div>
       <Panel>
         {data && data.total > 0 && (

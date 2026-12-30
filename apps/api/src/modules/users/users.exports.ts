@@ -31,6 +31,7 @@ export function userExports(app: App, exporter: Exporter, users: UsersService): 
       ["الدور", named("role", query.role)],
       ["الفرع", named("branch", query.branchId)],
       ["الحالة", query.status && stateOf({ isActive: query.status === "active" })],
+      ["مرشحو التغطية", query.coverEligible ? "فقط" : undefined],
       ["ينتظر", query.pending && PENDING[query.pending]],
     ],
     read: async (actor, query, maxRows) => {

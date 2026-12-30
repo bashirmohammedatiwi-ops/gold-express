@@ -14,13 +14,13 @@ import { areas, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { notFound } from "../../lib/errors.ts";
-import { visibleAmount } from "../../lib/hidden-cash.ts";
+import { countsCash, visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 import { listedRows } from "./listed-rows.ts";
 import { numbersOfDays, wanted } from "./shipment-filters.ts";
 import {
-  FILTERED_DEPTH,
+  enoughAt,
   isBroad,
   latestAt,
   matching,
@@ -62,7 +62,7 @@ export class ShipmentReader {
       const listed = tx
         .select({ amount: visibleAmount(actor).as("amount") })
         .from(shipments)
-        .where(await found(tx, actor, query, most, someAt))
+        .where(await found(tx, actor, query, most, countsCash(actor) ? someAt : enoughAt))
         .orderBy(desc(shipments.id))
         .limit(most)
         .as("listed");
@@ -120,15 +120,9 @@ async function found(
     ...(await numbersOfDays(tx, filters)),
     cursor === undefined ? undefined : lt(shipments.id, cursor),
   );
-  const isFiltered = Object.values(filters).some((value) => value !== undefined);
-  // ملف Excel يطلب أكثر مما يُعد، فلا يقف عنده
-  const slice = {
-    depth: isFiltered ? Math.max(FILTERED_DEPTH, depth) : depth,
-    before: cursor,
-  };
   const places = isBroad(filters) ? placesOf(actor, filters) : [];
   const ids = q
-    ? matching(actor, q, slice)
+    ? matching(actor, q, { depth, where })
     : path
       ? path.latest(where, depth)
       : at(places, where, depth);

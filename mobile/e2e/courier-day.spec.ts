@@ -17,6 +17,16 @@ const COURIER_APP = "http://localhost:3100/";
 /** لمحة «سلّمت» تغطي الزبون التالي لحظة، ولا يُسجل عليه شيء في ثانيته الأولى */
 const settle = (phone: Phone) => phone.page.waitForTimeout(1400);
 
+/** عند عودة الاتصال قد تُرسم الوقفة من جديد أثناء الضغطة. نعيد فتح القائمة وحدها. */
+async function openRoad(phone: Phone) {
+  const road = /\/day\/road(?:[?#]|$)/;
+  await expect(async () => {
+    if (!road.test(phone.page.url())) await phone.tap(/^درب اليوم/);
+    await expect(phone.page).toHaveURL(road, { timeout: 2000 });
+  }).toPass({ timeout: 10_000 });
+  await phone.sees(/^لم أصلها/);
+}
+
 const readyAt = async (phone: Phone, id: number): Promise<Handover["left"]> =>
   (await (await phone.page.request.get(`${COURIER_APP}api/handovers/${id}`)).json()).left;
 
@@ -47,7 +57,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await courier.sees("بقي 8 من 8");
   await settle(courier);
   await courier.shot("courier-stop");
-  await courier.tap("درب اليوم");
+  await openRoad(courier);
   await courier.sees(/^لم أصلها 8/);
   await courier.shot("courier-list");
   await courier.back();
@@ -91,7 +101,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   await expect(courier.page.getByText("تراجع")).toHaveCount(0, { timeout: 15_000 });
   await courier.shot("courier-after");
 
-  await courier.tap("درب اليوم");
+  await openRoad(courier);
   await courier.tap(/رسل عباس/);
   await settle(courier);
   await courier.shot("courier-needs-photo");
@@ -103,7 +113,7 @@ test("يوم المندوب: يوافق، ويسلّم ويتراجع، ويكم
   expect((await photo).status()).toBe(200);
   await settle(courier);
 
-  await courier.tap("درب اليوم");
+  await openRoad(courier);
   await courier.tap(/^حي الجامعة/);
   await courier.tap(/مصطفى عادل/);
   await settle(courier);

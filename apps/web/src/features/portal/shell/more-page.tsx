@@ -8,17 +8,21 @@ import { SignOutButton } from "@/features/session/sign-out-button";
 import { formatNumber } from "@/lib/format";
 import { useMember } from "../queries";
 import { LOGOUT } from "./member-bar";
-import { groupsFor, mayAddOrders } from "./nav";
+import { groupsFor, mayAddOrders, tabsFor } from "./nav";
 import { PortalPage } from "./page";
 import { useWaiting } from "./waiting";
 
-/** كل الأقسام للهاتف: ما لا يتسع له الشريط السفلي، والحساب والخروج */
+/** للهاتف: ما ليس في الشريط السفلي تحته، والحساب والخروج */
 export function MorePage() {
   const me = useMember();
   const waiting = useWaiting();
+  const below = tabsFor(me);
+  const groups = groupsFor(me)
+    .map((sections) => sections.filter((section) => !below.includes(section)))
+    .filter(({ length }) => length > 0);
   return (
     <PortalPage narrow title="المزيد">
-      {groupsFor(me).map((sections, index) => (
+      {groups.map((sections, index) => (
         <Panel key={sections[0]?.href}>
           <Rows>
             {sections.map(({ href, label, icon }) => (

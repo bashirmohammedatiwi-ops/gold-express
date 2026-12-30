@@ -8,23 +8,28 @@ import {
   deliveryLines,
   reversed,
 } from "@dahab/shared";
-import { aliasedTable, and, desc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { agreements, courierSetups, merchantDues, users } from "../../db/schema/index.ts";
+import { agreements, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
-import { balance, postEntry } from "../../lib/ledger.ts";
+import { postEntry } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { openCashCase } from "../cases/cash-cases.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
+import { owedAtReturn } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
-import { feePaidBy, recordFeePaid, undoFeePaid } from "./fee-paid.ts";
+import { recordFeePaid, undoFeePaid } from "./fee-paid.ts";
 import { followOldDue, wasReturnCharged } from "./old-dues.ts";
+import { addShare, ownersOf, shareLines, shareOf, takeBackShare } from "./partner-share.ts";
+import { commissionOf } from "./pay-levels.ts";
+import { isVisitPaid, keepVisitPay, unpaidCommission } from "./visit-commission.ts";
 
 export async function followMoney(tx: Tx, happening: ShipmentHappening): Promise<void> {
   await undoFeePaid(tx, happening);
@@ -60,28 +65,33 @@ async function recordByCarrier(tx: Tx, happening: ShipmentHappening): Promise<vo
   }
   const cash = after.codAmount;
   const carrierFee = await carrierFeeOf(tx, after.id);
+  const share = await shareOf(tx, after);
+  const delivered = carrierDeliveryLines({
+    ...{ merchantId: after.merchantId, branchId: after.currentBranchId },
+    ...{ carrierId, cash, fee, carrierFee },
+  });
   await postEntry(tx, {
     ...about(happening),
     kind: "delivery",
-    lines: carrierDeliveryLines({
-      ...{ merchantId: after.merchantId, branchId: after.currentBranchId },
-      ...{ carrierId, cash, fee, carrierFee },
-    }),
+    lines: [...delivered, ...shareLines(share, after)],
   });
+  const cashAt = cash === 0 ? happening.at : null;
   await addDue(tx, after, "delivery", {
     ...{ at: happening.at, amount: cash - fee, cash, fee, carrierId, commission: carrierFee },
-    cashAt: cash === 0 ? happening.at : null,
+    cashAt,
   });
+  await addShare(tx, happening, share, cashAt);
 }
 
-/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم */
+/** المبلغ يصير بذمة من كانت بعهدته لحظة التسليم، أو مندوبه الرئيسي */
 async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { before, after } = happening;
   if (before?.holderType === "carrier") return recordByCarrier(tx, happening);
-  const courierId = before?.holderUserId;
-  if (!courierId || after.fee === null) {
+  const holderId = before?.holderUserId;
+  if (!holderId || after.fee === null) {
     throw new Error(`${after.number} was delivered with no courier or no fee`);
   }
+  const courierId = await whoOwes(tx, holderId);
   const branchId = after.currentBranchId;
   const delivery: Delivery = {
     merchantId: after.merchantId,
@@ -89,29 +99,33 @@ async function recordDelivery(tx: Tx, happening: ShipmentHappening): Promise<voi
     courierId,
     cash: after.codAmount,
     fee: after.fee,
-    commission: await commissionOf(tx, courierId, branchId),
+    commission: (await isVisitPaid(tx, after, { courierId, at: happening.at }))
+      ? 0
+      : await commissionOf(tx, courierId, after),
   };
-  await postEntry(tx, { ...about(happening), kind: "delivery", lines: deliveryLines(delivery) });
+  const share = await shareOf(tx, after);
+  const lines = [...deliveryLines(delivery), ...shareLines(share, after)];
+  if (lines.length) await postEntry(tx, { ...about(happening), kind: "delivery", lines });
+  // بلا نقد لا شيء ينتظر وصوله
+  const cashAt = delivery.cash === 0 ? happening.at : null;
   await addDue(tx, after, "delivery", {
     at: happening.at,
     amount: delivery.cash - delivery.fee,
     cash: delivery.cash,
     fee: delivery.fee,
     commission: delivery.commission,
-    courierId,
+    ...takenFrom(courierId, holderId),
     ...happening.proof,
-    // بلا نقد لا شيء ينتظر وصوله
-    cashAt: delivery.cash === 0 ? happening.at : null,
+    cashAt,
   });
+  await addShare(tx, happening, share, cashAt);
 }
 
-async function commissionOf(tx: Tx, courierId: string, branchId: number): Promise<number> {
-  const [own] = await tx
-    .select({ commission: courierSetups.commission })
-    .from(courierSetups)
-    .where(eq(courierSetups.courierId, courierId));
-  return own?.commission ?? (await workplaceOf(tx, branchId)).rules.courierCommission;
-}
+/** من عليه النقد، ومن قبضه إذا كان غيره */
+export const takenFrom = (courierId: string, holderId: string) => ({
+  courierId,
+  collectedBy: holderId === courierId ? null : holderId,
+});
 
 /**
  * قبل إقفال نقد المندوب يُمحى أثر التسليم كله.
@@ -128,12 +142,15 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     throw new AppError(409, "cash_waiting", "ينتظر استلام نقد المندوب، ثم يُلغى التسليم");
   }
   await takeBackDue(tx, happening, due);
+  const shareBack = await takeBackShare(tx, happening);
   if (happening.type === "cancel_delivery") await pauseAfterCancels(tx, after.merchantId);
-  // عمولة أخذها من نقده لا تُسترد إلا بقرار. وما لم يأخذه يتوقف
+  // ما بقيت زيارته قائمة لا تُعكس عمولتها ولا تُطلب ممن أخذها عند العدّ
+  const kept = await keepVisitPay(tx, happening, { ...due, courierId: due.courierId });
+  const earned = kept ? 0 : due.commission;
   const commission =
-    due.cashAt === null
-      ? due.commission
-      : await unpaidCommission(tx, { ...due, courierId: due.courierId });
+    earned && (due.cashAt !== null || after.orderNumber !== null)
+      ? await unpaidCommission(tx, after, { ...due, courierId: due.courierId })
+      : earned;
   const delivery: Delivery = {
     merchantId: due.merchantId,
     branchId: due.branchId,
@@ -143,13 +160,14 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     commission,
   };
   if (due.cashAt === null || due.cash === 0) {
-    const lines = reversed(deliveryLines(delivery));
-    return postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
+    const lines = [...reversed(deliveryLines(delivery)), ...shareBack];
+    if (lines.length) await postEntry(tx, { ...about(happening), kind: "delivery_undone", lines });
+    return;
   }
   await postEntry(tx, {
     ...about(happening),
     kind: "delivery_cancelled",
-    lines: cancelledDeliveryLines(delivery),
+    lines: [...cancelledDeliveryLines(delivery), ...shareBack],
   });
   // الأمانة لا تبقى بلا قضية تنتهي بإعادتها لصاحبها
   await openCashCase(tx, {
@@ -158,15 +176,16 @@ async function undoDelivery(tx: Tx, happening: ShipmentHappening): Promise<void>
     difference: due.cash,
     holder: await holderOf(tx, due.courierId),
     actor: happening.actor,
-    note: [happening.note, takenCommission(due.commission - commission)].filter(Boolean).join(". "),
+    note: [happening.note, takenCommission(earned - commission)].filter(Boolean).join(". "),
   });
 }
 
 /** يقفل ما قُبض عنها وحق تاجرها، ثم يقرؤه. الزيادة التي لم تُحسم قضيتها تمنع كل تغيير فيه */
 export async function holdDelivery(tx: Tx, row: ShipmentRow) {
-  // مال التاجر ثم المندوب، فلا يبدأ عدّ نقده ونحن نغيّر ما عليه
-  await lockMerchantMoney(tx, row.merchantId);
-  if (row.courierId) await holdCourier(tx, row.courierId);
+  // مال التاجر وشريكه ثم من عليه نقدها، فلا يبدأ عدّه ونحن نغيّر ما عليه
+  for (const owner of await ownersOf(tx, row)) await lockMerchantMoney(tx, owner);
+  const owes = (await deliveryDueOf(tx, row.id))?.courierId;
+  if (owes) await holdCourier(tx, owes);
   await assertNoDeposit(tx, row.id);
   return deliveryDueOf(tx, row.id);
 }
@@ -201,10 +220,14 @@ async function undoByCarrier(
   due: typeof merchantDues.$inferSelect & { carrierId: number },
 ): Promise<void> {
   await takeBackDue(tx, happening, due);
+  const shareBack = await takeBackShare(tx, happening);
   await postEntry(tx, {
     ...about(happening),
     kind: "delivery_undone",
-    lines: reversed(carrierDeliveryLines({ ...due, carrierFee: due.commission })),
+    lines: [
+      ...reversed(carrierDeliveryLines({ ...due, carrierFee: due.commission })),
+      ...shareBack,
+    ],
   });
 }
 
@@ -212,51 +235,7 @@ async function undoByCarrier(
 const takenCommission = (taken: number): string | null =>
   taken > 0 ? `أخذ المندوب عمولة هذا التسليم: ${taken.toLocaleString("en")} د.ع` : null;
 
-/**
- * ما بقي له من عمولة هذا التسليم. الأقدم يُدفع أولاً، فالمتبقي له الآن يخص أحدث تسليماته،
- * وما زاد عن عمولات ما بعده هو له. وما أُلغي أو صُحح مما بعده لا عمولة باقية له.
- */
-async function unpaidCommission(
-  tx: Tx,
-  { id, courierId, commission }: { id: number; courierId: string; commission: number },
-): Promise<number> {
-  const owed = await balance(tx, "courier_commission", { userId: courierId });
-  if (owed === 0) return 0;
-  const undone = aliasedTable(merchantDues, "undone");
-  const { later } = await elevated(tx, async () =>
-    onlyRow(
-      await tx
-        .select({
-          later: sql<number>`coalesce(sum(${merchantDues.commission}), 0)`.mapWith(Number),
-        })
-        .from(merchantDues)
-        .where(
-          and(
-            eq(merchantDues.courierId, courierId),
-            eq(merchantDues.kind, "delivery"),
-            isNull(merchantDues.voidAt),
-            gt(merchantDues.id, id),
-            // إذا دُفع حق التاجر يبقى سطره، ويُكتب إلغاؤه في سطر بعده
-            notExists(
-              tx
-                .select({ id: undone.id })
-                .from(undone)
-                .where(
-                  and(
-                    eq(undone.shipmentId, merchantDues.shipmentId),
-                    inArray(undone.kind, ["delivery_undone", "delivery_cancelled"]),
-                    gt(undone.id, merchantDues.id),
-                  ),
-                ),
-            ),
-          ),
-        ),
-    ),
-  );
-  return Math.min(commission, Math.max(0, owed - later));
-}
-
-/** المندوب الذي قبض نقدها */
+/** المندوب الذي عليه نقدها */
 export const holderOf = async (tx: Tx, id: string) =>
   onlyRow(
     await elevated(tx, () =>
@@ -294,7 +273,7 @@ async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void>
   // قسم من شحنة سُلّمت، وأجرتها دُفعت
   if (after.splitFromId !== null || (await wasReturnCharged(tx, after))) return;
   // ما دفعه الزبون من أجرتنا لا يُطلب من التاجر مرة ثانية
-  const fee = (await returnFeeOf(tx, after)) - (await feePaidBy(tx, after.id));
+  const fee = await owedAtReturn(tx, after, () => returnFeeOf(tx, after));
   if (fee <= 0) return;
   await lockMerchantMoney(tx, after.merchantId);
   await postEntry(tx, {

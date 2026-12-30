@@ -1,22 +1,25 @@
 "use client";
 
-import { TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { can, onlyReads, TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Clock, Phone } from "lucide-react";
-import { useState } from "react";
+import { Clock } from "lucide-react";
+
 import { Beside } from "@/components/beside";
-import { NoteDialog } from "@/components/note-dialog";
 import { PhotoStrip } from "@/components/photo-strip";
-import { Button, ButtonLink, FormError, TextArea, WorkPanel } from "@/components/ui";
+import { Button, FormError, WorkPanel } from "@/components/ui";
 import { ReadingNote } from "@/features/assistant/reading-note";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
-import { useModuleIsOn, useSave } from "@/lib/queries";
+import { useMe, useModuleIsOn } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketReadingQuery } from "@/lib/work-queries";
+import { Answer, type DraftControls } from "./ticket-answer";
 import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
-import { endOf, isLate, priorityOf, stateOf, suggestedAnswer } from "./ticket-text";
+import { TicketPhone } from "./ticket-phone";
+import { endOf, isLate, priorityOf, stateOf } from "./ticket-text";
+import type { Writing } from "./written-ticket";
 
 /** ما يُكتب أو يُختار في نافذة. الجواب وحده يُكتب في البطاقة نفسها */
 const LABELS: Record<TicketQuestion, string> = {
@@ -41,19 +44,50 @@ const MAIN: readonly TicketStep[] = ["to_case", "answer", "confirm", "review"];
 /** تذكرة واحدة: من ومتى وماذا قال، ثم الجواب أو القضية. والتفاصيل عند الطلب */
 export function TicketPanel({
   ticket,
+  writing,
   onDone = () => {},
-}: {
+  ...draft
+}: DraftControls & {
   ticket: TicketDetail;
+  writing: Writing;
   /** بعد خطوة تخرجها من يد صاحبها */
   onDone?: (said: string) => void;
 }) {
-  const [asked, setAsked] = useState<TicketQuestion>();
-  const { id, steps } = ticket;
-  const step = useSave((body: { step: TicketStep; note?: string }) =>
-    api(`/tickets/${id}/steps`, { method: "POST", body }),
-  );
+  const asked = writing.draft?.step;
+  const close = () => writing.set(undefined);
+  const { id } = ticket;
+  const scope = useTicketScope();
+  const me = useMe();
+  const mayWork = !!scope && can(me, "tickets.work") && !onlyReads(me);
+  const steps = mayWork ? ticket.steps : [];
+  const client = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["ticket", id] }),
+      client.invalidateQueries({ queryKey: ["tickets"] }),
+    ]);
+  const step = useMutation({
+    retry: false,
+    mutationFn: () =>
+      api(`/tickets/${id}/steps`, {
+        method: "POST",
+        body: {
+          step: "take",
+          expectedUserId: me.id,
+          expectedIsMine: ticket.isMine,
+          expectedEventId: ticket.events.at(-1)?.id,
+        },
+      }),
+    onSuccess: () => refresh(),
+    onError: async (error) => {
+      if (error instanceof RequestError && [403, 404, 409].includes(error.status)) await refresh();
+    },
+  });
   const isRead = useModuleIsOn("assistant");
-  const reading = useQuery({ ...ticketReadingQuery(id), enabled: isRead }).data?.reading;
+  const base = ticketReadingQuery(id, me.id);
+  const enabled = mayWork && isRead;
+  const read = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
+  const reading = enabled && read.isSuccess ? read.data.reading : undefined;
   const answers = steps.includes("solve");
   const others = ORDER.filter((code) => steps.includes(code));
   const main = answers ? undefined : others.find((code) => MAIN.includes(code));
@@ -62,7 +96,7 @@ export function TicketPanel({
       key={code}
       size={isMain ? "main" : "normal"}
       variant={isMain ? "gold" : "secondary"}
-      onClick={() => setAsked(code)}
+      onClick={() => writing.set({ step: code, ticket, text: "" })}
     >
       {LABELS[code]}
     </Button>
@@ -72,7 +106,7 @@ export function TicketPanel({
       variant={answers || main ? "secondary" : "gold"}
       size="main"
       busy={step.isPending}
-      onClick={() => step.mutate({ step: "take" })}
+      onClick={() => step.mutate()}
     >
       أنا أعمل عليها
     </Button>
@@ -84,7 +118,7 @@ export function TicketPanel({
       details={
         <>
           <TicketFacts ticket={ticket} />
-          <TicketEvents events={ticket.events} />
+          <TicketEvents ticket={ticket} />
         </>
       }
     >
@@ -105,25 +139,36 @@ export function TicketPanel({
           {reading && <ReadingNote reading={reading} />}
           <PhotoStrip photos={ticket.photos} />
           <LastWord ticket={ticket} />
-          {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
+          <TicketPhone ticket={ticket} />
           {answers && (
             <Answer
+              key={String(ticket.isMine)}
+              {...draft}
               ticket={ticket}
               suggested={reading?.mayJudge ? reading.reply : null}
+              uncertain={enabled && !read.isSuccess}
               onDone={() => onDone("أُجيب عنها")}
             />
           )}
           <FormError error={step.error} />
           {folded}
-          {asked && (
+          {asked && steps.includes(asked) && (
             <TicketDialog
+              writing={writing}
               ticket={ticket}
               step={asked}
               onDone={() => {
-                setAsked(undefined);
-                if (asked === "to_case" || asked === "to_follow_up") onDone(LABELS[asked]);
+                close();
+                if (
+                  asked === "assign" ||
+                  asked === "confirm" ||
+                  asked === "ask" ||
+                  asked === "to_case" ||
+                  asked === "to_follow_up"
+                )
+                  onDone(LABELS[asked]);
               }}
-              onClose={() => setAsked(undefined)}
+              onClose={close}
             />
           )}
         </WorkPanel>
@@ -173,102 +218,5 @@ function LastWord({ ticket }: { ticket: TicketDetail }) {
       {said?.note && `: ${said.note}`}
       {said && <span className="text-sm text-muted">، {formatMoment(said.at)}</span>}
     </p>
-  );
-}
-
-/** الرقم مخفي حتى يُطلب، وكشفه يُسجل */
-function AskerPhone({ id, masked }: { id: number; masked: string }) {
-  const reveal = useSave(() => api<{ phone: string }>(`/tickets/${id}/phone`, { method: "POST" }));
-  const phone = reveal.data?.phone;
-  return (
-    <div className="grid gap-2">
-      {phone ? (
-        <ButtonLink href={`tel:${phone}`} size="main" variant="secondary">
-          <Phone aria-hidden className="size-5" />
-          اتصل
-          <bdi dir="ltr" className="tabular-nums">
-            {phone}
-          </bdi>
-        </ButtonLink>
-      ) : (
-        <Button
-          size="main"
-          variant="secondary"
-          busy={reveal.isPending}
-          onClick={() => reveal.mutate(undefined)}
-        >
-          <Phone aria-hidden className="size-5" />
-          أظهر رقمه
-          <bdi dir="ltr" className="tabular-nums">
-            {masked}
-          </bdi>
-        </Button>
-      )}
-      <FormError error={reveal.error} />
-    </div>
-  );
-}
-
-/** اقتراح المساعد أو حال الشحنة يملأ الحقل، والموظف يغيره كما يريد */
-function Answer({
-  ticket,
-  suggested,
-  onDone,
-}: {
-  ticket: TicketDetail;
-  suggested: string | null;
-  onDone: () => void;
-}) {
-  const [typed, setTyped] = useState<string>();
-  const [rejects, setRejects] = useState(false);
-  const note = typed ?? suggested ?? suggestedAnswer(ticket);
-  const save = useSave(() =>
-    suggested
-      ? api(`/tickets/${ticket.id}/reading`, {
-          method: "POST",
-          body: { verdict: "send", text: note },
-        })
-      : api(`/tickets/${ticket.id}/steps`, { method: "POST", body: { step: "solve", note } }),
-  );
-  return (
-    <>
-      <form
-        className="grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate(undefined, { onSuccess: onDone });
-        }}
-      >
-        <TextArea
-          label={ticket.asker === "merchant" ? "جوابك له، ويقرؤه في تطبيقه" : "الجواب الذي قلته له"}
-          name="note"
-          required
-          value={note}
-          onChange={(event) => setTyped(event.target.value)}
-          {...(suggested && { hint: "اقترحه المساعد. اقرأه قبل إرساله." })}
-        />
-        <Button type="submit" variant="gold" size="main" busy={save.isPending}>
-          أجبته
-        </Button>
-        {suggested && (
-          <Button variant="quiet" onClick={() => setRejects(true)}>
-            اقتراح المساعد لا يناسب
-          </Button>
-        )}
-        <FormError error={save.error} />
-      </form>
-      {/* خارج النموذج، وإلا أرسل حفظها الجواب أيضاً */}
-      {rejects && (
-        <NoteDialog
-          path={`/tickets/${ticket.id}/reading`}
-          body={{ verdict: "reject" }}
-          title="اقتراح لا يناسب"
-          description="يُمسح من الحقل، ويُحسب في نتيجة المساعد."
-          label="ما الخطأ فيه؟"
-          action="امسحه"
-          onClose={() => setRejects(false)}
-        />
-      )}
-    </>
   );
 }

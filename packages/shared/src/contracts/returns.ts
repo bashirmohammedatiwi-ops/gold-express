@@ -18,16 +18,6 @@ export const RETURN_LIST_LABELS: Record<ReturnList, string> = {
   from_branches: "استلام من الفروع",
   to_merchants: "لم يُسلَّم للتاجر بعد",
 };
-/** ما تعدّه كل قائمة بالضبط، تحت اسمها */
-export const RETURN_LIST_HINTS: Record<ReturnList, string> = {
-  in_store: "كل راجع على رفوف هذا المخزن الآن، لتجارنا ولفروع أخرى.",
-  of_branches:
-    "راجع على رفوفنا وتجاره في فروع أخرى، ومنه ما لا يخرج الآن: في كيس مفتوح أو عليه بلاغ.",
-  to_branches: "راجع الفروع الأخرى الذي يمكن تحميله في رحلة الآن.",
-  from_branches: "راجع حُمّل في رحلة إلى هذا الفرع ولم نستلمه بعد.",
-  to_merchants: "كل راجع لتجار هذا الفرع لم يستلموه، أينما كان الآن.",
-};
-
 /** رجعت كلها، أو رجع قسم منها بعد تسليم الباقي */
 export const RETURN_SIZES = ["whole", "part"] as const;
 export type ReturnSize = (typeof RETURN_SIZES)[number];
@@ -96,12 +86,12 @@ export const returnListSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-export const returnCountsQuery = z.object({ branchId: idText });
+export const returnCountsQuery = returnListQuery.pick({ branchId: true, size: true });
 export const returnCountsSchema = z.record(z.enum(RETURN_LISTS), z.number().int());
 export type ReturnCounts = z.infer<typeof returnCountsSchema>;
 
 /** لكل جهة في القائمة ما ينتظرها، بشكل عمل المخزن نفسه فيُفتح مسحه مثله. done ما لا يخرج الآن */
-export const returnGroupsQuery = returnListQuery.pick({ branchId: true, list: true });
+export const returnGroupsQuery = returnListQuery.pick({ branchId: true, list: true, size: true });
 export const returnGroupSchema = storeWorkItemSchema.omit({ done: true }).extend({
   /** كل ما لهذه الجهة في القائمة. وwaiting ما يُمسح منه الآن */
   count: z.number().int(),

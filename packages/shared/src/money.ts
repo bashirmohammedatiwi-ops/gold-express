@@ -33,6 +33,8 @@ export const ACCOUNTS = {
   commission_expense: { label: "عمولات المندوبين", side: "debit", owner: "branch" },
   difference_expense: { label: "فروقات تحملتها الشركة", side: "debit", owner: "branch" },
   carrier_expense: { label: "أجور شركات التوصيل", side: "debit", owner: "branch" },
+  /** نصيب الشركاء من أجور شحنات تجارهم */
+  partner_expense: { label: "عمولات الشركاء", side: "debit", owner: "branch" },
   operating_expense: { label: "مصروفات", side: "debit", owner: "branch" },
   compensation_expense: { label: "تعويضات", side: "debit", owner: "branch" },
   bad_debt_expense: { label: "ديون لا تُسترد", side: "debit", owner: "branch" },
@@ -68,6 +70,7 @@ export const reversed = (lines: readonly Line[]): Line[] =>
 
 export const ENTRY_KINDS = {
   delivery: "تسليم",
+  pickup_pay: "أجر استلام من تاجر",
   collected_extra: "زيادة قبضها المندوب لصاحبها",
   delivery_undone: "إلغاء تسليم قبل استلام النقد",
   delivery_cancelled: "إلغاء تسليم بعد استلام النقد",
@@ -136,6 +139,8 @@ export const DUE_KINDS = [
   "advance_repaid",
   "opening",
   "carrier_settled",
+  /** نصيب الشريك من أجرة شحنة لتاجره، في حساب الشريك. السالب تسليم أُلغي بعد أن دُفع */
+  "partner_commission",
 ] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 
@@ -173,6 +178,12 @@ export const deliveryLines = (d: Delivery): Line[] =>
     { account: "courier_commission", userId: d.courierId, change: d.commission },
   ]);
 
+/** أجر المندوب عن استلام شحنات من تاجر. يُضاف إلى عمولته، فيأخذه حيث يأخذها */
+export const pickupPayLines = (branchId: number, courierId: string, pay: number): Line[] => [
+  { account: "commission_expense", branchId, change: pay },
+  { account: "courier_commission", userId: courierId, change: pay },
+];
+
 /** رفضها الزبون ودفع أجرة التوصيل: على المندوب ما قبضه، وهو أجرتنا كلها. بلا عمولة، فلا تسليم */
 export const returnPaidLines = (
   { courierId, branchId }: Pick<Delivery, "courierId" | "branchId">,
@@ -197,6 +208,12 @@ export const carrierDeliveryLines = (d: CarrierDelivery): Line[] =>
     { account: "merchant_due", merchantId: d.merchantId, change: d.cash - d.fee },
     { account: "fee_revenue", branchId: d.branchId, change: d.fee },
   ]);
+
+/** نصيب الشريك من أجرتنا. يُضاف إلى قيد التسليم نفسه، فلا يبقى أحدهما بلا الآخر */
+export const partnerLines = (partnerId: number, branchId: number, commission: number): Line[] => [
+  { account: "partner_expense", branchId, change: commission },
+  { account: "merchant_due", merchantId: partnerId, change: commission },
+];
 
 /** ت8 أ: قبض المبلغ القديم بعد أن خُفّض وهو لا يعلم. الزيادة على ذمته حتى يسلّمها، وهي للزبون */
 export const extraCollectedLines = (branchId: number, courierId: string, extra: number): Line[] => [

@@ -57,6 +57,17 @@ async function deliveredYesterday(over: object = {}): Promise<string> {
   await w.passDays(1);
   return number;
 }
+async function payForDelivery() {
+  const payout = await w.must<PayoutDetail>(cashier, "POST", "/api/payouts", {
+    merchantId: w.shop,
+    amount: null,
+    method: "at_branch",
+  });
+  await w.must(manager, "POST", `/api/payouts/${payout.id}/approve`);
+  await w.must(cashier, "POST", `/api/payouts/${payout.id}/hand-over`, {
+    receiverName: "علي حسن",
+  });
+}
 const ONE = { pieces: 1, what: "فستان أحمر", refund: 15_000, note: "المقاس صغير، ووافق متجر ليان" };
 const url = (number: string) => `/api/shipments/${number}/take-back`;
 const back = (number: string, over: object = {}, cookie = manager) =>
@@ -134,6 +145,21 @@ describe("في يوم ثانٍ، ونقدها في صندوق الفرع", () =>
       fee_revenue: 5000,
       commission_expense: 2000,
     });
+    await expectClean();
+  });
+
+  test("إلغاء التسليم بعد صرف حق التاجر يترك أمانة، ولو بقي سطر التسليم المدفوع", async () => {
+    const number = await delivered();
+    await countCash(w, courier, w.cookies.courier);
+    await payForDelivery();
+    await w.mustAct(manager, number, "cancel_delivery", { note: "الزبون لم يستلم" });
+    const [deposit] = await surplus(number);
+    expect(deposit?.value).toBe(50_000);
+    const result = await decide(manager, deposit?.id, "kept_goods");
+    expect(result.statusCode, result.body).toBe(200);
+    expect(await balances(w)).toMatchObject({ compensation_recovery: 50_000 });
+    expect(await balances(w)).not.toHaveProperty("customer_deposit");
+    expect((await decide(manager, deposit?.id, "kept_goods")).json().code).toBe("case_closed");
     await expectClean();
   });
 
@@ -285,13 +311,7 @@ describe("يُرفض", () => {
 
   test("استلم التاجر حقها، ولو خرجت دفعته في الطريق", async () => {
     const number = await deliveredYesterday();
-    const payout = await w.must<PayoutDetail>(cashier, "POST", "/api/payouts", {
-      ...{ merchantId: w.shop, amount: null, method: "at_branch" },
-    });
-    await w.must(manager, "POST", `/api/payouts/${payout.id}/approve`);
-    await w.must(cashier, "POST", `/api/payouts/${payout.id}/hand-over`, {
-      receiverName: "علي حسن",
-    });
+    await payForDelivery();
     expect((await offer(number)).stopped).toContain("استلم التاجر حقها");
     await refused(number, {}, "already_paid");
   });

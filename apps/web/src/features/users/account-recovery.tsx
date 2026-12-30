@@ -17,7 +17,7 @@ import {
   Rows,
 } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 
 type Recovery = "password" | "mfa";
@@ -74,7 +74,7 @@ export function AccountRecovery({ user }: { user: User }) {
         <Row
           mark={<IconTile icon={Smartphone} tone="brand" />}
           title="آخر دخول"
-          detail={user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "لم يدخل بعد"}
+          detail={user.lastLoginAt ? formatMoment(user.lastLoginAt) : "لم يدخل بعد"}
           aside={
             can(me, "audit.read") && (
               <ButtonLink href={`/settings/audit?userId=${user.id}`}>نشاطه</ButtonLink>

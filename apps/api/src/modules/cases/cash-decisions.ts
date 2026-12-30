@@ -2,6 +2,7 @@
  * قرار النقص والزيادة والمندوب الذي انقطع. النقص يبقى باسم صاحبه حتى يُقرر: تتحمله الشركة، أو يصل النقد،
  * أو يبدأ إجراء تحميله.
  * والزيادة أمانة: يوافق المدير على إعادتها، ويصرفها غيره من صندوقه.
+ * من عدّ النقد لا يقرر في فرقه، ولو كان اليوم مديراً في فرع يغطيه.
  */
 import {
   boxLine,
@@ -41,6 +42,7 @@ import {
   NOT_WAITING,
   saveCase,
 } from "./case-file.ts";
+import { countersOf } from "./cash-counters.ts";
 import { decideDeposit, returnUnclaimed } from "./deposit-decisions.ts";
 
 type CashDecision = "company_bears" | "cash_found" | "cash_returned";
@@ -48,9 +50,13 @@ const isCashDecision = (decision: CaseDecision): decision is CashDecision =>
   decision === "company_bears" || decision === "cash_found" || decision === "cash_returned";
 
 /** ما يستطيع هذا المستخدم أن يقرره الآن في هذه القضية */
-export function decisionsFor(actor: Actor, row: CaseRow, rules: WorkRules): CaseDecision[] {
+export function decisionsFor(
+  actor: Actor,
+  row: CaseRow,
+  { rules, counters }: { rules: WorkRules; counters: readonly string[] },
+): CaseDecision[] {
   if (actor.id === row.heldById) return [];
-  const decides = can(actor, "differences.decide");
+  const decides = can(actor, "differences.decide") && !counters.includes(actor.id);
   if (row.closedAt) {
     const wasKept = row.outcome === "unclaimed" && actor.scope === "company";
     return decides && wasKept ? ["payer_found"] : [];
@@ -127,7 +133,8 @@ export class CashDecisionsService {
     return this.#db.asActor(actor, async (tx) => {
       const row = await lockForDecision(tx, actor, id);
       const { rules } = await workplaceOf(tx, row.branchId);
-      if (!decisionsFor(actor, row, rules).includes(decision)) {
+      const counters = (await countersOf(tx, [row])).get(id) ?? [];
+      if (!decisionsFor(actor, row, { rules, counters }).includes(decision)) {
         throw forbidden("هذا القرار ليس لك في هذه القضية");
       }
       if (!note) throw invalidField("note", "اكتب السبب");

@@ -1,10 +1,13 @@
 /** الملف كما يراه من رفعه: ما الجاهز فيه، وما المرفوض وسببه. وسجل ملفات الفرع */
+import { createHash } from "node:crypto";
 import {
   looksInThousands,
   NEEDED_COLUMNS,
   type StaffUpload,
   UPLOAD_FIELD_CODES,
+  UPLOAD_FIELDS,
   type UploadColumns,
+  type UploadIssue,
   type UploadLine,
   type UploadLineState,
   type UploadLines,
@@ -13,7 +16,20 @@ import {
   type uploadLinesQuery,
   type uploadLogQuery,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -29,6 +45,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { NOT_SERVED } from "../areas/open-areas.ts";
 import type { Uploader } from "./uploader.ts";
 
 export type Uploaded = typeof shipmentUploads.$inferSelect;
@@ -135,11 +152,11 @@ export async function uploadLog(
     )
     .orderBy(desc(shipmentUploads.id))
     .limit(size + 1);
+  const page = pageOf(files, ({ id }) => id, size);
   const live = await liveCounts(
     tx,
-    files.flatMap(({ id, counts }) => (counts ? [] : [id])),
+    page.items.flatMap(({ id, counts }) => (counts ? [] : [id])),
   );
-  const page = pageOf(files, ({ id }) => id, size);
   return {
     ...page,
     items: page.items.map(({ userId, counts, createdAt, ...file }) => ({
@@ -165,15 +182,68 @@ async function liveCounts(tx: Tx, ids: number[]): Promise<Map<number, UploadCoun
   return new Map(rows.map(({ id, ...counts }) => [id, counts]));
 }
 
+/** الأخطاء محفوظة كنصوص. نص غير معروف يبقى ظاهراً ضمن «أخرى» دون تغيير حكم السطر. */
+function issueOf(message: string): UploadIssue {
+  if (message.startsWith("لا نعرف محافظة")) return "province";
+  if (message.startsWith("اكتب قيمة البضاعة")) return "value";
+  if (message === NOT_SERVED) return "area";
+  const field = UPLOAD_FIELD_CODES.find((key) => message.startsWith(UPLOAD_FIELDS[key]));
+  if (field) return field;
+  return message.endsWith("اكتب المبلغ كاملاً") ? "amount" : "other";
+}
+
+function issuesOf(rows: readonly { problem: string | null }[]): StaffUpload["issues"] {
+  const counts = new Map<UploadIssue, number>();
+  for (const { problem } of rows) {
+    if (!problem) continue;
+    const field = issueOf(problem);
+    counts.set(field, (counts.get(field) ?? 0) + 1);
+  }
+  return Array.from(counts, ([field, count]) => ({ field, count })).sort(
+    (a, b) => b.count - a.count,
+  );
+}
+
+/** xmin لنسخة السطر في PostgreSQL، يتغير مع التصحيح والاعتماد والإنشاء. */
+const revisions = { line: shipmentUploadRows.line, revision: sql<string>`xmin::text` };
+
+/** الأعداد وحدها لا تكشف تبديل عنوان أو تصحيح مبلغ. تشمل المراجعة ما بعد أول مئة سطر. */
+function versionOf(
+  { id, merchantId, storeId, branchId, columns, inThousands }: Uploaded,
+  rows: readonly { line: number; revision: string }[],
+): string {
+  const hash = createHash("sha256");
+  hash.update(JSON.stringify([id, merchantId, storeId, branchId, columns, inThousands]));
+  for (const { line, revision } of rows) hash.update(`${line}:${revision};`);
+  return hash.digest("hex");
+}
+
+export async function currentReviewVersion(tx: Tx, upload: Uploaded) {
+  const rows = await tx
+    .select(revisions)
+    .from(shipmentUploadRows)
+    .where(eq(shipmentUploadRows.uploadId, upload.id))
+    .orderBy(asc(shipmentUploadRows.line));
+  return versionOf(upload, rows);
+}
+
 export async function viewUpload(
   tx: Tx,
   by: Pick<Uploader, "isHis">,
   id: number,
 ): Promise<StaffUpload> {
-  const { columns, headers, inThousands } = await findUpload(tx, by, id);
-  const summary = onlyRow(await summaries(tx, eq(shipmentUploads.id, id)));
+  const upload = await findUpload(tx, by, id, "share");
+  const { columns, headers, inThousands } = upload;
+  const [summary] = await tx
+    .select(SUMMARY)
+    .from(shipmentUploads)
+    .innerJoin(merchants, eq(merchants.id, shipmentUploads.merchantId))
+    .leftJoin(merchantMembers, eq(merchantMembers.id, shipmentUploads.memberId))
+    .leftJoin(stores, eq(stores.id, shipmentUploads.storeId))
+    .where(eq(shipmentUploads.id, id));
+  if (!summary) throw notFound("الملف");
   const rows = await tx
-    .select()
+    .select({ ...getTableColumns(shipmentUploadRows), revision: revisions.revision })
     .from(shipmentUploadRows)
     .where(eq(shipmentUploadRows.uploadId, id))
     .orderBy(asc(shipmentUploadRows.line));
@@ -181,39 +251,61 @@ export async function viewUpload(
     const column = columns[field];
     return column === undefined ? [] : [{ field, column }];
   });
-  const shown = (kind: "problem" | "doubt") =>
-    rows
-      .flatMap(({ line, cells, fixes, number, ...row }) => {
-        const text = kind === "doubt" && (number || row.problem) ? null : row[kind];
-        if (text === null) return [];
-        const written = (field: "name" | "phone") =>
-          uploadCell(cells, columns, fixes, field) || null;
-        const values = known.map(({ field }) => ({
-          field,
-          text: uploadCell(cells, columns, fixes, field),
-        }));
-        return [{ line, name: written("name"), phone: written("phone"), text, values }];
-      })
-      .slice(0, SHOWN);
-  const ready = rows.flatMap(({ line, fields, problem, doubt, number }) =>
-    fields && problem === null && doubt === null && number === null ? [{ line, ...fields }] : [],
-  );
-  const areaNames = await namesOfAreas(tx, ready.slice(0, READY_SHOWN));
+  const shown = (kind: "problem" | "doubt") => {
+    const preview: StaffUpload["refusedRows"] = [];
+    for (const row of rows) {
+      const text = row[kind];
+      if (text === null || (kind === "doubt" && (row.number || row.problem))) continue;
+      const { line, cells, fixes } = row;
+      const written = (field: "name" | "phone") => uploadCell(cells, columns, fixes, field) || null;
+      const values = known.map(({ field }) => ({
+        field,
+        text: uploadCell(cells, columns, fixes, field),
+      }));
+      preview.push({ line, name: written("name"), phone: written("phone"), text, values });
+      if (preview.length === SHOWN) break;
+    }
+    return preview;
+  };
+  // من القراءة نفسها التي بُنيت عليها نسخة المراجعة، حتى لا تتغير الأعداد بين استعلامين.
+  if (!rows.length) throw notFound("الملف");
+  const counts: UploadCounts = { ...NOTHING, rows: rows.length };
+  const ready: (UploadedFields & { line: number })[] = [];
+  let readyAmount = 0;
+  let withoutArea = 0;
+  for (const { line, fields, problem, doubt, number } of rows) {
+    if (problem !== null) counts.refused++;
+    if (number !== null) counts.created++;
+    if (!fields || problem !== null || number !== null) continue;
+    if (doubt !== null) {
+      counts.doubtful++;
+      continue;
+    }
+    counts.ready++;
+    readyAmount += fields.codAmount;
+    if (fields.areaId === null) withoutArea++;
+    if (ready.length < READY_SHOWN) ready.push({ line, ...fields });
+  }
+  const areaNames = await namesOfAreas(tx, ready);
   return {
     ...summary,
+    ...counts,
+    createdAt: summary.createdAt.toISOString(),
+    reviewVersion: versionOf(upload, rows),
     headers,
     columns: known,
     missing: missingIn(columns),
     inThousands,
     asksThousands: looksInThousands(rows, columns),
-    withoutArea: rows.filter(({ fields, problem }) => !problem && fields?.areaId === null).length,
-    readyAmount: ready.reduce((sum, { codAmount }) => sum + codAmount, 0),
-    readyRows: ready
-      .slice(0, READY_SHOWN)
-      .map(({ line, recipientName, recipientPhone, governorate, areaId, areaText, codAmount }) => ({
+    withoutArea,
+    readyAmount,
+    readyRows: ready.map(
+      ({ line, recipientName, recipientPhone, governorate, areaId, areaText, codAmount }) => ({
         ...{ line, name: recipientName, phone: recipientPhone, governorate, amount: codAmount },
         areaName: areaNames.get(areaId ?? 0) ?? areaText,
-      })),
+      }),
+    ),
+    issues: issuesOf(rows),
     refusedRows: shown("problem"),
     doubtfulRows: shown("doubt"),
   };
@@ -243,9 +335,18 @@ export async function linesOf(
   tx: Tx,
   by: Pick<Uploader, "isHis">,
   id: number,
-  { state, cursor }: z.output<typeof uploadLinesQuery>,
+  { state, cursor, line, issue, corrected }: z.output<typeof uploadLinesQuery>,
 ): Promise<UploadLines> {
-  const { columns } = await findUpload(tx, by, id);
+  const upload = await findUpload(tx, by, id, "share");
+  // نرشح قبل تقسيم الصفحات. نقرأ نصوص الأخطاء وحدها ولا نجلب بيانات الزبائن لبقية الملف.
+  const matching =
+    issue &&
+    (
+      await tx
+        .select({ line: shipmentUploadRows.line, problem })
+        .from(shipmentUploadRows)
+        .where(and(eq(shipmentUploadRows.uploadId, id), isNotNull(problem)))
+    ).flatMap(({ line, problem }) => (problem && issueOf(problem) === issue ? [line] : []));
   const rows = await tx
     .select()
     .from(shipmentUploadRows)
@@ -253,25 +354,38 @@ export async function linesOf(
       and(
         eq(shipmentUploadRows.uploadId, id),
         state && IN_STATE[state],
+        line ? eq(shipmentUploadRows.line, line) : undefined,
+        matching ? inArray(shipmentUploadRows.line, matching) : undefined,
+        corrected ? isNotNull(shipmentUploadRows.fixes) : undefined,
         cursor ? gt(shipmentUploadRows.line, cursor) : undefined,
       ),
     )
     .orderBy(asc(shipmentUploadRows.line))
     .limit(PAGE + 1);
   const page = pageOf(rows, ({ line }) => line);
-  return { ...page, items: page.items.map((row) => lineOf(row, columns)) };
+  return { ...page, items: page.items.map((row) => lineOf(row, upload)) };
 }
 
-function lineOf(
-  { line, cells, fixes, ...row }: typeof shipmentUploadRows.$inferSelect,
-  columns: UploadColumns,
-): UploadLine {
+/** إعادة قراءة الملف بعد تصحيح زميل تغيّر xmin لكل الأسطر. نعتمد مصدر هذا السطر وحده. */
+export function lineVersionOf(
+  { id, columns, inThousands }: Uploaded,
+  { line, cells, fixes }: typeof shipmentUploadRows.$inferSelect,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify([id, columns, inThousands, line, cells, fixes]))
+    .digest("hex");
+}
+
+function lineOf(row: typeof shipmentUploadRows.$inferSelect, upload: Uploaded): UploadLine {
+  const { line, cells, fixes } = row;
+  const { columns } = upload;
   const values = UPLOAD_FIELD_CODES.flatMap((field) => {
     const value = uploadCell(cells, columns, fixes, field);
     return value === "" ? [] : [[field, value] as const];
   });
   return {
     line,
+    lineVersion: lineVersionOf(upload, row),
     state: row.number ? "created" : row.problem ? "refused" : row.doubt ? "doubtful" : "ready",
     text: row.number ? null : (row.problem ?? row.doubt),
     number: row.number,

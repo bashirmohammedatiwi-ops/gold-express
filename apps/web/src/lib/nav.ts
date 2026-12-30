@@ -1,8 +1,9 @@
-import { can, type Me, type Permission } from "@dahab/shared";
+import { can, type Me, onlyEnters, onlyReads, type Permission, REPORTS } from "@dahab/shared";
 import {
   Banknote,
   Building2,
   ChartColumn,
+  FileSpreadsheet,
   HandCoins,
   Headset,
   House,
@@ -20,7 +21,9 @@ import {
   UserCheck,
   Users,
   Wallet,
+  Waypoints,
 } from "lucide-react";
+import { EXTRA_ROUTES, SAME_READ } from "./nav-details";
 import {
   BOX_TABS,
   BRANCH_TABS,
@@ -35,7 +38,6 @@ import {
   OFF_MENU_TABS,
   OPERATION_TABS,
   REPORT_TABS,
-  SEES_CASH,
   SEES_PAYOUTS,
   SETTINGS_TABS,
   SHIPMENT_TABS,
@@ -73,10 +75,24 @@ export const seesMerchantMoney = (me: Me["user"]): boolean =>
 
 const shipments: MenuItem = {
   href: "/shipments",
-  label: "الشحنات",
+  label: "إدارة الطلبات",
+  short: "الطلبات",
   icon: Package,
   needsAny: ["shipments.read"],
   tabs: SHIPMENT_TABS,
+};
+/** تفصل الكتابة عن البحث لمن لديه الشاشتان. تسبق إدارة الطلبات لأن مسار الكتابة متفرع منها. */
+const dataEntry: MenuItem = {
+  href: "/shipments/entry",
+  label: "إدخال البيانات",
+  short: "إدخال",
+  icon: FileSpreadsheet,
+  needsAny: ["shipments.write"],
+  tabs: SHIPMENT_TABS.filter((tab) => tab.href !== "/shipments"),
+};
+const orders: MenuItem = {
+  ...shipments,
+  tabs: SHIPMENT_TABS.filter((tab) => tab.href === "/shipments"),
 };
 const closing: MenuItem = {
   href: "/closing",
@@ -86,7 +102,8 @@ const closing: MenuItem = {
 };
 const merchants: MenuItem = {
   href: "/merchants",
-  label: "التجار",
+  label: "إدارة التجار",
+  short: "التجار",
   icon: Store,
   needsAny: ["merchants.read"],
   tabs: MERCHANT_TABS,
@@ -102,16 +119,16 @@ const settings: MenuItem = {
   href: "/settings",
   label: "الإعدادات",
   icon: SlidersHorizontal,
-  needsAny: ["prices.read", "users.read", "audit.read"],
+  needsAny: SETTINGS_TABS.flatMap((tab) => tab.needsAny),
   tabs: SETTINGS_TABS,
   hasCards: true,
 };
-/** لمن يدير أو يحاسب أو يتابع. موظف المخزن تقريره سجل المسح */
+/** يكفي أن يقرأ أحد التقارير. قد لا يحق له تصفّح الفروع. */
 const reports: MenuItem = {
   href: "/reports",
   label: "التقارير",
   icon: ChartColumn,
-  needsAny: ["branches.read"],
+  needsAny: REPORT_TABS.flatMap((tab) => tab.needsAny),
   tabs: REPORT_TABS,
   hasCards: true,
   isLong: true,
@@ -126,7 +143,8 @@ const moving: MenuItem = {
 
 const problems: MenuItem = {
   href: "/cases",
-  label: "المشاكل",
+  label: "المتابعة والقضايا",
+  short: "المتابعة",
   icon: Headset,
   needsAny: ["shipments.read"],
   tabs: [...FOLLOW_TABS, ...CASE_TABS],
@@ -134,9 +152,10 @@ const problems: MenuItem = {
 };
 const money: MenuItem = {
   href: "/money",
-  label: "المال",
+  label: "القسم المالي",
+  short: "المالية",
   icon: Wallet,
-  needsAny: [...SEES_CASH, "couriers.supervise"],
+  needsAny: MONEY_TABS.flatMap((tab) => tab.needsAny),
   tabs: MONEY_TABS,
 };
 
@@ -157,7 +176,7 @@ const cases: MenuItem = {
 };
 
 /**
- * أربع قوائم بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
+ * قائمة لكل عمل بترتيب التصميم، وفيها الأقسام المبنية فقط. قسم جديد يعني سطراً هنا.
  * هذا للترتيب لا للحماية: المنع الحقيقي في السيرفر.
  */
 const COMPANY: readonly MenuItem[] = [
@@ -170,7 +189,8 @@ const COMPANY: readonly MenuItem[] = [
     tabs: BRANCH_TABS,
     covers: ["/dispatch"],
   },
-  shipments,
+  dataEntry,
+  orders,
   {
     href: "/trips",
     label: "العمليات",
@@ -189,25 +209,25 @@ const COMPANY: readonly MenuItem[] = [
 const BRANCH: readonly MenuItem[] = [
   {
     href: "/",
-    label: "يوم الفرع",
+    label: "الرئيسية",
     icon: House,
     needsAny: ["dashboard.use"],
-    covers: ["/couriers"],
   },
-  {
-    href: "/dispatch",
-    label: "التوزيع",
-    icon: Route,
-    needsAny: ["couriers.supervise"],
-    tabs: DISPATCH_TABS,
-  },
-  shipments,
+  dataEntry,
+  orders,
   {
     href: "/store",
-    label: "المخزن",
+    label: "العمليات",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
     tabs: STORE_TABS,
+  },
+  {
+    href: "/dispatch",
+    label: "الأسطول",
+    icon: Route,
+    needsAny: ["couriers.supervise"],
+    tabs: DISPATCH_TABS,
   },
   closing,
   money,
@@ -220,7 +240,7 @@ const BRANCH: readonly MenuItem[] = [
 const STORE: readonly MenuItem[] = [
   {
     href: "/store",
-    label: "المخزن",
+    label: "العمليات",
     icon: ScanBarcode,
     needsAny: ["shipments.store"],
     tabs: STORE_TABS,
@@ -233,14 +253,15 @@ const STORE: readonly MenuItem[] = [
 const CASHIER: readonly MenuItem[] = [
   {
     href: "/cash",
-    label: "استلام نقد المندوبين",
+    label: "حسابات المندوبين",
     short: "استلام النقد",
     icon: Banknote,
     needsAny: ["cash.receive"],
   },
   {
     href: "/payouts",
-    label: "دفع التجار",
+    label: "حسابات التاجر",
+    short: "التاجر",
     icon: HandCoins,
     needsAny: ["payouts.prepare"],
     covers: ["/merchants"],
@@ -280,8 +301,69 @@ const FOLLOW: readonly MenuItem[] = [
   reports,
 ];
 
+const home: MenuItem = {
+  href: "/",
+  label: "الرئيسية",
+  icon: House,
+  needsAny: ["dashboard.use"],
+};
+/** المحاسب العام: توريد الفروع أولاً، ثم أرقام الشركة. نقد المندوبين يُعدّ في الفروع */
+const ACCOUNTS: readonly MenuItem[] = [
+  home,
+  { ...money, href: "/remit", tabs: MONEY_TABS.filter(({ href }) => href !== "/cash") },
+  reports,
+  shipments,
+  merchants,
+  { ...cases, label: "التعويضات والخصم", tabs: CASE_TABS.filter(({ href }) => href !== "/cases") },
+];
+/** من يتابع ولا يعمل: أرقام وأسماء، ولا شاشة فيها عمل ينتظره */
+const WATCH: readonly MenuItem[] = [
+  // من الرئيسية يفتح الفرع ومندوبيه
+  { ...home, covers: ["/branches", "/couriers"] },
+  {
+    href: "/reports/map",
+    label: REPORTS.map.label,
+    short: "الخريطة",
+    icon: Waypoints,
+    needsAny: REPORTS.map.permissions,
+  },
+  reports,
+  shipments,
+  merchants,
+];
+/** كاتب الشحنات: الوصل، ثم الملف، ثم ما كتبه */
+const ENTRY: readonly MenuItem[] = [
+  {
+    href: "/shipments/entry",
+    label: "إدخال البيانات",
+    tabs: SHIPMENT_TABS.filter((tab) => tab.href === "/shipments/entry"),
+    short: "إدخال",
+    icon: ScanBarcode,
+    needsAny: ["shipments.write"],
+  },
+  {
+    href: "/shipments/files",
+    label: "إدخال أكسل",
+    short: "أكسل",
+    icon: FileSpreadsheet,
+    needsAny: ["shipments.write"],
+  },
+  orders,
+  merchants,
+];
+
+/** يكتب شحنات فرعه، ولا يخزنها ولا يوزعها */
+const worksAtEntry = (me: Me["user"]): boolean => me.scope === "branch" && onlyEnters(me);
+
+/** يستلم توريد الفروع ويقرأ أرقام الشركة، ولا يدير موظفيها */
+export const worksInAccounts = (me: Me["user"]): boolean =>
+  me.scope === "company" &&
+  can(me, "cash.receive") &&
+  can(me, "money.read") &&
+  !can(me, "users.write");
+
 /** يتابع ولا يدير أحداً */
-export const worksInFollowUp = (me: Me["user"]): boolean =>
+const worksInFollowUp = (me: Me["user"]): boolean =>
   can(me, "shipments.follow_up") && !can(me, "users.read");
 
 /** موظف المخزن: يمسح ويشهد، ولا يدير الفرع. أول شاشته قائمة عمله */
@@ -292,7 +374,15 @@ export const worksInStore = (me: Me["user"]): boolean =>
 export const worksAtCashDesk = (me: Me["user"]): boolean =>
   me.scope === "branch" && can(me, "cash.receive") && !can(me, "couriers.supervise");
 
-const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: true }>(
+/** أول ما يفتحه كل عمل: المتابعة مهمتها، والمخزن قائمة المسح، والمحاسب نقد المندوبين، والكاتب وصله */
+export function homeOf(me: Me["user"]): string {
+  if (worksInFollowUp(me)) return "/follow-ups/task";
+  if (worksInStore(me)) return "/store";
+  if (worksAtEntry(me)) return "/shipments/entry";
+  return worksAtCashDesk(me) ? "/cash" : "/";
+}
+
+export const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: true }>(
   me: Me["user"],
   all: readonly T[],
 ) =>
@@ -304,38 +394,81 @@ const permitted = <T extends { needsAny: readonly Permission[]; isCompanyWide?: 
 
 function menuOf(me: Me["user"]): readonly MenuItem[] {
   if (worksInFollowUp(me)) return FOLLOW;
-  if (me.scope !== "branch") return COMPANY;
+  if (worksInAccounts(me)) return ACCOUNTS;
+  if (me.scope !== "branch") return onlyReads(me) ? WATCH : COMPANY;
+  if (worksAtEntry(me)) return ENTRY;
   if (worksAtCashDesk(me)) return CASHIER;
   return worksInStore(me) ? STORE : BRANCH;
 }
 
 /** يُفتح القسم على أول شاشة يراها صاحبه: من يعدّ لا يرى «أين النقد»، والمدقق لا يأخذ مهمة متابعة */
-export const sectionsOf = (me: Me["user"]): Section[] =>
-  permitted(me, me.isMoving ? [moving, ...menuOf(me)] : menuOf(me)).map((item) => {
+export function sectionsOf(me: Me["user"]): Section[] {
+  const menu = menuOf(me);
+  const sections: Section[] = [];
+  for (const item of permitted(me, me.isMoving ? [moving, ...menu] : menu)) {
     const screens = permitted(me, item.tabs ?? []);
+    if (item.tabs && !screens.length) continue;
     const opensItself =
       !item.tabs || item.hasCards || screens.some(({ href }) => href === item.href);
-    return { ...item, screens, href: opensItself ? item.href : (screens[0]?.href ?? item.href) };
-  });
+    sections.push({
+      ...item,
+      screens,
+      href: opensItself ? item.href : (screens[0]?.href ?? item.href),
+    });
+  }
+  // قد يردّ على التذاكر أو يراجعها من دون قراءة الشحنات أو العمل في القضايا.
+  // نضيف شاشات الدعم الناقصة فقط، فلا نكرّر ما ظهر تحت المتابعة.
+  const shown = new Set(sections.flatMap(({ screens }) => screens.map(({ href }) => href)));
+  const support = can(me, "tickets.work")
+    ? SUPPORT_WORK_TABS
+    : FOLLOW_TABS.filter(({ href }) => href === "/tickets" || href === "/messages");
+  const missing = permitted(me, support).filter(
+    ({ href }) => !shown.has(href) && (href !== "/support" || !shown.has("/tickets")),
+  );
+  const target = missing[0];
+  if (target) {
+    sections.push({
+      href: target.href,
+      label: missing.length === 1 ? target.label : "الدعم والرسائل",
+      short: "الدعم",
+      icon: LifeBuoy,
+      needsAny: target.needsAny,
+      tabs: missing,
+      screens: missing,
+    });
+  }
+  return sections;
+}
 
 /** شاشات خارج القائمة تحق له */
-export const offMenuOf = (me: Me["user"]): Tab[] => permitted(me, OFF_MENU_TABS);
+export const offMenuOf = (me: Me["user"]): Tab[] =>
+  permitted(me, menuOf(me) === WATCH ? [...OFF_MENU_TABS, ...TEAM_TABS] : OFF_MENU_TABS);
 
 const EVERY_SCREEN: readonly Pick<Tab, "href" | "label" | "needsAny" | "isCompanyWide">[] = [
-  ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW].flatMap((item) =>
+  ...[moving, ...COMPANY, ...BRANCH, ...STORE, ...CASHIER, ...FOLLOW, ...ENTRY].flatMap((item) =>
     // القسم الذي له شاشات يُفتح على إحداها، فصلاحيته صلاحيتها
     item.tabs && !item.hasCards ? item.tabs : [item, ...(item.tabs ?? [])],
   ),
   ...OFF_MENU_TABS,
 ];
 
-/**
- * الشاشة التي فتحها برابط وليست من عمله، أو undefined. ما لا نعرفه، كصفحة شحنة، يجيب عنه السيرفر.
- * الشاشة الواحدة قد تكون في أكثر من قائمة بصلاحيات مختلفة، وتكفي واحدة منها.
- */
-export function closedTo(me: Me["user"], pathname: string) {
-  const [first, ...others] = EVERY_SCREEN.filter(({ href }) => href === pathname);
-  return first && permitted(me, [first, ...others]).length === 0 ? first : undefined;
+export function closedTo(
+  me: Me["user"],
+  pathname: string,
+): Pick<Tab, "label" | "href" | "needsAny"> | undefined {
+  const direct = EVERY_SCREEN.filter(({ href }) => href === pathname);
+  if (direct.length) {
+    const card =
+      pathname === "/settings" ? settings : pathname === "/reports" ? reports : undefined;
+    if (card && !permitted(me, card.tabs ?? []).length) return card;
+    return permitted(me, direct).length ? undefined : direct[0];
+  }
+  const pattern = pathname.replace(/^(\/[^/]+)\/[^/]+/, "$1/:id");
+  const extra = EXTRA_ROUTES.find(({ href }) => href === pathname || href === pattern);
+  if (extra) return permitted(me, [extra]).length ? undefined : extra;
+  const parent = pathname.slice(0, pathname.lastIndexOf("/"));
+  if (SAME_READ.has(parent)) return closedTo(me, parent);
+  return undefined;
 }
 
 const isUnder = (pathname: string, href: string): boolean =>

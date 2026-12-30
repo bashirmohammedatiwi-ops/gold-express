@@ -8,14 +8,27 @@ import { Button, Dot, FormError, LoadMore, Panel, PanelTitle, Row, Rows } from "
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { boxFlagsQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useSave } from "@/lib/queries";
 
 /** حركات أشّر عليها المدير. مالها يبقى في الفرع حتى تُوضَّح، والباقي يُورَّد */
 export function FlagsPanel({ branchId }: { branchId: number }) {
-  const query = useInfiniteQuery(boxFlagsQuery({ branchId, open: "true" }));
+  const reader = useMoneyReader();
+  const query = useInfiniteQuery(boxFlagsQuery({ branchId, open: "true" }, reader));
   const [explaining, setExplaining] = useState<BoxFlag>();
-  const clear = useSave((id: number) => api(`/box-flags/${id}/clear`, { method: "POST" }));
-  const flags = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const clear = useSave((id: number) =>
+    api(`/box-flags/${id}/clear`, { method: "POST", expectedUserId: reader.expectedUserId }),
+  );
+  if (query.isError)
+    return (
+      <Panel>
+        <FormError error={query.error} />
+        <Button variant="quiet" onClick={() => query.refetch()}>
+          إعادة تحميل التوضيحات
+        </Button>
+      </Panel>
+    );
+  const flags = query.isSuccess ? query.data.pages.flatMap((page) => page.items) : [];
   if (flags.length === 0) return null;
   return (
     <Panel>
@@ -31,8 +44,9 @@ export function FlagsPanel({ branchId }: { branchId: number }) {
                 ? `${flag.explainedByName}: ${flag.explanation}`
                 : `أشّر عليها ${flag.flaggedByName}`
             }
+            asideBelow
             aside={
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2">
                 {flag.canExplain && (
                   <Button variant="secondary" onClick={() => setExplaining(flag)}>
                     وضّحها
@@ -54,8 +68,9 @@ export function FlagsPanel({ branchId }: { branchId: number }) {
       </Rows>
       <FormError error={clear.error} />
       <LoadMore query={query} />
-      {explaining && (
+      {explaining && flags.some((f) => f.id === explaining.id && f.canExplain) && (
         <NoteDialog
+          expectedUserId={reader.expectedUserId}
           path={`/box-flags/${explaining.id}/explain`}
           title={`توضيح حركة ${formatNumber(explaining.amount)}`}
           description={explaining.reason}

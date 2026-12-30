@@ -1,6 +1,7 @@
 /** ما تفعله كل خطوة في التذكرة بعد أن سُمح بها */
 import {
   isAbove,
+  problemOf,
   type TicketPriority,
   type TicketStep,
   type TicketStepBody,
@@ -12,7 +13,6 @@ import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
-import { usersInScope } from "../../lib/scope.ts";
 import { openReported } from "../cases/case-steps.service.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { isFollowable } from "../follow-ups/calls.service.ts";
@@ -78,7 +78,10 @@ export async function toCase(
   body: Step<"to_case">,
 ): Promise<void> {
   const { kind, courierId, note } = body;
-  const [known] = row.shipmentId ? await openCasesOf(tx, row.shipmentId, [kind]) : [];
+  const personal = problemOf(kind).about === "courier";
+  if (personal && !courierId) throw invalidField("courierId", "اختر من تخصه القضية");
+  if (!personal && courierId) throw invalidField("courierId", "نوع القضية لا يخص موظفاً");
+  const [known] = !personal && row.shipmentId ? await openCasesOf(tx, row.shipmentId, [kind]) : [];
   const number = row.shipmentId ? await numberOf(tx, row) : null;
   const caseId =
     known?.id ??
@@ -120,8 +123,8 @@ export async function assign(
   const [owner] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
-    .where(and(eq(users.id, ownerId), usersInScope(actor), canOwn(row)));
-  if (!owner) throw invalidField("ownerId", "اختر من يعمل على التذاكر في هذا الفرع");
+    .where(and(eq(users.id, ownerId), canOwn(actor, row)));
+  if (!owner) throw invalidField("ownerId", "اختر زميلاً آخر يعمل على التذاكر في هذا الفرع");
   await saveTicket(tx, row.id, { ownerId: owner.id, ownerName: owner.fullName });
   await addEvent(tx, row.id, "assign", actor, `${owner.fullName}: ${note}`);
 }

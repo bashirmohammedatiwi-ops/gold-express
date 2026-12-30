@@ -13,7 +13,7 @@ import {
   type userListQuery,
   type userUpdateBody,
 } from "@dahab/shared";
-import { and, desc, eq, ilike, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, lt, ne, not, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, regions, roleScopes, stations, users } from "../../db/schema/index.ts";
@@ -35,14 +35,9 @@ import {
 import { clearLoginAttempts, clearMfaAttempts } from "../auth/throttle.ts";
 import { assertHoldsNothing, holdCourier } from "../courier-days/duty.ts";
 import { askOnClash, assertPhoneFree } from "../merchant-team/phone-clash.ts";
+import { endCoversOfStopped } from "./covers.service.ts";
+import { assertNotIssuer, secondPerson } from "./second-person.ts";
 import { canManage, describeUser, selectUsers, toView, type UserRecord } from "./user-record.ts";
-
-const secondPerson = () =>
-  new AppError(
-    409,
-    "second_person",
-    "أنت من نفذ الإجراء الآخر على هذا الحساب، فيجب أن ينفذ هذا شخص غيرك",
-  );
 
 const asked = (
   actor: Actor,
@@ -59,6 +54,16 @@ export class UsersService {
   list(actor: Actor, query: z.output<typeof userListQuery>, size = PAGE): Promise<UserList> {
     return this.#db.asActor(actor, async (tx) => {
       const conditions: (SQL | undefined)[] = [usersInScope(actor)];
+      if (query.coverEligible) {
+        if (!can(actor, "users.write") || actor.coverId) throw forbidden();
+        // شروط loadPerson قبل حد الصفحة. usersInScope يقيّد المكان، ودور الحمل قد يكون مخصصاً.
+        conditions.push(
+          ne(users.id, actor.id),
+          eq(users.isActive, true),
+          not(holdersOf("shipments.carry")),
+          can(actor, SYSTEM_PERMISSION) ? undefined : inArray(users.role, [...actor.grants]),
+        );
+      }
       if (query.q) {
         const digits = toLatinDigits(query.q).replace(/\D/g, "");
         const phone = normalizeIraqiMobile(query.q) ?? digits;
@@ -92,31 +97,40 @@ export class UsersService {
     input: z.output<typeof userCreateBody>,
     meta: RequestMeta,
   ): Promise<UserWithPassword> {
-    const run = async (tx: Tx) => {
-      await this.#assertCanGrant(tx, actor, input);
-      await assertPhoneFree(tx, "staff", asked(actor, input));
-      const password = temporaryPassword();
-      const employerId = await employerAt(tx, input.branchId);
-      const created = onlyRow(
-        await tx
-          .insert(users)
-          .values({ ...input, employerId })
-          .returning({ id: users.id }),
-      );
-      await createSecrets(tx, {
-        userId: created.id,
-        passwordHash: await hashPassword(password),
-        passwordIssuedBy: actor.id,
-      });
-      const row = await this.#load(tx, actor, created.id);
-      await writeAudit(tx, meta, {
-        ...this.#event(actor, row),
-        action: "user.created",
-        after: describeUser(row),
-      });
-      return { user: toView(actor, row), temporaryPassword: password };
-    };
-    return askOnClash(this.#db, () => this.#db.asActor(actor, run));
+    return askOnClash(this.#db, () =>
+      this.#db.asActor(actor, (tx) => this.createIn(tx, actor, input, meta)),
+    );
+  }
+
+  /** داخل معاملة أكبر منها، كفتح فرع. من يستعملها يلفّ معاملته بـ askOnClash */
+  async createIn(
+    tx: Tx,
+    actor: Actor,
+    input: z.output<typeof userCreateBody>,
+    meta: RequestMeta,
+  ): Promise<UserWithPassword> {
+    await this.#assertCanGrant(tx, actor, input);
+    await assertPhoneFree(tx, "staff", asked(actor, input));
+    const password = temporaryPassword();
+    const employerId = await employerAt(tx, input.branchId);
+    const created = onlyRow(
+      await tx
+        .insert(users)
+        .values({ ...input, employerId })
+        .returning({ id: users.id }),
+    );
+    await createSecrets(tx, {
+      userId: created.id,
+      passwordHash: await hashPassword(password),
+      passwordIssuedBy: actor.id,
+    });
+    const row = await this.#load(tx, actor, created.id);
+    await writeAudit(tx, meta, {
+      ...this.#event(actor, row),
+      action: "user.created",
+      after: describeUser(row),
+    });
+    return { user: toView(actor, row), temporaryPassword: password };
   }
 
   update(
@@ -128,7 +142,7 @@ export class UsersService {
     const run = async (tx: Tx) => {
       const { placement, ...fields } = input;
       // قفل المندوب قبل سطره، كما في كل عملية تعطيه شحنة
-      if (placement) await holdCourier(tx, id);
+      if (placement || input.isActive === false) await holdCourier(tx, id);
       const before = await this.#lockManageable(tx, actor, id);
       if (placement) {
         await this.#assertCanGrant(tx, actor, placement);
@@ -155,6 +169,7 @@ export class UsersService {
       if (!diff) return toView(actor, after);
 
       if (placement || input.isActive === false) await endSessions(tx, id);
+      if (input.isActive === false) await endCoversOfStopped(tx, actor, id, meta);
       await writeAudit(tx, meta, { ...this.#event(actor, after), action: "user.updated", ...diff });
       const left = before.user.branchId;
       if (left !== null && left !== after.user.branchId) {
@@ -255,10 +270,7 @@ export class UsersService {
       throw forbidden("نقل صاحب هذا الدور إلى دور آخر بيد الإدارة العامة");
     }
     if (requiresMfa && !target.role.requiresMfa) {
-      const secrets = await readSecrets(tx, target.user.id);
-      if (secrets?.passwordIssuedBy === actor.id || secrets?.mfaResetBy === actor.id) {
-        throw secondPerson();
-      }
+      await assertNotIssuer(tx, actor, target.user.id);
     }
   }
 

@@ -52,6 +52,10 @@ export function followUpExports(
     query: followUpListQuery.omit({ cursor: true }),
     filters: (query) => [
       ["السبب", query.kind && FOLLOW_UPS[query.kind]],
+      [
+        "الانتظار",
+        query.timing && (query.timing === "waiting" ? "تنتظر الآن" : "تنتظر أكثر من 30 دقيقة"),
+      ],
       ["الفرع", named("branch", query.branchId)],
     ],
     read: async (actor, query, maxRows) => {

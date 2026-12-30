@@ -4,24 +4,78 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../session/me.dart';
 
 /// ما تعرضه القائمة. مع البحث لا يُنظر إلى القسم
-typedef OrdersFilter = ({OwnView view, String q});
+typedef OrdersFilter = ({OwnView view, String q, OrderSlice? slice});
+typedef OrderSection = ({OwnView view, OrderSlice? slice});
 
-/// القسم المفتوح من «شحناتي»
-class OrdersView extends Notifier<OwnView> {
-  @override
-  OwnView build() {
-    ref.watch(workplaceProvider);
-    return OwnView.running;
-  }
+/// أعداد الرئيسية من نفس شروط القائمة والتصدير. البحث لا يقيّده مكان الشحنة.
+enum OrderSlice {
+  yours('عندك', OwnPlace.yours),
+  unprinted('جاهز للطباعة', OwnPlace.yours, OwnMark.unprinted),
+  company('عند الشركة', OwnPlace.company),
+  courier('مع المندوب', OwnPlace.courier),
+  today('سُلّمت اليوم فقط', OwnPlace.arrived, OwnMark.today);
 
-  void choose(OwnView view) => state = view;
+  const OrderSlice(this.label, this.place, [this.mark]);
+  final String label;
+  final OwnPlace place;
+  final OwnMark? mark;
+  OwnView get view => this == today ? OwnView.delivered : OwnView.running;
 }
 
-final ordersViewProvider = NotifierProvider<OrdersView, OwnView>(OrdersView.new);
+/// القسم المفتوح من «شحناتي»
+class OrdersView extends Notifier<OrderSection> {
+  @override
+  OrderSection build() {
+    ref.watch(workplaceProvider);
+    return (view: OwnView.running, slice: null);
+  }
+
+  void choose(OwnView view, {bool keepFilters = false, OrderSlice? slice}) {
+    // النقر على عدد في الرئيسية يفتح كل ما يعدّه، حتى بعد استعمال مرشحات شحناتي.
+    if (!keepFilters) ref.invalidate(orderSelectionProvider);
+    state = (view: view, slice: slice?.view == view ? slice : null);
+  }
+}
+
+final ordersViewProvider = NotifierProvider<OrdersView, OrderSection>(OrdersView.new);
+
+typedef OrderScope = ({Governorate? province, int? storeId, OwnOrderSort? sort, bool descending});
+const OrderScope allOrders = (province: null, storeId: null, sort: null, descending: false);
+
+/// يبقى الاختيار بين قائمة شحناتي وبحثها، ولا يغيّر ما تعدّه الرئيسية أو تعرضه المساعدة.
+class OrderSelection extends Notifier<OrderScope> {
+  @override
+  OrderScope build() {
+    ref.watch(workplaceProvider);
+    return allOrders;
+  }
+
+  void apply(OrderScope scope) => state = scope;
+}
+
+final orderSelectionProvider = NotifierProvider.autoDispose<OrderSelection, OrderScope>(
+  OrderSelection.new,
+);
+
+Map<String, Object> orderParameters(OrdersFilter filter, OrderScope scope) => {
+  'view': filter.view.code,
+  if (filter.q.isNotEmpty) 'q': filter.q,
+  if (filter.slice case final slice? when filter.q.isEmpty && filter.view == slice.view) ...{
+    'place': slice.place.code,
+    if (slice.mark case final mark?) 'mark': mark.code,
+  },
+  if (scope.sort case final sort?) ...{
+    'sort': sort.code,
+    'order': scope.descending ? 'desc' : 'asc',
+  },
+  if (scope.province case final province?) 'governorate': province.code,
+  'storeId': ?scope.storeId,
+};
 
 class OrdersPages extends PagedNotifier<OwnShipmentRow> {
-  OrdersPages(this.filter);
+  OrdersPages(this.filter, {this.scope = allOrders});
   final OrdersFilter filter;
+  final OrderScope scope;
 
   @override
   Future<Paged<OwnShipmentRow>> build() {
@@ -34,8 +88,7 @@ class OrdersPages extends PagedNotifier<OwnShipmentRow> {
   @override
   Future<Paged<OwnShipmentRow>> read(int? cursor) async => Paged.fromJson(
     await ref.read(apiProvider).get('/merchant-app/shipments', {
-      'view': filter.view.code,
-      'q': filter.q.isEmpty ? null : filter.q,
+      ...orderParameters(filter, scope),
       'cursor': cursor,
     }),
     OwnShipmentRow.fromJson,
@@ -44,6 +97,16 @@ class OrdersPages extends PagedNotifier<OwnShipmentRow> {
 
 final ordersProvider = AsyncNotifierProvider.autoDispose
     .family<OrdersPages, Paged<OwnShipmentRow>, OrdersFilter>(OrdersPages.new);
+
+final _filteredOrders = AsyncNotifierProvider.autoDispose
+    .family<OrdersPages, Paged<OwnShipmentRow>, (OrdersFilter, OrderScope)>(
+      (pair) => OrdersPages(pair.$1, scope: pair.$2),
+    );
+
+AsyncNotifierProvider<OrdersPages, Paged<OwnShipmentRow>> orderPages(
+  OrdersFilter filter,
+  OrderScope scope,
+) => scope == allOrders ? ordersProvider(filter) : _filteredOrders((filter, scope));
 
 final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((ref) async {
   ref
@@ -95,6 +158,7 @@ final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int
 /// بعد إنشاء شحنة أو تغييرها أو إلغائها
 void refreshShipments(WidgetRef ref) => ref
   ..invalidate(ordersProvider)
+  ..invalidate(_filteredOrders)
   ..invalidate(countsProvider)
   ..invalidate(amountAsksProvider)
   ..invalidate(shipmentProvider);

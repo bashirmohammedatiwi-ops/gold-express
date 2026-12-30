@@ -2,10 +2,18 @@
 import { z } from "zod";
 import { CALL_PARTY_CODES, CALL_RESULT_CODES, callResult, FOLLOW_UP_KINDS } from "../follow-ups.ts";
 import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
-import { amount, id, idText, optionalText, phoneSchema, text } from "./fields.ts";
+import { amount, id, idText, instant, optionalText, phoneSchema, text } from "./fields.ts";
+
+const worker = { expectedUserId: z.uuid().optional() };
+const held = { ...worker, expectedTaskId: id.optional(), expectedHeldUntil: instant.optional() };
+export const takeFollowUpBody = z.object(worker).nullish();
+export const releaseFollowUpBody = z
+  .object({ ...held, includeState: z.boolean().optional() })
+  .nullish();
 
 export const callBody = z
   .object({
+    ...held,
     /** يولده التطبيق، فإذا أُرسل مرتين لا يُسجل اتصالان */
     requestId: z.uuid(),
     party: z.enum(CALL_PARTY_CODES),
@@ -99,6 +107,8 @@ export const nextFollowUpSchema = z.object({
 export type NextFollowUp = z.infer<typeof nextFollowUpSchema>;
 
 export const followUpListQuery = placeQuery.extend({
+  /** دون تحديد تُعرض كل المفتوحة، ولو كانت محجوزة أو لم يحن موعدها. */
+  timing: z.enum(["waiting", "overdue"]).optional(),
   kind: z.enum(FOLLOW_UP_KINDS).optional(),
   cursor: z.string().max(60).optional(),
 });

@@ -11,10 +11,13 @@ import {
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { StepsLine } from "@/components/steps-line";
 import { formatNumber, isoDate } from "@/lib/format";
+import { closedTo } from "@/lib/nav";
+import { useMe } from "@/lib/queries";
 import { courierRowsQuery, scanSessionsQuery, storeWorkQuery } from "@/lib/work-queries";
 
 /** يوم الفرع خطوة بعد خطوة. الذهبية أول ما لم يكتمل، وما بعدها يُقرأ من ملاحظته */
 export function DaySteps({ branchId, flow }: { branchId: number; flow: Overview["flow"] }) {
+  const me = useMe();
   const work = useQuery(storeWorkQuery(branchId)).data;
   const couriers = useQuery(courierRowsQuery(branchId)).data;
   const stocktakes = useInfiniteQuery(scanSessionsQuery({ branchId, kind: "stocktake" })).data;
@@ -35,8 +38,9 @@ export function DaySteps({ branchId, flow }: { branchId: number; flow: Overview[
   return (
     <StepsLine
       label="خطوات اليوم"
-      steps={steps.map(({ progress, ...step }, index) => ({
+      steps={steps.map(({ progress, href, ...step }, index) => ({
         ...step,
+        ...(!closedTo(me, href.split("?")[0] ?? href) ? { href } : {}),
         state: progress === "done" ? "done" : index === now ? "now" : "next",
       }))}
     />
@@ -60,8 +64,9 @@ function incoming(work: StoreWorkItem[]): State {
   const trips = work.filter(({ kind }) => kind === "arrive");
   const waiting = trips.reduce((sum, trip) => sum + trip.waiting, 0);
   if (trips.length === 0) return { note: "لا رحلات قادمة", progress: "done" };
+  // أمامه خُمس عرض الهاتف، وما بقي للمسح أهم من عدد الرحلات
   return {
-    note: `${counted(trips.length, "trip")}، ${formatNumber(waiting)} لم تُمسح`,
+    note: waiting > 0 ? `${formatNumber(waiting)} لم تُمسح` : counted(trips.length, "trip"),
     progress: "going",
   };
 }

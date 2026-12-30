@@ -6,8 +6,9 @@ import { NoteDialog } from "@/components/note-dialog";
 import { Button, FormError, Lines, Notice, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
+import { reviewed } from "./use-courier-count";
 
 /** بعد تثبيت العدّ يظهر المطلوب. الفرق ينتظر جواب المندوب أو حضور المشرف قبل أن يُستلم */
 export function ClosingResult({
@@ -28,7 +29,9 @@ export function ClosingResult({
           ? next
           : (canWitness || canRecount) && (
               <>
-                {canWitness && <WitnessButton closing={closing} />}
+                {canWitness && (
+                  <WitnessButton key={JSON.stringify(reviewed(closing))} closing={closing} />
+                )}
                 {canRecount && (
                   <Button size="main" variant="secondary" onClick={onRecount}>
                     عدّ مرة ثانية
@@ -49,6 +52,9 @@ export function ClosingResult({
           ["المطلوب منه", formatNumber(closing.expected)],
         ]}
       />
+      {closing.hasSalary && (
+        <p className="text-muted">له راتب شهري يُدفع له وحده، فلا يأخذه من هذا النقد.</p>
+      )}
       <Difference amount={closing.difference} />
       <State closing={closing} />
     </WorkPanel>
@@ -77,10 +83,15 @@ function State({ closing }: { closing: CashClosing }) {
 }
 
 /** قبل نهاية المهلة يلزم سبب، وبعدها يكفي حضوره */
-function WitnessButton({ closing: { id, answer, answerUntil } }: { closing: CashClosing }) {
+function WitnessButton({ closing }: { closing: CashClosing }) {
+  const { id, answer, answerUntil } = closing;
+  const expectedUserId = useMe().id;
+  const review = reviewed(closing);
   const [asking, setAsking] = useState(false);
   const path = `/cash-closings/${id}/witness`;
-  const save = useSave(() => api(path, { method: "POST", body: { note: null } }));
+  const save = useSave(() =>
+    api(path, { method: "POST", expectedUserId, body: { note: null, review } }),
+  );
   const isEarly = answer === null && answerUntil !== null && new Date(answerUntil) > new Date();
   return (
     <>
@@ -96,6 +107,8 @@ function WitnessButton({ closing: { id, answer, answerUntil } }: { closing: Cash
       {asking && (
         <NoteDialog
           path={path}
+          expectedUserId={expectedUserId}
+          body={{ review }}
           title="استلام قبل جواب المندوب"
           label="لماذا لم تنتظروا جوابه؟"
           action="استلمه"

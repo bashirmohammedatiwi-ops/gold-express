@@ -6,6 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'account/account_screen.dart';
 import 'account/new_phone_screen.dart';
 import 'amounts/rules_screen.dart';
+import 'business/business_list.dart';
+import 'business/customers.dart';
+import 'business/prices.dart';
+import 'business/report.dart';
+import 'business/returns.dart';
 import 'changes/change_screen.dart';
 import 'changes/what_changes_screen.dart';
 import 'handovers/batch_screen.dart';
@@ -35,8 +40,10 @@ import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
 import 'money/withdraw_screen.dart';
 import 'new_shipment/new_shipment_screen.dart';
+import 'notices/notices_screen.dart';
 import 'scan/count_screens.dart';
 import 'scan/find_screen.dart';
+import 'scan/paper_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
 import 'shipments/edit_shipment_screen.dart';
@@ -80,7 +87,22 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(path: '/business/returns', builder: (context, state) => const ReturnsScreen()),
+          GoRoute(path: '/business/prices', builder: (context, state) => const PricesScreen()),
+          GoRoute(path: '/business/report', builder: (context, state) => const ReportScreen()),
+          GoRoute(
+            path: '/business/customers',
+            builder: (context, state) => const CustomersScreen(),
+          ),
+          GoRoute(
+            path: '/business/list',
+            builder: (context, state) => BusinessListScreen(
+              state.extra is BusinessList ? state.extra as BusinessList : null,
+            ),
+          ),
+          GoRoute(path: '/notices', builder: (context, state) => const NoticesScreen()),
           GoRoute(path: '/scan', builder: (context, state) => const FindScreen()),
+          GoRoute(path: papersPath, builder: (context, state) => const PapersScreen()),
           GoRoute(
             path: '/handovers',
             builder: (context, state) => const HandoversScreen(),

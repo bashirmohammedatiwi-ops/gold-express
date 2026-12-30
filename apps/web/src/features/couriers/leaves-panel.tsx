@@ -79,7 +79,11 @@ export function LeavesPanel({
         ))}
       </Rows>
       <FormError error={remove.error} />
-      <ListState query={query} empty={query.data?.length === 0} emptyText="لا توجد إجازات." />
+      {query.data?.length === 0 ? (
+        <p className="px-5 pb-5 text-muted">لا توجد إجازات.</p>
+      ) : (
+        <ListState query={query} empty={false} emptyText="" />
+      )}
       {adding && <LeaveDialog couriers={couriers} onClose={() => setAdding(false)} />}
     </Panel>
   );

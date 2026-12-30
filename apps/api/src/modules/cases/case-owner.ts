@@ -14,6 +14,8 @@ import type { Tx } from "../../db/client.ts";
 import { cases, users } from "../../db/schema/index.ts";
 import { findOwner, type Post, worksAt } from "../../lib/owners.ts";
 
+import { CASE_ACCESS } from "./case-rules.ts";
+
 interface Wanted {
   kind: CaseKind;
   /** null لما يحدث في الإدارة العامة */
@@ -35,7 +37,7 @@ export const postFor = (tx: Tx, { kind, permission, ...wanted }: Wanted): Promis
     ...wanted,
     permissionAt: (level) =>
       permission ?? (level === 0 ? DESKS[problemOf(kind).desk].permission : "cases.decide"),
-    always: "cases.work",
+    always: CASE_ACCESS,
     load: sql`(select count(*) from ${cases}
       where ${cases.ownerId} = ${users.id} and ${cases.closedAt} is null)`,
   });
@@ -48,5 +50,5 @@ export const allowanceAt = (kind: CaseKind, branchId: number | null, level: numb
 export const OWNER_LEFT = and(
   isNull(cases.closedAt),
   isNotNull(cases.ownerId),
-  not(worksAt(cases.ownerId, "cases.work", [cases.branchId, cases.otherBranchId])),
+  not(worksAt(cases.ownerId, CASE_ACCESS, [cases.branchId, cases.otherBranchId], cases.isPrivate)),
 );

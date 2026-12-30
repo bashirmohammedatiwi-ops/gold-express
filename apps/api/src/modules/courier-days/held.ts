@@ -13,8 +13,16 @@ import {
   type Workplace,
 } from "@dahab/shared";
 import { and, asc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
-import { areas, courierDays, courierLeaves, shipments, users } from "../../db/schema/index.ts";
+import {
+  areas,
+  courierDays,
+  courierLeaves,
+  courierSetups,
+  shipments,
+  users,
+} from "../../db/schema/index.ts";
 import { notFound } from "../../lib/errors.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -29,6 +37,8 @@ export interface CourierAtWork {
   fullName: string;
   branchId: number;
   isActive: boolean;
+  /** يعمل تحته، وعليه نقده. null يعمل وحده */
+  main: { id: string; name: string } | null;
   leaves: { from: string; to: string }[];
   /** يومه المفتوح ولو كان من يوم سابق، أو يوم اليوم إذا أقفله. null قبل أن يبدأ */
   day: DayRow | null;
@@ -55,6 +65,8 @@ export const couriersOfBranch = (tx: Tx, branchId: number, only?: string) =>
     and(eq(users.branchId, branchId), only === undefined ? undefined : eq(users.id, only)),
   );
 
+const mainUser = alias(users, "main_user");
+
 async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtWork[]> {
   const rows = await tx
     .select({
@@ -62,8 +74,12 @@ async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtW
       fullName: users.fullName,
       branchId: users.branchId,
       isActive: users.isActive,
+      mainId: mainUser.id,
+      mainName: mainUser.fullName,
     })
     .from(users)
+    .leftJoin(courierSetups, eq(courierSetups.courierId, users.id))
+    .leftJoin(mainUser, eq(mainUser.id, courierSetups.mainCourierId))
     .where(and(where, holdersOf("shipments.carry")))
     .orderBy(asc(users.fullName));
   const [first] = rows;
@@ -85,13 +101,16 @@ async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtW
     .select()
     .from(courierLeaves)
     .where(and(mine(courierLeaves.courierId), sql`${courierLeaves.to} >= ${place.today}`));
-  return rows.map(({ branchId, ...user }) => {
-    const mineOf = days.filter((day) => day.courierId === user.id);
+  const daysByCourier = Map.groupBy(days, (day) => day.courierId);
+  const leavesByCourier = Map.groupBy(leaves, (leave) => leave.courierId);
+  return rows.map(({ branchId, mainId, mainName, ...user }) => {
+    const mineOf = daysByCourier.get(user.id) ?? [];
     const day = mineOf.find((row) => row.closedAt === null) ?? mineOf.at(-1) ?? null;
     return {
       ...user,
       branchId: branchId ?? 0,
-      leaves: leaves.filter((leave) => leave.courierId === user.id),
+      main: mainId && mainName ? { id: mainId, name: mainName } : null,
+      leaves: leavesByCourier.get(user.id) ?? [],
       day,
       place: { ...place, today: day?.day ?? place.today },
     };

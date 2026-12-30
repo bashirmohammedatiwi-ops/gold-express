@@ -24,7 +24,7 @@ export interface BenchKey {
   id: number;
   secret: string;
 }
-/** مفتاح حقيقي لكل متاجر تاجر */
+/** مفتاح حقيقي لكل متاجر تاجر. قال صاحبه إن كثرة اليوم منه، فلا يتوقف عند 500 شحنة */
 export async function addKey(merchantId: number): Promise<BenchKey> {
   const secret = newSecret("live");
   const { rows } = await owner.query<{ id: number }>(
@@ -33,8 +33,10 @@ export async function addKey(merchantId: number): Promise<BenchKey> {
          (merchant_id, job, full_name, powers, all_stores, discount_per_shipment, discount_per_day)
        values ($1, 'store_manager', 'مفتاح القياس', '{fee.read,claims.open}', true, 0, 0)
        returning id)
-     insert into merchant_keys (member_id, merchant_id, name, mode, work, key_hash, tail, addresses)
-     select id, $1, 'القياس', 'live', 'store', $2, 'tail', '{}' from member
+     insert into merchant_keys
+       (member_id, merchant_id, name, mode, work, key_hash, tail, addresses, trusted_day)
+     select id, $1, 'القياس', 'live', 'store', $2, 'tail', '{}',
+       (now() at time zone 'Asia/Baghdad')::date from member
      returning member_id as id`,
     [merchantId, sha256(secret)],
   );

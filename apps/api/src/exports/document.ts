@@ -30,6 +30,8 @@ export interface Sheet {
   rows: Cell[][];
   /** صف المجاميع، لكل عمود خانة */
   totals: Cell[] | null;
+  /** بيان وقيمته، لا قائمة. تُطبع سطوراً قصيرة متجاورة بلا رأس */
+  isFacts?: true;
 }
 
 /** ما يصل إلى الرسم. بيانات فقط، لأنه ينتقل إلى خيط آخر */
@@ -50,7 +52,7 @@ export interface Column<Row> {
   total?: boolean;
 }
 
-const WIDTHS: Record<Kind, number> = { text: 20, code: 15, number: 11, moment: 18 };
+const WIDTHS: Record<Kind, number> = { text: 20, code: 15, number: 11, moment: 21 };
 
 export function sheet<Row>(title: string, columns: readonly Column<Row>[], rows: Row[]): Sheet {
   const sumOf = ({ value }: Column<Row>) =>
@@ -76,17 +78,22 @@ export function sheet<Row>(title: string, columns: readonly Column<Row>[], rows:
   };
 }
 
+/** سطر يُكتب باليد على الورقة، كالتوقيع. يُطبع في آخرها وحوله فراغ يسع القلم */
+export const BLANK = "…………………………";
+
 export type Fact = readonly [label: string, value: Cell];
 /** ورقة من عمودين: البيان وقيمته. لملف شحنة أو تاجر، ولأرقام اليوم. ما لا قيمة له لا يُكتب */
-export const facts = (title: string, rows: Fact[]): Sheet =>
-  sheet(
+export const facts = (title: string, rows: Fact[]): Sheet => ({
+  ...sheet(
     title,
     [
       { label: "البيان", value: ([label]) => label, width: 28 },
       { label: "القيمة", value: ([, value]) => value, width: 50 },
     ],
     rows.filter(([, value]) => value !== null),
-  );
+  ),
+  isFacts: true,
+});
 
 /** علامة اتجاه مخفية قبل الهاتف المخفي جزئياً، وإلا انقلب طرفا 0770•••4567 في سطر عربي */
 export const withDirection = (text: string) => (text.includes("•") ? `\u200e${text}` : text);

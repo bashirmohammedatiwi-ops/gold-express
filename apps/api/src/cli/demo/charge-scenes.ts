@@ -2,13 +2,13 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { users } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { ChargesService } from "../../modules/charges/charges.service.ts";
 import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import { deliveredIn } from "./problem-scenes.ts";
 
 interface Loss {
@@ -24,7 +24,7 @@ export async function addChargeScenes(db: Db, { people, najaf }: DemoCompany): P
   const cashier = actorFrom(people.najafCashier);
   const support = actorFrom(people.najafSupport);
   const steps = new CaseStepsService(db);
-  const compensations = new CompensationsService(db, new OperationsService(db, new Events()));
+  const compensations = new CompensationsService(db, new OperationsService(db, demoEvents()));
   const charges = new ChargesService(db);
   const numbers = await deliveredIn(db, najaf.id, 3);
   const couriers = await db.asSystem((tx) =>

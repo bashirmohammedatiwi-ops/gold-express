@@ -61,11 +61,15 @@ export default function MerchantMoneyPage() {
             figures={[
               { label: "كل مستحقه", value: amountText(balance.due) },
               { label: "ينتظر وصول المال", value: amountText(balance.waiting) },
-              { label: "محجوز في دفعة", value: formatNumber(balance.reserved) },
+              ...(balance.reserved > 0
+                ? [{ label: "محجوز في دفعة", value: formatNumber(balance.reserved) }]
+                : []),
               ...(balance.held
                 ? [{ label: "موقوف حتى تُحسم مشكلته", value: amountText(balance.held) }]
                 : []),
-              { label: "عليه", value: formatNumber(balance.owes), isAlert: balance.owes > 0 },
+              ...(balance.owes > 0
+                ? [{ label: "عليه", value: formatNumber(balance.owes), isAlert: true }]
+                : []),
               { label: "لم تُسلَّم بعد", value: formatNumber(balance.expected) },
             ]}
           />

@@ -16,7 +16,11 @@ export function usePageSetting(name: "theme" | "menu", on: string, off: string) 
   const toggle = () => {
     const next = isOn ? off : on;
     page().dataset[name] = next;
-    localStorage.setItem(name, next);
+    try {
+      localStorage.setItem(name, next);
+    } catch {
+      // يبقى الاختيار على الصفحة الحالية إذا منع المتصفح حفظه.
+    }
   };
   return [isOn, toggle] as const;
 }

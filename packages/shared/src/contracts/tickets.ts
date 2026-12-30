@@ -22,6 +22,7 @@ const priority = z.enum(TICKET_PRIORITY_CODES);
 
 /** مكالمة يسجلها موظف. بقية القنوات تصل من تطبيقاتها */
 export const ticketBody = z.object({
+  expectedUserId: z.uuid().optional(),
   /** يولده التطبيق، فإذا أُرسل مرتين لا تُفتح تذكرتان */
   requestId: z.uuid(),
   asker: z.enum(TICKET_ASKER_CODES),
@@ -43,6 +44,7 @@ export const ticketOpenedSchema = z.object({
   priority,
   /** يُقال لصاحبها */
   respondBy: z.string(),
+  reviewStatus: z.boolean().optional(),
 });
 export type TicketOpened = z.infer<typeof ticketOpenedSchema>;
 
@@ -65,7 +67,17 @@ export const TICKET_STEPS = {
 export type TicketStep = keyof typeof TICKET_STEPS;
 export const TICKET_STEP_CODES = Object.keys(TICKET_STEPS) as [TicketStep, ...TicketStep[]];
 
-const withNote = <S extends TicketStep>(step: S) => z.object({ step: z.literal(step), note: why });
+/** ما كان أمام الموظف حين بدأ العمل. الهوية الفعلية من جلسة الخادم وحدها. */
+export const ticketExpectations = z.object({
+  expectedUserId: z.uuid().optional(),
+  expectedIsMine: z.boolean().optional(),
+});
+export type TicketExpectations = z.infer<typeof ticketExpectations>;
+// الخطوات المباشرة والحكم على اقتراح المساعد يعتمدان على آخر حدث شاهده الموظف.
+export const ticketStepExpectations = ticketExpectations.extend({ expectedEventId: id.optional() });
+export type TicketStepExpectations = z.infer<typeof ticketStepExpectations>;
+const withNote = <S extends TicketStep>(step: S) =>
+  ticketStepExpectations.extend({ step: z.literal(step), note: why });
 export const ticketStepBody = z.discriminatedUnion("step", [
   withNote("solve"),
   withNote("reply"),
@@ -75,18 +87,22 @@ export const ticketStepBody = z.discriminatedUnion("step", [
   withNote("reopen"),
   withNote("review"),
   withNote("to_follow_up"),
-  z.object({ step: z.literal("take") }),
-  z.object({ step: z.literal("assign"), ownerId: z.uuid("اختر موظفاً"), note: why }),
-  z.object({ step: z.literal("retopic"), topic }),
-  z.object({ step: z.literal("raise"), priority, note: why }),
-  z.object({
+  ticketStepExpectations.extend({ step: z.literal("take") }),
+  ticketStepExpectations.extend({
+    step: z.literal("assign"),
+    ownerId: z.uuid("اختر موظفاً"),
+    note: why,
+  }),
+  ticketStepExpectations.extend({ step: z.literal("retopic"), topic }),
+  ticketStepExpectations.extend({ step: z.literal("raise"), priority, note: why }),
+  ticketStepExpectations.extend({
     step: z.literal("to_case"),
     kind: z.enum(REPORTABLE_KINDS as [CaseKind, ...CaseKind[]], "اختر نوع القضية"),
     /** من تخصه الشكوى أو الخطر */
     courierId: z.uuid().nullable(),
     note: why,
   }),
-  z.object({
+  ticketStepExpectations.extend({
     step: z.literal("confirm"),
     /** null إذا لم يُسأل أو لم يجب */
     rating: z.enum(TICKET_RATING_CODES).nullable(),

@@ -26,11 +26,14 @@ export function forgetSaved(): void {
   for (const box of written) if (!box.isConnected || acting?.contains(box)) written.delete(box);
 }
 
+/** ملء الحقول من نموذج محفوظ لا يطلق حدث الكتابة في المتصفح. */
+export function markWritten(target: EventTarget | null): void {
+  const box = boxOf(target);
+  if (box && !isPassing(target)) written.add(box);
+}
+
 export function watchWriting(): () => void {
-  const onInput = ({ target }: Event) => {
-    const box = boxOf(target);
-    if (box && !isPassing(target)) written.add(box);
-  };
+  const onInput = ({ target }: Event) => markWritten(target);
   const onClick = ({ target }: Event) => {
     const button = target instanceof Element && target.closest("button");
     if (!button) return;

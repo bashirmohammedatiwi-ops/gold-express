@@ -1,4 +1,4 @@
-/** من يفعل ماذا بنقد يُنقل. لا يعدّ أحد عن الطرفين، ولا يشهد من يعدّ أو يحمل */
+/** من يفعل ماذا بنقد يُنقل. لا يعدّ أحد عن الطرفين، ولا يشهد من يعدّ أو يحمل، ولا يستلم من أمر به لغيره */
 import { can, type TransferAction } from "@dahab/shared";
 import type { cashTransfers } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -23,8 +23,11 @@ const isSendingSide = (actor: Actor, row: TransferRow): boolean => {
 };
 const isAtReceivingPlace = (actor: Actor, row: TransferRow): boolean =>
   row.kind === "remit" ? isAtHq(actor) : isInBranch(actor, row);
+/** أرسله أو حمله، أو أمر بأن يُرسل إلى فرع. التوريد تأمر به الإدارة لصندوقها، فلا يمنعها */
+const handledBefore = ({ id }: Actor, { kind, senderId, carrierId, approvedBy }: TransferRow) =>
+  id === senderId || id === carrierId || (kind === "fund" && id === approvedBy);
 const mayReceive = (actor: Actor, row: TransferRow): boolean => {
-  if (!can(actor, "cash.receive") || actor.id === row.senderId) return false;
+  if (!can(actor, "cash.receive") || handledBefore(actor, row)) return false;
   return row.receiverId ? actor.id === row.receiverId : isAtReceivingPlace(actor, row);
 };
 
@@ -43,6 +46,7 @@ export function transferActions(
 ): TransferAction[] {
   const sends = can(actor, "cash.receive") && isSendingSide(actor, row);
   const isPacked = row.seal !== null && witnesses.every(({ confirmedAt }) => confirmedAt);
+  const hasWitnessed = witnesses.some(({ id }) => id === actor.id);
   const cancels: [TransferAction, boolean] = ["cancel", sends || mayApprove(actor, row)];
   const allowed: Record<TransferRow["status"], [TransferAction, boolean][]> = {
     approved: [["count", sends && actor.id !== row.approvedBy], cancels],
@@ -54,7 +58,8 @@ export function transferActions(
       cancels,
     ],
     sent: [
-      ["receive", mayReceive(actor, row) && receiveCounts < RECEIVER_COUNTS],
+      // من شهد على خروجه يعرف مبلغه، فلا يعدّه
+      ["receive", mayReceive(actor, row) && !hasWitnessed && receiveCounts < RECEIVER_COUNTS],
       ["accept", receiveCounts > 0 && mayAccept(actor, row)],
     ],
     received: [],
@@ -68,4 +73,4 @@ const mayAccept = (actor: Actor, row: TransferRow): boolean =>
   (can(actor, "couriers.witness") || can(actor, "cash.approve")) &&
   isAtReceivingPlace(actor, row) &&
   actor.id !== row.receiverId &&
-  actor.id !== row.senderId;
+  !handledBefore(actor, row);

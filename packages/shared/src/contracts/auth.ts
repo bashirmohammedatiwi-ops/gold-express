@@ -3,7 +3,7 @@ import { z } from "zod";
 import { PERMISSIONS } from "../access.ts";
 import { AUDIT_ACTION_CODES } from "../audit-actions.ts";
 import { toLatinDigits } from "../phone.ts";
-import { phoneSchema } from "./fields.ts";
+import { id, phoneSchema } from "./fields.ts";
 import { accountSchema } from "./users.ts";
 
 export const PASSWORD_MIN = 10;
@@ -45,6 +45,10 @@ export const meSchema = z.object({
     /** فرعه لم ينتقل بعد من النظام القديم، فتظهر له شاشة النقل */
     isMoving: z.boolean(),
   }),
+  /** يعمل الآن بتغطية، فدوره وفرعه أعلاه منها. null لعمله الأصلي */
+  cover: z.object({ id, endsOn: z.string() }).nullable(),
+  /** له تغطية تعمل الآن أو تبدأ لاحقاً، فتظهر له أعلى الشاشة */
+  hasCovers: z.boolean(),
 });
 export type Me = z.infer<typeof meSchema>;
 

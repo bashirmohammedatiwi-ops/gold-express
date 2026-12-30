@@ -33,6 +33,10 @@ export const deskRowSchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
   state: z.enum(DESK_STATES),
+  /** يعمل تحته، فنقده يُعدّ معه */
+  mainName: z.string().nullable(),
+  /** انتهى يومه هو، ومن تحته لم ينتهِ يومه بعد */
+  waitsFor: z.object({ courierId: z.uuid(), courierName: z.string() }).nullable(),
   closingId: id.nullable(),
   closedAt: z.string().nullable(),
   counted: z.number().int().nullable(),
@@ -77,6 +81,8 @@ export const cashClosingSchema = z.object({
   /** ما قبضه، وما يأخذه منه عن عمولته، وما يبقى ليسلّمه */
   owed: z.number().int(),
   commission: z.number().int(),
+  /** له راتب شهري. يُدفع له وحده، ولا يأخذه من هذا النقد */
+  hasSalary: z.boolean(),
   expected: z.number().int(),
   /** المعتمد، أو آخر عدّ قبل الإقفال */
   counted: z.number().int(),
@@ -101,8 +107,21 @@ export const cashCountBody = z.object({
   oldSystem: oldSystemCountBody.nullable().optional(),
 });
 export type CountInput = z.output<typeof cashCountBody>;
+/** null لأول عدّ. إصدارات الهاتف الأقدم لا ترسل صورة المحضر التي رأتها. */
+const closingReview = z.object({
+  id,
+  counts: z.number().int().positive(),
+  answer: z.enum(CLOSING_ANSWERS).nullable(),
+});
+export const courierCountBody = cashCountBody.extend({
+  review: closingReview.nullable().optional(),
+});
+export type CourierCountInput = z.output<typeof courierCountBody>;
 export const closingAnswerBody = z.object({ answer: z.enum(CLOSING_ANSWERS) });
-export const closingWitnessBody = z.object({ note: optionalText(400) });
+export const closingWitnessBody = z.object({
+  note: optionalText(400),
+  review: closingReview.optional(),
+});
 
 export const closingListQuery = z.object({
   branchId: idText.optional(),

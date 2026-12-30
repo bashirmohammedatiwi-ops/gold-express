@@ -50,7 +50,6 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
   return (
     <PortalPage
       title="طلب جديد"
-      description="يبقى عندك حتى تسلّمه للمندوب"
       actions={
         <ButtonLink href="/uploads">
           <FileSpreadsheet aria-hidden className="size-5" />
@@ -93,6 +92,7 @@ export function NewOrder({ customer }: { customer?: RecipientValues }) {
         storeId={numberOrNull(storeId)}
         looksUpCustomer={!customer}
         asked={asked}
+        isNew
         save={save}
         submitLabel="احفظ الطلب"
         below="لا يُرسل شيء الآن. بعد الحفظ تطبع ملصقه."

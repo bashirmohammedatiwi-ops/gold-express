@@ -68,6 +68,8 @@ export const memberNowSchema = memberPlaceSchema.extend({
   discountPerDay: z.number().int(),
   /** قاعدة المتجر للشحنة الجديدة: يفتحها الزبون قبل الدفع */
   allowOpen: z.boolean(),
+  /** حساب شريك يعمل، وهذا الموظف يرى كل متاجره، فيرى تجاره أيضاً */
+  isPartner: z.boolean(),
   /** تُحفظ مع ما يُكتب بلا إنترنت، فيُعرف كاتبه ولو خرج من عمله قبل أن يصل */
   writerPass: z.string(),
 });

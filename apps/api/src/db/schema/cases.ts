@@ -34,6 +34,8 @@ export const cases = pgTable(
   "cases",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    reportRequestId: uuid("report_request_id"),
+    reportFingerprint: text("report_fingerprint"),
     kind: text("kind", { enum: CASE_KINDS }).notNull(),
     /** ما فُتحت بسببه: شحنة ضاعت أو أُلغي تسليمها، أو عدّ نقد في إقفال أو نقل أو جرد */
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
@@ -78,6 +80,9 @@ export const cases = pgTable(
     returnApprovedBy: uuid("return_approved_by").references(() => users.id),
   },
   (t) => [
+    uniqueIndex("cases_report_request")
+      .on(t.reportRequestId)
+      .where(sql`${t.reportRequestId} is not null`),
     index("cases_branch_idx").on(t.branchId, t.id),
     index("cases_other_branch_idx")
       .on(t.otherBranchId, t.id)

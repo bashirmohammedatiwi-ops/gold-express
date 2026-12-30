@@ -3,11 +3,13 @@
 import { SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { IconTile } from "@/components/ui";
-import { useOpenSection, useSections } from "@/lib/use-sections";
+import { permitted } from "@/lib/nav";
+import { SETTINGS_TABS } from "@/lib/nav-tabs";
+import { useMe } from "@/lib/queries";
 
 /** شاشات الإعدادات التي تحق لصاحب الحساب، ومع كل واحدة ما فيها */
 export default function SettingsPage() {
-  const screens = useOpenSection(useSections()).section?.screens ?? [];
+  const screens = permitted(useMe(), SETTINGS_TABS);
   return (
     <ul className="grid gap-4.5 sm:grid-cols-2 xl:grid-cols-3">
       {screens.map(({ href, label, about, icon = SlidersHorizontal }) => (

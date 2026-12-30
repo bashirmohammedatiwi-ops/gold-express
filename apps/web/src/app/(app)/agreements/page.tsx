@@ -4,7 +4,7 @@ import { type AgreementCounts, can, PRICE_NOTICE_DAYS } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Page } from "@/components/page";
-import { ButtonLink, ListState, LoadMore, Panel, Toggle } from "@/components/ui";
+import { ButtonLink, ListState, LoadMore, Panel, Strip, Toggle } from "@/components/ui";
 import { AgreementTable } from "@/features/agreements/agreement-table";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
@@ -29,28 +29,28 @@ export default function AgreementsPage() {
   return (
     <Page
       title="الأسعار المتفق عليها"
-      description="سعر خاص لتاجر أو لمتجر واحد من متاجره، بمدة وموافقة"
       download={{ name: "agreements", filters }}
       actions={
         can(me, "agreements.propose") && (
-          <ButtonLink variant="primary" href="/agreements/new">
+          <ButtonLink variant="gold" href="/agreements/new">
             <Plus aria-hidden className="size-4" />
             سعر جديد
           </ButtonLink>
         )
       }
     >
-      <div className="flex flex-wrap gap-2.5">
+      <Strip>
         {SHOW.map(({ key, label, count }) => (
           <Toggle
             key={key}
             pressed={filters.show === key}
             onChange={() => setFilters({ show: key })}
           >
-            {label} {count && counts && formatNumber(counts[count])}
+            {label}
+            {count && counts && <b className="ms-2 tabular-nums">{formatNumber(counts[count])}</b>}
           </Toggle>
         ))}
-      </div>
+      </Strip>
       <Panel>
         {agreements.length > 0 && <AgreementTable agreements={agreements} />}
         <ListState

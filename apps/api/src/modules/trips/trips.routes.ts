@@ -4,6 +4,7 @@ import {
   bagListQuery,
   bagSchema,
   idParam,
+  tripCostBody,
   tripCreateBody,
   tripDetailSchema,
   tripListQuery,
@@ -15,6 +16,7 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { BagsService } from "./bags.service.ts";
+import { changeTripCost } from "./trip-cost.ts";
 import { tripExports } from "./trips.exports.ts";
 import { followTrips, TripsService } from "./trips.service.ts";
 
@@ -83,6 +85,19 @@ export const tripsModule: Module = {
       },
       async (request) =>
         trips.close(actorOf(request), request.params.id, request.body.note, metaOf(request)),
+    );
+
+    app.put(
+      "/api/trips/:id/cost",
+      {
+        onRequest: allow("cash.approve"),
+        schema: { params: idParam, body: tripCostBody, response: { 200: ok } },
+      },
+      async (request) => {
+        const { params, body } = request;
+        await changeTripCost(db, actorOf(request), params.id, body, metaOf(request));
+        return done;
+      },
     );
 
     app.get(

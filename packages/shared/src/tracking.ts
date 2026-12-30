@@ -1,6 +1,6 @@
 /** صفحة الزبون من رابط شحنته: ماذا يقرأ في كل حال، وعمّ يبلّغ. مشكلة جديدة سطر هنا وحده */
 import { formatDate } from "./format.ts";
-import { BETWEEN_BRANCHES, JOURNEY_STEPS, journeyStep } from "./journey.ts";
+import { BETWEEN_BRANCHES, journeyStep } from "./journey.ts";
 import type { CaseKind } from "./problems.ts";
 import type { Direction, Status } from "./shipment.ts";
 import { DELIVERED_STATUSES } from "./shipment.ts";
@@ -31,6 +31,8 @@ export type TrackPlace = Pick<
   /** وصلت مخزن فرع وجهتها */
   hasArrived: boolean;
 };
+/** أين طلبه بكلامه. «الاستلام» عندنا من التاجر، ويقرؤه الزبون استلامه هو */
+const CUSTOMER_STEPS = ["المتجر", "المخزن", "بين المدن", "المندوب", "عندك"] as const;
 export interface TrackStep {
   label: string;
   state: "done" | "now" | "next";
@@ -42,7 +44,7 @@ export function trackSteps(s: TrackPlace): TrackStep[] | null {
   const isDone = isDelivered(s.status);
   if (isStopped || (!isDone && (s.direction === "return" || s.returnDecided))) return null;
   const at = journeyStep(s.status, s.crossesBranches && s.hasArrived);
-  return JOURNEY_STEPS.map((label, step) => ({
+  return CUSTOMER_STEPS.map((label, step) => ({
     label,
     state: step < at ? ("done" as const) : step === at ? ("now" as const) : ("next" as const),
   })).filter((_, step) => s.crossesBranches || step !== BETWEEN_BRANCHES);
@@ -76,6 +78,18 @@ export function trackState(s: TrackFacts): TrackState {
     ? { title: "المتجر يجهّز طلبك", note: "يبدأ التوصيل عندما نستلمه من المتجر" }
     : { title: "طلبك في الطريق إلى مدينتك", note: "يظهر هنا يوم وصوله إليك" };
 }
+/** طرد آخر من طلبه، في سطر واحد */
+export function trackParcel(s: Pick<TrackFacts, "status" | "direction" | "returnDecided">) {
+  if (s.status === "delivered" || s.status === "partially_delivered") return "وصلك";
+  if (s.status === "cancelled") return "أُلغي";
+  if (s.status === "lost") return "لم نستطع إيصاله";
+  if (s.status === "returned" || s.direction === "return" || s.returnDecided) {
+    return "راجع إلى المتجر";
+  }
+  if (s.status === "new") return "عند المتجر";
+  return s.status === "out_for_delivery" ? "مع المندوب" : "في الطريق إليك";
+}
+
 const ENDED: Partial<Record<Status, TrackState>> = {
   delivered: { title: "وصلك طلبك", note: null },
   partially_delivered: { title: "وصلك قسم من طلبك", note: "والباقي رجع إلى المتجر" },
@@ -112,20 +126,20 @@ interface CustomerProblem {
 }
 export const CUSTOMER_PROBLEMS = {
   not_received: {
-    label: "لم أستلمها",
-    hint: "مسجلة «مسلّمة» لكنها لم تصلني",
+    label: "لم أستلمه",
+    hint: "مكتوب أنه وصل، ولم يصلني",
     topic: "lost",
     claim: "denied_delivery",
     when: "delivered",
     next: "نراجع موقع التسليم وإثباته، ونسألك ونسأل المندوب كل واحد لوحده. ثم نخبرك ونخبر المتجر بالنتيجة.",
   },
   damaged: {
-    label: "وصلت تالفة أو ناقصة",
+    label: "وصل تالفاً أو ناقصاً",
     hint: null,
     topic: "damaged",
     claim: "damaged_at_door",
     when: "delivered",
-    next: "نقارنها بحالها عندما استلمناها من المتجر، ونخبر المتجر ليرتب معك البديل أو المبلغ.",
+    next: "نقارنه بحاله عندما استلمناه من المتجر، ونخبر المتجر ليرتب معك البديل أو المبلغ.",
   },
   overcharged: {
     label: "دفعت أكثر من المبلغ",

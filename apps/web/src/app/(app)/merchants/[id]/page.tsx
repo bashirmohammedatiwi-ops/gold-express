@@ -88,9 +88,9 @@ export default function MerchantPage() {
       header={
         <Headline
           value={formatNumber(activity.open)}
-          label="شحنة مفتوحة الآن"
+          label="من شحناته مفتوحة الآن"
           figures={[
-            { label: "أرسلها في 30 يوماً", value: formatNumber(activity.sent) },
+            { label: "أرسلها في شهر", value: formatNumber(activity.sent) },
             { label: "منها سُلّمت", value: formatNumber(activity.delivered) },
             { label: "ورجعت له", value: formatNumber(activity.returned) },
           ]}
@@ -111,8 +111,9 @@ export default function MerchantPage() {
       )}
       {work?.fading && <FadingNotice fading={work.fading} />}
       {!isActivated && <ActivationPanel merchant={merchant} />}
-      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-4.5">
+      {/* على الهاتف: من هو أولاً، ثم عمله ومتاجره ومن يعمل معه، وأسعاره واتفاقه في الآخر */}
+      <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr] xl:grid-rows-[auto_1fr]">
+        <div className="flex min-w-0 flex-col gap-4.5 xl:row-span-2">
           {work && <WeeksPanel merchantId={id} weeks={work.weeks} />}
           {work && <ReturnsPanel merchantId={id} activity={work} />}
           <StoresPanel merchant={merchant} />
@@ -120,7 +121,7 @@ export default function MerchantPage() {
           <KeysPanel merchant={merchant} />
           {can(me, "prices.read") && <MerchantAgreements merchant={merchant} />}
         </div>
-        <div className="flex min-w-0 flex-col gap-4.5 max-xl:order-first">
+        <div className="min-w-0 max-xl:order-first">
           <Panel>
             <PanelTitle
               aside={
@@ -142,7 +143,10 @@ export default function MerchantPage() {
                 ["العنوان", merchant.address],
                 ["نوع البضاعة", merchant.goodsType],
                 ["فتح الطرد قبل الدفع", merchant.allowOpen ? "يُسمح" : "لا يُسمح"],
-                ["موثوق", merchant.trustReason],
+                // غير الموثوق هو المعتاد، فلا يُكتب عنه شيء
+                ...(merchant.trustReason === null
+                  ? []
+                  : [["موثوق", merchant.trustReason] satisfies [string, string]]),
                 [
                   "متابعة شحناته",
                   merchant.noFollowUpReason === null
@@ -156,6 +160,8 @@ export default function MerchantPage() {
               ]}
             />
           </Panel>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4.5">
           {work && (
             <ProfitPanel
               merchantId={id}
@@ -166,10 +172,10 @@ export default function MerchantPage() {
           <PriceListPanel merchant={merchant} />
           {isActivated && <ActivationPanel merchant={merchant} />}
           <PartnerPanel merchant={merchant} />
-          <MergePanel merchant={merchant} />
           {me.scope === "company" && can(me, "merchants.write") && (
             <MerchantCardPanel merchantId={merchant.id} />
           )}
+          <MergePanel merchant={merchant} />
         </div>
       </div>
       {editing && <MerchantDialog merchant={merchant} onClose={() => setEditing(false)} />}

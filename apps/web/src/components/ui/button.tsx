@@ -26,7 +26,7 @@ const SIZES = {
 type Size = keyof typeof SIZES;
 
 const BUTTON =
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55";
+  "motion-safe:transition-colors motion-safe:active:translate-y-px inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55";
 
 export function Button({
   variant = "primary",

@@ -50,8 +50,8 @@ const inMerchantWords = ({ title, sheets, ...rest }: Content): Content => ({
   })),
 });
 
-/** الحد للتاجر كله، فلا يزيد بإضافة موظفين. سجل فريقه هو العدّاد */
-async function assertWithinDay(tx: Tx, merchantId: number, name: string, rows: number) {
+/** الحد للحساب كله، فلا يزيد بإضافة موظفين. سجله هو العدّاد */
+export async function assertWithinDay(tx: Tx, merchantId: number, name: string, rows: number) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('merchant_files'), ${merchantId})`);
   const used = onlyRow(
     await tx

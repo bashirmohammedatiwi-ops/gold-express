@@ -50,14 +50,27 @@ export function lateCashLeft(actor: Actor, row: CaseRow): number | null {
   return wasSettled && receives && left > 0 ? left : null;
 }
 
-export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[] {
-  if (!can(actor, "cases.work")) return [];
+/** الخطوات تخص ملفاً مفتوحاً للموظف، بخلاف مجرد إرسال بلاغ. */
+export const CASE_ACCESS = ["cases.work", "shipments.read"] as const;
+export const canWorkOnCase = (actor: Actor): boolean =>
+  CASE_ACCESS.every((permission) => can(actor, permission));
+
+/** التحويل لا يحتاج إلى قراءة تعويضات القضية، بخلاف الإغلاق وإعادة الفتح. */
+export const mayAssign = (actor: Actor, row: CaseRow): boolean =>
+  canWorkOnCase(actor) &&
+  row.closedAt === null &&
+  actor.id !== row.heldById &&
+  !isBeingCharged(row) &&
+  (actor.id === row.ownerId || can(actor, "cases.decide"));
+
+export function stepsFor(actor: Actor, row: CaseRow, claims: Claims | null): CaseStep[] {
+  if (!canWorkOnCase(actor)) return [];
   const isSubject = actor.id === row.heldById;
   const decides = can(actor, "cases.decide") && !isSubject;
   const { automatic, desk } = problemOf(row.kind);
   if (row.closedAt) {
     const isRecent = Date.now() - row.closedAt.getTime() < REOPEN_DAYS * 86_400_000;
-    return isRecent && !automatic && !claims.paid && !isSubject ? ["reopen"] : [];
+    return isRecent && !automatic && claims?.paid === false && !isSubject ? ["reopen"] : [];
   }
   if (isSubject || isBeingCharged(row)) return ["note"];
   const isMine = actor.id === row.ownerId;
@@ -71,8 +84,8 @@ export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[]
     ["wait", works && row.stage !== "waiting"],
     ["resume", works && row.stage === "waiting"],
     ["ask_decision", isMine && row.stage !== "deciding"],
-    ["assign", works],
-    ["close", mayClose && isClosable && !claims.pending],
+    ["assign", mayAssign(actor, row)],
+    ["close", mayClose && isClosable && claims?.pending === false],
   ];
   return steps.filter(([, allowed]) => allowed).map(([step]) => step);
 }

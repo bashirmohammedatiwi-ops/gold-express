@@ -6,7 +6,7 @@ import {
   type CashClosing,
   type ClosingAnswer,
   type ClosingRow,
-  type CountInput,
+  type CourierCountInput,
   type closingListQuery,
   totalOf,
 } from "@dahab/shared";
@@ -16,6 +16,7 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { cashClosings, cashCounts } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { countsCouriers } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -33,6 +34,19 @@ import {
   viewClosing,
 } from "./closing-view.ts";
 import { oldSystemAnswer } from "./counting.ts";
+
+const changed = () =>
+  new AppError(409, "count_changed", "تغيّر محضر العدّ. راجع آخر عدّ وجواب المندوب قبل المتابعة.");
+type Review = CourierCountInput["review"];
+function checkReview(review: Review, closing: ClosingRecord, length: number) {
+  if (review === undefined) return;
+  if (
+    review === null
+      ? length !== 0
+      : review.id !== closing.id || review.counts !== length || review.answer !== closing.answer
+  )
+    throw changed();
+}
 
 export class ClosingsService {
   readonly #db: Db;
@@ -74,14 +88,18 @@ export class ClosingsService {
   count(
     actor: Actor,
     courierId: string,
-    input: CountInput,
+    input: CourierCountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) => {
       if (actor.id === courierId) throw forbidden("لا يعدّ المندوب نقد نفسه");
+      if (!countsCouriers(actor)) throw forbidden("نقد المندوب يعدّه محاسب فرعه أمامه");
       const courier = await lockCourier(tx, courierId);
-      const closing =
-        (await openClosing(tx, courierId)) ?? (await startClosing(tx, actor, courier));
+      const open = await openClosing(tx, courierId);
+      // القفل يسبق المقارنة حتى لا يتحول إرسال العد الأول مرتين إلى إعادة عد.
+      if (input.review !== undefined && (input.review?.id ?? null) !== (open?.id ?? null))
+        throw changed();
+      const closing = open ?? (await startClosing(tx, actor, courier));
       return this.#addCount(tx, actor, closing, input, meta);
     });
   }
@@ -90,7 +108,7 @@ export class ClosingsService {
   countAsWitness(
     actor: Actor,
     id: number,
-    input: CountInput,
+    input: CourierCountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) =>
@@ -116,11 +134,18 @@ export class ClosingsService {
   }
 
   /** لم يجب المندوب، أو بقي معترضاً بعد إعادة العدّ. يُقفل بحضور المشرف وباسمه */
-  witness(actor: Actor, id: number, note: string | null, meta: RequestMeta): Promise<CashClosing> {
+  witness(
+    actor: Actor,
+    id: number,
+    note: string | null,
+    meta: RequestMeta,
+    review?: NonNullable<Review>,
+  ): Promise<CashClosing> {
     return this.#db.asActor(actor, async (tx) => {
       const closing = await lockClosing(tx, actor, id);
       if (!isWitness(actor, closing)) throw forbidden("يحضر الاستلام مشرف غير المحاسب والمندوب");
       const counts = await countsOf(tx, id);
+      checkReview(review, closing, counts.length);
       const last = lastOf(counts);
       if (closing.answer === "recount" && counts.length === 1) {
         throw new AppError(409, "needs_recount", "طلب المندوب إعادة العدّ. أعيدوه أولاً");
@@ -138,10 +163,11 @@ export class ClosingsService {
     tx: Tx,
     actor: Actor,
     closing: ClosingRecord,
-    { notes, oldSystem }: CountInput,
+    { notes, oldSystem, review }: CourierCountInput,
     meta: RequestMeta,
   ): Promise<CashClosing> {
     const counts = await countsOf(tx, closing.id);
+    checkReview(review, closing, counts.length);
     if (!canCount(actor, closing, counts)) {
       throw new AppError(409, "no_more_counts", "أُعيد العدّ مرة. يعدّ المشرف الآن");
     }

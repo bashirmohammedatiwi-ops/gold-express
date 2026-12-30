@@ -130,6 +130,7 @@ Json me({
       'discountPerShipment': 0,
       'discountPerDay': 0,
       'allowOpen': false,
+      'isPartner': false,
       'writerPass': '1.20000.mark',
       'canText': 'التتبع',
       'cannotText': 'رؤية الأجرة',
@@ -259,7 +260,9 @@ Json shipment({String number = '260000001', Json over = const {}}) => {
   'placeText': 'عندك',
   'next': null,
   'isHeldBack': false,
+  'fragile': false,
   'isPrinted': false,
+  'parcel': null,
   'stage': 'yours',
   'postponedTo': null,
   'courierName': null,
@@ -292,6 +295,7 @@ Json shipmentFile({String number = '260000001', Json over = const {}}) => {
   'photos': <Json>[],
   'mayPhoto': false,
   'changes': <Json>[],
+  'siblings': <Json>[],
   'options': <Json>[],
   'dates': {'from': '2026-12-27', 'until': '2027-01-02'},
   'amount': amount(),
@@ -432,6 +436,7 @@ Json handoverWork({
 };
 
 final Map<String, Answer> firstReads = {
+  'GET /notices/unread': (_) => {'unread': 0},
   'GET /auth': (_) => {'from': 'message'},
   'POST /owner-code': (_) => {'from': 'message'},
   'GET /shipments': (_) => page([shipment()]),

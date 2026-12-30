@@ -73,23 +73,22 @@ export async function addMoneyScenes(
 
 /**
  * مندوب نقص نقده 5,000 في عدّين، وأُقفل بحضور المشرف. وقضيته تنتظر قرار المدير.
- * ليلاً ينتظر العدّ من أنهى يومه، وصباحاً كلهم في الخارج، ومعهم نقد أمس.
+ * نختار من أنهى يومه وينتظر العدّ، فلا يُعدّ نقد من لا يزال في الخارج.
  */
 async function addDifference({ db, cashier, supervisor, najafId }: Scene): Promise<void> {
   const closings = new ClosingsService(db);
   const desk = await cashDesk(db, cashier, najafId);
-  const held = await db.asSystem((tx) =>
-    Promise.all(
-      desk
-        .filter(({ state }) => state === "waiting" || state === "out")
-        .map(async ({ courierId }) => {
-          const owner = { userId: courierId };
-          const cash = await balance(tx, "courier_cash", owner);
-          return { courierId, expected: cash - (await balance(tx, "courier_commission", owner)) };
-        }),
-    ),
-  );
-  const waiting = held.find(({ expected }) => expected > 5000);
+  // للمعاملة اتصال واحد. يكفينا أول مندوب يصلح للمثال بترتيب الكشف.
+  const waiting = await db.asSystem(async (tx) => {
+    for (const { state, courierId } of desk) {
+      if (state !== "waiting") continue;
+      const owner = { userId: courierId };
+      const cash = await balance(tx, "courier_cash", owner);
+      const expected = cash - (await balance(tx, "courier_commission", owner));
+      if (expected > 5000) return { courierId, expected };
+    }
+    return undefined;
+  });
   if (!waiting) throw new Error("no courier with cash for the demo shortage");
   const { courierId, expected } = waiting;
   const notes = notesOf(expected - 5000);

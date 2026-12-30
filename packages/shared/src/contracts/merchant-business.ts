@@ -104,6 +104,16 @@ export const ownBusinessReportSchema = z.object({
     z.object({ reason: z.enum(FAILURE_REASON_CODES).nullable(), text: z.string(), count }),
   ),
   governorates: z.array(z.object({ governorate, ...outcome })),
+  channels: z.array(
+    z.object({
+      channelId: id.nullable(),
+      channelName: z.string().nullable(),
+      storeName: z.string().nullable(),
+      pieces: count,
+      collected: count,
+      ...outcome,
+    }),
+  ),
   stores: z.array(
     z.object({ storeId: id.nullable(), storeName: z.string().nullable(), ...outcome }),
   ),

@@ -1,6 +1,7 @@
 import {
   ATTEMPT_SUCCESS_LABEL,
   attemptSuccess,
+  can,
   type Overview,
   type Status,
   TODAY_PROGRESS_LABEL,
@@ -11,6 +12,7 @@ import { Bike, HandHelping, type LucideIcon, PackagePlus, Truck, Warehouse } fro
 import Link from "next/link";
 import { Headline } from "@/components/ui";
 import { formatNumber, formatShare } from "@/lib/format";
+import { useMe } from "@/lib/queries";
 
 export type HomeFilters = Record<"regionId" | "branchId" | "day", string>;
 
@@ -22,10 +24,7 @@ const STAGES: { key: keyof Overview["now"]; status: Status; label: string; icon:
   { key: "outForDelivery", status: "out_for_delivery", label: "خرجت للتوصيل", icon: Bike },
 ];
 
-/** الأبعد عن الزبون أفتح، ويبقى الأبيض مقروءاً على أفتحها */
-const SHADES = ["bg-white/24", "bg-white/19", "bg-white/14", "bg-white/9"];
-
-/** كل الشحنات المفتوحة في شريط واحد، وعرض كل قطعة يتبع عددها، وتفتح قائمتها */
+/** كل مرحلة تفتح قائمتها. مقياس واحد من صفر إلى مئة، بصرف النظر عن طول الاسم. */
 export function StageStrip({
   data,
   place,
@@ -37,6 +36,7 @@ export function StageStrip({
   isToday: boolean;
   filters: HomeFilters;
 }) {
+  const mayRead = can(useMe(), "shipments.read");
   const { now, flow, previous } = data;
   const before = isToday ? "أمس" : "قبله";
   const inPlace = `${filters.branchId ? `&atBranchId=${filters.branchId}` : ""}${
@@ -66,38 +66,80 @@ export function StageStrip({
           },
         ]}
       />
-      <ul className="flex gap-1.5 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4">
+      <ul aria-label="مراحل الشحنات المفتوحة" className="grid grid-cols-6 gap-2 md:grid-cols-5">
         {STAGES.map(({ key, status, label, icon: Icon }, index) => {
+          const share = open > 0 ? now[key] / open : null;
+          const last = status === "out_for_delivery";
           return (
             <li
               key={key}
-              // الجذر يقرّب الأحجام، فتبقى أصغر مرحلة مقروءة
-              style={{ flexGrow: Math.sqrt(now[key]) + Math.sqrt(open) * 0.35 + 1 }}
-              className="min-w-0 basis-0 max-lg:min-w-fit xl:min-w-fit"
+              className={clsx("min-w-0 md:col-span-1", index < 3 ? "col-span-2" : "col-span-3")}
             >
-              <Link
-                href={`/shipments?status=${status}${inPlace}`}
+              <StageLink
+                href={mayRead ? `/shipments?status=${status}${inPlace}` : null}
                 className={clsx(
-                  "flex h-full flex-col gap-1 px-7 py-3 max-lg:rounded-control max-lg:px-4 max-lg:py-2 lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,1.25rem_100%)]",
-                  index === 0 && "lg:[clip-path:polygon(0_0,100%_0,100%_100%,1.25rem_100%)]!",
-                  index === 4 &&
-                    "lg:[clip-path:polygon(0_0,calc(100%-1.25rem)_0,100%_100%,0_100%)]!",
-                  SHADES[index] ? [SHADES[index], "hover:bg-white/30"] : "bg-gold text-on-gold",
+                  "group flex h-full flex-col gap-2 rounded-control border px-2.5 py-3 sm:px-4 motion-safe:transition-colors",
+                  last
+                    ? "border-gold/50 bg-gold/12 hover:bg-gold/20"
+                    : "border-white/15 bg-white/7 hover:bg-white/15",
                 )}
               >
-                <span className="flex items-center gap-2 max-lg:whitespace-nowrap xl:whitespace-nowrap">
-                  <Icon aria-hidden className="size-4.5 shrink-0" />
-                  {label}
+                <span className="flex items-center gap-2 text-xs font-medium xl:text-sm">
+                  <Icon
+                    aria-hidden
+                    className={clsx(
+                      "size-4 shrink-0 max-lg:hidden",
+                      last ? "text-gold" : "text-on-brand-muted",
+                    )}
+                  />
+                  {status === "picked_up" ? (
+                    <span>
+                      مستلمة<span className="max-sm:sr-only"> من التاجر</span>
+                    </span>
+                  ) : (
+                    label
+                  )}
                 </span>
-                <span className="flex items-baseline gap-2">
-                  <span className="figure text-xl lg:text-2xl">{formatNumber(now[key])}</span>
-                  {open > 0 && <span className="text-xs">{formatShare(now[key] / open)}</span>}
+                <span
+                  className={clsx(
+                    "mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5",
+                    index < 3 && "max-sm:flex-col",
+                  )}
+                >
+                  <span className={clsx("figure text-lg sm:text-2xl", last && "text-gold")}>
+                    {formatNumber(now[key])}
+                  </span>
+                  {share !== null && (
+                    <span className="text-xs text-on-brand-muted tabular-nums">
+                      {formatShare(share)}
+                    </span>
+                  )}
                 </span>
-              </Link>
+                <span aria-hidden className="h-1 overflow-hidden rounded-full bg-white/15">
+                  <span
+                    className={clsx(
+                      "block h-full rounded-full",
+                      last ? "bg-gold" : "bg-on-brand-muted group-hover:bg-white",
+                    )}
+                    style={{ width: `${(share ?? 0) * 100}%` }}
+                  />
+                </span>
+              </StageLink>
             </li>
           );
         })}
       </ul>
     </>
   );
+}
+
+function StageLink({
+  href,
+  ...props
+}: {
+  href: string | null;
+  children: React.ReactNode;
+  className: string;
+}) {
+  return href ? <Link prefetch={false} href={href} {...props} /> : <div {...props} />;
 }

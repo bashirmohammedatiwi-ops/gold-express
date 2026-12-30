@@ -2,12 +2,13 @@
 
 import { inOrderWords, OWN_DUE_LABELS, type OwnDue } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Button, ListState, LoadMore, Panel, PanelTitle, Table, textLink } from "@/components/ui";
 import { formatDate, formatNumber } from "@/lib/format";
 import { ProblemDialog } from "../help/problem-dialog";
-import { useCan } from "../queries";
+import { useCan, useMember } from "../queries";
 import { type DueFilter, ownDuesQuery } from "./queries";
 
 /** المال طلباً طلباً، بالأعمدة الثلاثة نفسها: يدفع الزبون، أجرة التوصيل، الصافي لك */
@@ -16,18 +17,22 @@ export function DueRows({
   title,
   asks = false,
   emptyText = "لا شيء هنا الآن.",
+  merchantId,
 }: {
   filter: DueFilter;
   title?: ReactNode;
   /** سطر في كشف: يسأل عن مبلغه */
   asks?: boolean;
   emptyText?: string;
+  /** تاجر يقرأ شريكه ماله */
+  merchantId?: number;
 }) {
-  const query = useInfiniteQuery(ownDuesQuery(filter));
+  const of = merchantId === undefined ? "" : `/partner/merchants/${merchantId}`;
+  const query = useInfiniteQuery(ownDuesQuery(filter, of));
   const [asking, setAsking] = useState<OwnDue>();
   const dues = query.data?.pages.flatMap((page) => page.items) ?? [];
   // كشف من يستلم عن تجار: لكل سطر تاجره
-  const isShared = dues.some(({ merchantName }) => merchantName !== null);
+  const isShared = !of && dues.some(({ merchantName }) => merchantName !== null);
   return (
     <Panel>
       {title && <PanelTitle>{title}</PanelTitle>}
@@ -38,14 +43,21 @@ export function DueRows({
             ...(isShared ? ["التاجر"] : []),
             "يدفع الزبون",
             "أجرة التوصيل",
-            "الصافي لك",
-            ...(asks ? [""] : []),
+            of ? "الصافي له" : "الصافي لك",
+            // اسمه عنصر لا نص، فيبقى زره في الهاتف بجانب مبلغه ولا يأخذ سطراً
+            ...(asks
+              ? [
+                  <span key="ask" className="sr-only">
+                    اسأل عنه
+                  </span>,
+                ]
+              : []),
           ]}
         >
           {dues.map((due) => (
             <tr key={due.id}>
               <td className="max-md:flex-1">
-                <About due={due} />
+                <About due={due} merchantId={merchantId} />
               </td>
               {isShared && <td>{due.merchantName}</td>}
               <td className="tabular-nums">{formatNumber(due.cash)}</td>
@@ -59,16 +71,20 @@ export function DueRows({
                 <bdi>{formatNumber(due.amount)}</bdi>
               </td>
               {asks && (
-                <td>
-                  {due.kind !== "opening" && due.merchantName === null && (
-                    <Button
-                      variant="quiet"
-                      aria-label={`مبلغ طلب ${due.recipientName ?? due.number} غير صحيح`}
-                      onClick={() => setAsking(due)}
-                    >
-                      غير صحيح؟
-                    </Button>
-                  )}
+                <td data-beside className="-me-2.5">
+                  {due.kind !== "opening" &&
+                    due.kind !== "partner_commission" &&
+                    due.merchantName === null && (
+                      <Button
+                        variant="quiet"
+                        aria-label={`مبلغ طلب ${due.recipientName ?? due.number} غير صحيح`}
+                        onClick={() => setAsking(due)}
+                        className="max-md:px-2.5"
+                      >
+                        <CircleHelp aria-hidden className="size-5 md:hidden" />
+                        <span className="max-md:hidden">غير صحيح؟</span>
+                      </Button>
+                    )}
                 </td>
               )}
             </tr>
@@ -90,14 +106,20 @@ export function DueRows({
 }
 
 /** المحاسب لا يفتح الطلب نفسه، ففيه هاتف الزبون وعنوانه. والقديم ليس عندنا */
-function About({ due }: { due: OwnDue }) {
-  const opens = useCan("shipments.read") && due.kind !== "opening" && due.merchantName === null;
+function About({ due, merchantId }: { due: OwnDue; merchantId: number | undefined }) {
+  const { isPartner } = useMember();
+  /** طلب تاجر آخر في كشفه هو: يجد الشريك صاحبه بالرقم، ويفتحه من عنده */
+  const isOthers =
+    merchantId === undefined && (due.merchantName !== null || due.kind === "partner_commission");
+  const opens = useCan("shipments.read") && due.kind !== "opening" && (!isOthers || isPartner);
+  const base = merchantId === undefined ? "/orders" : `/partner/${merchantId}/orders`;
+  const href = isOthers ? `/partner?q=${due.number}` : `${base}/${due.number}`;
   const name = due.recipientName ?? (due.number || inOrderWords(OWN_DUE_LABELS[due.kind]));
   const why = due.kind === "delivery" ? null : (due.note ?? inOrderWords(OWN_DUE_LABELS[due.kind]));
   return (
     <>
       {opens && due.number ? (
-        <Link href={`/orders/${due.number}`} className={textLink}>
+        <Link href={href} className={textLink}>
           {name}
         </Link>
       ) : (

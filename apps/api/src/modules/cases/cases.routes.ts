@@ -12,9 +12,12 @@ import {
   idParam,
   lateCashBody,
 } from "@dahab/shared";
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { colleaguesQuery } from "../../lib/colleagues.ts";
+import { AppError } from "../../lib/errors.ts";
 import { CompensationsService } from "../compensations/compensations.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { CaseClock } from "./case-clock.ts";
@@ -25,6 +28,14 @@ import { CashDecisionsService } from "./cash-decisions.ts";
 import { receiveLateCash } from "./late-cash.ts";
 import { followCases } from "./shipment-cases.ts";
 
+const readHeaders = z.looseObject({ "x-expected-user-id": z.uuid().optional() });
+function reader(request: FastifyRequest) {
+  const actor = actorOf(request);
+  const expected = request.headers["x-expected-user-id"];
+  if (expected !== undefined && expected !== actor.id)
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح القضايا من جديد.");
+  return actor;
+}
 const MINUTE = 60_000;
 
 export const casesModule: Module = {
@@ -44,19 +55,29 @@ export const casesModule: Module = {
       "/api/cases",
       {
         onRequest: allow("shipments.read"),
-        schema: { querystring: caseListQuery, response: { 200: caseListSchema } },
+        schema: {
+          headers: readHeaders,
+          querystring: caseListQuery,
+          response: { 200: caseListSchema },
+        },
       },
-      async (request) => cases.list(actorOf(request), request.query),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return cases.list(reader(request), request.query);
+      },
     );
     app.post(
       "/api/cases",
       {
         onRequest: allow("cases.work"),
-        schema: { body: caseReportBody, response: { 201: created } },
+        schema: {
+          body: caseReportBody,
+          response: { 201: created.extend({ restricted: z.boolean().optional() }) },
+        },
       },
       async (request, reply) => {
-        const id = await steps.report(actorOf(request), request.body, metaOf(request));
-        return reply.status(201).send({ id });
+        const receipt = await steps.reportReceipt(actorOf(request), request.body, metaOf(request));
+        return reply.header("Cache-Control", "no-store").status(201).send(receipt);
       },
     );
     app.get(
@@ -64,35 +85,67 @@ export const casesModule: Module = {
       {
         onRequest: allow("shipments.read"),
         schema: {
-          querystring: caseListQuery.pick({ branchId: true }),
+          headers: readHeaders,
+          querystring: caseListQuery.pick({ branchId: true, kind: true, view: true }),
           response: { 200: caseCountsSchema },
         },
       },
-      async (request) => cases.counts(actorOf(request), request.query.branchId),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return cases.counts(reader(request), request.query);
+      },
     );
     app.get(
       "/api/case-people",
       {
         onRequest: allow("cases.work", "tickets.work"),
-        schema: { querystring: casePeopleQuery, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          headers: readHeaders,
+          querystring: casePeopleQuery,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.people(actorOf(request), request.query.q),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const { q, purpose, offset } = request.query;
+        return steps.people(reader(request), q, purpose, offset);
+      },
     );
     app.get(
       "/api/cases/:id",
       {
         onRequest: allow("shipments.read"),
-        schema: { params: idParam, response: { 200: caseDetailSchema } },
+        schema: {
+          params: idParam,
+          headers: readHeaders,
+          response: { 200: caseDetailSchema },
+        },
       },
-      async (request) => cases.get(actorOf(request), request.params.id),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return cases.get(reader(request), request.params.id);
+      },
     );
     app.get(
       "/api/cases/:id/colleagues",
       {
         onRequest: allow("cases.work"),
-        schema: { params: idParam, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          params: idParam,
+          headers: readHeaders,
+          querystring: colleaguesQuery,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.colleagues(actorOf(request), request.params.id),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return steps.colleagues(
+          reader(request),
+          request.params.id,
+          request.query.q,
+          request.query.selectedId,
+        );
+      },
     );
     app.post(
       "/api/cases/:id/steps",

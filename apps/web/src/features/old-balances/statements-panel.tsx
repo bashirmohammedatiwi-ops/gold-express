@@ -79,8 +79,9 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
                 </Link>
               }
               detail={[calledHim(statement), stateOf(statement)].filter(Boolean).join("، ")}
+              asideBelow
               aside={
-                <span className="flex flex-wrap items-center justify-end gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <b dir="ltr" className="tabular-nums">
                     {formatNumber(balance)}
                   </b>

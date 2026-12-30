@@ -1,4 +1,5 @@
 import type { ScanRefusals, ScanRow } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 
@@ -91,4 +92,60 @@ test("فرع آخر لا يقرأ مسحات هذا الفرع، ولا المن
     expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode, path).toBe(404);
     expect((await w.call(w.cookies.courier, "GET", url)).statusCode, path).toBe(403);
   }
+});
+
+test("ثلاث حالات رفض لنفس الرمز عبر أعمال الفرع تفتح محاولاته وحدها ضمن الأيام المختارة", async () => {
+  const code = "777000111";
+  const first = await w.openSession(store, "receive");
+  const second = await w.openSession(store, "stocktake");
+  // المكررة والمقبولة تُعرض في السجل، ولا تجعل رقم الشحنة ضمن تكرار الرفض.
+  await w.scan(store, second, ok);
+  await w.scan(store, second, ok);
+  await w.scan(store, first, code);
+  await w.scan(store, second, code);
+  expect((await refusals()).recurring).toEqual([]);
+  const { scan } = await w.scan(store, first, code);
+  const report = await refusals();
+  expect(report.recurring).toEqual([{ code, count: 3, lastAt: scan.at }]);
+  expect(report.hasMoreCodes).toBe(false);
+  expect((await refusals({ codePage: 2 })).recurring).toEqual([]);
+  const opened = await list({ code, outcome: "refused" });
+  expect(opened.items.map((row) => row.code)).toEqual([code, code, code]);
+  await w.owner.query("update scans set at = at - interval '1 day' where id = $1", [scan.id]);
+  expect((await refusals()).recurring).toEqual([]);
+  expect((await refusals({ from: "today-1" })).recurring).toMatchObject([{ code, count: 3 }]);
+});
+
+test("العمل غير الموجود في النطاق لا يعرض مسحات، والفترة الفارغة بلا رفض", async () => {
+  const outside = await w.openSession(w.cookies.najafStore, "receive", {}, w.najaf);
+  await w.scan(w.cookies.najafStore, outside, "N55");
+  expect(await list({ sessionId: outside })).toEqual({ items: [], nextCursor: null });
+  expect((await w.call(store, "GET", `/api/scan-sessions/${outside}`)).statusCode).toBe(404);
+  expect(
+    (await w.call(store, "GET", `/api/exports/scan-session?format=xlsx&id=${outside}`)).statusCode,
+  ).toBe(404);
+  expect(await refusals({ from: "today-60", to: "today-59" })).toEqual({
+    outcomes: { accepted: 0, refused: 0, repeated: 0, asked: 0 },
+    reasons: [],
+    recurring: [],
+    hasMoreCodes: false,
+  });
+});
+
+test("يتطابق البحث بالأرقام العربية والمسافات مع السجل وملف المسحات ويمرّ المؤشر دون تكرار", async () => {
+  const sessionId = await w.openSession(store, "receive");
+  const code = "a b ٥۵";
+  const first = await w.scan(store, sessionId, code);
+  await w.scan(store, sessionId, "AB550");
+  const last = await w.scan(store, sessionId, "AB55");
+  const filters = { code, sessionId };
+  expect((await list(filters)).items.map((row) => row.id)).toEqual([last.scan.id, first.scan.id]);
+  expect((await list({ ...filters, cursor: last.scan.id })).items.map((row) => row.id)).toEqual([
+    first.scan.id,
+  ]);
+  const file = await w.call(store, "GET", `/api/exports/scans?format=xlsx&${query(filters)}`);
+  expect(file.statusCode).toBe(200);
+  const [sheet] = await readXlsx(file.rawPayload);
+  expect(sheet?.data.filter((row) => row[1] === "AB55")).toHaveLength(2);
+  expect(sheet?.data.flat()).not.toContain("AB550");
 });

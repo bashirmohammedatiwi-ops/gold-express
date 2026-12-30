@@ -7,7 +7,7 @@ import {
   idParam,
   positionAccountsQuery,
   positionAccountsSchema,
-  positionQuery,
+  positionDayQuery,
   positionSchema,
   profitLinesQuery,
   profitLinesSchema,
@@ -21,6 +21,7 @@ import {
 } from "@dahab/shared";
 import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { moneyHeaders, moneyReader } from "../money/money-reader.ts";
 import { boxesOf, boxStatement } from "./box-statement.ts";
 import { moneyReportExports } from "./money-reports.exports.ts";
 import { positionAccounts, positionOf } from "./position.ts";
@@ -36,9 +37,13 @@ export const moneyReportsModule: Module = {
       "/api/reports/profits",
       {
         onRequest: allow(...REPORTS.profits.permissions),
-        schema: { querystring: profitQuery, response: { 200: profitReportSchema } },
+        schema: {
+          headers: moneyHeaders,
+          querystring: profitQuery,
+          response: { 200: profitReportSchema },
+        },
       },
-      async (request) => profitReport(db, actorOf(request), request.query),
+      async (request, reply) => profitReport(db, moneyReader(request, reply), request.query),
     );
     app.get(
       "/api/reports/profits/lines",
@@ -52,9 +57,13 @@ export const moneyReportsModule: Module = {
       "/api/reports/position",
       {
         onRequest: allow(...REPORTS.position.permissions),
-        schema: { querystring: positionQuery, response: { 200: positionSchema } },
+        schema: {
+          headers: moneyHeaders,
+          querystring: positionDayQuery,
+          response: { 200: positionSchema },
+        },
       },
-      async (request) => positionOf(db, actorOf(request), request.query.day),
+      async (request, reply) => positionOf(db, moneyReader(request, reply), request.query.day),
     );
     app.get(
       "/api/reports/position/accounts",
@@ -68,9 +77,13 @@ export const moneyReportsModule: Module = {
       "/api/reports/settlements",
       {
         onRequest: allow(...REPORTS.settlements.permissions),
-        schema: { querystring: settlementsQuery, response: { 200: settlementsSchema } },
+        schema: {
+          headers: moneyHeaders,
+          querystring: settlementsQuery,
+          response: { 200: settlementsSchema },
+        },
       },
-      async (request) => settlementsReport(db, actorOf(request), request.query),
+      async (request, reply) => settlementsReport(db, moneyReader(request, reply), request.query),
     );
     app.get(
       "/api/reports/settlements/statement",

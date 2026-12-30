@@ -185,6 +185,28 @@ describe("القاعدة تعزل وحدها، حتى لو نسي الكود ا�
 });
 
 describe("إدارة المستخدمين", () => {
+  test("منح محفوظة بلا إدارة الموظفين لا تتيح التعديل أو اختيار الدور للمنح", async () => {
+    const created = await w.call(admin, "POST", "/api/roles", {
+      label: "قراءة فريق الفرع",
+      hint: "مشاهدة الموظفين دون تعديلهم",
+      scopes: ["branch"],
+      permissions: ["dashboard.use", "users.read"],
+      grants: ["courier"],
+      requiresMfa: true,
+    });
+    expect(created.statusCode).toBe(201);
+    const reader = await w.signIn(
+      await w.addPerson(created.json().key, "branch", { branchId: w.najaf.id }),
+    );
+    const [courier] = await listUsers(reader, `?id=${najafCourier.id}`);
+    expect(courier).toMatchObject({ id: najafCourier.id, manageable: false });
+    const roles = (await w.call(reader, "GET", "/api/roles")).json();
+    expect(roles).toContainEqual(expect.objectContaining({ key: "courier", grantable: false }));
+    expect(
+      (await w.call(reader, "PATCH", `/api/users/${najafCourier.id}`, { fullName: "اسم تجريبي" }))
+        .statusCode,
+    ).toBe(403);
+  });
   test("مدير الفرع يضيف موظفاً لفرعه، والموظف يدخل بالكلمة المؤقتة", async () => {
     const res = await w.call(najaf, "POST", "/api/users", newUser({ role: "operations" }));
     expect(res.statusCode).toBe(201);
@@ -334,10 +356,10 @@ describe("الفروع", () => {
     const p = await w.addPerson("operations", "branch", { branchId: w.mosul.id });
     const cookie = await w.signIn(p);
     const set = (isActive: boolean) =>
-      w.call(admin, "PATCH", `/api/branches/${w.mosul.id}`, { isActive });
+      w.call(admin, "PATCH", `/api/branches/${w.mosul.id}`, { isActive, closeReason: "ترميم" });
     await set(false);
     expect((await w.call(cookie, "GET", "/api/auth/me")).statusCode).toBe(401);
-    await expect(w.passwordOnly(p.phone)).rejects.toThrow(/فرعك متوقف/);
+    await expect(w.passwordOnly(p.phone)).rejects.toThrow(/فرعك مغلق/);
     await set(true);
     await w.passwordOnly(p.phone);
   });

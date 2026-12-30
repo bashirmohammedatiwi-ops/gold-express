@@ -6,6 +6,7 @@ import {
   ticketBody,
   ticketCountsSchema,
   ticketDetailSchema,
+  ticketExpectations,
   ticketListQuery,
   ticketListSchema,
   ticketOpenedSchema,
@@ -16,7 +17,10 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { colleaguesQuery } from "../../lib/colleagues.ts";
+import { AppError } from "../../lib/errors.ts";
 import { ticketClock } from "./ticket-clock.ts";
+import { ticketReader, ticketReadHeaders } from "./ticket-read.ts";
 import { TicketStepsService } from "./ticket-steps.service.ts";
 import { TicketViewService } from "./ticket-view.service.ts";
 import { ticketExports } from "./tickets.exports.ts";
@@ -66,32 +70,61 @@ export const ticketsModule: Module = {
     );
     app.get(
       "/api/tickets/next",
-      { onRequest: allow(...READERS), schema: { response: { 200: nextTicketSchema } } },
-      async (request) => tickets.next(actorOf(request)),
+      {
+        onRequest: allow(...READERS),
+        schema: { headers: ticketReadHeaders, response: { 200: nextTicketSchema } },
+      },
+      async (request, reply) => tickets.next(ticketReader(request, reply)),
     );
     app.get(
       "/api/tickets/:id",
       {
         onRequest: allow(...READERS),
-        schema: { params: idParam, response: { 200: ticketDetailSchema } },
+        schema: {
+          headers: ticketReadHeaders,
+          params: idParam,
+          response: { 200: ticketDetailSchema },
+        },
       },
-      async (request) => tickets.get(actorOf(request), request.params.id),
+      async (request, reply) => tickets.get(ticketReader(request, reply), request.params.id),
     );
     app.get(
       "/api/tickets/:id/colleagues",
       {
         onRequest: allow("tickets.work"),
-        schema: { params: idParam, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          headers: ticketReadHeaders,
+          params: idParam,
+          querystring: colleaguesQuery,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.colleagues(actorOf(request), request.params.id),
+      async (request, reply) =>
+        steps.colleagues(
+          ticketReader(request, reply),
+          request.params.id,
+          request.query.q,
+          request.query.selectedId,
+        ),
     );
     app.post(
       "/api/tickets/:id/phone",
       {
         onRequest: allow("tickets.work"),
-        schema: { params: idParam, response: { 200: ticketPhoneSchema } },
+        schema: {
+          params: idParam,
+          body: ticketExpectations.nullish(),
+          response: { 200: ticketPhoneSchema },
+        },
       },
-      async (request) => steps.phone(actorOf(request), request.params.id, metaOf(request)),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const actor = actorOf(request);
+        const { expectedUserId, expectedIsMine } = request.body ?? {};
+        if (expectedUserId !== undefined && expectedUserId !== actor.id)
+          throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح التذكرة من جديد.");
+        return steps.phone(actor, request.params.id, metaOf(request), expectedIsMine);
+      },
     );
     app.post(
       "/api/tickets/:id/steps",

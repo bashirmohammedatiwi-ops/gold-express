@@ -24,6 +24,7 @@ describe("جملة الموظف تصير فلاتر", () => {
     ],
     ["المتأخرة في مخزن النجف", { late: "true", atBranchId: "1", status: "at_warehouse" }],
     ["متأخرة ٣ أيام", { idleDays: "3" }],
+    ["في المخزن منذ أكثر من ٢٥ ساعة في البصرة", { idleHours: "25", atBranchId: "2" }],
     ["مع المندوب أكثر من ٧٢ ساعة", { withCourierHours: "72" }],
     ["مع المندوبين فوق 48 ساعة في النجف", { withCourierHours: "48", atBranchId: "1" }],
     ["لا يرد في البصرة", { reason: "no_answer", atBranchId: "2" }],

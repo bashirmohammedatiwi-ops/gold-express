@@ -10,6 +10,7 @@ import type {
   Branch,
   BranchBoard,
   BranchCourier,
+  BranchNeeds,
   CustomerCardSettings,
   FloorRequest,
   GoodsAsked,
@@ -26,6 +27,7 @@ import type {
   MergePreview,
   OptionalModule,
   Overview,
+  PartnerCommissions,
   PartnerLink,
   PhoneClash,
   Price,
@@ -44,6 +46,7 @@ import type {
   ShipmentTotals,
   Station,
   UserList,
+  WaitingCommission,
 } from "@dahab/shared";
 import {
   infiniteQueryOptions,
@@ -52,7 +55,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, queryString } from "./api";
+import { api, queryString, workAs } from "./api";
 import { forgetSaved } from "./unsaved";
 import { listQuery } from "./work-queries";
 
@@ -67,7 +70,12 @@ export const reasonsQuery = queryOptions({
 });
 export const meQuery = queryOptions({
   queryKey: ["me"],
-  queryFn: () => api<Me>("/auth/me"),
+  queryFn: async () => {
+    const me = await api<Me>("/auth/me");
+    // قبل أن تطلب أي شاشة شيئاً
+    workAs(me.cover?.id ?? null);
+    return me;
+  },
   staleTime: RARELY,
 });
 type DayFilters = { regionId?: string; branchId?: string | number; day?: string };
@@ -179,6 +187,12 @@ export const branchesQuery = queryOptions({
   queryFn: () => api<Branch[]>("/branches"),
   staleTime: RARELY,
 });
+/** ما ينقص فرعاً لم يبدأ. يُضاف من شاشات أخرى، فلا يُعرض قديمه */
+export const branchNeedsQuery = (branchId: number) =>
+  queryOptions({
+    queryKey: ["branches", branchId, "needs"],
+    queryFn: () => api<BranchNeeds>(`/branches/${branchId}/needs`),
+  });
 export const regionsQuery = queryOptions({
   queryKey: ["regions"],
   queryFn: () => api<Region[]>("/regions"),
@@ -223,6 +237,15 @@ export const partnerQuery = (merchantId: number) =>
     queryKey: ["merchant", merchantId, "partner"],
     queryFn: () => api<MerchantPartner>(`/merchants/${merchantId}/partner`),
   });
+export const partnerCommissionsQuery = (merchantId: number) =>
+  queryOptions({
+    queryKey: ["merchant", merchantId, "partner", "commissions"],
+    queryFn: () => api<PartnerCommissions>(`/merchants/${merchantId}/partner/commissions`),
+  });
+export const waitingCommissionsQuery = queryOptions({
+  queryKey: ["waiting-commissions"],
+  queryFn: () => api<WaitingCommission[]>("/partner-commissions/waiting"),
+});
 export const partnerLinksQuery = (merchantId: number) =>
   listQuery<PartnerLink>(`merchants/${merchantId}/partner/merchants`, {});
 export const activationQuery = (merchantId: number) =>
@@ -251,32 +274,37 @@ export const usersQuery = (filters: Filters) =>
 export const staffNameQuery = (id: string) =>
   queryOptions({
     queryKey: ["staff-name", id],
-    queryFn: async () => (await api<UserList>(`/users${queryString({ id })}`)).items[0]?.fullName,
+    queryFn: async () =>
+      (await api<UserList>(`/users${queryString({ id })}`)).items[0]?.fullName ?? null,
     staleTime: RARELY,
   });
 export const shipmentsQuery = (filters: Filters) =>
   infiniteQueryOptions({
     queryKey: ["shipments", filters],
-    queryFn: ({ pageParam }) =>
-      api<ShipmentList>(`/shipments${queryString({ ...filters, cursor: pageParam })}`),
+    queryFn: ({ pageParam, signal }) =>
+      api<ShipmentList>(`/shipments${queryString({ ...filters, cursor: pageParam })}`, { signal }),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 export const shipmentTotalsQuery = (filters: Filters) =>
   queryOptions({
     queryKey: ["shipments", "totals", filters],
-    queryFn: () => api<ShipmentTotals>(`/shipments/totals${queryString(filters)}`),
+    queryFn: ({ signal }) =>
+      api<ShipmentTotals>(`/shipments/totals${queryString(filters)}`, { signal }),
   });
 export const savedSearchesQuery = queryOptions({
   queryKey: ["saved-searches"],
   queryFn: () => api<SavedSearch[]>("/saved-searches"),
   staleTime: 300_000,
 });
-export const merchantsQuery = (filters: Filters) =>
+export const merchantsQuery = (filters: Filters, expectedUserId?: string) =>
   infiniteQueryOptions({
     queryKey: ["merchants", filters],
-    queryFn: ({ pageParam }) =>
-      api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`),
+    queryFn: ({ pageParam, signal }) =>
+      api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`, {
+        signal,
+        ...(expectedUserId && { expectedUserId }),
+      }),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });

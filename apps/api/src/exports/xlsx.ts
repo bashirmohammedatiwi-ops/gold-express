@@ -17,8 +17,29 @@ function cellOf(value: Cell, kind: Sheet["columns"][number]["kind"]): CellObject
   return { value: withDirection(value), type: String };
 }
 
-const sheetOf = ({ title, columns, rows }: Sheet) => ({
-  sheet: title,
+/** Excel لا يقبل اسم ورقة أطول من هذا، ولا هذه العلامات فيه، ولا اسماً مكرراً */
+const LONGEST_NAME = 31;
+/** اسم الورقة أحياناً اسم تاجر كما كتبه من سجّله، فلا يمنع تنزيل الملف */
+function namesFor(titles: readonly string[]): string[] {
+  const used = new Set<string>();
+  return titles.map((title) => {
+    const clean =
+      title
+        .replace(/[[\]:*?/\\]/g, " ")
+        .replace(/^'+|'+$/g, "")
+        .trim() || "ورقة";
+    let name = clean.slice(0, LONGEST_NAME);
+    for (let order = 2; used.has(name.toLowerCase()); order++) {
+      const mark = ` ${order}`;
+      name = clean.slice(0, LONGEST_NAME - mark.length) + mark;
+    }
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+const sheetOf = ({ columns, rows }: Sheet, sheet: string) => ({
+  sheet,
   data: [
     columns.map(({ label }) => ({ value: label, ...HEADER })),
     ...rows.map((row) => row.map((value, i) => cellOf(value, columns[i]?.kind ?? "text"))),
@@ -28,6 +49,7 @@ const sheetOf = ({ title, columns, rows }: Sheet) => ({
   stickyRowsCount: 1,
 });
 
+const ABOUT = "عن الملف";
 /** بيانات القائمة في ورقة نظيفة تُفرز وتُفلتر، ومن نزّلها وفلاترها في الورقة الأخيرة */
 export function toXlsx({ title, about, sheets }: ExportDocument): Promise<Buffer> {
   const totals = sheets.flatMap(({ columns, totals }) =>
@@ -39,10 +61,11 @@ export function toXlsx({ title, about, sheets }: ExportDocument): Promise<Buffer
     { value: label, fontWeight: "bold" },
     cellOf(value, "text"),
   ]);
+  const [, ...names] = namesFor([ABOUT, ...sheets.map((sheet) => sheet.title)]);
   return writeXlsxFile([
-    ...sheets.map(sheetOf),
+    ...sheets.map((sheet, i) => sheetOf(sheet, names[i] ?? "")),
     {
-      sheet: "عن الملف",
+      sheet: ABOUT,
       data: cover,
       columns: [{ width: 24 }, { width: 60 }],
       rightToLeft: true,

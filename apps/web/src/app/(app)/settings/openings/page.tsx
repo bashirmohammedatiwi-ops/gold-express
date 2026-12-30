@@ -14,7 +14,7 @@ import {
   type Tone,
 } from "@/components/ui";
 import { StartDialog } from "@/features/openings/start-dialog";
-import { formatDate, formatMoment } from "@/lib/format";
+import { dayText, formatMoment } from "@/lib/format";
 import { openingsQuery } from "@/lib/opening-queries";
 import { useMe } from "@/lib/queries";
 
@@ -47,7 +47,7 @@ export default function OpeningsPage() {
               <td>
                 <Badge tone={TONES[status]}>{OPENING_STATUS_LABELS[status]}</Badge>
               </td>
-              <td>{formatDate(createdAt)}</td>
+              <td>{dayText(createdAt)}</td>
               <td>{approvedAt ? formatMoment(approvedAt) : "لم ينتقل"}</td>
               <td className="text-end">
                 <OpenLink href={`/openings/${id}`} label={`فتح نقل ${branchName}`} />

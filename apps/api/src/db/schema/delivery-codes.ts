@@ -33,6 +33,8 @@ export const deliveryCodes = pgTable(
     index("delivery_codes_substitute_idx")
       .on(t.usedAt)
       .where(sql`${t.way} = 'substitute' and ${t.usedAt} is not null`),
+    // ما لم يكتبه أحد يُحذف بعد مدة، وهذا فهرسه وحده
+    index("delivery_codes_unused_idx").on(t.expiresAt).where(sql`${t.usedAt} is null`),
     // لا يصدر المندوب لنفسه رمزاً بديلاً
     check("delivery_codes_other", sql`${t.way} <> 'substitute' or ${t.issuedBy} <> ${t.courierId}`),
   ],

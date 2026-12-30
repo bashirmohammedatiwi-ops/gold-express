@@ -26,17 +26,19 @@ export const mergeScans = (known: readonly ScanRow[], fresh: readonly ScanRow[])
     .slice(0, KEPT);
 
 /** كل مسحات الفرع لحظة بلحظة. لا يُطلب إلا ما جاء بعد المعروف */
-export const liveScansQuery = (branchId: number) =>
+export const liveScansQuery = (branchId: number, scope: string, day: string) =>
   queryOptions({
-    queryKey: ["scans", "live", branchId],
-    queryFn: async ({ client, queryKey }): Promise<ScanRow[]> => {
+    queryKey: ["scans", "live", branchId, scope, day],
+    queryFn: async ({ client, queryKey, signal }): Promise<ScanRow[]> => {
       const known = client.getQueryData<ScanRow[]>(queryKey) ?? [];
       const after = settledId(known);
-      const filters = { branchId, from: "today", to: "today", after };
+      const filters = { branchId, from: day, to: day, after };
       const fresh: ScanRow[] = [];
       let cursor: number | null = null;
       for (let page = 0; page < MAX_PAGES; page += 1) {
-        const listed: Listed = await api(`/scans${queryString({ ...filters, cursor })}`);
+        const listed: Listed = await api(`/scans${queryString({ ...filters, cursor })}`, {
+          signal,
+        });
         fresh.push(...listed.items);
         cursor = listed.nextCursor;
         // أول قراءة تكفيها صفحة. بعدها لا تفوت مسحة ولو كثرت

@@ -1,6 +1,11 @@
 /** رفع الشحنات بملف Excel: من تطبيق التاجر، ومن موظفنا عنه. الطريق واحد ومن رفعه مختلف */
 import {
+  canQuickEnter,
   idParam,
+  memberUploadLinesSchema,
+  staffUploadColumnsBody,
+  staffUploadCreateBody,
+  staffUploadLineBody,
   staffUploadSchema,
   staffUploadSentQuery,
   UPLOAD_LIMITS,
@@ -24,7 +29,7 @@ import type { Renderer } from "../../exports/renderer.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
-import { invalidField } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { ShipmentWriter } from "../shipments/shipment-writer.service.ts";
@@ -63,8 +68,8 @@ export const shipmentUploadsModule: Module = {
         schema: { querystring: staffUploadSentQuery, response: { 201: staffUploadSchema } },
       },
       async (request, reply) => {
-        const { name, store = null, merchantId } = request.query;
-        const about = { name, store, merchantId };
+        const { name, store = null, merchantId, expectedOriginBranchId } = request.query;
+        const about = { name, store, merchantId, expectedOriginBranchId };
         const upload = await uploads.receive(
           asStaff(request),
           fileIn(request),
@@ -84,7 +89,16 @@ export const shipmentUploadsModule: Module = {
     );
     sharedRoutes(app, {
       ...{ base: "/api/shipment-uploads", uploads, renderer, byOf: asStaff },
-      ...{ reads: onRequest, creates: onRequest, schema: staffUploadSchema },
+      ...{
+        reads: onRequest,
+        creates: [
+          ...onRequest,
+          async (request: FastifyRequest) => {
+            if (!canQuickEnter(actorOf(request))) throw forbidden();
+          },
+        ],
+        schema: staffUploadSchema,
+      },
     });
   },
 };
@@ -147,6 +161,7 @@ function sharedRoutes(
   app: App,
   { base, uploads, renderer, byOf, reads: onRequest, creates, schema }: Side,
 ): void {
+  const staff = base === "/api/shipment-uploads";
   app.get(`${base}/template`, { onRequest, schema: {} }, async (_request, reply) => {
     const { bytes } = await renderer.render(uploadTemplate, "xlsx");
     return sendFile(reply, { bytes, fileName: "نموذج-شحنات.xlsx" });
@@ -163,7 +178,7 @@ function sharedRoutes(
       schema: {
         params: idParam,
         querystring: uploadLinesQuery,
-        response: { 200: uploadLinesSchema },
+        response: { 200: staff ? uploadLinesSchema : memberUploadLinesSchema },
       },
     },
     async (request) => uploads.lines(byOf(request), request.params.id, request.query),
@@ -172,7 +187,11 @@ function sharedRoutes(
     `${base}/:id/columns`,
     {
       onRequest,
-      schema: { params: idParam, body: uploadColumnsBody, response: { 200: schema } },
+      schema: {
+        params: idParam,
+        body: staff ? staffUploadColumnsBody : uploadColumnsBody,
+        response: { 200: schema },
+      },
     },
     async (request) => uploads.setColumns(byOf(request), request.params.id, request.body),
   );
@@ -180,7 +199,11 @@ function sharedRoutes(
     `${base}/:id/lines/:line`,
     {
       onRequest,
-      schema: { params: uploadLineParam, body: uploadLineBody, response: { 200: schema } },
+      schema: {
+        params: uploadLineParam,
+        body: staff ? staffUploadLineBody : uploadLineBody,
+        response: { 200: schema },
+      },
     },
     async (request) => uploads.fixLine(byOf(request), request.params, request.body),
   );
@@ -188,9 +211,31 @@ function sharedRoutes(
     `${base}/:id/create`,
     {
       onRequest: creates,
-      schema: { params: idParam, body: uploadCreateBody, response: { 200: uploadProgressSchema } },
+      schema: {
+        params: idParam,
+        body: staff ? staffUploadCreateBody : uploadCreateBody,
+        response: { 200: uploadProgressSchema },
+      },
     },
-    async (request) =>
-      createFrom(byOf(request), request.params.id, request.body.withDoubtful, metaOf(request)),
+    async (request) => {
+      if (
+        staff &&
+        "expectedUserId" in request.body &&
+        request.body.expectedUserId !== undefined &&
+        request.body.expectedUserId !== actorOf(request).id
+      )
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح الملف مجدداً من حسابك.");
+      return createFrom(
+        byOf(request),
+        request.params.id,
+        request.body.withDoubtful,
+        metaOf(request),
+        staff &&
+          "expectedReviewVersion" in request.body &&
+          typeof request.body.expectedReviewVersion === "string"
+          ? request.body.expectedReviewVersion
+          : undefined,
+      );
+    },
   );
 }

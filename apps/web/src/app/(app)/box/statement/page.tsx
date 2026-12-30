@@ -1,16 +1,17 @@
 "use client";
 
-import { type BoxStatement, ENTRY_KINDS, FIRST_PERIOD, periodSaid } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { type BoxStatement, FIRST_PERIOD, periodSaid } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
-import { PaperLink } from "@/components/paper-link";
-import { FilterSelect, Headline, ListState, Notice, Pages, Panel, Table } from "@/components/ui";
+import { FilterSelect, Headline, ListState, Notice, Pages, Panel } from "@/components/ui";
 import { PeriodPicker } from "@/features/reports/report-filters";
+import { isOffline } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { boxesQuery, boxStatementQuery } from "@/lib/report-queries";
+import { Movements, PeriodSummary } from "./movements";
 
 const SIZE = 50;
 
@@ -26,17 +27,22 @@ export default function BoxStatementPage() {
   const id = chosen.id || String(boxes.data?.[0]?.id ?? "");
   const query = useQuery({
     ...boxStatementQuery(id, { from, to, page: chosen.page }),
-    placeholderData: keepPreviousData,
     enabled: id !== "",
   });
-  const { data } = query;
+  // لا تبقِ كشف الصندوق السابق عند تبديل الموظف أو رفض الوصول.
+  const data = query.error && !isOffline(query.error) ? undefined : query.data;
+  const page = Number(chosen.page) || 1;
+  const hidden = data?.isOwn && data.untilCheck === null;
+  const beyond = data && page > 1 && !data.items.length;
+  const visible = data && !beyond && !hidden;
   return (
     <Page
       title="كشف الصندوق"
       description={data && `${data.ownerName}، ${data.branchName ?? "الإدارة العامة"}`}
-      {...(id && { download: { name: "box-statement", filters: { id, from, to } } })}
+      {...(visible && { download: { name: "box-statement", filters: { id, from, to } } })}
       header={
-        data && (
+        data &&
+        visible && (
           <Headline
             value={formatNumber(data.closing)}
             label="بقي في الصندوق (د.ع)"
@@ -73,30 +79,43 @@ export default function BoxStatementPage() {
         <PeriodPicker from={from} to={to} onChange={(days) => set({ ...days, page: "" })} />
       </div>
       {data?.isOwn && <OwnBoxNote statement={data} />}
-      <Panel>
-        {data && data.items.length > 0 && <Moves statement={data} />}
-        {boxes.data?.length === 0 ? (
-          <ListState
-            query={boxes}
-            empty
-            emptyText="لا صندوق هنا بعد. يُفتح مع أول نقد يستلمه صاحبه."
-          />
-        ) : (
-          <ListState
-            query={id ? query : boxes}
-            empty={data?.items.length === 0}
-            emptyText={`لا حركة ${periodSaid(from, to)}.`}
-          />
-        )}
-        {data && data.count > SIZE && (
-          <Pages
-            page={Number(chosen.page) || 1}
-            size={SIZE}
-            total={data.count}
-            onChange={(page) => set({ page: String(page) })}
-          />
-        )}
-      </Panel>
+      {data && visible && <PeriodSummary statement={data} offset={(page - 1) * SIZE} />}
+      {!hidden && (
+        <Panel>
+          {data && data.items.length > 0 && (
+            <Movements key={[id, from, to, page].join("/")} items={data.items} total={data.count} />
+          )}
+          {beyond ? (
+            <button
+              className="min-h-11 px-5 font-semibold text-link"
+              type="button"
+              onClick={() => set({ page: "" })}
+            >
+              هذه الصفحة فارغة. ارجع إلى أول الكشف
+            </button>
+          ) : boxes.data?.length === 0 ? (
+            <ListState
+              query={boxes}
+              empty
+              emptyText="لا صندوق هنا بعد. يُفتح مع أول نقد يستلمه صاحبه."
+            />
+          ) : (
+            <ListState
+              query={id ? query : boxes}
+              empty={Boolean(visible && data?.items.length === 0)}
+              emptyText={`لا حركة ${periodSaid(from, to)}.`}
+            />
+          )}
+          {data && data.count > SIZE && (
+            <Pages
+              page={page}
+              size={SIZE}
+              total={data.count}
+              onChange={(page) => set({ page: String(page) })}
+            />
+          )}
+        </Panel>
+      )}
     </Page>
   );
 }
@@ -108,30 +127,4 @@ const OwnBoxNote = ({ statement: { untilCheck } }: { statement: BoxStatement }) 
       ? `ترى صندوقك حتى آخر جرد له، ${formatMoment(untilCheck)}. وما بعده يظهر حين تجرده.`
       : "يظهر كشف صندوقك بعد أول جرد له."}
   </Notice>
-);
-
-const Moves = ({ statement: { items } }: { statement: BoxStatement }) => (
-  <Table head={["الحركة", "الوقت", "دخل", "خرج", "بقي بعدها", "سجّلها"]}>
-    {items.map((line) => (
-      <tr key={line.entryId}>
-        <td className="min-w-44">
-          <PaperLink paper={line.paper}>{ENTRY_KINDS[line.kind]}</PaperLink>
-          {(line.otherName || line.note) && (
-            <span className="block text-xs text-muted">
-              {[line.otherName, line.note].filter(Boolean).join("، ")}
-            </span>
-          )}
-        </td>
-        <td className="whitespace-nowrap">{formatMoment(line.at)}</td>
-        <td className="font-semibold text-good tabular-nums">
-          {line.amount > 0 && formatNumber(line.amount)}
-        </td>
-        <td className="font-semibold text-bad tabular-nums">
-          {line.amount < 0 && formatNumber(-line.amount)}
-        </td>
-        <td className="font-bold tabular-nums">{formatNumber(line.balance)}</td>
-        <td>{line.actorName}</td>
-      </tr>
-    ))}
-  </Table>
 );

@@ -135,7 +135,30 @@ class DetailFields extends StatelessWidget {
         error: errorOf('pieces'),
         onChanged: (_) => onChanged(),
       ),
+      const Text('حجم الطرد', style: Texts.strong),
+      ChoiceChips<ParcelSize?>(
+        chosen: form.parcelSize,
+        wraps: true,
+        options: [
+          (null, 'غير محدد'),
+          for (final size in ParcelSize.values)
+            if (size != ParcelSize.unknown) (size, size.label),
+        ],
+        onChoose: (size) {
+          form.parcelSize = size;
+          onChanged();
+        },
+      ),
+      if (errorOf('parcelSize') case final error?) Missing(error),
       AppCard.rows([
+        YesNoRow(
+          'قابل للكسر',
+          isOn: form.fragile,
+          onChange: (isOn) {
+            form.fragile = isOn;
+            onChanged();
+          },
+        ),
         YesNoRow(
           'يفتحها الزبون قبل الدفع',
           isOn: form.allowOpen,
@@ -145,6 +168,7 @@ class DetailFields extends StatelessWidget {
           },
         ),
       ]),
+      if (errorOf('fragile') case final error?) Missing(error),
       // إذا صارت لازمة سُئل عنها مع المبلغ
       if (!form.needsValue)
         AppField(

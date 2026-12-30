@@ -35,18 +35,21 @@
     block(width: 100%, stroke: 0.6mm, inset: 2mm, align(center, text(20pt, notice)))
   },
   block(width: 100%, stroke: (bottom: 0.6mm), inset: (bottom: 3mm), grid(
-    columns: (auto, 1fr),
+    columns: (auto, 1fr, auto),
     column-gutter: 4mm,
     align: horizon,
     text(38pt, ltr(it.code)),
     stack(spacing: 2.5mm, text(16pt, it.governorate), text(14pt, it.area)),
+    // من يفرز يعرف أن للطلب بقية
+    if it.parcel != none { box(stroke: 0.6mm, inset: 2mm, text(14pt, it.parcel)) },
   )),
   align(center, stack(
     spacing: 2mm,
     drawing(it.barcode, width: 84mm, height: 18mm, fit: "stretch"),
     text(15pt, tracking: 1mm, ltr(it.number)),
   )),
-  block(width: 100%, fill: black, inset: 2.5mm, align(center, text(22pt, fill: white, it.amount))),
+  // ذيل العين في «د.ع» أنزل من الأرقام
+  block(width: 100%, fill: black, inset: (x: 2.5mm, top: 2mm, bottom: 3.2mm), align(center, text(22pt, fill: white, it.amount))),
   block(height: 100%, clip: true, grid(
     columns: (1fr, 28mm),
     column-gutter: 3mm,
@@ -74,8 +77,8 @@
       if it.phone2 != none { align(center, text(12pt, ltr(it.phone2))) },
     ),
   )),
-  block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(10pt)[
-    ذهب اكسبرس #h(1fr) القطع: #it.pieces #h(1fr) #it.opening
+  block(width: 100%, stroke: (top: 0.3mm), inset: (top: 2mm), text(if it.handling == none { 10pt } else { 9pt })[
+    ذهب اكسبرس #h(1fr) #if it.handling != none [#strong(it.handling) #h(1fr)] القطع: #it.pieces #h(1fr) #it.opening
   ]),
 )
 

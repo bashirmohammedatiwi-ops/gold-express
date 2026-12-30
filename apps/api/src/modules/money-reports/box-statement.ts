@@ -10,25 +10,12 @@ import {
   type boxStatementQuery,
   can,
 } from "@dahab/shared";
-import {
-  aliasedTable,
-  and,
-  asc,
-  desc,
-  eq,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import {
   accounts,
-  boxChecks,
   cashTransfers,
   ledgerDays,
   ledgerEntries,
@@ -38,11 +25,14 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { worksInBranch } from "../../lib/covers.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
+import { receivesCash } from "../../lib/hidden-cash.ts";
 import { PAGE } from "../../lib/page.ts";
 import { DIFFERENCE_PAPER, paperOf } from "../../lib/papers.ts";
-import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { onDays } from "../shipments/shipment-filters.ts";
+import { lastCheckOf } from "./own-box.ts";
 
 /** ما يراه من الصناديق: كلها في نطاقه لمن يراجع المال، وصندوقه وحده لصاحبه */
 const seenBy = (actor: Actor): SQL | undefined =>
@@ -55,9 +45,10 @@ const seenBy = (actor: Actor): SQL | undefined =>
       : eq(accounts.userId, actor.id),
   );
 
-/** صاحبه يعمل الآن في فرعه نفسه */
+/** صاحبه يعمل الآن في فرعه نفسه، ولو بتغطية */
 const IS_ACTIVE = sql<boolean>`(${users.isActive}
-  and ${users.branchId} is not distinct from ${accounts.branchId})`;
+  and (${users.branchId} is not distinct from ${accounts.branchId}
+    or ${worksInBranch(accounts.branchId, "cash.receive")}))`;
 
 const selectBoxes = (tx: Tx, where: SQL | undefined) =>
   tx
@@ -122,6 +113,7 @@ export const boxStatement = (
         ownerName: box.ownerName,
         branchName: box.branchName,
         opening,
+        byKind: sums.byKind,
         in: sums.in,
         out: sums.out,
         closing: opening + sums.in - sums.out,
@@ -135,7 +127,7 @@ export const boxStatement = (
 
 /** نقد خرج من هذا الصندوق وسيعدّه من يسأل: كشفه يقول له كم أُرسل */
 async function assertNotComing(tx: Tx, actor: Actor, ownerId: string): Promise<void> {
-  if (!can(actor, "cash.receive")) return;
+  if (!receivesCash(actor)) return;
   const [coming] = await tx
     .select({ id: cashTransfers.id })
     .from(cashTransfers)
@@ -154,34 +146,6 @@ async function assertNotComing(tx: Tx, actor: Actor, ownerId: string): Promise<v
       "أرسل صاحب هذا الصندوق نقداً ينتظر من يعدّه. يُفتح كشفه بعد استلامه",
     );
   }
-}
-
-/** آخر جرد ثبت، وآخر قيد كان في الصندوق حينها مع قيد الفرق نفسه. الجرد الملغى لا يُحسب */
-async function lastCheckOf(tx: Tx, box: BoxRow) {
-  const [check] = await tx
-    .select({
-      closedAt: sql<Date>`${boxChecks.closedAt}`.mapWith(boxChecks.closedAt),
-      counted: boxChecks.counted,
-      lastEntryId: sql<number>`greatest(${boxChecks.lastEntryId}, (
-        select max(l.entry_id) from ledger_lines l
-        join ledger_entries e on e.id = l.entry_id and e.at = l.at
-        where l.account_id = ${box.id} and l.entry_id > ${qualified(boxChecks.lastEntryId)}
-          and e.kind in ('shortage', 'surplus') and e.document_id = ${qualified(boxChecks.id)}
-          and e.at between ${qualified(boxChecks.checkedAt)} and ${qualified(boxChecks.closedAt)}
-      ))`.mapWith(Number),
-    })
-    .from(boxChecks)
-    .where(
-      and(
-        eq(boxChecks.ownerId, box.ownerId),
-        sql`${boxChecks.branchId} is not distinct from ${box.branchId}`,
-        isNotNull(boxChecks.closedAt),
-        isNull(boxChecks.undoneAt),
-      ),
-    )
-    .orderBy(desc(boxChecks.id))
-    .limit(1);
-  return check;
 }
 
 async function movedFrom(tx: Tx, accountId: number, from: string, last: number): Promise<number> {
@@ -215,46 +179,65 @@ async function linesOf(
   opening: number,
   size: number,
 ) {
-  const amount = ledgerLines.amount;
-  const byTime = sql`${ledgerLines.at}, ${ledgerLines.entryId}, ${ledgerLines.position}`;
+  // الكشف وتفصيله من الأسطر نفسها وفي لقطة واحدة، حتى لو وصل نقد أثناء القراءة.
+  const visible = tx.$with("visible_box_lines").as(
+    tx
+      .select({
+        entryId: ledgerLines.entryId,
+        at: ledgerLines.at,
+        position: ledgerLines.position,
+        amount: ledgerLines.amount,
+      })
+      .from(ledgerLines)
+      .where(
+        and(
+          eq(ledgerLines.accountId, accountId),
+          limit === null ? undefined : lte(ledgerLines.entryId, limit),
+          ...onDays(ledgerLines.at, from, to),
+        ),
+      ),
+  );
+  const { amount, at, entryId, position } = visible;
+  const grouped = tx.$with("kind_totals").as(
+    tx
+      .select({
+        kind: ledgerEntries.kind,
+        count: sql<number>`count(*)::int`.as("count"),
+        in: sql<number>`sum(greatest(${amount}, 0))`.as("in"),
+        out: sql<number>`-sum(least(${amount}, 0))`.as("out"),
+        net: sql<number>`sum(${amount})`.as("net"),
+      })
+      .from(visible)
+      .innerJoin(ledgerEntries, and(eq(ledgerEntries.id, entryId), eq(ledgerEntries.at, at)))
+      .groupBy(ledgerEntries.kind),
+  );
+  const byTime = sql`${at}, ${entryId}, ${position}`;
   const lines = tx
     .select({
-      entryId: ledgerLines.entryId,
-      at: ledgerLines.at,
-      position: ledgerLines.position,
+      entryId,
+      at,
+      position,
       amount,
       moved: sql<number>`sum(${amount}) over (order by ${byTime})`.mapWith(Number).as("moved"),
-      came: sql<number>`coalesce(sum(${amount}) filter (where ${amount} > 0) over (), 0)`
-        .mapWith(Number)
-        .as("came"),
-      went: sql<number>`coalesce(-sum(${amount}) filter (where ${amount} < 0) over (), 0)`
-        .mapWith(Number)
-        .as("went"),
-      count: sql<number>`(count(*) over ())::int`.as("lines_count"),
     })
-    .from(ledgerLines)
-    .where(
-      and(
-        eq(ledgerLines.accountId, accountId),
-        limit === null ? undefined : lte(ledgerLines.entryId, limit),
-        ...onDays(ledgerLines.at, from, to),
-      ),
-    )
+    .from(visible)
     .orderBy(byTime)
     .limit(size)
     .offset((page - 1) * size)
     .as("box_lines");
   const other = otherSide(tx, lines, accountId);
   const rows = await tx
+    .with(visible, grouped)
     .select({
       line: {
+        // مرة واحدة في الصفحة ولو كان التنزيل آلاف الأسطر.
+        byKind: sql<BoxStatement["byKind"] | null>`case when row_number() over (
+          order by ${lines.at}, ${lines.entryId}, ${lines.position}
+        ) = 1 then (select json_agg(k order by k.count desc, k.kind) from kind_totals k) end`,
         entryId: lines.entryId,
         at: lines.at,
         amount: lines.amount,
         moved: lines.moved,
-        came: lines.came,
-        went: lines.went,
-        count: lines.count,
       },
       kind: ledgerEntries.kind,
       documentId: ledgerEntries.documentId,
@@ -273,11 +256,12 @@ async function linesOf(
     .leftJoin(shipments, eq(shipments.id, ledgerEntries.shipmentId))
     .leftJoinLateral(other, sql`true`)
     .orderBy(asc(lines.at), asc(lines.entryId), asc(lines.position));
-  const first = rows[0]?.line;
+  const byKind = rows[0]?.line.byKind ?? [];
   return {
-    in: first?.came ?? 0,
-    out: first?.went ?? 0,
-    count: first?.count ?? 0,
+    byKind,
+    in: byKind.reduce((sum, row) => sum + row.in, 0),
+    out: byKind.reduce((sum, row) => sum + row.out, 0),
+    count: byKind.reduce((sum, row) => sum + row.count, 0),
     items: rows.map(({ line, actorName, otherName, note, ...about }) => ({
       entryId: line.entryId,
       at: line.at.toISOString(),

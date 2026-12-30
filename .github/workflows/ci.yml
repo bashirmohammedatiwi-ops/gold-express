@@ -15,7 +15,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # قد تستغرق اختبارات الخادم وفحص الصلاحيات 35 دقيقة قبل بدء بناء الويب واختباراته.
+    timeout-minutes: 75
     services:
       db:
         image: postgres:18

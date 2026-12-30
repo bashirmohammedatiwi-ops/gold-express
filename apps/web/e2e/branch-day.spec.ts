@@ -1,5 +1,13 @@
+import type { CourierAppDay } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { COURIER_PHONE, createShipment, MANAGER, openSection, phoneOf, shot } from "./helpers.ts";
+import {
+  createShipment,
+  MANAGER,
+  openSection,
+  phoneOf,
+  shot,
+  WAITING_COURIER_PHONE,
+} from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -17,12 +25,15 @@ async function waitingNumbers(page: Page): Promise<string[]> {
   await expect(numbers.first()).toBeVisible();
   const found = await numbers.allTextContents();
   await page.keyboard.press("Escape");
+  // قد يبقى التركيز على زر «الباقي» إلى أن تُغلق نافذته، فيعيد Enter فتحها.
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("الماسح")).toBeFocused();
   return found;
 }
 
 test("التاجر يجلب شحنته، فيُدخلها المخزن بالمسح، والرقم الغريب يُرفض", async ({ page }) => {
   const number = await createShipment(page);
-  await openSection(page, "المخزن");
+  await openSection(page, "العمليات");
   await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
 
@@ -45,9 +56,44 @@ test("التاجر يجلب شحنته، فيُدخلها المخزن بالم�
   await expect(page.getByText("في المخزن").first()).toBeVisible();
 });
 
+test("المتصفح البطيء لا يحوّل المسحة إلى كتابة باليد، والكتابة تحتاج سبباً", async ({ page }) => {
+  const number = await createShipment(page);
+  await openSection(page, "العمليات");
+  await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
+  const scanner = page.getByLabel("الماسح");
+  await expect(scanner).toBeFocused();
+
+  await page.keyboard.type(number, { delay: 60 });
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("رقم الشحنة أو الكيس")).toHaveValue(number);
+  await expect(dialog.getByLabel("لماذا لم يُمسح؟")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(scanner).toBeFocused();
+
+  // ضغطات الماسح تفصلها ٥ مللي ثانية، لكن الجهاز يعالج كل ضغطة بعد ٦٠
+  await page.evaluate(() => {
+    let time = 1000;
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        time += 5;
+        Object.defineProperty(event, "timeStamp", { value: time });
+      },
+      { capture: true },
+    );
+  });
+  await page.keyboard.type(number, { delay: 60 });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText(number);
+  await expect(page.locator("footer .figure")).toHaveText(/^1/);
+  await page.getByRole("button", { name: "إنهاء" }).click();
+  await expect(page).toHaveURL(/\/store$/);
+});
+
 test("انقطع الاتصال وأُغلقت الصفحة: المسحة محفوظة في الجهاز وتُرسل عند الرجوع", async ({ page }) => {
   const number = await createShipment(page);
-  await openSection(page, "المخزن");
+  await openSection(page, "العمليات");
   await page.getByRole("button", { name: /أدخل ما وصل من التجار/ }).click();
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
   const counter = page.locator("footer .figure");
@@ -72,7 +118,8 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
     .first()
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("السائق").selectOption({ index: 1 });
+  // ما تحمله حافلة أو شركة نقل يُسأل فيه عمن يسلّمها لها
+  await dialog.getByLabel(/السائق|من يسلّمها/).selectOption({ index: 1 });
   await dialog.getByLabel("متى تصل؟").fill("2030-01-01T10:00");
   await shot(page, "trip-new");
   await dialog.getByRole("button", { name: "افتحها وابدأ التحميل" }).click();
@@ -91,11 +138,11 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
 
 test("المشرف يوزع بضغطة، ثم يغيّر المندوب", async ({ page }) => {
   await page.goto("/");
-  await openSection(page, "التوزيع");
+  await openSection(page, "الأسطول");
   await shot(page, "dispatch", true);
-  await page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" }).click();
+  await page.getByRole("button", { name: "وزّعها حسب المناطق" }).click();
   await expect(page.getByRole("button", { name: /^غيّر توزيع/ }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "وزّعها على من يعرف مناطقها" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "وزّعها حسب المناطق" })).toHaveCount(0);
 
   await page
     .getByRole("button", { name: /^غيّر توزيع/ })
@@ -129,13 +176,25 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   playwright,
   baseURL,
 }) => {
-  const number = await createShipment(page);
-  const phone = await phoneOf(playwright, String(baseURL), COURIER_PHONE);
-  const { courierId } = await (await phone.get("/api/courier-app/day")).json();
+  const phone = await phoneOf(playwright, String(baseURL), WAITING_COURIER_PHONE);
+  const { courierId, stops, at }: CourierAppDay = await (
+    await phone.get("/api/courier-app/day")
+  ).json();
+  // المشرف لا يتلقى نتيجة لشحنة لم يحملها المندوب. نختار زيارة فعلية ومبلغاً غير مطابق.
+  const stop = stops.find(
+    ({ state, codAmount }) => (state === "to_visit" || state === "offered") && codAmount > 1000,
+  );
+  if (!stop) throw new Error("لم توجد شحنة تنتظر زيارة المندوب");
+  const { number } = stop;
   const now = new Date().toISOString();
-  const result = { requestId: crypto.randomUUID(), number, result: "deliver", collected: 25_000 };
+  const result = {
+    requestId: crypto.randomUUID(),
+    number,
+    result: "deliver",
+    collected: stop.codAmount - 1000,
+  };
   const sent = await phone.post("/api/courier-app/results", {
-    data: { sentAt: now, results: [{ ...result, at: now, knownAt: now }] },
+    data: { sentAt: now, results: [{ ...result, at: now, knownAt: at }] },
   });
   expect(await sent.json()).toMatchObject([{ outcome: "supervisor" }]);
 
@@ -144,7 +203,7 @@ test("تسليم وصل من هاتف المندوب ولم تقبله الشح�
   await expect(waiting).toContainText(number);
   await shot(page, "courier-unplaced", true);
   await waiting.getByRole("button", { name: "عرفت ما حدث" }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("ضغط على شحنة أخرى بالخطأ");
+  await page.getByRole("dialog").getByRole("textbox").fill("أخطأ في إدخال المبلغ");
   await page.getByRole("button", { name: "احسمها" }).click();
   await expect(waiting).toHaveCount(0);
 });

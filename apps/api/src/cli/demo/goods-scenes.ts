@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { companyGoods, compensations, shipments } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { CompanyGoodsService } from "../../modules/company-goods/company-goods.service.ts";
@@ -13,6 +12,7 @@ import { followLoss } from "../../modules/compensations/follow-loss.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels } from "./parcels.ts";
 import { brokenBox } from "./photos.ts";
 
@@ -27,7 +27,7 @@ export async function addGoodsScenes(
   const support = actorFrom(people.najafSupport);
   const manager = actorFrom(people.najafManager);
   const admin = actorFrom(people.admin);
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followLoss);
   const operations = new OperationsService(db, events);
   const compensations = new CompensationsService(db, operations);

@@ -23,8 +23,11 @@ class AppScreen extends StatelessWidget {
     this.isBlue = false,
     this.isAlarm = false,
     this.fills = false,
+    this.scrollBelow = false,
+    this.sliver,
     required this.children,
-  });
+  }) : assert(!fills || sliver == null),
+       assert(!scrollBelow || (sliver == null && below != null && !fills && !isBlue && !isAlarm));
 
   final String title;
   final String? subtitle;
@@ -51,21 +54,29 @@ class AppScreen extends StatelessWidget {
 
   /// المحتوى يملأ ارتفاع الشاشة إذا كان أقصر منها، فيتمدد ما فيه من Expanded
   final bool fills;
+
+  /// يبقى الاسم والأزرار في المتناول بينما تتحرك أرقام الرئيسية مع المحتوى.
+  final bool scrollBelow;
   final List<Widget> children;
+
+  /// قائمة طويلة بعد أدوات الشاشة. تشترك معها في التمرير من دون بناء كل عناصرها.
+  final Widget? sliver;
 
   /// خط أكبر من هذا يأخذ معه الرأس نصف الشاشة، فينزلق مع المحتوى بدل أن يثبت فوقه
   static const _largeText = 1.5;
 
   @override
   Widget build(BuildContext context) {
-    final movesHeader = MediaQuery.textScalerOf(context).scale(1) > _largeText;
+    final movesHeader = !scrollBelow && MediaQuery.textScalerOf(context).scale(1) > _largeText;
     final header = ScreenHeader(this);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final footer = keyboard > 0 ? footerWhileTyping ?? this.footer : this.footer;
     // ما تحت المحتوى حين لا زر ثابتاً تحته: حافة الهاتف، أو بروز المعيّن الذهبي
     final under = footer.isEmpty ? MediaQuery.paddingOf(context).bottom : 0.0;
-    Widget body = fills ? _filled(under) : _scrolled(under);
-    if (movesHeader) {
+    Widget body;
+    if (sliver case final list?) {
+      body = _lazy(under, movesHeader ? header : null, list);
+    } else if (movesHeader) {
       body = SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(
@@ -75,6 +86,8 @@ class AppScreen extends StatelessWidget {
           ],
         ),
       );
+    } else {
+      body = fills ? _filled(under) : _scrolled(under);
     }
     if (onRefresh case final onRefresh?) {
       body = RefreshIndicator(onRefresh: onRefresh, child: body);
@@ -106,8 +119,46 @@ class AppScreen extends StatelessWidget {
     );
   }
 
-  Widget _scrolled(double under) =>
-      SingleChildScrollView(physics: const AlwaysScrollableScrollPhysics(), child: _content(under));
+  Widget _lazy(double under, Widget? header, Widget list) => CustomScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    slivers: [
+      if (header != null) SliverToBoxAdapter(child: header),
+      if (children.isNotEmpty)
+        SliverToBoxAdapter(
+          child: ReadingColumn(
+            padding: const EdgeInsets.fromLTRB(Shape.side, Shape.side, Shape.side, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: children,
+            ),
+          ),
+        ),
+      SliverLayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.crossAxisExtent;
+          final inset =
+              Shape.side + (width > ReadingColumn.widest ? (width - ReadingColumn.widest) / 2 : 0);
+          return SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              children.isEmpty ? Shape.side : 0,
+              inset,
+              24 + under,
+            ),
+            sliver: list,
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _scrolled(double under) => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    child: scrollBelow
+        ? Column(children: [ScrollingHeaderBody(below!), _content(under)])
+        : _content(under),
+  );
 
   Widget _filled(double under) => LayoutBuilder(
     builder: (context, room) => SingleChildScrollView(

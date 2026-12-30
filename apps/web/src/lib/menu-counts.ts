@@ -1,5 +1,6 @@
 import { can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { RARELY, useMe } from "./queries";
 import { caseCountsQuery, ticketCountsQuery } from "./work-queries";
 
@@ -9,11 +10,20 @@ const EVERY = { refetchInterval: 120_000, staleTime: RARELY };
 /** ما ينتظر صاحب الحساب نفسه في كل قسم، بمسار القسم */
 export function useMenuCounts(): Partial<Record<string, number>> {
   const me = useMe();
-  const cases = useQuery({ ...caseCountsQuery(""), ...EVERY, enabled: can(me, "cases.work") });
-  const tickets = useQuery({
-    ...ticketCountsQuery(""),
+  const ticketScope = useTicketScope();
+  const maySeeCases = !!ticketScope && can(me, "cases.work") && can(me, "shipments.read");
+  const cases = useQuery({
+    ...caseCountsQuery("", ticketScope, "", undefined, me.id),
     ...EVERY,
-    enabled: can(me, "tickets.work"),
+    enabled: maySeeCases,
   });
-  return { "/cases": cases.data?.views.mine, "/support": tickets.data?.views.mine };
+  const tickets = useQuery({
+    ...ticketCountsQuery("", ticketScope),
+    ...EVERY,
+    enabled: can(me, "tickets.work") && !!ticketScope,
+  });
+  return {
+    "/cases": maySeeCases && cases.isSuccess ? cases.data?.views.mine : undefined,
+    "/support": can(me, "tickets.work") && tickets.isSuccess ? tickets.data?.views.mine : undefined,
+  };
 }

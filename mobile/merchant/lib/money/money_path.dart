@@ -15,7 +15,12 @@ class MoneyPath extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AppCard(
     spacing: 2,
     children: [
-      const Text('طريق مالك', style: Texts.strong),
+      const Row(
+        children: [
+          Expanded(child: SectionTitle('طريق مالك')),
+          Text('د.ع', style: Texts.small),
+        ],
+      ),
       _Station(
         'شحنات لم تُسلَّم بعد',
         note: 'لك إذا سُلّمت كلها',
@@ -38,7 +43,7 @@ class MoneyPath extends ConsumerWidget {
         note: switch (money) {
           OwnMoney(payeeName: _?) => 'يخرج لشريكك',
           OwnMoney(open: _?) => 'تسحبه بعد أن ينتهي طلبك',
-          _ => 'تسحبه متى شئت',
+          _ => 'ما وصل إلى الفرع من مستحقاتك',
         },
         amount: money.available,
         tone: Tone.good,
@@ -87,19 +92,32 @@ class _Station extends StatelessWidget {
                 ),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 2,
                     children: [
-                      Text(name, style: Texts.strong),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 2,
+                        children: [
+                          Text(name, style: Texts.strong),
+                          Text(
+                            formatNumber(amount),
+                            textDirection: TextDirection.ltr,
+                            style: Texts.figure.copyWith(
+                              fontSize: 20,
+                              color: amount == 0
+                                  ? context.palette.muted
+                                  : isLast
+                                  ? context.palette.good
+                                  : context.palette.ink,
+                            ),
+                          ),
+                        ],
+                      ),
                       Text(note, style: Texts.small.copyWith(color: context.palette.muted)),
                     ],
-                  ),
-                ),
-                // بخط كبير على هاتف ضيق يصغر المبلغ ولا يُقص
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(formatNumber(amount), style: Texts.figure.copyWith(fontSize: 20)),
                   ),
                 ),
               ],

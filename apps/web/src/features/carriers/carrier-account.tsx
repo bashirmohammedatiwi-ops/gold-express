@@ -20,6 +20,7 @@ import {
   Notice,
   Panel,
   PanelTitle,
+  Strip,
   Table,
   Toggle,
   textLink,
@@ -71,19 +72,21 @@ export function CarrierAccount({ carrier }: { carrier: CarrierFile }) {
           >
             ما عليها لنا
           </PanelTitle>
-          <div className="flex flex-wrap gap-2.5 px-5 pb-3">
-            {FILTERS.map((one) => (
-              <Toggle
-                key={one}
-                pressed={filter === one}
-                onChange={() => setFilters({ filter: one })}
-              >
-                {CARRIER_LINE_FILTERS[one]}
-                {one === "disputed" && carrier.disputedLines > 0 && (
-                  <b className="ms-2 tabular-nums">{formatNumber(carrier.disputedLines)}</b>
-                )}
-              </Toggle>
-            ))}
+          <div className="px-4 pb-3">
+            <Strip>
+              {FILTERS.map((one) => (
+                <Toggle
+                  key={one}
+                  pressed={filter === one}
+                  onChange={() => setFilters({ filter: one })}
+                >
+                  {CARRIER_LINE_FILTERS[one]}
+                  {one === "disputed" && carrier.disputedLines > 0 && (
+                    <b className="ms-2 tabular-nums">{formatNumber(carrier.disputedLines)}</b>
+                  )}
+                </Toggle>
+              ))}
+            </Strip>
           </div>
           <Items id={id} filter={filter} mayDecide={may.decide} />
         </Panel>

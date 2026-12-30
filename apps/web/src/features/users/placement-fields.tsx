@@ -1,12 +1,13 @@
 "use client";
 
-import { type Role, SCOPE_LABELS, type User } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { can, type Role, SCOPE_LABELS, SYSTEM_PERMISSION, type User } from "@dahab/shared";
 import { useState } from "react";
-import { BranchField, ChooseOption, NamedOptions } from "@/components/choices";
-import { SelectField } from "@/components/ui";
+import { ChooseOption } from "@/components/choices";
+import { Notice, SelectField } from "@/components/ui";
 import { numberOrNull } from "@/lib/form";
-import { regionsQuery, stationsQuery, useMe } from "@/lib/queries";
+import { useMe } from "@/lib/queries";
+import { RoleFinder, RoleGuide } from "./role-guide";
+import { WorkLocation } from "./work-location";
 
 /** الدور، ثم أين يعمل. تظهر الخيارات التي يستطيع المستخدم منحها فقط، والسيرفر يعيد الفحص */
 export function PlacementFields({
@@ -21,30 +22,57 @@ export function PlacementFields({
   errorOf: (name: string) => string | undefined;
 }) {
   const me = useMe();
-  const scopesOf = (role: Role | undefined) =>
-    (role?.scopes ?? []).filter(
-      (scope) => me.scope === "company" || scope === "branch" || scope === me.scope,
-    );
+  // أضيق نطاق ممكن أولاً، مع الحفاظ على النطاق الفعلي عند تعديل الموظف.
+  const needsMfa = user?.requiresMfa && !can(me, SYSTEM_PERMISSION);
+  const available = roles
+    .filter((role) => role.grantable && (!needsMfa || role.requiresMfa))
+    .map((role) => ({
+      ...role,
+      scopes: (["branch", "region", "company"] as const).filter(
+        (scope) =>
+          role.scopes.includes(scope) &&
+          (me.scope === "company" || scope === "branch" || scope === me.scope),
+      ),
+    }))
+    .filter((role) => role.scopes.length > 0);
   const [roleKey, setRoleKey] = useState(user?.role ?? "");
-  const role = roles.find((r) => r.key === roleKey);
-  const scopes = scopesOf(role);
+  const role = available.find((r) => r.key === roleKey);
+  const scopes = role?.scopes ?? [];
   const [chosenScope, setScope] = useState<string>(user?.scope ?? "");
   const scope = scopes.find((s) => s === chosenScope) ?? scopes[0];
 
+  function choose(key: string) {
+    if (key !== roleKey) {
+      setRoleKey(key);
+      setScope(key === user?.role ? user.scope : "");
+    }
+  }
+
   return (
     <>
+      {available.length === 0 && (
+        <div className="sm:col-span-2">
+          <Notice tone="warn">لا توجد أدوار تناسب نطاق عملك.</Notice>
+        </div>
+      )}
+      {needsMfa && (
+        <p className="text-sm text-muted sm:col-span-2">
+          نقل هذا الموظف إلى دور لا يتطلب التحقق بخطوتين بيد الإدارة العامة.
+        </p>
+      )}
+      <RoleFinder roles={available} choose={choose} />
       <div className="sm:col-span-2">
         <SelectField
           label="الدور"
           name="role"
-          value={roleKey}
-          onChange={(event) => setRoleKey(event.target.value)}
+          value={role?.key ?? ""}
+          onChange={(event) => choose(event.target.value)}
           required
           error={errorOf("role")}
           hint={role?.hint}
         >
           <ChooseOption />
-          {roles.map((r) => (
+          {available.map((r) => (
             <option key={r.key} value={r.key}>
               {r.label}
             </option>
@@ -68,9 +96,18 @@ export function PlacementFields({
       ) : (
         <input type="hidden" name="scope" value={scope ?? ""} />
       )}
-      {scope === "region" && <RegionField user={user} error={errorOf("regionId")} />}
-      {scope === "branch" && (
-        <BranchAndStation user={user} defaultBranchId={defaultBranchId} errorOf={errorOf} />
+      {role && scope && (
+        <>
+          <WorkLocation
+            key={scope === "region" ? role.key : scope}
+            scope={scope}
+            role={role}
+            user={user}
+            defaultBranchId={defaultBranchId}
+            errorOf={errorOf}
+          />
+          <RoleGuide role={role} roles={roles} scope={scope} user={user} />
+        </>
       )}
     </>
   );
@@ -90,60 +127,3 @@ export const placementOf = ({
   branchId: numberOrNull(branchId),
   stationId: numberOrNull(stationId),
 });
-
-function RegionField({ user, error }: { user: User | null; error: string | undefined }) {
-  const regions = useQuery(regionsQuery).data ?? [];
-  return (
-    <SelectField
-      key={regions.length}
-      label="الإقليم"
-      name="regionId"
-      defaultValue={user?.regionId ?? ""}
-      required
-      error={error}
-    >
-      <ChooseOption />
-      <NamedOptions items={regions} />
-    </SelectField>
-  );
-}
-
-function BranchAndStation({
-  user,
-  defaultBranchId,
-  errorOf,
-}: {
-  user: User | null;
-  defaultBranchId: string;
-  errorOf: (name: string) => string | undefined;
-}) {
-  const me = useMe();
-  const [branchId, setBranchId] = useState(
-    String(user?.branchId ?? me.branchId ?? defaultBranchId),
-  );
-  const stations = (useQuery(stationsQuery).data ?? []).filter(
-    (station) =>
-      String(station.branchId) === branchId && (station.isActive || station.id === user?.stationId),
-  );
-  return (
-    <>
-      <BranchField
-        value={branchId}
-        onChange={(event) => setBranchId(event.target.value)}
-        error={errorOf("branchId")}
-      />
-      {stations.length > 0 && (
-        <SelectField
-          key={branchId}
-          label="المحطة (اختياري)"
-          name="stationId"
-          defaultValue={user?.stationId ?? ""}
-          error={errorOf("stationId")}
-        >
-          <option value="">مقر الفرع</option>
-          <NamedOptions items={stations} />
-        </SelectField>
-      )}
-    </>
-  );
-}

@@ -1,4 +1,4 @@
-/** الأدوار التسعة التي تبدأ بها الشركة. تُعدّل من شاشة الأدوار، ويصلها جديد كل نسخة مع الترحيل */
+/** الأدوار التي تبدأ بها الشركة. تُعدّل من شاشة الأدوار، ويصلها جديد كل نسخة مع الترحيل */
 import { type Permission, type Scope, SYSTEM_PERMISSION } from "./access.ts";
 
 export interface RoleDefinition {
@@ -38,13 +38,14 @@ const REGION_MANAGER: readonly Permission[] = [
   "advances.request",
   "differences.decide",
   "tickets.work",
+  "messages.manage",
   "cases.work",
   "cases.decide",
   "compensations.propose",
   "compensations.approve",
   "exports.approve",
 ];
-const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "courier"];
+const BRANCH_TEAM = ["supervisor", "operations", "accountant", "support", "data_entry", "courier"];
 
 export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
@@ -151,6 +152,16 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     requiresMfa: true,
   },
   {
+    key: "general_accountant",
+    label: "محاسب عام",
+    hint: "يستلم توريد الفروع، ويراجع المركز المالي والأرباح وحساب كل فرع.",
+    scopes: ["company"],
+    // لا يشهد على مندوب ولا يعدّ نقده، فيرى المركز المالي حتى آخر يوم وصل توريده
+    permissions: [...EVERY_STAFF, "prices.read", "money.read", "cash.receive"],
+    grants: [],
+    requiresMfa: true,
+  },
+  {
     key: "support",
     label: "متابعة ودعم",
     hint: "يتابع الشحنات المتعثرة، ولا يقبض ولا يدفع.",
@@ -164,6 +175,15 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       "cases.work",
       "compensations.propose",
     ],
+    grants: [],
+    requiresMfa: false,
+  },
+  {
+    key: "data_entry",
+    label: "إدخال شحنات",
+    hint: "يكتب شحنات التجار ويرفع ملفاتهم، ولا يرى نقداً ولا دفعات.",
+    scopes: ["branch"],
+    permissions: [...EVERY_STAFF, "shipments.write"],
     grants: [],
     requiresMfa: false,
   },
@@ -186,4 +206,37 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     grants: [],
     requiresMfa: true,
   },
+  {
+    key: "executive",
+    label: "إدارة عليا للاطلاع",
+    hint: "يتابع التقارير وخريطة العمل والشحنات والتجار، ولا يغيّر شيئاً.",
+    scopes: ["company", "region"],
+    // users.read لتقارير المندوبين والموظفين. onlyReads يرفض منه كل كتابة
+    permissions: [...EVERY_STAFF, "users.read", "money.read"],
+    grants: [],
+    requiresMfa: true,
+  },
 ];
+
+/** فروق للمراجعة فقط، فقد تكون الإدارة قد سحبت الصلاحية عمداً. */
+export function missingDefaultPermissions(
+  role: Pick<RoleDefinition, "key" | "permissions">,
+): Permission[] {
+  if (role.key === "hq_admin") return [];
+  const definition = DEFAULT_ROLES.find(({ key }) => key === role.key);
+  return (
+    definition?.permissions.filter((permission) => !role.permissions.includes(permission)) ?? []
+  );
+}
+
+type RoleAccess = Pick<RoleDefinition, "permissions" | "scopes" | "grants">;
+
+/** معاينة فقط. إعادة ترتيب الخيارات لا تغيّر صلاحيات أحد. */
+export function roleAccessChanges(before: RoleAccess, after: RoleAccess) {
+  const difference = (from: RoleAccess, other: RoleAccess) => ({
+    permissions: from.permissions.filter((value) => !other.permissions.includes(value)),
+    scopes: from.scopes.filter((value) => !other.scopes.includes(value)),
+    grants: from.grants.filter((value) => !other.grants.includes(value)),
+  });
+  return { added: difference(after, before), removed: difference(before, after) };
+}

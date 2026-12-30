@@ -25,7 +25,7 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="relative overflow-x-auto first:rounded-t-panel last:rounded-b-panel">
+    <div className="table-frame relative overflow-x-auto first:rounded-t-panel last:rounded-b-panel">
       <table
         className="table-or-cards w-full"
         style={columnNames(head)}
@@ -38,14 +38,14 @@ export function Table({
                 // biome-ignore lint/suspicious/noArrayIndexKey: أعمدة الجدول ثابتة الترتيب
                 key={column}
                 scope="col"
-                className="px-4 py-3 text-start font-medium whitespace-nowrap"
+                className="px-4 py-3 text-start font-bold whitespace-nowrap"
               >
                 {title}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
+        <tbody className="divide-y divide-line tabular-nums">{children}</tbody>
         {foot && <tfoot className="border-t-2 border-line bg-sand font-bold">{foot}</tfoot>}
       </table>
     </div>
@@ -65,22 +65,22 @@ export function Pages({
   onChange: (page: number) => void;
 }) {
   const last = Math.max(1, Math.ceil(total / size));
+  // صفحة واحدة أمامه كلها، فلا عدد يفيده ولا زر
+  if (last === 1) return null;
   return (
     <div className="flex min-h-16 items-center justify-between gap-3 border-t border-line px-5 py-2.5">
       <p className="text-xs text-muted">
         يعرض {formatNumber(Math.min(size, Math.max(0, total - (page - 1) * size)))} من{" "}
         {formatNumber(total)}
       </p>
-      {last > 1 && (
-        <div className="flex gap-1">
-          <Button variant="quiet" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-            السابق
-          </Button>
-          <Button variant="quiet" disabled={page >= last} onClick={() => onChange(page + 1)}>
-            التالي
-          </Button>
-        </div>
-      )}
+      <div className="flex gap-1">
+        <Button variant="quiet" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          السابق
+        </Button>
+        <Button variant="quiet" disabled={page >= last} onClick={() => onChange(page + 1)}>
+          التالي
+        </Button>
+      </div>
     </div>
   );
 }

@@ -104,7 +104,7 @@ test.describe("ما لم يُحفظ", () => {
     const name = page.getByLabel("اسم الفرع");
     await name.fill("فرع لن يُحفظ");
     const asked = page.getByRole("dialog", { name: "لم تحفظ ما كتبته" });
-    await page.getByRole("link", { name: "التجار", exact: true }).click();
+    await page.getByRole("link", { name: "إدارة التجار", exact: true }).click();
     await shot(page, "unsaved-page");
     await asked.getByRole("button", { name: "أكمل الكتابة" }).click();
     await expect(name).toHaveValue("فرع لن يُحفظ");
@@ -115,7 +115,7 @@ test.describe("ما لم يُحفظ", () => {
     await asked.getByRole("button", { name: "اخرج بلا حفظ" }).click();
     await expect(page).toHaveURL(/\/branches$/);
     // خرج منها، فلا يُسأل مرة ثانية
-    await page.getByRole("link", { name: "التجار", exact: true }).click();
+    await page.getByRole("link", { name: "إدارة التجار", exact: true }).click();
     await expect(page.getByRole("heading", TITLE)).toHaveText("التجار");
   });
 });
@@ -147,4 +147,16 @@ test.describe("ثلاث حالات لا واحدة", () => {
     await context.setOffline(false);
     await expect(bar).toHaveCount(0);
   });
+});
+
+test("كل صفحة محمية ولو انتهى رابطها بما يشبه اسم ملف، ولا تُوضع داخل صفحة غيرنا", async ({
+  request,
+}) => {
+  for (const path of ["/", "/shipments/1000000008", "/shipments/1000000008.x", "/portal/a.b"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    expect(headers["x-frame-options"], path).toBe("DENY");
+  }
+  // وصور الموقع تُفتح بأي اسم من أسمائه
+  expect((await request.get("/diamond.svg")).status()).toBe(200);
 });

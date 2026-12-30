@@ -15,19 +15,17 @@ import {
   type TicketStep,
   topicOf,
 } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useState } from "react";
-import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
-import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
-import { Dialog, FormActions, fieldErrors, Notice, SelectField } from "@/components/ui";
-import { PersonPicker } from "@/features/cases/person-picker";
-import { api } from "@/lib/api";
-import { formObject } from "@/lib/form";
-import { useSave } from "@/lib/queries";
-import { ticketColleaguesQuery } from "@/lib/work-queries";
 
+import type { ComponentProps } from "react";
+import { AssigneeField, useAssignee } from "@/components/assignee-field";
+import { ChooseOption, LabelOptions } from "@/components/choices";
+import { Notice, SelectField } from "@/components/ui";
+import { PersonPicker } from "@/features/cases/person-picker";
+import { isLate, stateOf } from "./ticket-text";
+import { type Writing, WrittenDialog } from "./written-ticket";
 export type TicketQuestion = Exclude<TicketStep, "solve" | "take">;
 interface Props {
+  writing: Writing;
   ticket: TicketDetail;
   onDone: () => void;
   onClose: () => void;
@@ -43,26 +41,29 @@ const WRITTEN = {
   reopen: ["افتحها من جديد", "ما الجديد؟", "افتحها"],
   review: ["نظرت في التقييم", "ماذا فعلنا بعده؟", "احفظ"],
 } as const;
-type Written = keyof typeof WRITTEN;
+export type Written = keyof typeof WRITTEN;
 
 /** يصل التاجر في تطبيقه كما كُتب. الزبون يسمعه في الهاتف */
 const READ_BY_MERCHANT: Partial<Record<Written, string>> = {
   ask: "ماذا نحتاج منه؟ يقرأ سؤالك في تطبيقه، وتتوقف المهلة حتى يرد",
   reply: "اكتب له إلى أين وصلنا ومتى نعود إليه. يقرؤه في تطبيقه",
 };
-const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
+export const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
 
 const titleOf = ({ id, topic }: TicketDetail) => `التذكرة ${id}، ${TICKET_TOPICS[topic].label}`;
 
-export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion }) {
+export function TicketDialog({
+  step,
+  ...props
+}: Props & { step: TicketQuestion; writing: Writing }) {
   if (isWritten(step)) {
     const { ticket, onDone, onClose } = props;
     const [title, question, action] = WRITTEN[step];
     const label = (ticket.asker === "merchant" && READ_BY_MERCHANT[step]) || question;
     return (
-      <NoteDialog
-        path={`/tickets/${ticket.id}/steps`}
-        body={{ step }}
+      <WrittenDialog
+        ticket={ticket}
+        writing={props.writing}
         description={titleOf(ticket)}
         {...{ title, label, action, onDone, onClose }}
       />
@@ -82,55 +83,82 @@ export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion 
   }
 }
 
-type Fixed = "path" | "description" | "onDone" | "onClose";
-const Choice = ({
-  ticket,
-  ...rest
-}: Props & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) => (
-  <ChoiceNoteDialog path={`/tickets/${ticket.id}/steps`} description={titleOf(ticket)} {...rest} />
-);
-
+function Choice({
+  question,
+  effect,
+  ...props
+}: Props &
+  Pick<
+    ComponentProps<typeof WrittenDialog>,
+    "body" | "title" | "action" | "children" | "disabled"
+  > & { question: string; effect?: string }) {
+  return (
+    <WrittenDialog {...props} label={question} description={titleOf(props.ticket)}>
+      {(errors) => (
+        <>
+          {effect && <Notice tone="neutral">{effect}</Notice>}
+          {props.children?.(errors)}
+        </>
+      )}
+    </WrittenDialog>
+  );
+}
+function selection({ writing: { draft, set } }: Props) {
+  return {
+    value: draft?.choice ?? "",
+    pick: (choice: string) => {
+      if (draft) set({ ...draft, choice });
+    },
+  };
+}
 function AssignDialog(props: Props) {
-  const people = useQuery(ticketColleaguesQuery(props.ticket.id)).data ?? [];
+  const { value, pick } = selection(props);
+  const field = useAssignee("ticket", props.ticket.id, value, pick);
   return (
     <Choice
       {...props}
-      body={{ step: "assign" }}
       title="أعطها لغيرك"
-      effect="تصير عنده، وموعدها لا يتغير."
+      body={{ ownerId: value }}
+      disabled={!field.eligible}
       question="ماذا يحتاج أن يعرف؟"
       action="أعطها له"
     >
       {(errors) => (
-        <SelectField
-          key={people.length}
+        <AssigneeField
+          field={field}
           label="لمن؟"
-          name="ownerId"
-          required
-          defaultValue=""
+          item={props.ticket}
+          late={isLate(props.ticket)}
+          status={stateOf(props.ticket)}
           error={errors.ownerId}
-        >
-          <ChooseOption />
-          <NamedOptions
-            items={people.map(({ id, name, role }) => ({ id, name: `${name}، ${role}` }))}
-          />
-        </SelectField>
+        />
       )}
     </Choice>
   );
 }
-
 const RaiseDialog = (props: Props) => (
   <Choice
     {...props}
-    body={{ step: "raise" }}
+    body={{ priority: selection(props).value }}
+    disabled={
+      !TICKET_PRIORITY_CODES.some(
+        (code) => code === selection(props).value && isAbove(code, props.ticket.priority),
+      )
+    }
     title="ارفع الأولوية"
     effect="يقترب موعدها. والطارئة تنتقل إلى المدير فوراً."
     question="ما الذي جعلها أعجل؟"
     action="ارفعها"
   >
     {(errors) => (
-      <SelectField label="إلى" name="priority" required defaultValue="" error={errors.priority}>
+      <SelectField
+        label="إلى"
+        name="priority"
+        required
+        value={selection(props).value}
+        onChange={(e) => selection(props).pick(e.target.value)}
+        error={errors.priority}
+      >
         <ChooseOption />
         {TICKET_PRIORITY_CODES.filter((code) => isAbove(code, props.ticket.priority)).map(
           (code) => (
@@ -145,7 +173,7 @@ const RaiseDialog = (props: Props) => (
 );
 
 function ConfirmDialog(props: Props) {
-  const [rating, setRating] = useState("");
+  const { value: rating, pick: setRating } = selection(props);
   return (
     <Choice
       {...props}
@@ -153,7 +181,6 @@ function ConfirmDialog(props: Props) {
       title="أغلقها بعد تأكيده"
       effect="اسأله: هل حُلّ طلبك، وكيف كان الرد؟ التقييم السيئ يصل المدير اليوم."
       question="ماذا قال؟ (اختياري)"
-      noteIsOptional
       action="أغلقها"
     >
       {() => (
@@ -170,46 +197,70 @@ function ConfirmDialog(props: Props) {
   );
 }
 
-function TopicDialog({ ticket, onDone, onClose }: Props) {
-  const save = useSave((topic: string | undefined) =>
-    api(`/tickets/${ticket.id}/steps`, { method: "POST", body: { step: "retopic", topic } }),
+function TopicDialog(props: Props) {
+  const { value, pick } = selection(props);
+  const topics = TICKET_TOPIC_CODES.filter(
+    (code) => code !== props.ticket.topic && (props.ticket.number || !topicOf(code).needsShipment),
   );
   return (
-    <Dialog title="الموضوع غير صحيح" description={titleOf(ticket)} onClose={onClose}>
-      <form
-        onSubmit={(event) => save.mutate(formObject(event).topic, { onSuccess: onDone })}
-        className="grid gap-4"
-      >
+    <Choice
+      {...props}
+      title="الموضوع غير صحيح"
+      body={{ topic: value }}
+      disabled={!topics.some((code) => code === value)}
+      question=""
+      action="صححه"
+    >
+      {(errors) => (
         <SelectField
           label="الموضوع الصحيح"
           name="topic"
           required
-          defaultValue=""
-          error={fieldErrors(save.error).topic}
+          value={value}
+          onChange={(e) => pick(e.target.value)}
+          error={errors.topic}
         >
           <ChooseOption />
-          {TICKET_TOPIC_CODES.filter((code) => code !== ticket.topic).map((code) => (
+          {topics.map((code) => (
             <option key={code} value={code}>
               {topicOf(code).label}
             </option>
           ))}
         </SelectField>
-        <FormActions save={save} label="صححه" onCancel={onClose} />
-      </form>
-    </Dialog>
+      )}
+    </Choice>
   );
 }
-
-/** الأنواع القريبة من موضوعها أولاً، وغيرها بعدها */
 function CaseDialog(props: Props) {
-  const near = topicOf(props.ticket.topic).cases.filter((kind) => REPORTABLE_KINDS.includes(kind));
-  const [kind, setKind] = useState<CaseKind | undefined>(near.length === 1 ? near[0] : undefined);
-  const [person, setPerson] = useState(props.ticket.about ?? undefined);
+  const {
+    ticket,
+    writing: { draft, set },
+  } = props;
+  const allowed = REPORTABLE_KINDS.filter(
+    (code) =>
+      ticket.number ||
+      (problemOf(code).about !== "shipment" &&
+        (problemOf(code).about !== "merchant" || ticket.merchantName)),
+  );
+  const near = topicOf(ticket.topic).cases.filter((kind) => allowed.includes(kind));
+  const kind =
+    draft?.choice === undefined
+      ? near.length === 1
+        ? near[0]
+        : undefined
+      : allowed.find((k) => k === draft.choice);
+  const person =
+    draft?.person === undefined ? (ticket.about ?? undefined) : (draft.person ?? undefined);
+  const setPerson = (p: TicketDetail["about"] | undefined) => {
+    if (draft) set({ ...draft, person: p ?? null });
+  };
+  const setKind = selection(props).pick;
   const isAboutPerson = kind !== undefined && problemOf(kind).about === "courier";
   return (
     <Choice
       {...props}
-      body={{ step: "to_case", kind, courierId: isAboutPerson ? (person?.id ?? null) : null }}
+      disabled={!kind || (isAboutPerson && !person)}
+      body={{ kind, courierId: isAboutPerson ? (person?.id ?? null) : null }}
       title="افتح قضية"
       effect="لا نعده بمبلغ قبل قرار القضية. وعندما تُغلق تعود التذكرة لتخبره بالنتيجة."
       question="ماذا حدث؟"
@@ -229,7 +280,7 @@ function CaseDialog(props: Props) {
               <KindOptions kinds={near} />
             </optgroup>
             <optgroup label="غيرها">
-              <KindOptions kinds={REPORTABLE_KINDS.filter((code) => !near.includes(code))} />
+              <KindOptions kinds={allowed.filter((code) => !near.includes(code))} />
             </optgroup>
           </SelectField>
           {kind && <Notice tone="neutral">{problemOf(kind).guide}</Notice>}

@@ -117,19 +117,34 @@ export type CaseStep = keyof typeof CASE_STEPS;
 export const CASE_STEP_CODES = Object.keys(CASE_STEPS) as [CaseStep, ...CaseStep[]];
 
 const why = text(1000, 3);
+const caseExpectations = z.object({
+  expectedUserId: z.uuid().optional(),
+  expectedIsMine: z.boolean().optional(),
+  expectedEventId: id.nullish(),
+});
 export const caseStepBody = z.discriminatedUnion("step", [
-  z.object({ step: z.literal("note"), note: why }),
-  z.object({ step: z.literal("wait"), waitingFor: z.enum(WAITING_FOR_CODES), note: why }),
-  z.object({ step: z.literal("resume"), note: why }),
-  z.object({ step: z.literal("ask_decision"), note: why }),
-  z.object({ step: z.literal("take") }),
-  z.object({ step: z.literal("assign"), ownerId: z.uuid("اختر موظفاً"), note: why }),
-  z.object({ step: z.literal("close"), outcome: z.enum(CLOSING_OUTCOMES), note: why }),
-  z.object({ step: z.literal("reopen"), note: why }),
+  caseExpectations.extend({ step: z.literal("note"), note: why }),
+  caseExpectations.extend({
+    step: z.literal("wait"),
+    waitingFor: z.enum(WAITING_FOR_CODES),
+    note: why,
+  }),
+  caseExpectations.extend({ step: z.literal("resume"), note: why }),
+  caseExpectations.extend({ step: z.literal("ask_decision"), note: why }),
+  caseExpectations.extend({ step: z.literal("take") }),
+  caseExpectations.extend({ step: z.literal("assign"), ownerId: z.uuid("اختر موظفاً"), note: why }),
+  caseExpectations.extend({
+    step: z.literal("close"),
+    outcome: z.enum(CLOSING_OUTCOMES),
+    note: why,
+  }),
+  caseExpectations.extend({ step: z.literal("reopen"), note: why }),
 ]);
 export type CaseStepBody = z.infer<typeof caseStepBody>;
 
 export const caseReportBody = z.object({
+  expectedUserId: z.uuid().optional(),
+  requestId: z.uuid().optional(),
   kind: z.enum(REPORTABLE_KINDS as [CaseKind, ...CaseKind[]], "اختر نوع المشكلة"),
   /** يحدد نوع المشكلة أيها لازم */
   number: numberParam.shape.number.nullable(),
@@ -280,4 +295,8 @@ export type CaseCounts = z.infer<typeof caseCountsSchema>;
 /** موظف يُحوّل إليه، أو تخصه المشكلة */
 export const casePersonSchema = z.object({ id: z.uuid(), name: z.string(), role: z.string() });
 export type CasePerson = z.infer<typeof casePersonSchema>;
-export const casePeopleQuery = z.object({ q: text(100, 2) });
+export const casePeopleQuery = z.object({
+  q: text(100, 2),
+  purpose: z.literal("charge").optional(),
+  offset: z.coerce.number().int().nonnegative().max(2_147_483_647).optional(),
+});

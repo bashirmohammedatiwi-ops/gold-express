@@ -4,6 +4,7 @@ import { FAILURE_REASONS, type FailureReason, OWN_PLACES, type OwnPlace } from "
 export const ACROSS = {
   needs: { title: "تنتظر جوابك", empty: "لا طلب ينتظر جوابك.", asks: { view: "needs" } },
   running: { title: "لم تصل بعد", empty: "لا طلب في الطريق.", asks: { view: "running" } },
+  created: { title: "كل ما أُضيف", empty: "لا طلب ضمن هذه الفترة.", asks: { mark: "created" } },
   returned: { title: "رجعت", empty: "لا طلب رجع.", asks: { mark: "returned" } },
 } as const;
 type Across = keyof typeof ACROSS;

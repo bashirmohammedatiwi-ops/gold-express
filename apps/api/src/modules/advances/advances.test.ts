@@ -1,14 +1,15 @@
 /** الحالات المتفق عليها للسلفة: كل شحنة 50,000 وأجرتها 5,000 */
 import {
   type AdvanceDetail,
+  type Cover,
   type MerchantAdvance,
   type MerchantBalance,
   notesOf,
   type PayoutDetail,
 } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { putInBox, resetMoney } from "../../../test/money.ts";
+import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { balances, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { checksSince } from "../ledger-checks/checks.ts";
 
@@ -17,6 +18,7 @@ let courier: Person;
 let accountant: Person;
 let admin: string;
 let manager: string;
+let admin2: string;
 let cashier: string;
 let phone = 7_805_000_000;
 let shop: number;
@@ -28,6 +30,7 @@ beforeAll(async () => {
   ({ admin, manager } = w.cookies);
   accountant = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
   cashier = await w.signIn(accountant);
+  admin2 = await w.signIn(await w.addPerson("hq_admin", "company"));
 });
 beforeEach(async () => {
   await resetMoney(w);
@@ -128,8 +131,8 @@ const nextDay = async (days = 1) => {
   await w.app.background.runNow("advance_days");
 };
 
-const ask = (amount = 1_000_000) =>
-  posted<AdvanceDetail>(manager, `merchants/${shop}/advance`, { amount, note: "تاجر قديم" });
+const ask = (amount = 1_000_000, by = manager) =>
+  posted<AdvanceDetail>(by, `merchants/${shop}/advance`, { amount, note: "تاجر قديم" });
 const step = (cookie: string, id: number, body: object) =>
   posted<AdvanceDetail>(cookie, `advances/${id}/steps`, body);
 const refused = async (cookie: string, id: number, body: object) => {
@@ -509,6 +512,23 @@ describe("التسديد", () => {
       expect(await failures()).toEqual([]);
     });
 
+    test("ضغطتان معاً: تُصرف مرة واحدة، ويُسجل تسديدها مرة واحدة", async () => {
+      await open();
+      ({ id } = await ask(400_000));
+      await approve(id, 400_000);
+      await putInBox(w, accountant.id, w.basra.id, 10_000_000);
+      const twice = async (body: object) => {
+        const sent = [1, 2].map(() => post(cashier, `advances/${id}/steps`, body));
+        return (await Promise.all(sent)).map(({ statusCode }) => statusCode).sort();
+      };
+      expect(await twice({ step: "pay", amount: 400_000, ...PAPER })).toEqual([200, 403]);
+      const cash = { step: "repay", amount: 100_000, remaining: 400_000 };
+      expect(await twice(cash)).toEqual([200, 409]);
+      expect((await advance(id)).remaining).toBe(300_000);
+      expect(await balances(w)).toMatchObject({ cash_box: 9_700_000, merchant_advance: 300_000 });
+      expect(await failures()).toEqual([]);
+    });
+
     test("بعد شهر تُفتح قضية، والشطب للإدارة وحدها ويغلقها", async () => {
       id = await lend(400_000);
       await nextDay(31);
@@ -522,6 +542,27 @@ describe("التسديد", () => {
       ]);
       expect(rows).toEqual([{ outcome: "company_bears" }]);
       expect(await failures()).toEqual([]);
+    });
+
+    test("من الإدارة وصرفها وهو يغطي محاسب الفرع: لا يشطبها، ولا يشطبها من طلبها", async () => {
+      const director = await w.addPerson("hq_admin", "company");
+      const cookie = await w.signIn(director);
+      await open();
+      const asked = await ask(400_000, admin2);
+      const yes = { step: "approve", amount: 400_000, note: null };
+      expect(await refused(admin2, asked.id, yes)).toMatchObject({ status: 403 });
+      await approve(asked.id, 400_000);
+      const [cover] = await w.must<Cover[]>(admin, "POST", "/api/covers", {
+        ...{ userId: director.id, role: "accountant", branchIds: [w.basra.id] },
+        ...{ startsOn: inDays(0), endsOn: inDays(1), reason: "إجازة" },
+      });
+      await putInBox(w, director.id, w.basra.id, 1_000_000);
+      await w.must(cookie, "PUT", "/api/auth/work", { coverId: cover?.id });
+      await step(cookie, asked.id, { step: "pay", amount: 400_000, ...PAPER });
+      await w.must(cookie, "PUT", "/api/auth/work", { coverId: null });
+      const off = { step: "write_off", remaining: 400_000, note: "أغلق متجره وسافر" };
+      expect(await refused(cookie, asked.id, off)).toMatchObject({ status: 403 });
+      expect(await refused(admin2, asked.id, off)).toMatchObject({ status: 403 });
     });
 
     test("إيقاف حسابه يسدد من كل ماله الجاهز", async () => {

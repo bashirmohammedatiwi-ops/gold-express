@@ -28,7 +28,8 @@ export function actionsFor(actor: Actor, row: AdvanceRow): AdvanceAction[] {
     open: [
       ["repay", pays],
       ["repay_ready", can(actor, "payouts.prepare") || decides(actor)],
-      ["write_off", decides(actor)],
+      // من طلبها أو صرفها لا يحمّلها على الشركة. ومن وافق قد يكون وحده في الإدارة
+      ["write_off", decides(actor) && ![row.requestedBy, row.paidBy].includes(actor.id)],
     ],
   };
   return (allowed[row.status] ?? []).filter(([, isAllowed]) => isAllowed).map(([action]) => action);

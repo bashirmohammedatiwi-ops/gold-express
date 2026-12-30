@@ -30,6 +30,7 @@ const CLOSINGS: Column<ClosingRow>[] = [
 ];
 const DESK: Column<DeskRow>[] = [
   { label: "المندوب", value: (c) => c.courierName },
+  { label: "المندوب الرئيسي", value: (c) => c.mainName },
   { label: "حالته", value: (c) => DESK_STATE_LABELS[c.state] },
   { label: "استُلم في", kind: "moment", value: (c) => c.closedAt },
   { label: "المعدود (د.ع)", kind: "number", value: (c) => c.counted, total: true },

@@ -33,22 +33,22 @@ export function Headline({
     figures.length > IN_ONE_ROW ||
     (figures.length === IN_ONE_ROW && figures.some((one) => isLong(one.value, LONG_FIGURE)));
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p>
         <span
           className={clsx(
-            "figure block text-5xl leading-tight lg:text-6xl",
+            "figure block text-4xl leading-tight sm:text-5xl",
             isLong(value, LONG_VALUE) && "max-sm:text-4xl",
           )}
         >
           {value}
         </span>
-        <span className="text-lg font-semibold">{label}</span>
+        <span className="text-base font-semibold">{label}</span>
       </p>
       {figures.length > 0 && (
         <ul
           className={clsx(
-            "flex max-sm:w-full",
+            "flex max-sm:w-full sm:rounded-control sm:border sm:border-white/15 sm:bg-brand-deep/30 sm:py-2.5",
             isTall && "max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3",
           )}
         >
@@ -56,14 +56,14 @@ export function Headline({
             <li
               key={figure.label}
               className={clsx(
-                "border-white/25 px-4 max-sm:flex-1 sm:border-s sm:px-5",
+                "border-white/25 px-4 max-sm:flex-1 sm:not-first:border-s sm:px-5",
                 isTall
                   ? "max-sm:odd:ps-0 max-sm:even:border-s"
                   : "max-sm:first:ps-0 max-sm:not-first:border-s",
               )}
             >
               {figure.href ? (
-                <Link href={figure.href} className="block hover:underline">
+                <Link prefetch={false} href={figure.href} className="block hover:underline">
                   <FigureText {...figure} />
                 </Link>
               ) : (

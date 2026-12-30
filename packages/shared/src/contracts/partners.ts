@@ -1,7 +1,13 @@
 /** الشريك الاستراتيجي: من نظامه، ومن تطبيق التاجر الذي يُطلب ضمه، ومن لوحتنا */
 import { z } from "zod";
-import { PARTNER_LIMITS, PARTNER_LINK_STATUSES, PARTNER_PAY_WAYS } from "../partners.ts";
-import { id, idText, instant, optionalText, text } from "./fields.ts";
+import {
+  COMMISSION_STATE_CODES,
+  COMMISSION_WAYS,
+  PARTNER_LIMITS,
+  PARTNER_LINK_STATUSES,
+  PARTNER_PAY_WAYS,
+} from "../partners.ts";
+import { amount, id, idText, instant, optionalText, text } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { merchantCreateBody } from "./merchants.ts";
 import { apiPlace } from "./public-api.ts";
@@ -74,3 +80,61 @@ export const partnerLinksSchema = z.object({
   items: z.array(partnerLinkSchema),
   nextCursor: z.number().int().nullable(),
 });
+
+/** نصيب الشريك من أجورنا. يسري على ما يُنشأ بعد بدايته، فلا يغيّر شحنة سبقته */
+export const commissionBody = z
+  .object({
+    way: z.enum(COMMISSION_WAYS),
+    value: amount.min(1, "اكتب رقماً أكبر من صفر"),
+    /** null يبدأ مع الموافقة */
+    startsAt: instant.nullable(),
+    /** على أي أساس اتفقنا */
+    reason: text(400, 3),
+  })
+  .refine(({ way, value }) => way !== "percent" || value <= 100, {
+    path: ["value"],
+    message: "النسبة لا تزيد على 100",
+  });
+export const commissionEndBody = z.object({ note: text(400, 3) });
+export const commissionParams = z.object({ id: idText, commissionId: idText });
+
+/** ما يراه الطرفان منها */
+export const commissionTermsSchema = z.object({
+  id,
+  way: z.enum(COMMISSION_WAYS),
+  value: z.number().int(),
+  state: z.enum(COMMISSION_STATE_CODES),
+  /** null تبدأ مع الموافقة */
+  startsAt: instant.nullable(),
+  endsAt: instant.nullable(),
+});
+export type CommissionTerms = z.infer<typeof commissionTermsSchema>;
+export const partnerCommissionSchema = commissionTermsSchema.extend({
+  reason: z.string(),
+  preparedByName: z.string(),
+  preparedAt: instant,
+  decidedByName: z.string().nullable(),
+  decidedAt: instant.nullable(),
+  decisionNote: z.string().nullable(),
+  /** أعدّها القارئ نفسه، فيسحبها ولا يوافق عليها */
+  isMine: z.boolean(),
+});
+export type PartnerCommission = z.infer<typeof partnerCommissionSchema>;
+/** ما كسبه الشريك في شهر، بيوم التسليم. الملغى مخصوم منه */
+export const commissionMonthSchema = z.object({
+  month: z.iso.date(),
+  shipments: z.number().int(),
+  amount: z.number().int(),
+});
+export type CommissionMonth = z.infer<typeof commissionMonthSchema>;
+export const partnerCommissionsSchema = z.object({
+  /** الأحدث أولاً */
+  items: z.array(partnerCommissionSchema),
+  months: z.array(commissionMonthSchema),
+});
+export type PartnerCommissions = z.infer<typeof partnerCommissionsSchema>;
+/** ما ينتظر شخصاً ثانياً عند كل الشركاء */
+export const waitingCommissionsSchema = z.array(
+  z.object({ id, partnerId: id, partnerName: z.string(), isMine: z.boolean() }),
+);
+export type WaitingCommission = z.infer<typeof waitingCommissionsSchema>[number];

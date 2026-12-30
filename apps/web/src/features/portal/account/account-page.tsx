@@ -9,6 +9,7 @@ import { Places } from "../session/places";
 import { PortalPage } from "../shell/page";
 import { NewPhone } from "./new-phone";
 import { OrderRules } from "./order-rules";
+import { PhoneMessages } from "./phone-messages";
 import { StoresPanel } from "./stores-panel";
 
 /** من أنا، وما أستطيع، وأين أعمل. ولصاحب الحساب رقمه وقواعد طلباته */
@@ -48,6 +49,7 @@ export function AccountPage() {
       </Panel>
       {isOpen && <StoresPanel />}
       {isOpen && <OrderRules />}
+      {isOpen && <PhoneMessages />}
       {data && data.places.length + data.invites.length > 1 && (
         <section className="grid gap-3">
           <h2 className="text-lg">أين تعمل الآن؟</h2>

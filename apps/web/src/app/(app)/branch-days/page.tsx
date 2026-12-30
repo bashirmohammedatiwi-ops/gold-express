@@ -1,16 +1,18 @@
 "use client";
 
 import { type BranchDay, can, DAY_SUM_LABELS, type DaySums } from "@dahab/shared";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
   BigAmount,
+  Button,
   Lines,
   ListState,
   LoadMore,
   More,
+  Notice,
   Panel,
   PanelTitle,
   Pick,
@@ -21,35 +23,68 @@ import {
 import { DayClose } from "@/features/cash/day-close";
 import { PaperList } from "@/features/cash/paper-list";
 import { useFilters } from "@/lib/filters";
-import { formatDate, formatMoment, formatNumber } from "@/lib/format";
-import { branchDaysQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
+import { dayText, formatMoment, formatNumber } from "@/lib/format";
+import { branchDayQuery, branchDaysQuery } from "@/lib/money-queries";
+import { cashBranch, useMoneyReader } from "@/lib/money-reader";
 
 export default function BranchDaysPage() {
-  const me = useMe();
+  const reader = useMoneyReader();
+  const { me, scope } = reader;
   const [filters, setFilters] = useFilters("branchId");
-  const branchId = me.branchId ?? (Number(filters.branchId) || null);
+  const filter = cashBranch(me, filters.branchId);
+  const branchId = me.branchId ?? (filter ? Number(filter) : null);
   const inBranch: Record<string, number> = branchId === null ? {} : { branchId };
+  const allowed =
+    !!scope && (can(me, "cash.approve") || can(me, "cash.receive") || can(me, "money.read"));
+  const enabled = allowed && filter !== null;
+  const now = useQuery({
+    ...branchDayQuery(branchId ?? 0, reader),
+    enabled: enabled && branchId !== null,
+  });
+  const history = useInfiniteQuery({
+    ...branchDaysQuery(inBranch, reader),
+    enabled,
+    gcTime: 0,
+    retry: false,
+  });
+  if (!enabled)
+    return (
+      <Page title="إنهاء يوم الفرع">
+        <Notice tone="warn">
+          <p role="alert">
+            {allowed ? "الفرع في الرابط غير متاح ضمن نطاقك." : "تعذّر التحقق من صلاحية إنهاء اليوم."}
+          </p>
+          {allowed && <Button onClick={() => setFilters({ branchId: "" })}>إزالة الفلتر</Button>}
+        </Notice>
+      </Page>
+    );
+  const ready = branchId === null || now.isSuccess;
+  const days = history.isSuccess ? history.data.pages.flatMap((p) => p.items) : [];
+  const list = { ...history, data: history.isSuccess ? history.data : undefined };
   return (
     <Page
       title="إنهاء يوم الفرع"
-      download={{ name: "branch-days", filters: inBranch }}
+      download={ready && history.isSuccess ? { name: "branch-days", filters: inBranch } : undefined}
       actions={
-        <BranchFilter
-          value={filters.branchId}
-          onChange={(chosen) => setFilters({ branchId: chosen })}
-        />
+        <BranchFilter value={filter} onChange={(chosen) => setFilters({ branchId: chosen })} />
       }
     >
       {branchId === null ? (
-        <CompanyDays />
+        <CompanyDays days={days} query={list} key={scope} />
+      ) : !now.isSuccess ? (
+        <Panel>
+          <ListState query={{ ...now, data: undefined }} empty={false} emptyText="" />
+        </Panel>
       ) : (
-        <div className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]">
+        <div
+          key={JSON.stringify([branchId, scope, now.data.day])}
+          className="grid items-start gap-4.5 xl:grid-cols-[1.6fr_1fr]"
+        >
           <div className="flex min-w-0 flex-col gap-4.5">
-            <DayClose branchId={branchId} />
+            <DayClose branchId={branchId} day={now.data} />
             {can(me, "shipments.read") && <PaperList branchId={branchId} />}
           </div>
-          <BranchDays branchId={branchId} />
+          <BranchDays query={list} days={days} />
         </div>
       )}
     </Page>
@@ -59,32 +94,37 @@ export default function BranchDaysPage() {
 const PARTS = Object.keys(DAY_SUM_LABELS) as (keyof DaySums)[];
 
 /** أيام الفرع بجانب إنهاء يومه، ويُفتح كل يوم في مكانه */
-function BranchDays({ branchId }: { branchId: number }) {
-  const query = useInfiniteQuery(branchDaysQuery({ branchId }));
-  const days = query.data?.pages.flatMap((page) => page.items) ?? [];
+type HistoryProps = {
+  days: BranchDay[];
+  query: {
+    data: unknown;
+    error: Error | null;
+    isPending: boolean;
+    refetch: () => unknown;
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+    fetchNextPage: () => unknown;
+  };
+};
+function BranchDays({ days, query }: HistoryProps) {
   return (
     <Panel className="bg-sand!">
       <PanelTitle>أيام انتهت</PanelTitle>
       <div className="divide-y divide-line px-5 pb-2">
         {days.map((day) => (
-          <More
-            key={day.id}
-            label={`${formatDate(day.day)}: بقي ${formatNumber(day.sums.closing)}`}
-          >
+          <More key={day.id} label={`${dayText(day.day)}: بقي ${formatNumber(day.sums.closing)}`}>
             <DaySheet day={day} />
           </More>
         ))}
       </div>
       <ListState query={query} empty={days.length === 0} emptyText="لم ينتهِ يوم بعد." />
-      <LoadMore query={query} />
+      {!query.error && <LoadMore query={query} />}
     </Panel>
   );
 }
 
 /** أيام الفروع كلها عند الإدارة: القائمة، وبجانبها حساب اليوم المفتوح */
-function CompanyDays() {
-  const query = useInfiniteQuery(branchDaysQuery({}));
-  const days = query.data?.pages.flatMap((page) => page.items) ?? [];
+function CompanyDays({ days, query }: HistoryProps) {
   const [picked, setPicked] = useState<number>();
   const chosen = days.find(({ id }) => id === picked) ?? days[0];
   if (!chosen) {
@@ -94,7 +134,7 @@ function CompanyDays() {
       </Panel>
     );
   }
-  const nameOf = (day: BranchDay) => `${day.branchName}، ${formatDate(day.day)}`;
+  const nameOf = (day: BranchDay) => `${day.branchName}، ${dayText(day.day)}`;
   return (
     <WorkColumns
       current={nameOf(chosen)}
@@ -106,14 +146,14 @@ function CompanyDays() {
                 key={day.id}
                 tone={day.absent > 0 ? "warn" : "good"}
                 title={day.branchName}
-                detail={formatDate(day.day)}
+                detail={dayText(day.day)}
                 aside={formatNumber(day.sums.closing)}
                 chosen={day === chosen}
                 onPick={() => setPicked(day.id)}
               />
             ))}
           </Picks>
-          <LoadMore query={query} />
+          {!query.error && <LoadMore query={query} />}
         </Panel>
       }
     >

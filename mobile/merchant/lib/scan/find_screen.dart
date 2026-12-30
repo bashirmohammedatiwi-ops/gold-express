@@ -8,6 +8,7 @@ import '../session/me.dart';
 import '../shipments/order_row.dart';
 import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
+import 'paper_screen.dart';
 import 'parcel_photo.dart';
 
 /// طرد في يده ويريد أن يعرف لمن هو وأين وصل: يمسحه بدل أن يكتب رقمه
@@ -56,6 +57,13 @@ class FindScreen extends ConsumerWidget {
     isBlue: true,
     onBack: () => backToOrders(context),
     footer: [
+      if (mayCheckPapers(ref.watch(nowProvider)))
+        AppButton(
+          'جرد الوصولات',
+          kind: ButtonKind.plain,
+          icon: LucideIcons.clipboardCheck,
+          onPressed: () => context.pushReplacement(papersPath),
+        ),
       if (ref.watch(nowProvider).can(MemberPower.shipmentsHandover))
         AppButton(
           'جهّز ما يأخذه المندوب',

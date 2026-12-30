@@ -38,8 +38,8 @@ export function ChangeCard({
 }) {
   const { number, kind, status, trouble, answerNote, reason } = change;
   return (
-    <li className="grid gap-3 py-4">
-      <div className="flex gap-3.5">
+    <li className="grid gap-3 py-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-6">
+      <div className="flex min-w-0 gap-3.5 lg:flex-1">
         <span className="pt-2.5">
           <Dot tone={toneOf(change)} />
         </span>
@@ -149,7 +149,7 @@ const whereOf = (change: ShipmentChange): string =>
 function Decision({ change }: { change: ShipmentChange }) {
   const [accept, setAccept] = useState<boolean>();
   return (
-    <div className="flex flex-wrap gap-2.5 ps-7">
+    <div className="flex flex-wrap gap-2.5 ps-7 lg:ps-0">
       <Button variant="secondary" onClick={() => setAccept(true)}>
         اقبله
       </Button>
@@ -172,7 +172,7 @@ function Answers({ change }: { change: ShipmentChange }) {
   const isStuck = change.status === "stuck";
   return (
     <>
-      <div className="flex flex-wrap gap-2.5 ps-7">
+      <div className="flex flex-wrap gap-2.5 ps-7 lg:ps-0">
         <Button
           variant="secondary"
           busy={save.isPending}

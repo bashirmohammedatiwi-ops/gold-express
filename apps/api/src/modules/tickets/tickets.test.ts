@@ -7,6 +7,7 @@ import type {
   TicketCounts,
   TicketDetail,
 } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
@@ -119,10 +120,94 @@ describe("مكالمة تصير تذكرة", () => {
     expect((await rowOf(id)).branch_id).toBe(rows[0].d);
   });
 
+  test("عند إعادة المكالمة لا نخلط الأسماء أو الهاتف أو موعد الرد بمهلة الحل", async () => {
+    const body = {
+      requestId: randomUUID(),
+      asker: "customer",
+      name: "سالم علي",
+      phone: "07700000811",
+      merchantId: null,
+      topic: "other",
+    };
+    const id = await open(body);
+    expect((await call(support, { ...body, name: "علي حسن" })).statusCode).toBe(409);
+    await mustStep(support, id, "reply");
+    expect((await call(support, body)).json()).toMatchObject({ id, reviewStatus: true });
+    const requestId = randomUUID();
+    await open({ requestId, phone: "07700000811" });
+    expect((await call(support, { requestId })).statusCode).toBe(409);
+  });
   test("الإرسال مرتين تذكرة واحدة", async () => {
     const requestId = randomUUID();
     expect(await open({ requestId })).toBe(await open({ requestId }));
     expect((await call(admin, { requestId })).statusCode).toBe(409);
+  });
+
+  test("هوية الموظف تُفحص قبل البحث والإعادة، ولا تفتح الإعادة المتزامنة إلا تذكرة واحدة", async () => {
+    const body = { requestId: randomUUID(), expectedUserId: supportPerson.id };
+    for (const over of [body, { ...body, merchantId: null }]) {
+      const switched = await call(manager, over);
+      expect(switched.statusCode).toBe(409);
+      expect(switched.json()).toMatchObject({ code: "work_changed" });
+      expect(switched.json()).not.toHaveProperty("id");
+    }
+    expect((await call(support, { ...body, expectedUserId: "bad" })).statusCode).toBe(422);
+    expect((await call(w.cookies.courier, body)).statusCode).toBe(403);
+    const [id, again] = await Promise.all([open(body), open(body)]);
+    expect(again).toBe(id);
+    const switched = await call(manager, body);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.json()).not.toHaveProperty("id");
+    for (const over of [
+      { text: "موضوع مختلف تماماً" },
+      { phone: "07700000111" },
+      { number: await w.stored(), merchantId: null },
+    ]) {
+      const clash = await call(support, { ...body, ...over });
+      expect(clash.statusCode).toBe(409);
+      expect(clash.json()).toMatchObject({ code: "request_reused" });
+      expect(clash.json()).not.toHaveProperty("id");
+    }
+    expect((await get(id)).events.filter((e) => e.kind === "opened")).toHaveLength(1);
+    const { rows } = await w.owner.query(
+      "select 1 from audit_log where action='ticket.opened' and entity_id=$1",
+      [String(id)],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test("شحنة المتصل التاجر تطابق اختياره، ويُفحص نطاق الشحنة قبل المقارنة", async () => {
+    const number = await w.stored();
+    const body = { requestId: randomUUID(), number, topic: "where_is" };
+    const mismatch = await call(support, body);
+    expect(mismatch.statusCode).toBe(422);
+    expect(mismatch.json().fields).toHaveProperty("number");
+    expect(mismatch.body).not.toContain("متجر ليان");
+    const outside = await call(w.cookies.mosulManager, body);
+    expect(outside.statusCode).toBe(422);
+    expect(outside.json().fields).toHaveProperty("number");
+    expect(outside.body).not.toContain("يطابق");
+    const id = await open({ ...body, merchantId: w.shop });
+    expect(await rowOf(id)).toMatchObject({ merchant_id: w.shop, branch_id: w.najaf.id });
+    expect(await open({ ...body, merchantId: null })).toBe(id);
+  });
+
+  test("إذا انتقل التاجر بعد الحفظ لا تكشف الإعادة تذكرة من مصدر لم يعد متاحاً", async () => {
+    const body = { requestId: randomUUID(), expectedUserId: supportPerson.id };
+    const id = await open(body);
+    const move = (branchId: number) =>
+      w.owner.query("update merchants set branch_id=$1 where id=$2", [branchId, merchantId]);
+    try {
+      await move(w.najaf.id);
+      const stale = await call(support, body);
+      expect(stale.statusCode).toBe(422);
+      expect(stale.json().fields).toHaveProperty("merchantId");
+      expect(stale.json()).not.toHaveProperty("id");
+    } finally {
+      await move(w.basra.id);
+    }
+    expect(await open(body)).toBe(id);
   });
 
   test("ما لا يُفهم بلا شحنة أو بلا هاتف يُرفض", async () => {
@@ -170,6 +255,57 @@ describe("الأولوية والمهلة", () => {
     expect(second.getTime()).toBeGreaterThan(first.getTime());
     await mustStep(support, id, "reply");
     expect((await rowOf(id)).due_at).toEqual(second);
+  });
+
+  test("المتأخرة وحدها تطابق عدّاد الفرع وتصدير الموضوع ولا تشمل المغلقة أو المنتظرة", async () => {
+    const late = await open({ text: "دفعة البصرة المتأخرة" });
+    const statement = await open({ topic: "statement", text: "اعتراض على سطر الكشف" });
+    const early = await open({ text: "دفعة لم يحن موعدها" });
+    const elsewhere = await open({ merchantId: w.shop, text: "دفعة النجف المتأخرة" }, admin);
+    const waiting = await open({ text: "دفعة تنتظر رداً" });
+    await mustStep(support, waiting, "ask");
+    const closed = await open({ text: "دفعة تم حلها" });
+    await mustStep(support, closed, "solve");
+    await mustStep(support, closed, "confirm", { rating: "good" });
+    for (const id of [late, elsewhere, waiting, closed]) await ago(id, "due_at", "1 hour");
+    await ago(statement, "due_at", "2 hours");
+    const ids = async (query = "", cookie = support) => {
+      const result = await w.must<{ items: { id: number }[] }>(
+        cookie,
+        "GET",
+        `/api/tickets${query}`,
+      );
+      return result.items.map(({ id }) => id);
+    };
+    const branch = `branchId=${w.basra.id}`;
+    const filtered = `?late=true&${branch}&topic=payout`;
+    expect(await ids()).toEqual([statement, late, early]);
+    expect(await ids("?late=false")).toEqual(await ids());
+    expect(await ids("?late=true")).toEqual([statement, late]);
+    expect(await ids("?view=mine&late=true")).toEqual([statement, late]);
+    expect(await ids("?view=waiting&late=true")).toEqual([]);
+    expect(await ids("?view=closed&late=true")).toEqual([]);
+    expect(await ids(filtered, admin)).toEqual([late]);
+    const outside = `?late=true&branchId=${w.najaf.id}`;
+    expect(await ids(outside)).toEqual([]);
+    expect(await ids(outside, admin)).toEqual([elsewhere]);
+    const counts = await w.must<TicketCounts>(admin, "GET", `/api/ticket-counts?${branch}`);
+    expect(counts).toMatchObject({ late: 2, views: { open: 3, waiting: 1, closed: 1 } });
+
+    const file = await w.call(admin, "GET", `/api/exports/tickets${filtered}&format=xlsx`);
+    expect(file.statusCode).toBe(200);
+    const [sheet] = await readXlsx(file.rawPayload);
+    const text = sheet?.data.flat();
+    expect(text).toContain("دفعة البصرة المتأخرة");
+    for (const hidden of [
+      "اعتراض على سطر الكشف",
+      "دفعة لم يحن موعدها",
+      "دفعة النجف المتأخرة",
+      "دفعة تنتظر رداً",
+      "دفعة تم حلها",
+    ]) {
+      expect(text).not.toContain(hidden);
+    }
   });
 
   test("تجاوزت مهلتها فتصعد حتى الإدارة، وما ينتظر صاحبها لا يصعد", async () => {
@@ -263,6 +399,78 @@ describe("الجواب والإغلاق", () => {
     expect(await next()).toMatchObject({ mine: 1, doneToday: 1 });
   });
 
+  test("التذكرة والتالية لا تُخزّنان ولا تُعرضان بعد تبدّل حساب الموظف", async () => {
+    const id = await open();
+    for (const url of ["/api/tickets/next", `/api/tickets/${id}`]) {
+      const read = (expectedUserId: string) =>
+        w.app.inject({
+          method: "GET",
+          url,
+          cookies: { dahab_session: support },
+          headers: { "x-expected-user-id": expectedUserId },
+        });
+      const valid = await read(supportPerson.id);
+      expect(valid.statusCode).toBe(200);
+      expect(valid.headers["cache-control"]).toContain("no-store");
+      expect(valid.json()).toMatchObject(url.endsWith("next") ? { ticket: { id } } : { id });
+      const stale = await read(managerPerson.id);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "work_changed" });
+      expect(stale.body).not.toContain("متى تصل الدفعة");
+      expect((await read("bad")).statusCode).toBe(422);
+    }
+  });
+
+  test("لا يكشف الهاتف للمدقق أو الحساب المتبدّل أو بعد انتقال التذكرة أو إغلاقها", async () => {
+    const id = await open();
+    const path = `/api/tickets/${id}/phone`;
+    const body = { expectedUserId: supportPerson.id, expectedIsMine: true };
+    const auditor = await w.signIn(await w.addPerson("auditor", "company"));
+    expect((await w.call(auditor, "POST", path)).statusCode).toBe(403);
+    expect((await w.call(support, "POST", path, { expectedUserId: "bad" })).statusCode).toBe(422);
+    const denied = async (cookie: string, code: string) => {
+      const response = await w.call(cookie, "POST", path, body);
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code });
+      expect(response.json()).not.toHaveProperty("phone");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    };
+    await denied(manager, "work_changed");
+    const revealed = await w.call(support, "POST", path, body);
+    expect(revealed.statusCode).toBe(200);
+    expect(revealed.headers["cache-control"]).toBe("no-store");
+    expect(revealed.json()).toEqual({ phone: "07803333333" });
+    await mustStep(manager, id, "take");
+    await denied(support, "ticket_changed");
+    await mustStep(manager, id, "solve");
+    await mustStep(manager, id, "confirm", { rating: "good" });
+    await denied(support, "ticket_closed");
+    const { rows } = await w.owner.query(
+      "select actor_id from audit_log where action = 'ticket.phone_revealed' and entity_id = $1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ actor_id: supportPerson.id }]);
+  });
+
+  test("كشف هاتف تذكرة خاصة لا يسجل اسم صاحبها في سجل الفرع", async () => {
+    const id = await open({ topic: "complaint", aboutId: managerPerson.id });
+    const path = `/api/tickets/${id}/phone`;
+    expect((await w.call(manager, "POST", path)).statusCode).toBe(404);
+    expect(
+      (
+        await w.call(support, "POST", path, {
+          expectedUserId: supportPerson.id,
+          expectedIsMine: false,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const { rows } = await w.owner.query(
+      "select branch_id, actor_id from audit_log where action = 'ticket.phone_revealed' and entity_id = $1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ branch_id: null, actor_id: supportPerson.id }]);
+  });
+
   test("كشف الهاتف يُسجل باسم من كشفه", async () => {
     const id = await open();
     const { phone } = await w.must<{ phone: string }>(support, "POST", `/api/tickets/${id}/phone`);
@@ -276,6 +484,223 @@ describe("الجواب والإغلاق", () => {
 });
 
 describe("من يعمل عليها", () => {
+  test("تبدّل الكاتب أو إسناد التذكرة يوقف الحل والاستلام دون تسجيل خطوة", async () => {
+    const id = await open();
+    const original = { expectedUserId: supportPerson.id, expectedIsMine: true };
+    const take = { expectedUserId: managerPerson.id, expectedIsMine: false };
+    const before = (await get(id)).events;
+    const switched = await step(manager, id, "solve", original);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect((await get(id)).events).toEqual(before);
+
+    await mustStep(manager, id, "take", take);
+    const now = await get(id, manager);
+    expect(now).toMatchObject({ status: "open", isMine: true });
+    for (const stale of [
+      await step(support, id, "solve", original),
+      await step(manager, id, "take", take),
+    ]) {
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "ticket_changed" });
+    }
+    expect((await get(id, manager)).events).toEqual(now.events);
+    await mustStep(manager, id, "solve", { ...take, expectedIsMine: true });
+    expect((await get(id)).status).toBe("solved");
+  });
+
+  test("ردان متزامنان على آخر حدث يسجلان رداً واحداً ولو لم يتغير صاحب التذكرة", async () => {
+    const id = await open();
+    const before = await get(id, support);
+    const expectedEventId = before.events.at(-1)?.id;
+    expect(expectedEventId).toBeGreaterThan(0);
+    const reply = (note: string) =>
+      step(support, id, "reply", {
+        expectedUserId: supportPerson.id,
+        expectedIsMine: true,
+        expectedEventId,
+        note,
+      });
+    const answers = ["الجواب الأول", "الجواب الثاني"];
+    const results = await Promise.all(answers.map(reply));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.statusCode === 409)?.json()).toMatchObject({
+      code: "ticket_changed",
+    });
+    const updated = await get(id, support);
+    expect(updated.events.filter((e) => e.kind === "reply")).toMatchObject([
+      { note: answers[results.findIndex((r) => r.statusCode === 200)] },
+    ]);
+    expect(updated.events.at(-1)?.id).not.toBe(expectedEventId);
+    await mustStep(support, id, "reply", { expectedEventId: updated.events.at(-1)?.id });
+  });
+
+  test("ملاحظة أحدث تمنع الرد القديم ولا تكشف النسخة لفرع آخر", async () => {
+    const id = await open();
+    const expectedEventId = (await get(id, support)).events.at(-1)?.id;
+    expect(expectedEventId).toBeGreaterThan(0);
+    await mustStep(manager, id, "note", { note: "معلومة جديدة" });
+    const before = await get(id, support);
+    expect(before.events.at(-1)?.kind).toBe("note");
+    for (const wrong of [null, 0, -1, "1"])
+      expect((await step(support, id, "reply", { expectedEventId: wrong })).statusCode).toBe(422);
+    const stale = await step(support, id, "reply", { expectedEventId });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "ticket_changed" });
+    const other = await w.signIn(await w.addPerson("support", "branch", { branchId: w.najaf.id }));
+    for (const version of [expectedEventId, before.events.at(-1)?.id]) {
+      const outside = await step(other, id, "reply", { expectedEventId: version });
+      expect(outside.statusCode).toBe(404);
+      expect(outside.body).not.toContain("معلومة جديدة");
+    }
+    expect((await get(id, support)).events).toEqual(before.events);
+    await mustStep(support, id, "reply");
+  });
+
+  test("محاولتا استلام من شاشة واحدة تنجح إحداهما فقط، ولا تُحفظ توقعات الشاشة في السجل", async () => {
+    const id = await open();
+    const expected = { expectedUserId: managerPerson.id, expectedIsMine: false };
+    const send = () => step(manager, id, "take", expected);
+    const responses = await Promise.all([send(), send()]);
+    expect(responses.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find((res) => res.statusCode === 409)?.json()).toMatchObject({
+      code: "ticket_changed",
+    });
+    const ownerId = supportPerson.id;
+    await mustStep(manager, id, "assign", {
+      ...expected,
+      expectedIsMine: true,
+      ownerId,
+      expectedEventId: (await get(id, manager)).events.at(-1)?.id,
+    });
+    const { rows } = await w.owner.query(
+      "select after from audit_log where action='ticket.assigned' and entity_id=$1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ after: { step: "assign", ownerId, note: "ما قيل" } }]);
+  });
+
+  test("بحث الزملاء بالاسم والدور قبل حد القائمة، والرموز تُطابق حرفياً داخل النطاق", async () => {
+    const id = await open();
+    const url = `/api/tickets/${id}/colleagues`;
+    const search = (q?: string) =>
+      w.must<CasePerson[]>(
+        support,
+        "GET",
+        q === undefined ? url : `${url}?q=${encodeURIComponent(q)}`,
+      );
+    const special = "ZZ أَحـمد ۳ Target %_\\";
+    const { rows } = await w.owner.query<{ id: string }>(
+      `insert into users(full_name,phone,role,scope,branch_id)
+      select case when n>200 then $1 else 'AA '||lpad(n::text,3,'0') end,
+        '0789'||lpad(n::text,7,'0'),'support','branch',case when n=202 then $2::int else $3::int end
+      from generate_series(1,202) n returning id`,
+      [special, w.najaf.id, w.basra.id],
+    );
+    try {
+      const all = await search();
+      expect(all).toHaveLength(200);
+      expect(all.some((person) => person.name === special)).toBe(false);
+      expect(await search("")).toEqual(all.slice(0, 31));
+      expect(await search("   ")).toEqual(all.slice(0, 31));
+      expect(await search("\0")).toEqual(all.slice(0, 31));
+      expect(await search("AA")).toHaveLength(31);
+      const underscore = await search("_");
+      expect(underscore.map((p) => p.name)).toContain(special);
+      expect(underscore.every((p) => p.name.includes("_") || p.role.includes("_"))).toBe(true);
+      for (const q of ["  aRGe  ", "%", "\\"]) {
+        expect(await search(q)).toMatchObject([{ name: special }]);
+      }
+      const [hit] = await search("دَعْم احمد ٣");
+      expect(hit?.name).toBe(special);
+      expect(await search("أحمد متابعه 3")).toEqual([hit]);
+      expect(await search("أح\0مد متابعه 3")).toEqual([hit]);
+      expect(await search("احمد مدير")).toEqual([]);
+      const pinned = (q: string, selectedId: string) =>
+        w.must<CasePerson[]>(
+          support,
+          "GET",
+          `${url}?q=${encodeURIComponent(q)}&selectedId=${selectedId}`,
+        );
+      if (!hit) throw new Error("لم يظهر الزميل المطلوب");
+      const kept = await pinned("", hit.id);
+      expect(kept).toHaveLength(31);
+      expect(kept[0]).toEqual(hit);
+      expect(await pinned("AA", hit.id)).toEqual(await search("AA"));
+      expect(await pinned("", supportPerson.id)).toEqual(all.slice(0, 31));
+      expect((await w.call(support, "GET", `${url}?q=&selectedId=bad`)).statusCode).toBe(422);
+      const managers = await search("دير فر");
+      expect(managers.map((person) => person.id)).toContain(managerPerson.id);
+      expect(await search("x".repeat(100))).toEqual([]);
+      expect((await w.call(support, "GET", `${url}?q=${"x".repeat(101)}`)).statusCode).toBe(422);
+    } finally {
+      await w.owner.query("delete from users where id=any($1::uuid[])", [
+        rows.map((row) => row.id),
+      ]);
+    }
+  });
+
+  test("قائمة الزملاء مرتبطة بالحساب وبإمكانية تحويل التذكرة في حالتها الحالية", async () => {
+    const id = await open();
+    const url = `/api/tickets/${id}/colleagues`;
+    const read = (expectedUserId: string) =>
+      w.app.inject({
+        method: "GET",
+        url,
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": expectedUserId },
+      });
+    const valid = await read(supportPerson.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    expect(valid.json()).toContainEqual(expect.objectContaining({ id: managerPerson.id }));
+    const switched = await read(managerPerson.id);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.body).not.toContain(managerPerson.id);
+    expect((await read("bad")).statusCode).toBe(422);
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode).toBe(404);
+    await mustStep(manager, id, "take");
+    expect((await get(id, support)).steps).not.toContain("assign");
+    expect((await read(supportPerson.id)).statusCode).toBe(403);
+    await mustStep(manager, id, "solve");
+    expect((await w.call(manager, "GET", url)).statusCode).toBe(403);
+  });
+
+  test("قائمة التحويل والحفظ يستبعدان المحوّل وصاحبها ومن خارج فرعها ومن توقف بعد الاختيار", async () => {
+    const id = await open();
+    const target = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    const outside = await w.addPerson("support", "branch", { branchId: w.najaf.id });
+    try {
+      const url = `/api/tickets/${id}/colleagues`;
+      const candidates = async (cookie: string) =>
+        (await w.must<CasePerson[]>(cookie, "GET", url)).map((p) => p.id);
+      const current = await candidates(manager);
+      expect(current).toContain(target.id);
+      expect(current).not.toContain(managerPerson.id);
+      expect(current).not.toContain(supportPerson.id);
+      expect(current).not.toContain(outside.id);
+      expect(await candidates(admin)).not.toContain(outside.id);
+      const before = await get(id);
+      await w.owner.query("update users set is_active=false where id=$1", [target.id]);
+      expect(await candidates(manager)).not.toContain(target.id);
+      for (const ownerId of [managerPerson.id, supportPerson.id, target.id, outside.id]) {
+        const res = await step(manager, id, "assign", { ownerId });
+        expect(res.statusCode).toBe(422);
+        expect(res.json().fields).toHaveProperty("ownerId");
+      }
+      expect((await step(admin, id, "assign", { ownerId: outside.id })).statusCode).toBe(422);
+      expect((await get(id)).events).toEqual(before.events);
+      await mustStep(support, id, "assign", { ownerId: managerPerson.id });
+      expect((await get(id, manager)).isMine).toBe(true);
+    } finally {
+      await w.owner.query("update users set is_active=false where id in ($1,$2)", [
+        target.id,
+        outside.id,
+      ]);
+    }
+  });
+
   test("غير صاحبها يأخذها أولاً، ثم يعمل", async () => {
     const id = await open();
     const second = await w.addPerson("support", "branch", { branchId: w.basra.id });
@@ -334,6 +759,23 @@ describe("خسارة أو مال", () => {
     expect((await rowOf(first)).case_id).toBe((await rowOf(second)).case_id);
   });
 
+  test("رقم الشحنة لا يحدد الشخص المشكو منه", async () => {
+    const number = await w.stored();
+    const id = await open({ asker: "customer", topic: "complaint", number }, admin);
+    expect(
+      (await step(admin, id, "to_case", { kind: "complaint", courierId: null })).statusCode,
+    ).toBe(422);
+    expect(
+      (await step(admin, id, "to_case", { kind: "damaged", courierId: supportPerson.id }))
+        .statusCode,
+    ).toBe(422);
+    expect((await rowOf(id)).case_id).toBeNull();
+    await mustStep(admin, id, "to_case", { kind: "complaint", courierId: managerPerson.id });
+    expect(await casesOf("complaint")).toMatchObject([
+      { held_by_id: managerPerson.id, is_private: true },
+    ]);
+  });
+
   test("الشكوى تُفتح على صاحبها بالاسم", async () => {
     const id = await open({ topic: "complaint" });
     const body = { kind: "complaint", courierId: null };
@@ -356,6 +798,9 @@ describe("خسارة أو مال", () => {
       expect((await get(id, manager)).about).toMatchObject({ id: supportPerson.id });
       const people = await w.must<CasePerson[]>(manager, "GET", `/api/tickets/${id}/colleagues`);
       expect(people.map(({ id }) => id)).not.toContain(supportPerson.id);
+      expect((await step(manager, id, "assign", { ownerId: supportPerson.id })).statusCode).toBe(
+        422,
+      );
       // والقاعدة وحدها تمنعه
       const self = actorOf("support", supportPerson.id, { branchId: w.basra.id });
       const seen = await w.db.asActor(self, (tx) => tx.select({ id: tickets.id }).from(tickets));

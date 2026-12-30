@@ -9,6 +9,7 @@ import { totpCode, totpStep } from "../src/lib/crypto.ts";
 import { OWNER_URL } from "./env.ts";
 import {
   actorOf,
+  CARRIERS_ORIGIN,
   COURIER_ORIGIN,
   createWorld,
   MERCHANT_ORIGIN,
@@ -344,16 +345,21 @@ test("صفحة التاجر لا تكتب في لوحتنا، ولوحتنا ل�
       })
     ).statusCode;
   const [ours, theirs] = ["/api/auth/login", "/api/merchant-app/auth/login"];
+  const carriers = "/api/carrier-app/auth/login";
   expect(await from(ours, MERCHANT_ORIGIN)).toBe(403);
   expect(await from(ours, PORTAL_ORIGIN)).toBe(403);
   expect(await from(theirs, ORIGIN)).toBe(403);
   expect(await from(theirs, COURIER_ORIGIN)).toBe(403);
+  expect(await from(ours, CARRIERS_ORIGIN)).toBe(403);
+  expect(await from(theirs, CARRIERS_ORIGIN)).toBe(403);
+  for (const origin of [ORIGIN, PORTAL_ORIGIN]) expect(await from(carriers, origin)).toBe(403);
   // وصل إلى الفحص التالي: الطلب ناقص
   expect(await from(ours, ORIGIN)).toBe(422);
   expect(await from(ours, COURIER_ORIGIN)).toBe(422);
   expect(await from(theirs, MERCHANT_ORIGIN)).toBe(422);
   expect(await from(theirs, PORTAL_ORIGIN)).toBe(422);
   expect(await from(theirs)).toBe(422);
+  expect(await from(carriers, CARRIERS_ORIGIN)).toBe(422);
 });
 
 describe("مدخلات غريبة", () => {
@@ -407,7 +413,7 @@ describe("إيقاف الإقليم", () => {
     expect(refused.json()).toMatchObject({ code: "region_in_use" });
 
     const mosul = `/api/branches/${w.mosul.id}`;
-    await w.call(adminCookie, "PATCH", mosul, { isActive: false });
+    await w.call(adminCookie, "PATCH", mosul, { isActive: false, closeReason: "انتقل العمل" });
     expect(await status(adminCookie, "PATCH", url, { isActive: false })).toBe(200);
     expect(await status(cookie, "GET", "/api/auth/me")).toBe(401);
     await expect(w.passwordOnly(boss.phone)).rejects.toThrow(/إقليمك متوقف/);

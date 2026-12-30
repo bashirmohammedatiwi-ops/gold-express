@@ -1,6 +1,6 @@
 "use client";
 
-import { GOVERNORATES, type Phones } from "@dahab/shared";
+import { GOVERNORATES, onlyReads, orderNumbers, type Phones } from "@dahab/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -14,15 +14,17 @@ import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-check
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
+import { OrderParcels } from "@/features/shipments/order-parcels";
 import { PaidLessNotice } from "@/features/shipments/paid-less-notice";
 import { ShipmentAnswers } from "@/features/shipments/shipment-answers";
 import { ShipmentEvents } from "@/features/shipments/shipment-events";
 import { ShipmentTicket } from "@/features/shipments/shipment-ticket";
 import { SplitNotice } from "@/features/shipments/split-notice";
 import { api } from "@/lib/api";
-import { shipmentQuery } from "@/lib/queries";
+import { shipmentQuery, useMe } from "@/lib/queries";
 
 export default function ShipmentPage() {
+  const me = useMe();
   const { number } = useParams<{ number: string }>();
   const query = useQuery(shipmentQuery(number));
   const [editing, setEditing] = useState(false);
@@ -61,9 +63,11 @@ export default function ShipmentPage() {
       }
       download={{ name: "shipment", filters: { number } }}
       actions={
-        <LabelsLink numbers={[shipment.number]} variant="secondary">
-          طباعة الملصق
-        </LabelsLink>
+        !onlyReads(me) && (
+          <LabelsLink numbers={[shipment.number]} variant="secondary">
+            طباعة الملصق
+          </LabelsLink>
+        )
       }
       header={<JourneyFull shipment={shipment} events={shipment.events} />}
     >
@@ -73,6 +77,15 @@ export default function ShipmentPage() {
         </Notice>
       )}
       <PaidLessNotice shipment={shipment} />
+      <OrderParcels
+        shipment={shipment}
+        href={(other) => `/shipments/${other}`}
+        print={
+          <LabelsLink numbers={orderNumbers(shipment)} variant="secondary">
+            ملصقاتها كلها
+          </LabelsLink>
+        }
+      />
       <SplitNotice shipment={shipment} />
       <ShipmentAnswers shipment={shipment} />
       {/* على الهاتف: وصلها أولاً، ثم ما حدث */}

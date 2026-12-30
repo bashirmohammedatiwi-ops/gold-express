@@ -56,7 +56,7 @@ const ALL = {
     permissions: ["users.read", "tickets.work"],
   },
   merchants: {
-    label: "التجار المتوقفون",
+    label: "التجار غير النشطين",
     about: "من توقف عن الإرسال منذ شهر أو ثلاثة، ومن يوشك أن يتوقف، وكم كان يرسل",
     group: "people",
     permissions: ["merchants.read"],
@@ -73,14 +73,20 @@ const ALL = {
     group: "people",
     permissions: ["couriers.supervise", "users.read"],
   },
+  daily: {
+    label: "التقرير اليومي",
+    about: "حركة الطلبات ونتائج التوصيل لكل يوم ومجموع الفترة حسب الفرع أو الإقليم",
+    group: "happened",
+    permissions: ["shipments.read"],
+  },
   outcomes: {
-    label: "الواصلة والراجعة",
+    label: "الناجح والراجع",
     about: "ما وصل من الشحنات وما رجع، حسب المحافظة والتاجر والمندوب والفرع",
     group: "happened",
     permissions: ["shipments.read"],
   },
   entered: {
-    label: "الشحنات المدخلة",
+    label: "تقرير المدخلات",
     about: "كم شحنة أُدخلت كل يوم، ومن أدخلها ومن أين، وطلبات كل تاجر يوماً بيوم",
     group: "happened",
     permissions: ["shipments.read"],
@@ -94,6 +100,12 @@ const ALL = {
   profits: {
     label: "الأرباح",
     about: "ربح كل فرع ومحافظة بعد كلفه، ثم تجاره وشحناتهم",
+    group: "money",
+    permissions: ["money.read"],
+  },
+  transport: {
+    label: "كلفة النقل",
+    about: "ما كلّفته الرحلات على كل مسار وعلى كل فرع، وما دُفع على النقل",
     group: "money",
     permissions: ["money.read"],
   },
@@ -136,8 +148,17 @@ export function hourSaid(hour: number): string {
   return `من ${on12(hour)} إلى ${on12(hour + 1)} ${hour < 12 ? "صباحاً" : "مساءً"}`;
 }
 
-/** «يوم 5 كانون الثاني 2026»، أو «من 1 كانون الثاني 2026 إلى 5 كانون الثاني 2026» */
+/** «يوم 5 كانون الثاني 2026»، أو «من 1 إلى 5 كانون الثاني 2026». الشهر والسنة مرة واحدة إذا لم يختلفا */
 export function periodSaid(from: string, to: string): string {
-  const [first, last] = [dayOfText(from), dayOfText(to)].map(formatDate);
-  return first === last ? `يوم ${first}` : `من ${first} إلى ${last}`;
+  const [first, last] = [dayOfText(from), dayOfText(to)];
+  const [start, end] = [formatDate(first), formatDate(last)];
+  if (first === last) return `يوم ${start}`;
+  const isOneMonth = first.slice(0, 7) === last.slice(0, 7);
+  const isOneYear = first.slice(0, 4) === last.slice(0, 4);
+  const short = isOneMonth
+    ? start.slice(0, start.indexOf(" "))
+    : isOneYear
+      ? start.slice(0, start.lastIndexOf(" "))
+      : start;
+  return `من ${short} إلى ${end}`;
 }

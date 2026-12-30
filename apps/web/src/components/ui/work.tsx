@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Dot, type DotTone } from "./rows";
@@ -43,9 +44,13 @@ export function WorkColumns({
   );
 }
 
+/** تُسحب وحدها على الشاشة العريضة ليبقى المفتوح بجانبها. وعلى الهاتف تُسحب الصفحة نفسها */
 export function Picks({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="flex max-h-[70dvh] flex-col gap-1.5 overflow-y-auto p-2.5">
+    <ul
+      aria-label={label}
+      className="flex flex-col gap-1.5 p-2.5 lg:max-h-[70dvh] lg:overflow-y-auto"
+    >
       {children}
     </ul>
   );
@@ -98,6 +103,7 @@ export function Pick({
       {href ? (
         // ما يُفتح في الصفحة نفسها لا يرفعها إلى أولها
         <Link
+          prefetch={false}
           {...row}
           href={href}
           scroll={!href.startsWith("?")}
@@ -148,7 +154,7 @@ export function WorkPanel({
         {actions && (
           <StickyBar
             stick={!readFirst && "sticky bottom-0 max-lg:bottom-15"}
-            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-40 *:flex-1 *:whitespace-normal! [&>[role=alert]]:basis-full"
+            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-32 *:flex-1 max-sm:*:px-3 *:whitespace-normal! [&>[role=alert]]:basis-full"
           >
             {actions}
           </StickyBar>
@@ -184,19 +190,32 @@ export function Lines({ items }: { items: (readonly [label: ReactNode, value: Re
 
 /** تفاصيل لا تلزم للقرار، تُفتح عند الحاجة */
 export function More({
+  lazy = false,
   label,
   open,
   children,
 }: {
   label: ReactNode;
+  lazy?: boolean;
   /** فيها خطأ لا يُرى وهي مطوية */
   open?: boolean | undefined;
   children: ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(Boolean(open));
   return (
-    <details className="group" open={open}>
-      <summary className="min-h-11 content-center font-semibold text-link">{label}</summary>
-      <div className="flex flex-col gap-3 pt-1">{children}</div>
+    <details
+      className="group/more"
+      open={open}
+      onToggle={lazy ? (e) => setExpanded(e.currentTarget.open) : undefined}
+    >
+      <summary className="flex min-h-11 w-fit list-none items-center gap-1.5 font-semibold text-link [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronDown
+          aria-hidden
+          className="size-4.5 shrink-0 transition-transform group-open/more:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="flex flex-col gap-3 pt-1">{(!lazy || expanded) && children}</div>
     </details>
   );
 }

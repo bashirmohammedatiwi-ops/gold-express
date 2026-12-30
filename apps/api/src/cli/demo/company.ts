@@ -8,8 +8,8 @@ import { createSecrets } from "../../modules/auth/secrets.ts";
 
 const REGIONS = ["إقليم الوسط", "إقليم الفرات الأوسط", "إقليم الجنوب", "إقليم الشمال"];
 const BRANCHES: [code: string, name: string, governorate: Governorate, region: number][] = [
-  ["KRK", "فرع بغداد الكرخ", "baghdad", 0],
-  ["RSF", "فرع بغداد الرصافة", "baghdad", 0],
+  ["BGD", "فرع بغداد", "baghdad", 0],
+  ["HLB", "فرع حلبجة", "halabja", 3],
   ["DYL", "فرع ديالى", "diyala", 0],
   ["ANB", "فرع الأنبار", "anbar", 0],
   ["SLD", "فرع صلاح الدين", "salahaddin", 0],
@@ -84,7 +84,9 @@ export async function addCompany(tx: Tx, password: string) {
   await tx.insert(stations).values([
     { ...najaf, name: "نقطة الكوفة", kind: "pickup_point", address: "قرب جسر الكوفة" },
     { ...najaf, name: "نقطة حي الأمير", kind: "pickup_point", address: "شارع الروان" },
-    { branchId: branchOf("KRK").id, name: "مركز فرز بغداد", kind: "hub", address: "أبو غريب" },
+    // محطتان داخل فرع واحد: لكل منهما موظفوها ومخزونها، والصندوق والتسوية للفرع
+    { branchId: branchOf("BGD").id, name: "الكرخ", kind: "hub", address: "قرب المنصور" },
+    { branchId: branchOf("BGD").id, name: "الرصافة", kind: "hub", address: "قرب الكرادة" },
   ]);
 
   const passwordHash = await hashPassword(password);
@@ -132,6 +134,11 @@ export async function addCompany(tx: Tx, password: string) {
     for (let i = 0; i < COURIERS_PER_BRANCH; i++) await addUser("courier", "branch", place);
   }
   if (!najafSupport) throw new Error("no support in Najaf");
+  // بعد الكل: ترتيب من قبلهم يعطي هواتفهم وأسماءهم
+  await addUser("general_accountant", "company", {}, "07700000012");
+  await addUser("data_entry", "branch", najaf, "07700000013");
+  await addUser("executive", "company", {}, "07700000014");
+  await addUser("executive", "region", euphrates, "07700000015");
   const people = {
     admin,
     treasurer,

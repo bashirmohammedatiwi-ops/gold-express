@@ -1,7 +1,9 @@
 /** يوم المندوب: قائمته في الصباح، وما بقي معه في الإقفال. وتوزيع الشحنات عليه */
 import { z } from "zod";
+import { courierRates, MOST_PAY } from "../courier-pay.ts";
 import { RETURN_REASON_CODES } from "../custody.ts";
 import { FAILURE_REASON_CODES } from "../shipment.ts";
+import { ZONE_CODES } from "./areas.ts";
 import { amount, id, idText, optionalText } from "./fields.ts";
 
 export const courierParam = z.object({ courierId: z.uuid() });
@@ -71,9 +73,17 @@ export type UnplacedResult = z.infer<typeof unplacedResultSchema>;
 export const unplacedParam = z.object({ courierId: z.uuid(), id: z.coerce.number().int() });
 export const settleUnplacedBody = z.object({ note: optionalText(400) });
 
+/** من يحمل نقده وعمولته: ما يقبضه على مندوبه الرئيسي، ويُعدّ معه */
+const mainCourier = z.object({ id: z.uuid(), name: z.string() }).nullable();
+
 export const courierDaySchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
+  main: mainCourier,
+  /** من تحته، ويوم كل منهم. لا يُعدّ نقده قبل أن تنتهي أيامهم */
+  team: z.array(
+    z.object({ courierId: z.uuid(), courierName: z.string(), state: z.enum(DAY_STATES) }),
+  ),
   branchId: id,
   branchName: z.string(),
   /** اليوم الذي يُقفل: اليوم، أو يوم سابق بقي مفتوحاً */
@@ -118,6 +128,7 @@ export const dayNoteBody = z.object({ note: optionalText(400) });
 export const courierRowSchema = z.object({
   courierId: z.uuid(),
   courierName: z.string(),
+  main: mainCourier,
   branchName: z.string(),
   /** المتوقف يبقى في الجدول ما دام معه شيء */
   isActive: z.boolean(),
@@ -151,9 +162,18 @@ export const courierSetupBody = z.object({
   load: z.number().int().min(1).max(500).nullable(),
   areaIds: z.array(id).max(200),
 });
+/** null يعمل وحده. يسري من التسليم القادم */
+export const mainCourierBody = z.object({ mainCourierId: z.uuid().nullable() });
+const MOST_SALARY = 100_000_000;
 /** commission فارغة تتبع أرقام الفرع، وصفر لمن يعمل براتب */
 export const courierPayBody = z.object({
-  commission: amount.max(100_000, "المبلغ كبير جداً").nullable(),
+  commission: amount.max(MOST_PAY, "المبلغ كبير جداً").nullable(),
+  /** عمولته حسب المكان، تغلب commission. هذه الثلاثة تبقى كما هي إذا لم تُرسل */
+  rates: courierRates.optional(),
+  /** عن كل شحنة يستلمها من تاجر. null يتبع أرقام الفرع */
+  pickupPay: amount.max(MOST_PAY, "المبلغ كبير جداً").nullable().optional(),
+  /** راتبه في الشهر، وحده أو مع العمولة. null بلا راتب */
+  salary: amount.max(MOST_SALARY, "المبلغ كبير جداً").positive("اكتب الراتب").nullable().optional(),
   /** يأخذ عمولته من نقده عند الإقفال، أو تبقى مستحقة له */
   takesAtClosing: z.boolean(),
   /** حد نقده هو. أقل من حد الفرع فقط، وnull يتبعه */
@@ -163,6 +183,12 @@ export const courierPaySchema = z.object({
   commission: z.number().int().nullable(),
   takesAtClosing: z.boolean(),
   branchCommission: z.number().int(),
+  rates: courierRates,
+  /** ما يسري عليه من فرعه ثم من الشركة، إذا لم يُحدد له شيء */
+  branchRates: courierRates,
+  pickupPay: z.number().int().nullable(),
+  branchPickupPay: z.number().int(),
+  salary: z.number().int().nullable(),
   cashLimit: z.number().int().nullable(),
   branchCashLimit: z.number().int(),
 });
@@ -185,6 +211,7 @@ export const dispatchQuery = z.object({ branchId: idText, day: z.iso.date() });
 export const dispatchAreaSchema = z.object({
   areaId: id,
   areaName: z.string(),
+  isCenter: z.boolean(),
   count: z.number().int(),
   amount: z.number().int(),
   unplanned: z.number().int(),
@@ -193,6 +220,7 @@ export const dispatchAreaSchema = z.object({
     z.object({
       courierId: z.uuid(),
       courierName: z.string(),
+      mainName: z.string().nullable(),
       count: z.number().int(),
       /** نقده مع كل ما وُزع عليه فوق حده */
       overCash: z.boolean(),
@@ -203,6 +231,8 @@ export const dispatchAreaSchema = z.object({
     z.object({
       courierId: z.uuid(),
       courierName: z.string(),
+      /** تحته يعمل، فحد النقد حده هو */
+      mainName: z.string().nullable(),
       room: z.number().int(),
       /** لا يتسع نقده لأول شحنة هنا. بلا مبلغ، لأن من يوزع يشهد على عدّ نقده */
       cashFull: z.boolean(),
@@ -224,10 +254,12 @@ export type AreaGap = keyof typeof AREA_GAPS;
 export const areaCouriersQuery = z.object({
   branchId: idText,
   gap: z.enum(Object.keys(AREA_GAPS) as [AreaGap, ...AreaGap[]]).optional(),
+  zone: z.enum(ZONE_CODES).optional(),
 });
 export const areaCouriersSchema = z.object({
   areaId: id,
   areaName: z.string(),
+  isCenter: z.boolean(),
   /** تنتظر التوزيع اليوم، كما في شاشته */
   waiting: z.number().int(),
   /** المرتبون أولاً بترتيبهم. المتوقف عن العمل لا يظهر */

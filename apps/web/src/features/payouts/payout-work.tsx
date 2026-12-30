@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  can,
   PAYOUT_METHOD_LABELS,
   PAYOUT_REFUSALS,
   PAYOUT_STATUS_LABELS,
   type PayoutDetail,
+  type PermissionHolder,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -24,17 +26,39 @@ import {
 import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { payoutQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { DueNumber } from "./due-number";
 import { PayoutActions } from "./payout-actions";
 
 /** الدفعة المفتوحة: المبلغ وكيف يصل، ومن مرّت عليه، وما حُسب فيها، ثم الخطوة التالية */
-export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
-  const query = useQuery(payoutQuery(id));
-  const { data: payout } = query;
+export function PayoutWork({
+  id,
+  onDone,
+  branchId,
+}: {
+  branchId?: number | undefined;
+  id: number;
+  onDone: () => void;
+}) {
+  const reader = useMoneyReader();
+  const { me } = reader;
+  const query = useQuery(payoutQuery(id, reader));
+  const payout = query.isSuccess ? query.data : undefined;
+  if (
+    payout &&
+    (payout.id !== id ||
+      (branchId !== undefined && branchId !== payout.branchId) ||
+      (me.scope === "branch" && payout.branchId !== me.branchId))
+  )
+    return (
+      <Notice tone="warn">
+        <p role="alert">الدفعة غير متاحة في هذا الفرع.</p>
+      </Notice>
+    );
   if (!payout) {
     return (
       <Panel>
-        <ListState query={query} empty={false} emptyText="" />
+        <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
       </Panel>
     );
   }
@@ -78,6 +102,9 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
           فوق حد الفرع. يوافق عليها مدير الفرع، ثم الإقليم أو الإدارة العامة.
         </Notice>
       )}
+      {approvedByReader(me, payout) && (
+        <Notice tone="neutral">وافقت عليها أنت، فيدفعها موظف نقد غيرك.</Notice>
+      )}
       <Checks payout={payout} />
       <More label={`الشحنات: ${formatNumber(payout.lineCount)}`}>
         <Shipments payout={payout} />
@@ -90,6 +117,18 @@ export function PayoutWork({ id, onDone }: { id: number; onDone: () => void }) {
     </WorkPanel>
   );
 }
+
+/** يدفع عادةً، وغاب زر الدفع عن دفعة جاهزة: لا سبب له إلا أنه من وافق */
+const approvedByReader = (
+  me: PermissionHolder,
+  { status, ownerBy, actions }: PayoutDetail,
+): boolean =>
+  status === "approved" &&
+  ownerBy === null &&
+  can(me, "payouts.prepare") &&
+  can(me, "cash.receive") &&
+  !actions.includes("hand_over") &&
+  !actions.includes("send");
 
 type Line = readonly [string, string];
 const byWhom = (label: string, name: string | null): Line[] => (name ? [[label, name]] : []);

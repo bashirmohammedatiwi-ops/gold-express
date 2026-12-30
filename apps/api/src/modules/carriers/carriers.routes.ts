@@ -35,6 +35,9 @@ import { CarrierLink } from "./link/carrier-link.ts";
 import { checkCarriersNightly } from "./link/night-check.ts";
 import { theirLinkRoutes } from "./link/their-link.routes.ts";
 import { TheirLink } from "./link/their-link.ts";
+import { reconciliationExports } from "./reconciliation/reconciliation.exports.ts";
+import { reconciliationRoutes } from "./reconciliation/reconciliation.routes.ts";
+import { Reconciliations } from "./reconciliation/reconciliation.service.ts";
 
 const MINUTE = 60_000;
 export const carriersModule: Module = {
@@ -78,6 +81,9 @@ export const carriersModule: Module = {
     workRoutes(app, services);
     accountRoutes(app, services);
     carrierExports(app, exporter, services);
+    const reconciliations = new Reconciliations(db, link);
+    reconciliationRoutes(app, reconciliations);
+    reconciliationExports(app, exporter, reconciliations);
   },
 };
 

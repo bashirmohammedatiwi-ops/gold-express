@@ -8,6 +8,7 @@ import { newTrackingToken } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { isServed, NOT_SERVED } from "../areas/open-areas.ts";
 import { priceShipment } from "../prices/pricing.ts";
+import type { OrderPlace } from "./order-parcels.ts";
 import { recordEvent, type ShipmentRow } from "./shipment-row.ts";
 
 export interface Sender {
@@ -18,6 +19,15 @@ export interface Sender {
   /** قائمة أسعاره لحظة الإنشاء */
   priceListId: number | null;
   originBranchId: number;
+}
+
+export function assertExpectedOrigin(
+  sender: Pick<Sender, "originBranchId">,
+  expectedOriginBranchId?: number,
+) {
+  if (expectedOriginBranchId !== undefined && expectedOriginBranchId !== sender.originBranchId) {
+    throw new AppError(409, "origin_changed", "تغيّر فرع المنشأ. راجع الفرع الجديد قبل حفظ الوصل.");
+  }
 }
 
 /** التاجر ومتجره وفرع المصدر. visible ما يراه من يطلب من التجار */
@@ -93,7 +103,9 @@ async function assertRoute(
         stage: branches.stage,
       })
       .from(branches)
-      .where(inArray(branches.id, [from.originBranchId, to])),
+      .where(inArray(branches.id, [from.originBranchId, to]))
+      // القفل الذي يأخذه الإدراج نفسه بعد قليل. من يغلق الفرع ينتظره، ومن بدأ بعده يراه مغلقاً
+      .for("key share"),
   );
   const find = (id: number) => ends.find((one) => one.id === id);
   const isNew = from.destinationBranchId === undefined;
@@ -134,7 +146,8 @@ async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
     tx
       .select({ isOpen: branches.isOpen, stage: branches.stage })
       .from(branches)
-      .where(eq(branches.id, branchId)),
+      .where(eq(branches.id, branchId))
+      .for("key share"),
   );
   assertSends(origin);
   if (origin?.stage === "handover") {
@@ -144,7 +157,7 @@ async function assertOrigin(tx: Tx, branchId: number): Promise<void> {
 
 export type NewFields = Omit<
   z.output<typeof shipmentCreateBody>,
-  "requestId" | "merchantId" | "storeId" | "photoIds" | "internalNote"
+  "requestId" | "merchantId" | "storeId" | "photoIds" | "internalNote" | "moreParcels"
 > & {
   /** اسم المنطقة كما كتبه نظام التاجر، إذا لم نعرفها */
   areaText?: string | null;
@@ -164,6 +177,7 @@ export async function insertShipment(
   sender: Sender,
   fields: NewFields,
   { branchId, source, ...by }: Creator,
+  order?: OrderPlace,
 ): Promise<ShipmentRow> {
   const createdAt = new Date();
   if (fields.areaId === null) await assertOrigin(tx, sender.originBranchId);
@@ -172,6 +186,7 @@ export async function insertShipment(
       ? {}
       : await placeOf(tx, sender, fields.areaId, fields.governorate, createdAt);
   const sequence = await tx.execute<{ n: string }>(sql`select nextval('shipment_number_seq') as n`);
+  const number = shipmentNumber(Number(onlyRow(sequence.rows).n));
   const row = onlyRow(
     await tx
       .insert(shipments)
@@ -179,7 +194,13 @@ export async function insertShipment(
         ...fields,
         ...placed,
         ...sender,
-        number: shipmentNumber(Number(onlyRow(sequence.rows).n)),
+        number,
+        ...(order && {
+          orderNumber: order.number ?? number,
+          parcelNo: order.no,
+          parcelCount: order.count,
+          ...(!order.hasFee && "fee" in placed && { fee: 0, destinationShare: 0 }),
+        }),
         trackingToken: newTrackingToken(),
         currentBranchId: sender.originBranchId,
         createdByMember: by.memberId ?? null,

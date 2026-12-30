@@ -11,6 +11,17 @@ export const isIncoming = ({ kind }: StoreWorkItem): boolean =>
 /** يخرج في الصباح مع مندوبه، وكل ما عداه عمل الآن */
 export const isMorning = ({ kind }: StoreWorkItem): boolean => kind === "go_out";
 
+/** رحلة لها رقم فعلي. معرّف المندوب أو التاجر ليس رقم رحلة. */
+export const tripOf = ({ kind, subjectId }: StoreWorkItem) =>
+  kind === "arrive" || kind === "load" ? subjectId : null;
+
+/** رحلة بدأت فعلاً ولم يبق طرد لمسحه. الرحلة الفارغة لا تنتظر الانطلاق. */
+export const needsReview = (item: StoreWorkItem) =>
+  tripOf(item) !== null && item.done > 0 && item.waiting === 0;
+
+export const needsTrip = ({ kind, subjectId, waiting }: StoreWorkItem) =>
+  kind === "load" && subjectId === null && waiting > 0;
+
 const TITLES: Partial<Record<ScanKind, (subject: string) => string>> = {
   arrive: (from) => `استلم من ${from}`,
   receive: () => "أدخل ما وصل من التجار",
@@ -22,8 +33,11 @@ const TITLES: Partial<Record<ScanKind, (subject: string) => string>> = {
 export const titleOf = ({ kind, subject }: StoreWorkItem): string =>
   TITLES[kind]?.(subject ?? "") ?? "";
 
-export function detailOf({ kind, waiting, done, at, isLate, subjectId }: StoreWorkItem): string {
+export function detailOf(item: StoreWorkItem): string {
+  const { kind, waiting, done, at, isLate } = item;
+  const number = tripOf(item);
   if (kind === "receive" && waiting === 0) return "افتحه لما يجلبه التاجر بنفسه";
+  if (kind === "load" && number && !waiting && !done) return `رحلة ${number}، لم يُحمّل أي طرد بعد`;
   const count =
     done === 0
       ? counted(waiting, "shipment")
@@ -33,8 +47,8 @@ export function detailOf({ kind, waiting, done, at, isLate, subjectId }: StoreWo
           : `حُمّلت كلها: ${formatNumber(done)}. بقي انطلاقها`
         : `${formatNumber(done)} من ${formatNumber(done + waiting)}`;
   const when = at && `${isLate ? "تأخرت عن موعدها" : "موعدها"} ${formatMoment(at)}`;
-  const trip = kind === "load" && subjectId === null ? "لم تُفتح لها رحلة" : null;
-  return [count, when, trip].filter(Boolean).join("، ");
+  const trip = number ? `رحلة ${number}` : needsTrip(item) ? "لم تُفتح لها رحلة" : null;
+  return [count, trip, when].filter(Boolean).join("، ");
 }
 
 export const dotOf = ({ isLate, done }: StoreWorkItem): DotTone =>

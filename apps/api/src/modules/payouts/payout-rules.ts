@@ -1,4 +1,7 @@
-/** من يفعل ماذا بالدفعة. لا يوافق من أعدّها أو راجعها، وفوق الحد توافق جهة أعلى من الفرع أيضاً */
+/**
+ * من يفعل ماذا بالدفعة. لا يوافق من أعدّها أو راجعها، ولا يخرج المال من وافق عليها، وفوق الحد توافق
+ * جهة أعلى من الفرع أيضاً
+ */
 import { can, type PayoutAction } from "@dahab/shared";
 import type { payouts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -22,6 +25,7 @@ export function actionsFor(actor: Actor, row: PayoutRow, limit: number): PayoutA
   const prepares = can(actor, "payouts.prepare");
   const pays = prepares && can(actor, "cash.receive");
   const approves = can(actor, "payouts.approve") || can(actor, "payouts.approve_large");
+  const approved = [row.firstApprovedBy, row.approvedBy].includes(actor.id);
   const allowed: [PayoutAction, boolean][] = {
     requested: [
       ["review", prepares],
@@ -34,14 +38,14 @@ export function actionsFor(actor: Actor, row: PayoutRow, limit: number): PayoutA
       ["cancel", actor.id === row.preparedBy],
     ],
     approved: [
-      ["hand_over", pays && row.method === "at_branch"],
-      ["send", pays && row.method === "sent"],
+      ["hand_over", pays && !approved && row.method === "at_branch"],
+      ["send", pays && !approved && row.method === "sent"],
       ["cancel", prepares || approves],
     ],
-    // من أخرج المال لا يؤكد وصوله
+    // من أخرج المال لا يؤكد وصوله، ومن حمله لا يكتب أنه أعاده
     out: [
       ["confirm", (prepares || approves) && actor.id !== row.paidBy && actor.id !== row.carrierId],
-      ["bring_back", pays],
+      ["bring_back", pays && actor.id !== row.carrierId],
     ],
     paid: [],
     rejected: [],

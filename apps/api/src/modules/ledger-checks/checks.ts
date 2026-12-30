@@ -71,8 +71,8 @@ const profitSums = (from: string) => sql`
       from profit_days where day >= ${from}
       union all
       select branch_id, governorate, (at at time zone 'Asia/Baghdad')::date, 0,
-        coalesce(fees, 0) - coalesce(couriers, 0) - coalesce(carriers, 0) - coalesce(compensations, 0)
-          - coalesce(losses, 0) - coalesce(expenses, 0)
+        coalesce(fees, 0) - coalesce(couriers, 0) - coalesce(carriers, 0) - coalesce(partners, 0)
+          - coalesce(compensations, 0) - coalesce(losses, 0) - coalesce(expenses, 0)
       from profit_lines where at >= ${startOf(from)}
     ) both_sides group by branch_id, governorate, day having sum(expected) <> sum(actual)
   ) s left join branches b on b.id = s.branch_id`;

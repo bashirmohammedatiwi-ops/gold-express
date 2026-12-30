@@ -4,7 +4,7 @@ import { TextField } from "@/components/ui";
 export const LAST_DIGITS = {
   name: "digits",
   label: "آخر 4 أرقام من هاتفك",
-  hint: "الهاتف الذي طلبت به الشحنة",
+  hint: "الهاتف الذي طلبت به",
 };
 
 export const DigitsField = ({ error }: { error: string | undefined }) => (

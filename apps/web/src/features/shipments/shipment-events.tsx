@@ -23,7 +23,9 @@ export function ShipmentEvents({ events }: { events: ShipmentEvent[] }) {
                 {eventReason(event) && `: ${eventReason(event)}`}
               </p>
               <p className="text-xs text-muted">
-                {[event.actorName, event.branchName].filter(Boolean).join("، ")}
+                {[event.actorName, event.isCover && "يغطي الفرع", event.branchName]
+                  .filter(Boolean)
+                  .join("، ")}
               </p>
               {event.note && <p className="mt-1 wrap-anywhere">{event.note}</p>}
               {event.place && (

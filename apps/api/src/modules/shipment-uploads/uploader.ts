@@ -1,5 +1,5 @@
 /** من يرفع الملف: موظف التاجر من تطبيقه، أو موظفنا عنه. بعدهما طريق الملف واحد */
-import { and, eq, isNotNull, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
 import { branches, merchants, shipmentUploads, stores } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
@@ -28,6 +28,7 @@ export interface Uploader {
     tx: Tx,
     fields: UploadedShipmentFields,
     meta: RequestMeta,
+    expectedOriginBranchId: number,
   ) => Promise<{ number: string }>;
   signs: Pick<AuditEvent, "actor" | "member" | "action">;
 }
@@ -36,7 +37,11 @@ export const memberUploader = (db: Db, writer: OwnShipmentsWriter, member: Membe
   run: (work) => db.asMember(member, work),
   sender: { memberId: member.id },
   // صاحب الحساب يرى ملفات فريقه، والقاعدة تحجب عن غيره ما ليس له
-  isHis: undefined,
+  isHis: member.allStores
+    ? undefined
+    : member.storeIds.length
+      ? inArray(shipmentUploads.storeId, [...member.storeIds])
+      : isNull(shipmentUploads.storeId),
   outletOf: async (tx, merchantId, asked) => {
     const open = await openStores(tx, merchantId);
     const his = open.filter(({ id }) => member.allStores || member.storeIds.includes(id));
@@ -45,8 +50,12 @@ export const memberUploader = (db: Db, writer: OwnShipmentsWriter, member: Membe
     }
     return outlet(open, his, asked, member.branchId);
   },
-  insert: (tx, { merchantId: _, ...fields }, meta) =>
-    writer.insertIn(tx, member, fields, meta, { source: "excel", goods: { photoIds: undefined } }),
+  insert: (tx, { merchantId: _, ...fields }, meta, expectedOriginBranchId) =>
+    writer.insertIn(tx, member, fields, meta, {
+      source: "excel",
+      expectedOriginBranchId,
+      goods: { photoIds: undefined },
+    }),
   signs: { actor: null, member, action: "own_shipment.uploaded" },
 });
 
@@ -75,7 +84,8 @@ export const staffUploader = (db: Db, writer: ShipmentWriter, actor: Actor): Upl
       "شحناته تخرج من فرع آخر، ويرفعها ذلك الفرع أو الإدارة العامة",
     );
   },
-  insert: (tx, fields) => writer.insertIn(tx, actor, fields, { source: "excel" }),
+  insert: (tx, fields, _meta, expectedOriginBranchId) =>
+    writer.insertIn(tx, actor, fields, { source: "excel", expectedOriginBranchId }),
   signs: { actor, action: "shipment.uploaded" },
 });
 

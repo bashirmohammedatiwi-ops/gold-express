@@ -27,6 +27,7 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { moneyHeaders, moneyReader } from "../money/money-reader.ts";
 import { sendPapers } from "../openings/papers/send-papers.ts";
 import { CaseOpenings } from "./case-opening.service.ts";
 import { OpeningDecisions } from "./decisions.service.ts";
@@ -210,14 +211,14 @@ function oldCashRoutes(app: App, drawers: OldCashService): void {
   const onRequest = allow("cash.receive", "cash.approve");
   app.get(
     "/api/old-cash",
-    { onRequest, schema: { response: { 200: z.array(oldCashSchema) } } },
-    async (request) => drawers.list(actorOf(request)),
+    { onRequest, schema: { headers: moneyHeaders, response: { 200: z.array(oldCashSchema) } } },
+    async (request, reply) => drawers.list(moneyReader(request, reply)),
   );
   app.post(
     "/api/old-cash/:ownerId/merge",
-    { onRequest, schema: { params: oldCashParam, response: { 200: ok } } },
-    async (request) => {
-      await drawers.merge(actorOf(request), request.params.ownerId, metaOf(request));
+    { onRequest, schema: { headers: moneyHeaders, params: oldCashParam, response: { 200: ok } } },
+    async (request, reply) => {
+      await drawers.merge(moneyReader(request, reply), request.params.ownerId, metaOf(request));
       return done;
     },
   );

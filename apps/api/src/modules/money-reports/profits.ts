@@ -31,6 +31,7 @@ import {
   profitDays,
   profitLines,
   shipments,
+  trips,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { countsCash } from "../../lib/hidden-cash.ts";
@@ -128,6 +129,7 @@ async function ofPlaces(tx: Tx, actor: Actor, query: ProfitQuery): Promise<Profi
     query,
     isBranch ? sql`${profitLines.branchId}::text` : sql`${placeOf(profitLines.governorate)}`,
   );
+  const tripCost = await tripCostOf(tx, actor, query);
   const names = isBranch ? await branchNames(tx, found) : new Map<string, string>();
   const items = found
     .map(({ key: of, ...parts }): ProfitRow => {
@@ -143,15 +145,16 @@ async function ofPlaces(tx: Tx, actor: Actor, query: ProfitQuery): Promise<Profi
               : (names.get(of) ?? ""),
         ...withProfit({ ...parts, fees: parts.fees - (waiting.get(of) ?? 0) }),
         transport: transport.get(of) ?? 0,
+        tripCost: tripCost.get(of) ?? 0,
       };
     })
     .sort((a, b) => b.profit - a.profit || a.name.localeCompare(b.name, "ar"));
   return { items, total: sumFields(items, SUMMED), count: items.length };
 }
 
-const SUMMED = [...PROFIT_PART_CODES, "profit", "transport"] as const;
+const SUMMED = [...PROFIT_PART_CODES, "profit", "transport", "tripCost"] as const;
 
-/** وقود السيارات وصيانتها من مصروفات الأيام نفسها، بيوم دفعها كما في الدفتر */
+/** ما دُفع على النقل من مصروفات الأيام نفسها، بيوم دفعه كما في الدفتر */
 async function transportOf(tx: Tx, actor: Actor, query: ProfitQuery) {
   const key =
     query.by === "branch"
@@ -167,6 +170,29 @@ async function transportOf(tx: Tx, actor: Actor, query: ProfitQuery) {
         inArray(expenses.category, [...TRANSPORT_CATEGORIES]),
         ...onDays(expenses.paidAt, query.from, query.to),
         ...placedIn(actor, expenses.branchId, query),
+        query.governorate ? eq(branches.governorate, query.governorate) : undefined,
+      ),
+    )
+    .groupBy(key);
+  return new Map(rows.map((row) => [row.key, row.amount]));
+}
+
+/** ما حسبته المسارات لرحلات انطلقت في هذه الأيام. بجانب المدفوع، ولا يُطرح معه */
+async function tripCostOf(tx: Tx, actor: Actor, query: ProfitQuery) {
+  // الإدارة العامة لا تخرج منها رحلات
+  if (query.office) return new Map<string | null, number>();
+  const key =
+    query.by === "governorate"
+      ? sql<string | null>`${branches.governorate}`
+      : sql<string | null>`${trips.fromBranchId}::text`;
+  const rows = await tx
+    .select({ key, amount: sql<number>`coalesce(sum(${trips.cost}), 0)`.mapWith(Number) })
+    .from(trips)
+    .innerJoin(branches, eq(branches.id, trips.fromBranchId))
+    .where(
+      and(
+        ...onDays(trips.leftAt, query.from, query.to),
+        ...placedIn(actor, trips.fromBranchId, query),
         query.governorate ? eq(branches.governorate, query.governorate) : undefined,
       ),
     )
@@ -243,8 +269,10 @@ async function ofMerchants(
     tx,
     found.map(({ id }) => id),
   );
-  const spent = await transportOf(tx, actor, { ...query, by: "branch" });
-  const transport = [...spent.values()].reduce((sum, amount) => sum + amount, 0);
+  const sumOf = (spent: Map<string | null, number>) =>
+    [...spent.values()].reduce((sum, amount) => sum + amount, 0);
+  const transport = sumOf(await transportOf(tx, actor, { ...query, by: "branch" }));
+  const tripCost = sumOf(await tripCostOf(tx, actor, query));
   return {
     items: found.map((row) => ({
       id: row.id,
@@ -253,8 +281,9 @@ async function ofMerchants(
       ...withProfit(row),
       // المصروفات كلها في السطر الذي لا تاجر له
       transport: row.id === null ? transport : 0,
+      tripCost: row.id === null ? tripCost : 0,
     })),
-    total: { ...totalOf(found[0]), transport },
+    total: { ...totalOf(found[0]), transport, tripCost },
     count: found[0]?.count ?? 0,
   };
 }

@@ -6,7 +6,7 @@ import { use } from "react";
 import { Page } from "@/components/page";
 import { ButtonLink, Headline, ListState, Panel } from "@/components/ui";
 import { CourierDayView } from "@/features/couriers/courier-day-view";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatNumber, namedDay } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { courierDayQuery } from "@/lib/work-queries";
@@ -35,7 +35,7 @@ export default function CourierDayPage({ params }: { params: Promise<{ id: strin
     <Page
       title={day.courierName}
       back={back}
-      description={`${day.branchName}، ${formatDate(day.day)}، ${DAY_STATE_LABELS[day.state]}`}
+      description={`${day.branchName}، ${namedDay(day.day)}، ${DAY_STATE_LABELS[day.state]}`}
       actions={<ButtonLink href={`/manifests?courierId=${id}`}>سجل خروجه</ButtonLink>}
       download={{ name: "courier-day", filters: { courierId: id } }}
       header={

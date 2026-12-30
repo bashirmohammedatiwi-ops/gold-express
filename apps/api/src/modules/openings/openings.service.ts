@@ -109,7 +109,7 @@ export class Openings {
           .where(and(eq(branches.id, branchId), branchesInScope(actor)))
           .for("share"),
       );
-      if (!branch?.isActive) throw invalidField("branchId", "الفرع غير موجود أو متوقف");
+      if (!branch?.isActive) throw invalidField("branchId", "الفرع غير موجود أو مغلق");
       if (!usesOldSystem(branch.stage)) {
         throw invalidField("branchId", "هذا الفرع لا يعمل على النظام القديم، فلا شيء يُنقل منه");
       }

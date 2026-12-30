@@ -32,7 +32,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { deskOf } from "../cash/desk.ts";
 import { branchName } from "../organization/branches.service.ts";
-import { counterOf, LAST_ENTRY } from "./box-checks.service.ts";
+import { countersOf, LAST_ENTRY } from "./box-checks.service.ts";
 import { workingDay } from "./working-day.ts";
 
 type ClosingRow = typeof branchClosings.$inferSelect;
@@ -171,11 +171,12 @@ async function withAbsence(tx: Tx, rows: DeskRow[]): Promise<State["couriers"]> 
         ),
       ),
     );
+  const byCourier = new Map(absences.map(({ courierId, id }) => [courierId, id]));
   return rows.map(({ courierId, courierName, state }) => ({
     courierId,
     courierName,
     state,
-    absentCaseId: absences.find((absence) => absence.courierId === courierId)?.id ?? null,
+    absentCaseId: byCourier.get(courierId) ?? null,
   }));
 }
 
@@ -196,7 +197,13 @@ const boxesOf = (tx: Tx, branchId: number, since: number): Promise<State["boxes"
     const used = rows.filter(({ balance, lastEntryId }) => balance !== 0 || lastEntryId > since);
     if (used.length === 0) return [];
     const checks = await tx
-      .selectDistinctOn([boxChecks.ownerId])
+      .selectDistinctOn([boxChecks.ownerId], {
+        id: boxChecks.id,
+        ownerId: boxChecks.ownerId,
+        closedAt: boxChecks.closedAt,
+        lastEntryId: boxChecks.lastEntryId,
+        counted: boxChecks.counted,
+      })
       .from(boxChecks)
       .where(
         and(
@@ -209,12 +216,13 @@ const boxesOf = (tx: Tx, branchId: number, since: number): Promise<State["boxes"
         ),
       )
       .orderBy(boxChecks.ownerId, desc(boxChecks.id));
-    const counters = new Map<number, string>();
-    for (const { id, closedAt } of checks) {
-      if (closedAt === null) counters.set(id, await counterOf(tx, id));
-    }
+    const byOwner = new Map(checks.map((check) => [check.ownerId, check]));
+    const counters = await countersOf(
+      tx,
+      checks.filter((check) => check.closedAt === null).map((check) => check.id),
+    );
     return used.map(({ balance: _, ...box }) => {
-      const check = checks.find(({ ownerId }) => ownerId === box.ownerId);
+      const check = byOwner.get(box.ownerId);
       if (check && check.closedAt === null) {
         const isOwn = counters.get(check.id) === box.ownerId;
         return { ...box, state: isOwn ? "difference" : "witness", counted: null };

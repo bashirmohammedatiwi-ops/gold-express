@@ -10,7 +10,11 @@ export const uploadSentQuery = z.object({
   store: idText.optional(),
 });
 /** موظفنا يرفعه عن تاجر */
-export const staffUploadSentQuery = uploadSentQuery.extend({ merchantId: idText });
+export const staffUploadSentQuery = uploadSentQuery.extend({
+  merchantId: idText,
+  /** فرع المنشأ الظاهر للموظف حين اختار الملف */
+  expectedOriginBranchId: idText.optional(),
+});
 
 const columns = z
   .array(
@@ -98,6 +102,13 @@ export const uploadCreateBody = z.object({
    */
   withDoubtful: z.boolean(),
 });
+const reviewVersion = z.string().regex(/^[0-9a-f]{64}$/);
+const staffReview = {
+  expectedUserId: z.uuid().optional(),
+  expectedReviewVersion: reviewVersion.optional(),
+};
+export const staffUploadCreateBody = uploadCreateBody.extend(staffReview);
+export const staffUploadColumnsBody = uploadColumnsBody.extend(staffReview);
 export const uploadProgressSchema = z.object({
   created: z.number().int(),
   left: z.number().int(),
@@ -116,7 +127,13 @@ export const UPLOAD_LINE_STATE_CODES = Object.keys(UPLOAD_LINE_STATES) as [
   ...UploadLineState[],
 ];
 
+const issueField = z.enum([...UPLOAD_FIELD_CODES, "other"]);
+export type UploadIssue = z.infer<typeof issueField>;
 export const uploadLinesQuery = z.object({
+  /** رقم السطر في الملف الأصلي، بما فيه سطر العناوين */
+  line: idText.optional(),
+  issue: issueField.optional(),
+  corrected: z.stringbool().optional(),
   state: z.enum(UPLOAD_LINE_STATE_CODES).optional(),
   /** آخر سطر وصل */
   cursor: idText.optional(),
@@ -127,6 +144,7 @@ const uploadValues = z.partialRecord(
 );
 /** السطر كما يُقرأ الآن: ما في الملف، وفوقه ما صُحح على الشاشة */
 export const uploadLineSchema = z.object({
+  lineVersion: reviewVersion,
   line: z.number().int(),
   state: z.enum(UPLOAD_LINE_STATE_CODES),
   /** سبب الرفض أو الشك */
@@ -144,9 +162,17 @@ export const uploadLinesSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type UploadLines = z.infer<typeof uploadLinesSchema>;
+export const memberUploadLinesSchema = uploadLinesSchema.extend({
+  items: z.array(uploadLineSchema.omit({ lineVersion: true })),
+});
+export type MemberUploadLines = z.infer<typeof memberUploadLinesSchema>;
 
 /** تصحيح سطر في مكانه. ما لم يُرسل يبقى كما هو */
 export const uploadLineBody = z.object({ values: uploadValues });
+export const staffUploadLineBody = uploadLineBody.extend({
+  expectedUserId: z.uuid().optional(),
+  expectedLineVersion: reviewVersion.optional(),
+});
 export const uploadLineParam = z.object({ id: idText, line: idText });
 
 /** سجل ملفات الفرع. أسطر الملف تُحذف بعد أيام، ويبقى من رفعه ومتى وكم أُنشئ منه */
@@ -170,5 +196,11 @@ export const uploadLogSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type UploadLog = z.infer<typeof uploadLogSchema>;
-export const staffUploadSchema = uploadSchema.extend({ merchantId: id, merchantName: z.string() });
+export const staffUploadSchema = uploadSchema.extend({
+  reviewVersion,
+  merchantId: id,
+  merchantName: z.string(),
+  /** جميع الأسطر المرفوضة، حتى ما بعد أول مئة سطر */
+  issues: z.array(z.object({ field: issueField, count: z.number().int() })),
+});
 export type StaffUpload = z.infer<typeof staffUploadSchema>;

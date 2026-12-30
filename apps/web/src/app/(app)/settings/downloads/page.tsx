@@ -3,7 +3,7 @@
 import { EXPORT_STATES, type ExportRecord } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
-import { Badge, ListState, LoadMore, Panel, PanelTitle, Table, Toggle } from "@/components/ui";
+import { Badge, ListState, LoadMore, Panel, Strip, Table, Toggle } from "@/components/ui";
 import { FILE_TONES } from "@/features/downloads/file-action";
 import { downloadsQuery } from "@/lib/file-queries";
 import { useFilters } from "@/lib/filters";
@@ -15,17 +15,18 @@ export default function DownloadsPage() {
   const records = query.data?.pages.flatMap(({ items }) => items) ?? [];
   return (
     <Panel>
-      <PanelTitle>سجل التنزيلات</PanelTitle>
       <div className="flex flex-wrap gap-2.5 border-b border-line p-4">
-        <Toggle pressed={filters.notable === ""} onChange={() => setFilters({ notable: "" })}>
-          الكل
-        </Toggle>
-        <Toggle
-          pressed={filters.notable === "true"}
-          onChange={() => setFilters({ notable: "true" })}
-        >
-          يستحق النظر
-        </Toggle>
+        <Strip>
+          <Toggle pressed={filters.notable === ""} onChange={() => setFilters({ notable: "" })}>
+            الكل
+          </Toggle>
+          <Toggle
+            pressed={filters.notable === "true"}
+            onChange={() => setFilters({ notable: "true" })}
+          >
+            يستحق النظر
+          </Toggle>
+        </Strip>
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
       </div>
       {records.length > 0 && (

@@ -33,11 +33,7 @@ export function CustomersPage() {
   const customers = query.data?.pages.flatMap((page) => page.items) ?? [];
   const mayAdd = mayAddOrders(me);
   return (
-    <PortalPage
-      title="الزبائن"
-      description="من طلبوا منك، والأحدث أولاً"
-      download={{ name: "my-customers", filters: { q: settled } }}
-    >
+    <PortalPage title="الزبائن" download={{ name: "my-customers", filters: { q: settled } }}>
       <SearchInput label="اسم الزبون أو هاتفه" value={text} onChange={setText} />
       <Panel>
         {customers.length > 0 && (

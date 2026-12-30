@@ -2,6 +2,7 @@
 
 import {
   formatShare,
+  isoDayOf,
   outcomeOf,
   SCAN_KIND_LABELS,
   SCAN_OUTCOME_LABELS,
@@ -11,16 +12,17 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowRight, ScanBarcode, Volume2, VolumeX } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink, Headline, ListState, Panel } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { lookOf } from "@/features/scan/scan-result";
-import { isOffline } from "@/lib/api";
+import { isOffline, RequestError } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { liveScansQuery } from "@/lib/live-scans";
 import { useAwakeScreen } from "@/lib/use-awake-screen";
 import { scanRefusalsQuery } from "@/lib/work-queries";
 import { useMonitorSound } from "./use-monitor-sound";
+import { useScanAccess } from "./use-scan-access";
 
 const COUNTS_EVERY = 10_000;
 const IN_SIGHT = 4;
@@ -33,20 +35,91 @@ const whoAndWhat = ({ actorName, kind, subject }: ScanRow): string =>
   [actorName, SCAN_KIND_LABELS[kind], subject].filter(Boolean).join("، ");
 
 /** شاشة كبيرة في المخزن: كل مسحة في الفرع لحظة حدوثها، بلونها وعلامتها وصوتها */
-export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch }) {
+const denied = (error: Error | null) =>
+  error instanceof RequestError &&
+  ([401, 403, 404].includes(error.status) || error.code === "work_changed");
+
+export function LiveMonitor({ branch }: { branch: WorkBranch }) {
+  const { scope, allowed } = useScanAccess();
+  const [attempt, retry] = useState(0);
+  const [stopped, setStopped] = useState(false);
+  const [day, setDay] = useState(() => isoDayOf(new Date()));
+  useEffect(() => {
+    const refresh = () => setDay(isoDayOf(new Date()));
+    const timer = setInterval(refresh, 1000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  if (!allowed) return <p role="alert">لا تملك صلاحية متابعة المسح</p>;
+  if (stopped)
+    return (
+      <main className="grid min-h-dvh place-content-center gap-4 p-6">
+        <p role="alert">تعذّر تأكيد صلاحية متابعة هذا الفرع. أُخفيت المسحات.</p>
+        <Button
+          onClick={() => {
+            retry((n) => n + 1);
+            setStopped(false);
+          }}
+        >
+          أعد التحقق
+        </Button>
+        <ButtonLink href="/scans" prefetch={false}>
+          رجوع إلى سجل فحص الباركود
+        </ButtonLink>
+      </main>
+    );
+  return (
+    <Monitor
+      stop={setStopped}
+      key={JSON.stringify([scope, branch.id, day])}
+      branch={branch}
+      scope={JSON.stringify([scope, attempt])}
+      day={day}
+    />
+  );
+}
+
+function Monitor({
+  branch: { id, name, back },
+  stop,
+  scope,
+  day,
+}: {
+  branch: WorkBranch;
+  stop: (value: boolean) => void;
+  scope: string;
+  day: string;
+}) {
   useAwakeScreen();
-  const query = useQuery(liveScansQuery(id));
-  const { data: scans } = query;
-  const { data: today, refetch: recount } = useQuery({
-    ...scanRefusalsQuery({ branchId: id, from: "today", to: "today" }),
+  const query = useQuery({ ...liveScansQuery(id, scope, day), gcTime: 0 });
+  const base = scanRefusalsQuery({ branchId: id, from: day, to: day });
+  const counts = useQuery({
+    ...base,
+    queryKey: [...base.queryKey, "live", scope],
     refetchInterval: COUNTS_EVERY,
     refetchIntervalInBackground: true,
+    gcTime: 0,
+    retry: false,
   });
-  // العدد يلحق بالمسحة التي أمامنا
-  const lastId = scans?.[0]?.id;
+  const blocked = denied(query.error) || denied(counts.error);
   useEffect(() => {
-    if (lastId !== undefined) recount();
-  }, [lastId, recount]);
+    if (blocked) stop(true);
+  }, [blocked, stop]);
+  const scans = blocked ? undefined : query.data;
+  const today = counts.isSuccess && !blocked ? counts.data : undefined;
+  // طلب العدادات الأول يتزامن مع السجل. نحدّثه مجدداً عند وصول مسحة لاحقة فقط.
+  const lastId = scans?.[0]?.id;
+  const seen = useRef<number | null | undefined>(undefined);
+  const recount = counts.refetch;
+  useEffect(() => {
+    if (!scans) return;
+    if (seen.current !== undefined && lastId !== undefined && seen.current !== lastId)
+      void recount({ cancelRefetch: false });
+    seen.current = lastId ?? null;
+  }, [scans, lastId, recount]);
   const { sound, toggle } = useMonitorSound(scans);
   const { label, icon: SoundIcon } = SOUNDS[sound];
   const [last, ...earlier] = scans ?? [];
@@ -56,11 +129,15 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
   return (
     <main className="flex min-h-dvh flex-col gap-4 bg-hero on-blue p-4 lg:h-dvh lg:p-6">
       <header className="flex flex-wrap items-center gap-3">
-        <ButtonLink href={back?.href ?? "/scans"} aria-label={back?.label ?? "رجوع إلى سجل المسح"}>
+        <ButtonLink
+          prefetch={false}
+          href={back?.href ?? "/scans"}
+          aria-label={back?.label ?? "رجوع إلى سجل فحص الباركود"}
+        >
           <ArrowRight aria-hidden className="size-5" />
         </ButtonLink>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl leading-snug">المسح الآن</h1>
+          <h1 className="text-2xl leading-snug max-sm:text-xl">المسح الآن</h1>
           <p className="text-on-brand-muted">{name}</p>
         </div>
         <Button
@@ -78,7 +155,12 @@ export function LiveMonitor({ branch: { id, name, back } }: { branch: WorkBranch
           لم تصل المسحات الجديدة. هذه آخر ما وصل، والشاشة تحاول وحدها.
         </p>
       )}
-      {last ? (
+      {counts.isError && !blocked && !isOffline(counts.error) && (
+        <p role="alert">تعذّر تحديث أعداد اليوم. ستُعاد المحاولة تلقائياً.</p>
+      )}
+      {blocked ? (
+        <p role="alert">تعذّر تأكيد صلاحية متابعة هذا الفرع. أُخفيت المسحات.</p>
+      ) : last ? (
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[3fr_2fr]">
           <div className="flex min-h-0 flex-col gap-4">
             <LastScan scan={last} />

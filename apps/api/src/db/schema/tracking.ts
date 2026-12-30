@@ -1,7 +1,8 @@
-/** ما يخص رابط الزبون في شحنته: الموقع الذي أرسله، ومحاولات كتابة آخر هاتفه */
+/** ما يخص رابط الزبون في شحنته: الموقع الذي أرسله أو كتبه متجره، ومحاولات كتابة آخر هاتفه */
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -24,6 +25,8 @@ export const trackingLinks = pgTable(
     /** دقة هاتفه بالأمتار */
     accuracy: integer("accuracy"),
     placedAt: instant("placed_at"),
+    /** كتبه نظام التاجر عند الإنشاء. موقع الزبون من هاتفه يحل محله */
+    fromMerchant: boolean("from_merchant").notNull().default(false),
     /** متتالية. الصحيحة تعيدها صفراً */
     wrongTries: smallint("wrong_tries").notNull().default(0),
   },

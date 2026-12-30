@@ -12,6 +12,7 @@ const DAYS: Column<OwnPastDay>[] = [
   { label: "اليوم", value: (d) => formatDate(d.day) },
   { label: "سلّم", kind: "number", value: (d) => d.delivered, total: true },
   { label: "عمولته (د.ع)", kind: "number", value: (d) => d.commission, total: true },
+  { label: "أجر استلامه (د.ع)", kind: "number", value: (d) => d.pickupPay, total: true },
   {
     label: "سلّم للمحاسب (د.ع)",
     kind: "number",

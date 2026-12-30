@@ -5,7 +5,9 @@ import Link from "next/link";
 import { AccountBar } from "@/components/account-bar";
 import { Page } from "@/components/page";
 import { ScreenFinder } from "@/components/screen-finder";
-import { IconTile } from "@/components/ui";
+import { Badge, IconTile } from "@/components/ui";
+import { formatNumber } from "@/lib/format";
+import { useMenuCounts } from "@/lib/menu-counts";
 import type { Section } from "@/lib/nav";
 import { partsOf } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
@@ -14,12 +16,14 @@ import { useSections } from "@/lib/use-sections";
 /** «المزيد» على الهاتف: كل قسم وشاشاته تحته، ثم الحساب */
 export default function MenuPage() {
   const me = useMe();
+  const counts = useMenuCounts();
   return (
     <Page title="كل الأقسام" description={me.branchName ?? me.regionName ?? "الإدارة العامة"}>
       <ScreenFinder className="border-control-line bg-field text-muted" />
-      <nav aria-label="كل الأقسام" className="grid gap-3.5 md:grid-cols-2">
+      {/* عمودان بترتيب القائمة الجانبية، وكل قسم بطول شاشاته بلا فراغ بجانبه */}
+      <nav aria-label="كل الأقسام" className="-mb-3.5 gap-3.5 md:columns-2">
         {useSections().map((section) => (
-          <SectionCard key={section.href} section={section} />
+          <SectionCard key={section.href} section={section} waiting={counts[section.href] ?? 0} />
         ))}
       </nav>
       <div className="on-blue rounded-panel bg-side px-4">
@@ -29,11 +33,18 @@ export default function MenuPage() {
   );
 }
 
-const SectionCard = ({ section: { href, label, icon, screens, isLong } }: { section: Section }) => (
-  <section className="card">
+const SectionCard = ({
+  section: { href, label, icon, screens, isLong },
+  waiting,
+}: {
+  section: Section;
+  waiting: number;
+}) => (
+  <section className="mb-3.5 card break-inside-avoid">
     <Link href={href} className="flex min-h-19 items-center gap-3.5 px-4">
       <IconTile icon={icon} tone="brand" />
       <h2 className="flex-1 text-lg">{label}</h2>
+      {waiting > 0 && <Badge tone="warn">ينتظرك {formatNumber(waiting)}</Badge>}
       <ChevronLeft aria-hidden className="size-5" />
     </Link>
     {!isLong && screens.length > 1 && (

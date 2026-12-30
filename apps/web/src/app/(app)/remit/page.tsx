@@ -13,30 +13,41 @@ import { RemitWork } from "@/features/transfers/remit-work";
 import { TransferList } from "@/features/transfers/transfer-list";
 import { useFilters } from "@/lib/filters";
 import { remitPlanQuery } from "@/lib/money-queries";
-import { useMe } from "@/lib/queries";
+import { cashBranch, useMoneyReader } from "@/lib/money-reader";
 
 /** الفرع يورّد من هنا، والإدارة تستلم وتموّل وترى ما في الطريق */
 export default function RemitPage() {
-  const me = useMe();
+  const reader = useMoneyReader();
+  const { me } = reader;
   const [filters, setFilters] = useFilters("branchId");
   const [funding, setFunding] = useState(false);
-  const branchId = me.branchId ?? (Number(filters.branchId) || null);
+  const filter = cashBranch(me, filters.branchId);
+  const branchId = me.branchId ?? (filter ? Number(filter) : null);
   // المفتوح يظهر كاملاً في الأعلى
-  const plan = useQuery({ ...remitPlanQuery(branchId ?? 0), enabled: branchId !== null }).data;
+  const query = useQuery({
+    ...remitPlanQuery(branchId ?? 0, reader),
+    enabled: !!reader.scope && filter !== null && branchId !== null,
+  });
+  if (!reader.scope || filter === null)
+    return (
+      <Page title="التوريد">
+        <p role="alert">تعذّر التحقق من نطاق الفرع.</p>
+        <Button onClick={() => setFilters({ branchId: "" })}>إزالة الفلتر</Button>
+      </Page>
+    );
+  const plan = query.isSuccess ? query.data : undefined;
+  const ready = branchId === null || query.isSuccess;
   const opened = plan?.openTransferId ? [plan.openTransferId] : [];
   const inBranch: Record<string, number> = branchId === null ? {} : { branchId };
   return (
     <Page
       narrow={branchId !== null}
       title="التوريد"
-      download={{ name: "cash-transfers", filters: inBranch }}
+      download={ready ? { name: "cash-transfers", filters: inBranch } : undefined}
       header={branchId === null && <RemitTotals />}
       actions={
         <>
-          <BranchFilter
-            value={filters.branchId}
-            onChange={(chosen) => setFilters({ branchId: chosen })}
-          />
+          <BranchFilter value={filter} onChange={(chosen) => setFilters({ branchId: chosen })} />
           {me.scope === "company" && can(me, "cash.approve") && (
             <Button variant="secondary" onClick={() => setFunding(true)}>
               موّل فرعاً
@@ -48,21 +59,26 @@ export default function RemitPage() {
       {branchId === null && <RemitBranches />}
       {branchId !== null && (
         <>
-          <RemitWork branchId={branchId} />
-          <FlagsPanel branchId={branchId} />
+          <RemitWork key={JSON.stringify([reader.scope, branchId])} branchId={branchId} />
+          {ready && (
+            <FlagsPanel key={JSON.stringify([reader.scope, branchId])} branchId={branchId} />
+          )}
         </>
       )}
-      <TransferList
-        title="لم يصل بعد"
-        filters={{ ...inBranch, open: "true" }}
-        emptyText="لا نقد في الطريق."
-        hidden={opened}
-      />
-      <TransferList
-        title="وصل"
-        filters={{ ...inBranch, open: "false" }}
-        emptyText="لم يصل نقد بعد."
-      />
+      {ready && (
+        <>
+          <TransferList
+            title="لم يصل بعد"
+            filters={{ ...inBranch, open: "true" }}
+            hidden={opened}
+          />
+          <TransferList
+            title="وصل"
+            filters={{ ...inBranch, open: "false" }}
+            emptyText="لم يصل نقد بعد."
+          />
+        </>
+      )}
       {funding && <FundDialog onClose={() => setFunding(false)} />}
     </Page>
   );

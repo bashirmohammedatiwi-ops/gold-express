@@ -5,6 +5,8 @@ import {
   type AuditEntry,
   auditChanges,
   auditListQuery,
+  changeInWords,
+  formatDate,
 } from "@dahab/shared";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
@@ -18,14 +20,13 @@ const LIST: Column<AuditEntry>[] = [
   { label: "ما فعله", width: 26, value: (e) => AUDIT_ACTIONS[e.action] },
   { label: "على", value: (e) => (e.onSelf ? null : e.entityLabel) },
   { label: "الفرع", width: 14, value: (e) => e.branchName },
+  { label: "بتغطية", value: (e) => e.coverRole },
   {
     label: "التفاصيل",
     width: 50,
     value: (e) =>
       auditChanges(e)
-        .map(({ label, before, after }) =>
-          before === null ? `${label}: ${after}` : `${label}: ${before} صار ${after}`,
-        )
+        .map((change) => `${change.label}: ${changeInWords(change)}`)
         .join("، "),
   },
   { label: "عنوان الجهاز", kind: "code", value: (e) => e.ip, excelOnly: true },
@@ -38,6 +39,11 @@ export function auditExports(app: App, exporter: Exporter, audit: AuditService):
     query: auditListQuery.omit({ cursor: true }),
     filters: (query) => [
       ["النوع", query.group && AUDIT_GROUP_LABELS[query.group]],
+      ["ما فعله", query.action && AUDIT_ACTIONS[query.action]],
+      ["ما تغيّر", query.field],
+      ["الشحنة", query.number],
+      ["من يوم", query.from && formatDate(query.from)],
+      ["إلى يوم", query.to && formatDate(query.to)],
       ["الفرع", named("branch", query.branchId)],
       ["نشاط", named("user", query.userId)],
     ],

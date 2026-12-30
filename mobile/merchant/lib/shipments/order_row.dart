@@ -1,6 +1,8 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 extension ToneOf on OwnTone {
   PillTone get pill => switch (this) {
@@ -77,7 +79,7 @@ class OrderRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         spacing: 3,
         children: [
-          Pill(shipment.title, tone: shipment.tone.pill),
+          _Status(shipment),
           Text(
             _when(shipment),
             textAlign: TextAlign.end,
@@ -89,49 +91,198 @@ class OrderRow extends StatelessWidget {
   );
 }
 
-/// شحنة في «شحناتي»: لمن وبكم، وأين هي من طريقها
+/// لون الرواجع مخصص لها وحدها، ولا يضيع معناها عند القراءة دون ألوان.
+class _Status extends StatelessWidget {
+  const _Status(this.order);
+  final OwnShipmentRow order;
+
+  @override
+  Widget build(BuildContext context) {
+    if (order.tone != OwnTone.returning) return Pill(order.title, tone: order.tone.pill);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: context.palette.backWash, borderRadius: Shape.pill),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        child: Text(
+          order.title,
+          style: Texts.small.copyWith(color: context.palette.back, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة القائمة. فتح الملف منفصل عن اتصال الزبون حتى لا يطلب رقمه بالخطأ.
 class OrderCard extends StatelessWidget {
   const OrderCard(this.shipment, {super.key});
   final OwnShipmentRow shipment;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          borderRadius: Shape.card,
-          onTap: () => context.push('/orders/${shipment.number}'),
-          child: AppCard(
-            spacing: 6,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                children: [
-                  Text(
-                    shipment.recipientName ?? formatPhone(shipment.recipientPhone),
-                    style: Texts.strong,
-                  ),
-                  Text(priceText(shipment.codAmount), style: Texts.figure.copyWith(fontSize: 21)),
-                ],
-              ),
-              Text(
-                placeText(shipment.governorate, shipment.areaName),
-                style: Texts.small.copyWith(color: palette.muted),
-              ),
-              StageLine(shipment.stage),
-              Text(
-                '${shipment.title}، ${_when(shipment)}',
-                style: Texts.body.copyWith(
-                  color: shipment.tone.textColor(palette),
-                  fontWeight: FontWeight.w700,
+    final muted = Texts.small.copyWith(color: context.palette.muted);
+    final identity = [
+      'شحنة ${shipment.number}',
+      if (shipment.reference case final ref? when ref.isNotEmpty && ref != shipment.number)
+        'وصل $ref',
+      if (shipment.oldNumber case final old?
+          when old.isNotEmpty && old != shipment.reference && old != shipment.number)
+        'القديم $old',
+    ].join(' · ');
+    return AppCard(
+      padding: EdgeInsets.zero,
+      spacing: 0,
+      children: [
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => context.push('/orders/${shipment.number}'),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 6,
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        _Status(shipment),
+                        Text(_when(shipment), style: muted),
+                      ],
+                    ),
+                    _Recipient(shipment),
+                    Text(identity, style: muted),
+                    _Handling(shipment),
+                    if (shipment.stage != null) StageLine(shipment.stage),
+                  ],
                 ),
               ),
+            ),
+          ),
+        ),
+        if (_canCall(shipment)) _Call(shipment.recipientPhone),
+      ],
+    );
+  }
+}
+
+class _Recipient extends StatelessWidget {
+  const _Recipient(this.order);
+  final OwnShipmentRow order;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Texts.small.copyWith(color: context.palette.muted);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 6,
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(order.recipientName ?? formatPhone(order.recipientPhone), style: Texts.strong),
+            Text(
+              [placeText(order.governorate, order.areaName), ?order.storeName].join(' · '),
+              style: muted,
+            ),
+          ],
+        ),
+        if (order.codAmount == 0)
+          const Pill('مدفوعة', tone: PillTone.good)
+        else
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                priceText(order.codAmount),
+                textDirection: TextDirection.ltr,
+                style: Texts.figure.copyWith(fontSize: 20),
+              ),
+              Text(order.stage == null ? 'كان على الزبون' : 'التحصيل (د.ع)', style: muted),
             ],
           ),
+      ],
+    );
+  }
+}
+
+class _Handling extends StatelessWidget {
+  const _Handling(this.order);
+  final OwnShipmentRow order;
+
+  @override
+  Widget build(BuildContext context) {
+    final parcel = order.parcel;
+    final parcelSize = order.parcelSize;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 5,
+      children: [
+        Text(
+          [
+            parcel == null ? 'طرد واحد' : 'الطرد ${parcel.no} من ${parcel.of}',
+            if (parcelSize != null && parcelSize != ParcelSize.unknown) parcelSize.label,
+          ].join(' · '),
+          style: Texts.small.copyWith(color: context.palette.link, fontWeight: FontWeight.w700),
+        ),
+        if (order.fragile) const Pill('قابل للكسر', tone: PillTone.moving),
+      ],
+    );
+  }
+}
+
+final _localMobile = RegExp(r'^07[0-9]{9}$');
+bool _canCall(OwnShipmentRow order) =>
+    order.stage != null &&
+    (order.place == OwnPlace.yours ||
+        order.place == OwnPlace.company ||
+        order.place == OwnPlace.courier) &&
+    _localMobile.hasMatch(order.recipientPhone);
+
+class _Call extends StatelessWidget {
+  const _Call(this.phone);
+  final String phone;
+
+  Future<void> _dial(BuildContext context) async {
+    try {
+      if (await launchUrl(Uri(scheme: 'tel', path: phone))) return;
+    } on PlatformException {
+      // بعض الأجهزة اللوحية لا تملك تطبيق هاتف.
+    }
+    if (context.mounted) showToast(context, 'تعذّر فتح الاتصال. رقم الزبون ${formatPhone(phone)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: palette.line)),
+      ),
+      child: TextButton(
+        onPressed: () => _dial(context),
+        style: TextButton.styleFrom(foregroundColor: palette.link, minimumSize: const Size(48, 48)),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            const Icon(LucideIcons.phone, size: 18),
+            const Text('اتصل بالزبون', style: Texts.small),
+            Text(
+              formatPhone(phone),
+              textDirection: TextDirection.ltr,
+              style: Texts.body.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ],
         ),
       ),
     );

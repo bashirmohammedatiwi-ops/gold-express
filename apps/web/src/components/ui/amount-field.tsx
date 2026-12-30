@@ -20,6 +20,8 @@ export function AmountField({ hint, onChange, ...props }: ComponentProps<typeof 
       inputMode="numeric"
       dir="ltr"
       required
+      // تمرير الصفحة والمؤشر فوقه كان يغيّر المبلغ المكتوب
+      onWheel={(event) => event.currentTarget.blur()}
       {...props}
       hint={
         written && hint ? (

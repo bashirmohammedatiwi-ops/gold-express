@@ -16,7 +16,7 @@ const confirm = async (page: Page, note: string) => {
 
 test("تُصوّر ثم يُقترح بيعها، والسعر القليل يحتاج شخصين", async ({ browser }) => {
   const page = await openAs(browser, MANAGER.session, "/");
-  await openSection(page, "المشاكل");
+  await openSection(page, "المتابعة والقضايا");
   await page.getByRole("link", { name: "بضاعة الشركة" }).first().click();
   // في الرئيسية رابط «في المخزن» أيضاً، ولا يُضغط قبل أن تذهب
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("بضاعة الشركة");

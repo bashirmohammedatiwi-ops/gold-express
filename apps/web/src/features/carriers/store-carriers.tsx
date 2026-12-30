@@ -23,6 +23,7 @@ export function StoreCarriers({ branchId }: { branchId: number }) {
   const isOn = useModuleIsOn("carriers");
   const mayWork = worksAt(useMe(), branchId, "shipments.store");
   const query = useQuery({ ...carriersWaitingQuery(branchId), enabled: isOn && mayWork });
+  if (!isOn || !mayWork || query.isError) return null;
   const items = query.data?.items ?? [];
   if (items.length === 0) return null;
   return (
@@ -34,7 +35,11 @@ export function StoreCarriers({ branchId }: { branchId: number }) {
             mark={<IconTile icon={Truck} tone="brand" />}
             title={`سلّم ${carrier.name}`}
             detail={waitsFor(carrier)}
-            aside={<ButtonLink href={`/carriers/${carrier.id}/give`}>افتحها</ButtonLink>}
+            aside={
+              <ButtonLink prefetch={false} href={`/carriers/${carrier.id}/give`}>
+                افتحها
+              </ButtonLink>
+            }
           />
         ))}
       </Rows>

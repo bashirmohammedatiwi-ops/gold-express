@@ -88,27 +88,27 @@ async function intake(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
 
 /** الرحلات المفتوحة للتحميل، ثم كل وجهة تنتظر شحناتها رحلة لم تُفتح */
 async function departures(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
-  const stored = tx
-    .select({ toBranchId: sql<number>`${HEADED_TO}`.as("to_branch_id") })
-    .from(shipments)
-    .where(
-      and(
-        inStore(branchId),
-        sql`${HEADED_TO} <> ${branchId}`,
-        sql`not (${shipments.direction} = 'forward'
-          and goes_by_carrier(${shipments.destinationBranchId}, ${shipments.governorate}))`,
-      ),
+  // تغطية الناقل تخص الوجهة والمحافظة. نثبّت المجموعات قبل الفحص كي لا تُستدعى الدالة لكل طرد.
+  // الراجع يتجه إلى فرع المنشأ ولا يخضع لاستثناء الناقل ولو شارك الذهاب في الوجهة.
+  const { rows: waiting } = await tx.execute<{
+    toBranchId: number;
+    name: string;
+    count: number;
+  }>(sql`
+    with stored as materialized (
+      select ${HEADED_TO} as target, direction, governorate, count(*) as parcels
+      from ${shipments}
+      where ${inStore(branchId)} and ${HEADED_TO} <> ${branchId}
+      group by 1, 2, 3
     )
-    .as("stored");
-  const waiting = await tx
-    .select({
-      toBranchId: stored.toBranchId,
-      name: sql<string>`(select d.name from branch_directory d where d.id = ${stored.toBranchId})`,
-      count: COUNT,
-    })
-    .from(stored)
-    .groupBy(stored.toBranchId)
-    .orderBy(sql`count(*) desc`);
+    select target as "toBranchId",
+      (select d.name from branch_directory d where d.id = stored.target) as name,
+      sum(parcels)::int as count
+    from stored
+    where case when direction = 'forward' then not goes_by_carrier(target, governorate) else true end
+    group by target
+    order by sum(parcels) desc, target
+  `);
   const open = await tx
     .select({
       id: trips.id,

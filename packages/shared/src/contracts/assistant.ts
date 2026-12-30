@@ -10,6 +10,7 @@ import { OWN_TONES } from "../merchant-shipment.ts";
 import { TICKET_PRIORITY_CODES, TICKET_TOPIC_CODES } from "../tickets.ts";
 import { id, instant, optionalText, text } from "./fields.ts";
 import { phoneCode } from "./merchant-team.ts";
+import { ticketStepExpectations } from "./tickets.ts";
 
 const askedKind = z.enum(ASKED_KINDS as [AskedKind, ...AskedKind[]]);
 
@@ -106,8 +107,8 @@ export type TicketReading = z.infer<typeof ticketReadingSchema>;
 export const ownTicketCardSchema = z.object({ change: assistantChangeSchema.nullable() });
 export const ticketReadingResponse = z.object({ reading: ticketReadingSchema.nullable() });
 export const readingVerdictBody = z.discriminatedUnion("verdict", [
-  z.object({ verdict: z.literal("send"), text: text(1000, 3) }).strict(),
-  z.object({ verdict: z.literal("reject"), note: optionalText(400) }).strict(),
+  ticketStepExpectations.extend({ verdict: z.literal("send"), text: text(1000, 3) }).strict(),
+  ticketStepExpectations.extend({ verdict: z.literal("reject"), note: optionalText(400) }).strict(),
 ]);
 export type ReadingVerdictBody = z.infer<typeof readingVerdictBody>;
 

@@ -31,6 +31,8 @@ export const ownPastDaySchema = z.object({
   delivered: z.number().int(),
   /** ما استحقه عن تسليماته، سواء أخذه من نقده أو يُدفع له لاحقاً */
   commission: z.number().int(),
+  /** أجره عن الشحنات التي استلمها من التجار في ذلك اليوم */
+  pickupPay: z.number().int(),
   closings: z.array(ownDayClosingSchema),
 });
 export type OwnPastDay = z.infer<typeof ownPastDaySchema>;

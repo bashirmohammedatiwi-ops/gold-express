@@ -9,7 +9,20 @@ import {
   type OwnReport,
   WAITING_REPORTS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, cases, courierReports, users } from "../../db/schema/index.ts";
@@ -17,7 +30,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { addEvent, openCase, saveCase } from "../cases/case-file.ts";
+import { addEvent, lockCase, openCase, saveCase } from "../cases/case-file.ts";
 import { openAbout } from "../cases/cash-cases.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { type CourierAtWork, lockCourier } from "../courier-days/held.ts";
@@ -123,7 +136,11 @@ export class CourierReportsService {
             query.caseId ? eq(courierReports.caseId, query.caseId) : IS_WAITING,
           ),
         )
-        .orderBy(asc(courierReports.id))
+        // لا يحجب تراكم البلاغات الأقدم خطراً جديداً. سجل القضية يبقى بترتيب الوصول.
+        .orderBy(
+          ...(query.caseId ? [] : [desc(eq(courierReports.kind, "danger"))]),
+          asc(courierReports.id),
+        )
         .limit(MOST);
       return rows.map(({ row, phone, branchName }) => ({
         ...viewBoth(row),
@@ -138,6 +155,20 @@ export class CourierReportsService {
   /** يقرؤه المندوب في هاتفه، ويبقى في سجل القضية */
   answer(actor: Actor, id: number, answer: string, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
+      const eligible = and(
+        eq(courierReports.id, id),
+        IS_WAITING,
+        ne(courierReports.courierId, actor.id),
+        inBranches(actor, courierReports.branchId),
+      );
+      const [report] = await tx
+        .select({ caseId: courierReports.caseId })
+        .from(courierReports)
+        .where(eligible);
+      if (!report) throw notFound("البلاغ");
+      // إغلاق القضية والرد يمرّان بالقفل نفسه. نعيد فحص انتظار البلاغ عند الكتابة.
+      if (report.caseId !== null && (await lockCase(tx, report.caseId)).closedAt)
+        throw notFound("البلاغ");
       const [row] = await tx
         .update(courierReports)
         .set({
@@ -146,13 +177,7 @@ export class CourierReportsService {
           answeredBy: actor.id,
           answeredByName: actor.fullName,
         })
-        .where(
-          and(
-            eq(courierReports.id, id),
-            isNull(courierReports.answeredAt),
-            inBranches(actor, courierReports.branchId),
-          ),
-        )
+        .where(eligible)
         .returning();
       if (!row) throw notFound("البلاغ");
       if (row.caseId !== null) await addEvent(tx, row.caseId, "note", actor, `رد عليه: ${answer}`);
@@ -208,8 +233,15 @@ const noteOf = (kind: CourierReportKind, value: number, place: string | null): s
     .filter(Boolean)
     .join("، ");
 
-/** بلاغات يومه، وما لم يُرد عليه من قبله. الأحدث أولاً */
-export async function reportsOf(tx: Tx, courierId: string, since: Date | null) {
+/** بلاغات يومه وما ينتظر، وأجوبة آخر 24 ساعة حتى قبل بدء يومه أو لبلاغ أقدم. */
+export async function reportsOf(tx: Tx, { id, branchId, day }: CourierAtWork) {
+  // يفهم الهاتف بلاغ الخطر أو التعطل بلا جواب على أنه انتظار. لا يظهر إلا عبر IS_WAITING.
+  const today = day
+    ? and(
+        gte(courierReports.receivedAt, day.startedAt),
+        or(isNotNull(courierReports.answeredAt), notInArray(courierReports.kind, WAITING_REPORTS)),
+      )
+    : undefined;
   // قضيته لا يقرؤها هو، وحالها يقول هل ما زال ينتظر
   const rows = await elevated(tx, () =>
     tx
@@ -217,11 +249,16 @@ export async function reportsOf(tx: Tx, courierId: string, since: Date | null) {
       .from(courierReports)
       .where(
         and(
-          eq(courierReports.courierId, courierId),
-          or(since ? gte(courierReports.receivedAt, since) : undefined, IS_WAITING),
+          eq(courierReports.courierId, id),
+          eq(courierReports.branchId, branchId),
+          or(today, IS_WAITING, sql`${courierReports.answeredAt} >= now() - interval '24 hours'`),
         ),
       )
-      .orderBy(desc(courierReports.id))
+      // الرد الجديد على بلاغ قديم يسبق البلاغات التي وصلتنا قبل الرد.
+      .orderBy(
+        desc(sql`greatest(${courierReports.receivedAt}, ${courierReports.answeredAt})`),
+        desc(courierReports.id),
+      )
       .limit(MOST),
   );
   return rows.map(viewOwn);

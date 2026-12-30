@@ -10,11 +10,19 @@ import 'theme.dart';
 
 /// لوحة أرقام كبيرة لإبهام واحدة وهو واقف. ترتيبها كلوحة الهاتف في اللغتين
 class NumberPad extends StatelessWidget {
-  const NumberPad({super.key, required this.onDigits, required this.onErase});
+  const NumberPad({super.key, required this.onDigits, required this.onErase, this.roomy = false});
+  final bool roomy;
 
   /// رقم واحد، أو ثلاثة أصفار
   final ValueChanged<String> onDigits;
   final VoidCallback onErase;
+
+  double _height(BuildContext context) {
+    if (isShortPhone(context)) return 50;
+    if (!roomy) return 56;
+    final usable = MediaQuery.sizeOf(context).height - MediaQuery.viewPaddingOf(context).vertical;
+    return 56 + ((usable - 740) / 5).clamp(0.0, 22.0);
+  }
 
   static const _rows = [
     ['1', '2', '3'],
@@ -37,11 +45,13 @@ class NumberPad extends StatelessWidget {
                 Expanded(
                   child: digits == null
                       ? _Key(
+                          height: _height(context),
                           label: 'امسح رقماً',
                           onTap: onErase,
                           child: const Icon(LucideIcons.delete, size: 24),
                         )
                       : _Key(
+                          height: _height(context),
                           onTap: () => onDigits(digits),
                           child: Text(digits, style: Texts.figure.copyWith(fontSize: 24)),
                         ),
@@ -54,7 +64,8 @@ class NumberPad extends StatelessWidget {
 }
 
 class _Key extends StatelessWidget {
-  const _Key({this.label, required this.onTap, required this.child});
+  final double height;
+  const _Key({required this.height, this.label, required this.onTap, required this.child});
   final String? label;
   final VoidCallback onTap;
   final Widget child;
@@ -77,7 +88,7 @@ class _Key extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: isShortPhone(context) ? 50 : 56),
+                constraints: BoxConstraints(minHeight: height),
                 child: Center(child: child),
               ),
             ),
@@ -90,7 +101,14 @@ class _Key extends StatelessWidget {
 
 /// لوحة تكتب في رقم على الشاشة بلا لوحة الهاتف. ومن يعمل على حاسبة يكتب بأزرارها
 class TypingPad extends StatelessWidget {
-  const TypingPad(this.field, {super.key, required this.format, required this.onChanged});
+  final bool roomy;
+  const TypingPad(
+    this.field, {
+    super.key,
+    this.roomy = false,
+    required this.format,
+    required this.onChanged,
+  });
   final TextEditingController field;
   final DigitsOnly format;
   final VoidCallback onChanged;
@@ -125,7 +143,7 @@ class TypingPad extends StatelessWidget {
   Widget build(BuildContext context) => Focus(
     autofocus: true,
     onKeyEvent: _onKey,
-    child: NumberPad(onDigits: _add, onErase: _erase),
+    child: NumberPad(onDigits: _add, onErase: _erase, roomy: roomy),
   );
 }
 

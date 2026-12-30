@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button, Lines, ListState, Notice, Panel, Ticket } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { ProblemDialog } from "../help/problem-dialog";
+import { useMember } from "../queries";
 import { PortalPage } from "../shell/page";
 import { DueRows } from "./due-rows";
 import { ownPayoutQuery } from "./queries";
@@ -15,6 +16,7 @@ export function OnePayout({ id }: { id: number }) {
   const query = useQuery(ownPayoutQuery(id));
   const payout = query.data;
   const [isAsking, setAsking] = useState(false);
+  const { isPartner } = useMember();
   return (
     <PortalPage
       title={`كشف ${id}`}
@@ -39,7 +41,12 @@ export function OnePayout({ id }: { id: number }) {
         </Panel>
       )}
       {payout && (
-        <DueRows filter={{ payoutId: id }} title={counted(payout.lineCount, "request")} asks />
+        <DueRows
+          filter={{ payoutId: id }}
+          // للشريك سطران عن الطلب الواحد: مال تاجره وعمولته
+          title={counted(payout.lineCount, isPartner ? "line" : "request")}
+          asks
+        />
       )}
       {isAsking && (
         <ProblemDialog

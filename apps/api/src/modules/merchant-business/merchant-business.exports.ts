@@ -72,6 +72,13 @@ const STORE_ROWS: Column<OwnBusinessReport["stores"][number]>[] = [
   { label: "المتجر", width: 24, value: (r) => r.storeName ?? "بلا متجر" },
   ...COUNTS,
 ];
+const CHANNEL_ROWS: Column<OwnBusinessReport["channels"][number]>[] = [
+  { label: "قناة البيع", width: 20, value: (r) => r.channelName ?? "غير محدد" },
+  { label: "المتجر", width: 16, value: (r) => r.storeName },
+  ...COUNTS,
+  { label: "القطع", kind: "number", value: (r) => r.pieces, total: true },
+  { label: "التحصيل (د.ع)", kind: "number", value: (r) => r.collected, total: true },
+];
 const REASONS: Column<OwnBusinessReport["reasons"][number]>[] = [
   { label: "لماذا رجعت", width: 26, value: (r) => r.text },
   { label: "العدد", kind: "number", value: (r) => r.count, total: true },
@@ -129,6 +136,7 @@ export function merchantBusinessExports(
           ]),
           sheet("لماذا رجعت", REASONS, report.reasons),
           sheet("المحافظات", GOVERNORATE_ROWS, report.governorates),
+          sheet("قنوات البيع", CHANNEL_ROWS, report.channels),
           ...(stores.length > 1 ? [sheet("المتاجر", STORE_ROWS, stores)] : []),
         ],
       };

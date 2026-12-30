@@ -2,12 +2,15 @@
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client } from "pg";
+import { Client, Pool } from "pg";
 import { buildApp } from "../src/app.ts";
+import type { Config } from "../src/config.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
+import { markNames } from "./marks.ts";
 
 const SERVER = process.env.TEST_OWNER_URL ?? "postgres://postgres:devpass@localhost:5432/postgres";
-const DATABASE = "dahab_sweep";
+/** لكل من يشغّله قاعدته، فلا يمسح اثنان معاً ما بناه الآخر */
+const DATABASE = process.env.SWEEP_DATABASE ?? "dahab_sweep";
 const at = (user: string, password: string, path: string) =>
   Object.assign(new URL(SERVER), { username: user, password, pathname: `/${path}` }).href;
 const { username, password } = new URL(SERVER);
@@ -21,10 +24,11 @@ await server.query(`create database ${DATABASE}`);
 await server.end();
 await migrateDatabase(OWNER_URL, APP_URL);
 
-const FILES = join(tmpdir(), "dahab-sweep-files");
-const KEY = randomBytes(32);
+export const FILES = join(tmpdir(), `${DATABASE}-files`);
+export const KEY = randomBytes(32);
 export const STAFF_ORIGIN = "http://localhost:3000";
 export const MERCHANT_ORIGIN = "http://localhost:3200";
+export const CARRIERS_ORIGIN = "http://localhost:3300";
 Object.assign(process.env, {
   NODE_ENV: "development",
   DATABASE_URL: APP_URL,
@@ -36,9 +40,13 @@ Object.assign(process.env, {
 });
 await import("../src/cli/seed.ts");
 
-export const owner = new Client({ connectionString: OWNER_URL });
-await owner.connect();
-export const app = await buildApp({
+const marking = new Client({ connectionString: OWNER_URL });
+await marking.connect();
+await markNames(marking);
+await marking.end();
+/** الطلبات تُرسل معاً، فاتصال واحد لا يكفي */
+export const owner = new Pool({ connectionString: OWNER_URL, max: 8 });
+const config: Config = {
   NODE_ENV: "test",
   APP_OLDEST: 1,
   APP_NEWEST: 1,
@@ -46,6 +54,7 @@ export const app = await buildApp({
   SECRETS_KEYS: [KEY],
   WEB_ORIGIN: STAFF_ORIGIN,
   MERCHANT_ORIGIN,
+  CARRIERS_ORIGIN,
   PORT: 0,
   DB_POOL_SIZE: 20,
   HOST: "127.0.0.1",
@@ -56,7 +65,11 @@ export const app = await buildApp({
   PHOTOS_DIR: FILES,
   BUCKET_REGION: "auto",
   MESSAGES: "off",
-  PUSH: "off" as const,
+  PUSH: "off",
   BACKGROUND: false,
-  ASSISTANT: "off" as const,
-});
+  ASSISTANT: "off",
+};
+export const app = await buildApp(config);
+/** بلا رسائل تجيب بعض المسارات «غير مفعّلة» قبل أن تسأل لمن الشحنة، فيُعاد طلبها هنا */
+export const messaging = await buildApp({ ...config, MESSAGES: "print" });
+console.info = () => undefined;

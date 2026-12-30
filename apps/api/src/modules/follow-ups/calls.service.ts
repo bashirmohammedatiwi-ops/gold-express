@@ -15,9 +15,9 @@ import {
   visitsProven,
   type Workplace,
 } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { followUpCalls, shipments } from "../../db/schema/index.ts";
+import { followUpCalls, followUps, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -28,10 +28,12 @@ import { lockShipment, recordEvent, type ShipmentRow } from "../shipments/shipme
 import {
   closeFollowUp,
   type FollowUpRow,
+  heldBy,
   NOT_HELD,
   needFollowUp,
   openFollowUpOf,
   saveFollowUp,
+  taskChanged,
 } from "./follow-up-file.ts";
 
 export class CallsService {
@@ -43,12 +45,29 @@ export class CallsService {
     this.#operations = operations;
   }
 
-  record(actor: Actor, number: string, { requestId, ...call }: CallBody): Promise<void> {
+  record(
+    actor: Actor,
+    number: string,
+    { requestId, expectedTaskId, expectedHeldUntil, ...call }: CallBody,
+  ): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       const claim = { id: requestId, operation: "call", number } as const;
       if (await claimRequest(tx, { actorId: actor.id }, claim)) return;
       const row = await lockShipment(tx, actor, number);
       const task = await openFollowUpOf(tx, row.id);
+      // إعادة إرسال اتصال حُفظ سلفاً تنتهي عند claimRequest حتى لو أغلق المهمة.
+      if (
+        (expectedTaskId !== undefined || expectedHeldUntil !== undefined) &&
+        (!task ||
+          (expectedTaskId !== undefined && task.id !== expectedTaskId) ||
+          task.party !== call.party ||
+          !(await tx.$count(
+            followUps,
+            and(eq(followUps.id, task.id), heldBy(actor, expectedHeldUntil)),
+          )))
+      ) {
+        throw taskChanged();
+      }
       assertCanCall(actor, row, task);
       assertAnswers(call, task);
       await write(tx, actor, row, task, call);

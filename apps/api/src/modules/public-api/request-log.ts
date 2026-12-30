@@ -4,7 +4,7 @@ import { lt } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Db } from "../../db/client.ts";
 import { apiRequests } from "../../db/schema/index.ts";
-import { hideTokens } from "../../http/hide-tokens.ts";
+import { hideTokens } from "../../http/logging.ts";
 
 export const LOG_DAYS = 7;
 

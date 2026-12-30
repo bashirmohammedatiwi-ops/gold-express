@@ -1,4 +1,4 @@
-import type { ShipmentList } from "@dahab/shared";
+import type { CarrierRow, ShipmentList } from "@dahab/shared";
 import { type Page, test } from "@playwright/test";
 import { ADMIN, CASHIER, MANAGER } from "./helpers.ts";
 import { LOOKS, lookAt } from "./looks.ts";
@@ -10,20 +10,38 @@ async function lastClosing(page: Page): Promise<string> {
   return `/cash/${items[0]?.money.closingId}`;
 }
 
+/** الشركة التي تعمل من بوابتها، وما طُوبق معها */
+async function reconciliations(page: Page): Promise<string> {
+  const { items } = (await (await page.request.get("/api/carriers")).json()) as {
+    items: CarrierRow[];
+  };
+  return `/carriers/${items.find(({ link }) => link === "portal")?.id}/reconciliation`;
+}
+async function lastReconciliation(page: Page): Promise<string> {
+  const path = await reconciliations(page);
+  const list = await page.request.get(`/api${path}s`);
+  const { items } = (await list.json()) as { items: { id: number }[] };
+  return `${path}/${items[0]?.id}`;
+}
+
 const COMPANY_PAGES = {
   home: "/",
   branches: "/branches",
   branch: "/branches/7",
+  "branch-routes": "/branches/routes",
   carriers: "/carriers",
   carrier: "/carriers/97",
   "carrier-new": "/carriers/new",
   "carrier-setup": "/carriers/95/setup",
   "carrier-statuses": "/carriers/97/statuses",
   "carrier-account": "/carriers/97/account",
+  "carrier-reconciliations": reconciliations,
+  "carrier-reconciliation": lastReconciliation,
   shipments: "/shipments",
   "shipment-new": "/shipments/new",
   "shipment-entry": "/shipments/entry",
   "shipment-files": "/shipments/files",
+  menu: "/menu",
   stations: "/stations",
   trips: "/trips",
   scans: "/scans",
@@ -32,6 +50,7 @@ const COMPANY_PAGES = {
   "scans-live": "/scans/live?branchId=7",
   reports: "/reports",
   "report-map": "/reports/map",
+  "report-daily": "/reports/daily",
   "report-stages": "/reports/stages",
   "report-profits": "/reports/profits",
   "report-governorates": "/reports/profits?by=governorate",
@@ -39,6 +58,8 @@ const COMPANY_PAGES = {
   "report-profit-lines": "/reports/profits?branchId=7&merchantId=31",
   "report-position": "/reports/position",
   "report-holders": "/reports/position?item=merchants_due",
+  "report-transport": "/reports/transport",
+  "report-transport-branches": "/reports/transport?by=branch",
   "report-settlements": "/reports/settlements",
   "report-branch-statement": "/reports/settlements?branchId=7",
   "office-box": "/box/statement",
@@ -59,6 +80,7 @@ const COMPANY_PAGES = {
   "follow-task": "/follow-ups/task",
   tickets: "/tickets",
   ticket: "/tickets/1",
+  "tickets-assistant": "/tickets/assistant",
   support: "/support",
   changes: "/changes",
   charges: "/charges",
@@ -69,8 +91,15 @@ const COMPANY_PAGES = {
   agreements: "/agreements",
   agreement: "/agreements/1",
   "agreement-new": "/agreements/new",
+  announcements: "/announcements",
+  "announcement-new": "/announcements/new",
+  messages: "/messages",
   users: "/users",
+  covers: "/users/covers",
+  "shared-phones": "/users/shared-phones",
+  "old-balances": "/old-balances",
   "branch-new": "/branches/new",
+  "branch-close": "/branches/7/close",
   "branch-edit": "/branches/7/edit",
   settings: "/settings",
   "settings-prices": "/settings/prices",
@@ -78,7 +107,10 @@ const COMPANY_PAGES = {
   "settings-work-rules": "/settings/work-rules",
   "settings-reasons": "/settings/reasons",
   "settings-areas": "/settings/areas",
+  "settings-messages": "/settings/messages",
   "settings-performance": "/settings/performance",
+  "settings-openings": "/settings/openings",
+  "settings-modules": "/settings/modules",
   "settings-roles": "/settings/roles",
   "settings-audit": "/settings/audit",
   "company-money": "/money",
@@ -102,6 +134,8 @@ const BRANCH_PAGES = {
   store: "/store",
   "branch-returns": "/returns",
   bags: "/bags",
+  pickups: "/pickups",
+  handovers: "/handovers",
   dispatch: "/dispatch",
   "dispatch-areas": "/dispatch/areas",
   manifests: "/manifests",
@@ -123,6 +157,8 @@ const BRANCH_PAGES = {
   "branch-follow-ups": "/follow-ups",
   "branch-tickets": "/tickets",
   "branch-changes": "/changes",
+  "branch-messages": "/messages",
+  "branch-announcements": "/announcements",
   case: "/cases/1",
   "case-claim": "/cases/5",
 };
@@ -155,8 +191,8 @@ for (const { user, session, pages, lists } of [
 ]) {
   test.describe(user, () => {
     test.use({ storageState: session });
-    // كل صفحة ثانيتان، وعند الإدارة نحو سبعين
-    test.setTimeout(240_000);
+    // كل صفحة ثانيتان أو ثلاث، وعند الإدارة نحو مئة
+    test.setTimeout(400_000);
     for (const how of LOOKS) {
       test(`كل الصفحات بلا تمرير أفقي ولا خطأ: ${how.look}`, ({ page }) =>
         lookAt(page, how, { pages, lists }));

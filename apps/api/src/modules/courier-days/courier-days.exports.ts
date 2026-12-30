@@ -27,6 +27,7 @@ const stateOf = (c: CourierRow) => {
 
 const COURIERS: Column<CourierRow>[] = [
   { label: "المندوب", value: (c) => c.courierName },
+  { label: "المندوب الرئيسي", value: (c) => c.main?.name ?? null },
   { label: "يومه", value: (c) => stateOf(c) },
   { label: "معه", kind: "number", value: (c) => c.held, total: true },
   { label: "القيمة (د.ع)", kind: "number", value: (c) => c.heldValue, total: true },
@@ -98,6 +99,7 @@ export function courierDayExports(
         sheets: [
           facts("اليوم", [
             ["المندوب", day.courierName],
+            ["المندوب الرئيسي", day.main?.name ?? null],
             ["الفرع", day.branchName],
             ["اليوم", formatDate(day.day)],
             ["الحالة", DAY_STATE_LABELS[day.state]],

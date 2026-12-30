@@ -32,6 +32,7 @@ const KEY = Buffer.alloc(32, 7);
 export const ORIGIN = "http://localhost:3000";
 export const MERCHANT_ORIGIN = "http://localhost:3200";
 export const PORTAL_ORIGIN = "http://portal.localhost:3000";
+export const CARRIERS_ORIGIN = "http://carriers.localhost:3000";
 export const COURIER_ORIGIN = "http://localhost:3400";
 
 export interface Person {
@@ -77,6 +78,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
     WEB_ORIGIN: ORIGIN,
     MERCHANT_ORIGIN,
     PORTAL_ORIGIN,
+    CARRIERS_ORIGIN,
     COURIER_ORIGIN,
     PORT: 0,
     DB_POOL_SIZE: 20,
@@ -107,7 +109,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
   await owner.query(
     `truncate regions, branches, users, sessions, recovery_codes, login_throttle, audit_log,
        export_files, issued_documents, official_fees, price_lists, module_switches, work_rules, holidays,
-       merchant_people, phone_codes, rate_counters, customer_privacy, assistant_months
+       merchant_people, phone_codes, rate_counters, customer_privacy, assistant_months, report_sums
      restart identity cascade`,
   );
   await protect("enable");

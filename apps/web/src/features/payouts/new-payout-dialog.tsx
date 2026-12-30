@@ -21,6 +21,7 @@ import { useSearchText } from "@/lib/filters";
 import { formObject, numberOrNull } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { payableQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 
 interface Payee {
@@ -29,7 +30,7 @@ interface Payee {
   available: number;
 }
 interface Props {
-  onDone: (payoutId: number) => void;
+  onDone: (payoutId: number, branchId: number) => void;
   onClose: () => void;
 }
 
@@ -59,9 +60,13 @@ const READY: DotTone = "good";
 
 function PayeeList({ branchId, onPick }: { branchId: number; onPick: (payee: Payee) => void }) {
   const search = useSearchText();
-  const query = useQuery(payableQuery(branchId, search.settled));
+  const reader = useMoneyReader();
+  const current = !!reader.scope && search.text.trim() === search.settled;
+  const query = useQuery({ ...payableQuery(branchId, search.settled, reader), enabled: current });
+  const ready =
+    current && query.isSuccess && !query.isFetching && !query.isPaused && !query.isPlaceholderData;
   // من له دفعة مفتوحة ينتظرها أولاً
-  const found = (query.data ?? []).filter(({ openPayoutId }) => openPayoutId === null);
+  const found = (ready ? query.data : []).filter(({ openPayoutId }) => openPayoutId === null);
   return (
     <>
       <SearchInput label="اسم التاجر" value={search.text} onChange={search.setText} />
@@ -78,14 +83,24 @@ function PayeeList({ branchId, onPick }: { branchId: number; onPick: (payee: Pay
           />
         ))}
       </Picks>
-      <ListState query={query} empty={found.length === 0} emptyText="لا يوجد تاجر له مال جاهز." />
+      {current && (ready || query.isError) ? (
+        <ListState
+          query={{ ...query, data: undefined }}
+          empty={found.length === 0}
+          emptyText="لا يوجد تاجر له مال جاهز."
+        />
+      ) : (
+        <p role="status">جارٍ التحقق من التجار…</p>
+      )}
     </>
   );
 }
 
 function AmountStep({ payee, onDone, onClose }: Props & { payee: Payee }) {
+  const expectedUserId = useMe().id;
   const save = useSave(({ amount, method }: Record<string, string>) =>
     api<PayoutDetail>("/payouts", {
+      expectedUserId,
       method: "POST",
       body: { merchantId: payee.merchantId, amount: numberOrNull(amount), method },
     }),
@@ -99,7 +114,9 @@ function AmountStep({ payee, onDone, onClose }: Props & { payee: Payee }) {
     >
       <form
         onSubmit={(event) =>
-          save.mutate(formObject(event), { onSuccess: (payout) => onDone(payout.id) })
+          save.mutate(formObject(event), {
+            onSuccess: (payout) => onDone(payout.id, payout.branchId),
+          })
         }
         className="grid gap-4"
       >

@@ -10,6 +10,8 @@ export const SAVE_SHORTCUTS = [
 export const SHORTCUTS = [
   { keys: ["Ctrl", "K"], does: "تفتح أي شاشة باسمها" },
   { keys: ["/"], does: "تبحث عن شحنة أو تاجر" },
+  { keys: ["Alt", "P"], does: "تضيف نتيجة البحث للمفضلة أو تزيلها" },
+  { keys: ["Alt", "↑ / ↓"], does: "تنقل الشاشة في وضع ترتيب المفضلة" },
   ...SAVE_SHORTCUTS,
 ] as const;
 

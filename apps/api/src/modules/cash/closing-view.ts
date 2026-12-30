@@ -1,8 +1,8 @@
 /** إقفال نقد المندوب كما يراه المستخدم، وما يستطيع فعله فيه */
 import { type CashClosing, can } from "@dahab/shared";
 import { and, asc, eq } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
-import { cases, cashClosings, cashCounts } from "../../db/schema/index.ts";
+import { elevated, type Tx } from "../../db/client.ts";
+import { cases, cashClosings, cashCounts, courierSetups } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
@@ -54,8 +54,10 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
       and(
         eq(cashClosings.id, id),
         inBranches(actor, cashClosings.branchId),
-        // المندوب يرى إقفاله هو
-        can(actor, "branches.read") ? undefined : eq(cashClosings.courierId, actor.id),
+        // رؤية دليل الفروع وحدها لا تسمح للمندوب بفتح محضر غيره.
+        can(actor, "money.read") || can(actor, "couriers.supervise") || can(actor, "cash.receive")
+          ? undefined
+          : eq(cashClosings.courierId, actor.id),
       ),
     );
   if (!found) throw notFound("استلام النقد");
@@ -63,6 +65,13 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
   const counts = await countsOf(tx, id);
   const [opened] = await tx.select({ id: cases.id }).from(cases).where(eq(cases.closingId, id));
   const { rules } = await workplaceOf(tx, closing.branchId);
+  // هل له راتب، لا كم هو
+  const [setup] = await elevated(tx, () =>
+    tx
+      .select({ salary: courierSetups.salary })
+      .from(courierSetups)
+      .where(eq(courierSetups.courierId, closing.courierId)),
+  );
   const counted = closing.counted ?? lastOf(counts).total;
   const expected = expectedOf(closing);
   const isOpen = closing.closedAt === null;
@@ -77,6 +86,7 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
     shipments: closing.shipments,
     owed: closing.owed,
     commission: closing.commission,
+    hasSalary: (setup?.salary ?? null) !== null,
     expected,
     counted,
     difference: counted - expected,

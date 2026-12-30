@@ -230,13 +230,13 @@ describe("ما يطلبه قبل الوصول", () => {
 });
 
 describe("البلاغ", () => {
-  test("«لم أستلمها» تفتح تذكرة وقضية، ويرى رقمها وموعد الرد", async () => {
+  test("«لم أستلمه» تفتح تذكرة وقضية، ويرى رقمها وموعد الرد", async () => {
     const number = await delivered();
     expect((await open(number)).problems).toContain("not_received");
     const key = await reported(number, "not_received", { text: "كنت في البيت" });
     const [mine] = (await open(number, [key])).reports;
     expect(mine).toMatchObject({
-      ...{ title: "لم أستلمها", status: "نتحقق الآن مما حدث", key, isOver: false },
+      ...{ title: "لم أستلمه", status: "نتحقق الآن مما حدث", key, isOver: false },
       lines: [{ kind: "opened", isOurs: false }],
     });
     expect(mine?.replyBy).not.toBeNull();

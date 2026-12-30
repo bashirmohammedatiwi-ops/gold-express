@@ -186,6 +186,8 @@ export const profitLines = pgTable(
     fees: amount("fees"),
     couriers: amount("couriers"),
     carriers: amount("carriers"),
+    /** نصيب الشركاء من أجورها */
+    partners: amount("partners"),
     /** التعويضات بعد ما استُرد منها */
     compensations: amount("compensations"),
     /** فروقات وديون تحملتها الشركة */
@@ -233,6 +235,8 @@ export const merchantDues = pgTable(
     fee: amount("fee").notNull().default(0),
     commission: amount("commission").notNull().default(0),
     courierId: uuid("courier_id").references(() => users.id),
+    /** قبضه مندوب تحته، ونقده على courierId. null قبضه هو */
+    collectedBy: uuid("collected_by").references(() => users.id),
     /** سلّمتها شركة توصيل بدل المندوب، ونقدها يصل مع تسويتها */
     carrierId: integer("carrier_id").references(() => merchants.id),
     /** الإقفال الذي عُدّ فيه نقدها */
@@ -288,6 +292,10 @@ export const merchantDues = pgTable(
     index("merchant_dues_waiting_idx")
       .on(t.merchantId, t.at, t.id)
       .where(sql`${t.cashAt} is null and ${t.voidAt} is null`),
+    // ما كسبه الشريك شهراً شهراً، بين ملايين الأسطر
+    index("merchant_dues_commission_idx")
+      .on(t.merchantId, t.at)
+      .where(sql`${t.kind} = 'partner_commission' and ${t.voidAt} is null`),
     index("merchant_dues_payee_idx").on(t.payeeId, t.id).where(sql`${t.payeeId} is not null`),
     // من عليه خصم لم يُستوفَ، وهم قليل
     index("merchant_dues_debts_idx")
@@ -297,6 +305,9 @@ export const merchantDues = pgTable(
     index("merchant_dues_merchant_idx").on(t.merchantId, t.id),
     // تصحيح التسليم يقرأ تسليمات المندوب التي بعده
     index("merchant_dues_courier_idx").on(t.courierId, t.id),
+    index("merchant_dues_collected_idx")
+      .on(t.collectedBy, t.id)
+      .where(sql`${t.collectedBy} is not null`),
     // أين مال ما لم ينته أمره: لم يُعدّ نقده أو لم يُدفع حقه. القليل من ملايين
     index("merchant_dues_open_idx")
       .on(t.shipmentId)

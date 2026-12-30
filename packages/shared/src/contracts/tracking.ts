@@ -62,6 +62,10 @@ export const trackingSchema = z.object({
   /** ساعات التوصيل في ذلك اليوم */
   hours: z.object({ from: z.number(), to: z.number() }).nullable(),
   amount: z.number().int(),
+  /** ترتيبه في طلب من عدة طرود، ولكل طرد مبلغه */
+  parcel: z.object({ no: z.number().int(), of: z.number().int() }).nullable(),
+  /** بقية طرود طلبه، ولكل منها صفحته */
+  siblings: z.array(z.object({ no: z.number().int(), title: z.string(), token: z.string() })),
   /** null قبل التسليم */
   deliveredAt: instant.nullable(),
   /** null بعد انتهاء الشحنة */
@@ -82,6 +86,8 @@ export const trackingSchema = z.object({
   /** هاتف الفرع الذي يوصلها */
   helpPhone: z.string().nullable(),
   reports: z.array(trackReportSchema),
+  /** هل نكتب له عن شحناته؟ null إذا كانت الرسائل مطفأة، فلا يُسأل عنها */
+  messages: z.enum(["on", "stopped"]).nullable(),
 });
 export type Tracking = z.infer<typeof trackingSchema>;
 
@@ -134,3 +140,5 @@ export const trackStepBody = z.discriminatedUnion("step", [
 export type TrackStepBody = z.infer<typeof trackStepBody>;
 
 export const trackReceiptBody = z.object({ digits: lastDigits }).strict();
+/** رسائلنا إلى هاتفه، عن كل شحناته */
+export const trackMessagesBody = z.object({ stop: z.boolean() }).strict();

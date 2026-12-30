@@ -32,7 +32,15 @@ async function sendOut(page: Page, number: string, courierName: string): Promise
     expect(sent.ok(), await sent.text()).toBe(true);
   }
 }
-const callNow = (page: Page) => page.getByRole("link", { name: /^اتصل/ }).first().click();
+async function callNow(page: Page) {
+  const call = page.getByRole("link", { name: /^اتصل/ }).first();
+  await expect(call).toHaveAttribute("href", /^tel:/);
+  // أبقِ النقرة داخل الاختبار حتى لا يسحب تطبيق الهاتف التركيز من الأزرار التالية
+  await call.evaluate((link) =>
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true }),
+  );
+  await call.click();
+}
 
 test("المتابعة: المندوب الواقف أولاً، وكل نتيجة تفتح المهمة التالية", async ({ page }) => {
   await enterPassword(page, SUPPORT_PHONE);
@@ -46,7 +54,9 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
   await callNow(page);
   await shot(page, "follow-called");
   await say(page, "ثبّت موعداً");
-  await say(page, "غداً");
+  // الأسماء تتغير مع ساعة الجهاز، فنختار من الأيام التي أتاحها الخادم لهذه الشحنة
+  const dates = page.getByRole("group", { name: "أي يوم؟" });
+  await dates.getByRole("button").last().click();
   await expect(page.getByRole("status")).toContainText("حُفظ: ثبّت موعداً");
   await expect(title).not.toHaveText("المندوب ينتظر عند الزبون");
 
@@ -64,7 +74,23 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
 
   await expect(page.getByText("الشحنة والاتصالات السابقة")).toBeVisible();
   await shot(page, "follow-details", true);
+  // عميل محدّث مع خادم أقدم يؤكّد الإرجاع دون إعادة حالة القائمة.
+  await page.route(
+    "**/api/follow-ups/release",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.fulfill({ response, json: { ok: true } });
+    },
+    { times: 1 },
+  );
+  const mine = "**/api/follow-ups/mine";
+  await page.route(mine, (route) => route.abort("connectionreset"));
   await say(page, "أعدها إلى القائمة");
+  await expect(page.getByRole("button", { name: "أعد تحديث القائمة" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^اتصل/ })).toHaveCount(0);
+  await page.unroute(mine);
+  await say(page, "أعد تحديث القائمة");
   await expect(page.getByRole("button", { name: "خذ المهمة التالية" })).toBeVisible();
 });
 
@@ -73,7 +99,7 @@ test.describe("المدير", () => {
 
   test("يرى ما ينتظر ومن يعمل، ويطلب اتصالاً من صفحة الشحنة", async ({ page }) => {
     await page.goto("/");
-    await openSection(page, "المشاكل");
+    await openSection(page, "المتابعة والقضايا");
     await page.getByRole("link", { name: "مهام المتابعة" }).click();
     await expect(page.getByRole("heading", { name: "الموظفون اليوم" })).toBeVisible();
     await shot(page, "follow-board", true);

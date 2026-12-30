@@ -62,6 +62,8 @@ const PROFIT_ROWS = (by: keyof typeof PROFIT_LEVELS): Column<ProfitRow>[] => [
   { label: by === "merchant" ? "التاجر" : PROFIT_LEVELS[by], width: 22, value: (r) => r.name },
   ...PARTS,
   amount("منها نقل", ({ transport }) => transport),
+  // للعلم، ولا يدخل في الربح: يدخله حين يُدفع مصروفاً
+  amount("كلفة رحلاته على مساراتها", ({ tripCost }) => tripCost),
 ];
 const PROFIT_LINES: Column<ProfitLine>[] = [
   { label: "متى", kind: "moment", value: (r) => r.at },

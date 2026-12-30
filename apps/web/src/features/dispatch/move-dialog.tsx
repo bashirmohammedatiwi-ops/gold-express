@@ -3,6 +3,7 @@
 import type { DispatchArea } from "@dahab/shared";
 import { useState } from "react";
 import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/components/ui";
+import { underText } from "@/features/couriers/main-courier";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
@@ -61,7 +62,9 @@ export function MoveDialog({
             .filter(({ courierId }) => courierId !== from)
             .map((candidate) => (
               <option key={candidate.courierId} value={candidate.courierId}>
-                {candidate.courierName}، {roomText(candidate)}
+                {[candidate.courierName, underText(candidate.mainName), roomText(candidate)]
+                  .filter(Boolean)
+                  .join("، ")}
               </option>
             ))}
           <option value="">بلا مندوب</option>

@@ -1,3 +1,4 @@
+import { STATEMENT_LIMITS } from "../carrier-statement.ts";
 import { MOST_CARRIER_UPDATES } from "../contracts/carrier-api.ts";
 import type { GuideSection, GuideWriter } from "./writer.ts";
 
@@ -59,6 +60,10 @@ export function carrierSection({ say, text, list, codes }: GuideWriter): GuideSe
       text(
         "الجواب لكل خبر وحده: applied طُبق، وrefused لا يمكن أن يحدث ومعه السبب، وunknown حالة لا نعرفها، وnot_found ليست مما سلّمناكم.",
         "Each update gets its own answer: applied, refused with the reason when it cannot happen, unknown for a status we do not know, not_found when we did not give you that shipment.",
+      ),
+      text(
+        `قبل التسوية أرسل كشفكم لأي فترة إلى POST /v1/carrier/statements، وحتى ${STATEMENT_LIMITS.rows} شحنة: {"id", "from", "to", "items": [{"number", "status", "amount", "fee"}]}. يعود ما لا يتطابق وسببه، ويراه موظفنا معكم. لا يغيّر الكشف حالة ولا مالاً.`,
+        `Before settling, send your statement for any period to POST /v1/carrier/statements, up to ${STATEMENT_LIMITS.rows} shipments: {"id", "from", "to", "items": [{"number", "status", "amount", "fee"}]}. The answer lists what does not match and why, and our staff see the same list. A statement changes no status and no money.`,
       ),
     ],
   };

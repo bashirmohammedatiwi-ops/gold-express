@@ -7,15 +7,7 @@ import { BranchField } from "@/components/choices";
 import { Page } from "@/components/page";
 import { RadioCards } from "@/components/radio-cards";
 import { StepsLine } from "@/components/steps-line";
-import {
-  Button,
-  ButtonLink,
-  FormError,
-  fieldErrors,
-  Panel,
-  PanelTitle,
-  TextField,
-} from "@/components/ui";
+import { Button, FormError, fieldErrors, Panel, PanelTitle, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
@@ -66,7 +58,7 @@ export function NewCarrier() {
               />
             </div>
           </Panel>
-          <Panel className="bg-sand!">
+          <Panel>
             <div className="p-5">
               <RadioCards
                 title="كيف تصلنا حالاتها؟"
@@ -80,13 +72,10 @@ export function NewCarrier() {
           </Panel>
         </div>
         <FormError error={save.error} />
-        <div className="flex flex-wrap gap-2.5 *:flex-1">
+        <div className="grid sm:justify-start">
           <Button type="submit" size="main" busy={save.isPending}>
             احفظ، والتالي
           </Button>
-          <ButtonLink href="/carriers" size="main">
-            رجوع
-          </ButtonLink>
         </div>
       </form>
     </Page>

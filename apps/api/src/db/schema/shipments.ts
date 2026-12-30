@@ -6,7 +6,9 @@ import {
   FEE_SOURCES,
   GOVERNORATE_CODES,
   HOLDER_TYPES,
+  MOST_PARCELS,
   OPERATION_CODES,
+  PARCEL_SIZES,
   STATUSES,
 } from "@dahab/shared";
 import { sql } from "drizzle-orm";
@@ -23,12 +25,15 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { agreements } from "./agreements.ts";
+import { coverId } from "./branch-covers.ts";
 import { amount, createdAt, instant, isScannable } from "./columns.ts";
+import { merchantSalesChannels } from "./merchant-presets.ts";
 import { merchantMembers } from "./merchant-team.ts";
 import { areas, merchants, stores } from "./merchants.ts";
 import { branches, stations } from "./organization.ts";
@@ -78,6 +83,11 @@ export const shipments = pgTable(
     storeId: integer("store_id"),
     storeName: text("store_name"),
     reference: text("reference"),
+    /** الاسم محفوظ مع الطلب مثل اسم المتجر ليبقى في التقرير بعد تعطيل القناة. */
+    channelId: integer("channel_id"),
+    channelName: text("channel_name"),
+    fragile: boolean("fragile").notNull().default(false),
+    parcelSize: text("parcel_size", { enum: PARCEL_SIZES }),
     /** رقمها في النظام القديم إذا نُقلت منه. على ملصقها القديم، فيُمسح ويُبحث به */
     oldNumber: text("old_number"),
 
@@ -177,6 +187,11 @@ export const shipments = pgTable(
       (): AnyPgColumn => shipments.id,
     ),
 
+    /** رقم أول طرد في طلب من عدة طرود، وترتيبها فيه وعددها. فارغة لما أُرسل وحده */
+    orderNumber: text("order_number").references((): AnyPgColumn => shipments.number),
+    parcelNo: smallint("parcel_no"),
+    parcelCount: smallint("parcel_count"),
+
     /** أبقاها التاجر عنده: لا تدخل عدد المندوب ولا يمسحها حتى يعيدها */
     heldBackAt: instant("held_back_at"),
     /** قال التاجر إن ملصقها خرج من الطابعة. تمسحه القاعدة إذا تغير شيء مكتوب عليه */
@@ -198,16 +213,27 @@ export const shipments = pgTable(
       columns: [t.createdByMember, t.merchantId],
       foreignColumns: [merchantMembers.id, merchantMembers.merchantId],
     }),
-    // متجران لتاجر واحد قد يبدأ ترقيم طلباتهما من الرقم نفسه. بلا رقم لا قيد
+    // متجران لتاجر واحد قد يبدأ ترقيم طلباتهما من الرقم نفسه. بلا رقم لا قيد. وطرود الطلب الواحد برقم واحد
     uniqueIndex("shipments_merchant_reference").on(
       t.merchantId,
       sql`coalesce(${t.storeId}, 0)`,
       t.reference,
+      sql`coalesce(${t.parcelNo}, 1)`,
     ),
+    uniqueIndex("shipments_order_parcel")
+      .on(t.orderNumber, t.parcelNo)
+      .where(sql`${t.orderNumber} is not null`),
     uniqueIndex("shipments_tracking_token").on(t.trackingToken),
     index("shipments_reference_idx").on(t.reference),
     // دفعة نقل أُلغيت تُرفع من جديد بأرقامها
     check("shipments_old_number_clean", isScannable(t.oldNumber)),
+    check("shipments_parcel_size", sql`${t.parcelSize} in ('small','medium','large')`),
+    check("shipments_channel_name", sql`(${t.channelId} is null) = (${t.channelName} is null)`),
+    foreignKey({
+      name: "shipments_sales_channel",
+      columns: [t.channelId, t.merchantId],
+      foreignColumns: [merchantSalesChannels.id, merchantSalesChannels.merchantId],
+    }),
     uniqueIndex("shipments_old_number")
       .on(t.oldNumber)
       .where(sql`${t.oldNumber} is not null and ${t.status} <> 'cancelled'`),
@@ -217,7 +243,8 @@ export const shipments = pgTable(
     index("shipments_carrier_number_idx")
       .on(t.carrierNumber)
       .where(sql`${t.carrierNumber} is not null`),
-    index("shipments_phone_idx").on(t.recipientPhone),
+    // وما قبلها لزبون التاجر نفسه: repeat_orders، وقائمة زبائنه
+    index("shipments_phone_idx").on(t.recipientPhone, t.merchantId, t.createdAt, t.id),
     index("shipments_phone2_idx")
       .on(t.recipientPhone2)
       .where(sql`${t.recipientPhone2} is not null`),
@@ -306,6 +333,11 @@ export const shipments = pgTable(
       .on(t.originBranchId, t.id)
       .where(sql`${t.direction} = 'return' and ${isOpen(t.status)}`),
     index("shipments_needs_area_idx").on(t.id).where(sql`${t.areaId} is null`),
+    check(
+      "shipments_parcel_of_order",
+      sql`num_nonnulls(${t.orderNumber}, ${t.parcelNo}, ${t.parcelCount}) in (0, 3)
+        and ${t.parcelNo} between 1 and ${t.parcelCount} and ${t.parcelCount} between 2 and ${sql.raw(String(MOST_PARCELS))}`,
+    ),
     check("shipments_cod_positive", sql`${t.codAmount} >= 0 and ${t.declaredValue} >= 0`),
     check(
       "shipments_fee_with_area",
@@ -339,6 +371,7 @@ export const shipmentEvents = pgTable(
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
     details: jsonb("details").$type<Record<string, unknown>>(),
+    coverId: coverId(),
   },
   (t) => [
     primaryKey({ columns: [t.id, t.at] }),

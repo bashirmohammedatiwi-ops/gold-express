@@ -68,6 +68,12 @@ describe("هاتف المندوب الجديد", () => {
       id: request?.id,
       label: nameOf(courier),
     });
+    const storeAlerts = await w.must<BranchAlert[]>(
+      w.cookies.store,
+      "GET",
+      `/api/branch-alerts?branchId=${w.basra.id}`,
+    );
+    expect(storeAlerts.some(({ kind }) => kind === "new_devices")).toBe(false);
     expect((await decide(request?.id, true)).statusCode).toBe(200);
     expect(await phone.stage()).toBe("ready");
     expect(await requestOf(courier.id)).toBeUndefined();

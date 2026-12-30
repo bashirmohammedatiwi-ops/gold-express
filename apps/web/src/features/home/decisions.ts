@@ -5,6 +5,8 @@ import {
   type MerchantApprovals,
   type Overview,
   PRICE_NOTICE_DAYS,
+  type WaitingAnnouncement,
+  type WaitingCommission,
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -17,6 +19,7 @@ import {
   LockOpen,
   type LucideIcon,
   MapPinOff,
+  Megaphone,
   PhoneCall,
   ShieldAlert,
   TrendingDown,
@@ -24,10 +27,18 @@ import {
   UserX,
 } from "lucide-react";
 import type { TileTone } from "@/components/ui";
+import { waitingAnnouncementsQuery } from "@/features/messages/queries";
 import { queryString } from "@/lib/api";
 import { exportRequestsQuery } from "@/lib/file-queries";
 import { formatNumber, pastDay } from "@/lib/format";
-import { agreementCountsQuery, merchantApprovalsQuery, useMe } from "@/lib/queries";
+import { closedTo } from "@/lib/nav";
+import {
+  agreementCountsQuery,
+  merchantApprovalsQuery,
+  useMe,
+  waitingCommissionsQuery,
+} from "@/lib/queries";
+import { type Health, track } from "./decision-health";
 import { useMoneyDecisions } from "./money-decisions";
 import { type Line, useWaiting } from "./use-waiting";
 
@@ -49,15 +60,17 @@ export interface Decision {
 
 /** ما ينتظر فعلاً من صاحب الشاشة، الأثقل أولاً. كل سطر يفتح مكان الحل */
 export function useDecisions(
+  health: Health,
   data: Overview,
   { branchId, regionId }: { branchId: string; regionId: string },
 ): Decision[] {
+  const me = useMe();
   return [
-    ...aboutClosing(data, regionId),
-    ...useMoneyDecisions(branchId),
-    ...aboutShipments(data, branchId),
-    ...usePeopleDecisions(data, branchId, regionId),
-  ];
+    ...(can(me, "branches.read") ? aboutClosing(data, regionId) : []),
+    ...useMoneyDecisions(health, branchId, !regionId || !!branchId),
+    ...(can(me, "shipments.read") ? aboutShipments(data, branchId, regionId) : []),
+    ...usePeopleDecisions(health, data, branchId, regionId),
+  ].filter(({ href }) => !closedTo(me, href.split("?")[0] ?? href));
 }
 
 /** نقد يوم انتهى ولم يُجرد ولم يعتمده أحد */
@@ -93,23 +106,61 @@ function aboutClosing({ unclosed }: Overview, regionId: string): Decision[] {
 
 /** الأسعار والفريق، وهي نفسها في الرئيسية وفي يوم الفرع */
 export function usePeopleDecisions(
+  health: Health,
   data: Overview,
   branchId: string | number,
   regionId = "",
 ): Decision[] {
   const me = useMe();
-  const agreements = useQuery({ ...agreementCountsQuery, enabled: can(me, "prices.read") }).data;
-  const downloads = useWaiting(exportRequestsQuery, can(me, "exports.approve"), () => true);
-  const calls = useQuery({
-    ...merchantApprovalsQuery,
-    enabled: can(me, "merchants.write") && me.scope === "company",
-  }).data;
+  // قوائم الموافقات لا تقبل مرشح فرع أو إقليم، فلا نربطها بأعداد نطاق أضيق.
+  const full =
+    (!branchId || String(me.branchId) === String(branchId)) &&
+    (!regionId || String(me.regionId) === regionId);
+  const prices = full && can(me, "prices.read");
+  const merchants =
+    full && can(me, "merchants.write") && can(me, "merchants.read") && me.scope === "company";
+  const partners = full && can(me, "partners.write") && me.scope === "company";
+  const messages = full && can(me, "messages.manage");
+  const agreementsResult = useQuery({ ...agreementCountsQuery, enabled: prices });
+  track(health, "الأسعار", prices, agreementsResult);
+  const agreements =
+    agreementsResult.isError || agreementsResult.isPaused ? undefined : agreementsResult.data;
+  const downloads = useWaiting(
+    health,
+    { label: "طلبات التنزيل", href: "/files" },
+    exportRequestsQuery,
+    full && can(me, "exports.approve"),
+    () => true,
+  );
+  const callsResult = useQuery({ ...merchantApprovalsQuery, enabled: merchants });
+  track(health, "التجار", merchants, callsResult);
+  const calls = callsResult.isError || callsResult.isPaused ? undefined : callsResult.data;
+  const commissionsResult = useQuery({ ...waitingCommissionsQuery, enabled: partners });
+  track(health, "العمولات", partners, commissionsResult);
+  const commissions =
+    commissionsResult.isError || commissionsResult.isPaused ? undefined : commissionsResult.data;
+  const announcementsResult = useQuery({ ...waitingAnnouncementsQuery, enabled: messages });
+  track(health, "الإعلانات", messages, announcementsResult);
+  const announcements =
+    announcementsResult.isError || announcementsResult.isPaused
+      ? undefined
+      : announcementsResult.data;
   return [
-    ...(calls ? aboutCalls(calls) : []),
+    ...(merchants && calls ? aboutCalls(calls) : []),
+    ...aboutCommissions(partners ? (commissions?.filter(({ isMine }) => !isMine) ?? []) : []),
+    ...aboutAnnouncements(messages ? (announcements?.filter(({ isMine }) => !isMine) ?? []) : []),
     ...(downloads ? [aboutDownloads(downloads.count)] : []),
     // أعداد الاتفاقات على كل نطاق المستخدم، فلا تظهر عند اختيار فرع واحد من فروعه
-    ...(agreements && (!branchId || me.branchId !== null) ? aboutAgreements(agreements) : []),
-    ...aboutTeam(data, branchId, regionId),
+    ...(prices && agreements ? aboutAgreements(agreements) : []),
+    ...(can(me, "users.read")
+      ? aboutTeam(
+          data,
+          branchId,
+          regionId,
+          can(me, "users.write"),
+          can(me, "branches.read"),
+        ).filter(({ key }) => key !== "resets" || can(me, "audit.read"))
+      : []),
   ];
 }
 
@@ -130,6 +181,43 @@ function aboutCalls({ activations, payees }: MerchantApprovals): Decision[] {
   ];
 }
 
+/** واحدة بعد واحدة: بعد قرارها تظهر التي بعدها */
+function aboutCommissions([first, ...others]: WaitingCommission[]): Decision[] {
+  if (!first) return [];
+  return [
+    {
+      key: "commissions",
+      icon: Handshake,
+      tone: "warn",
+      title: `عمولة شريك تنتظر موافقتك: ${first.partnerName}`,
+      detail:
+        others.length > 0
+          ? `وبعدها ${formatNumber(others.length)} لشركاء غيره`
+          : "أعدّها زميل، ولا تسري قبل موافقتك",
+      action: "راجعها",
+      href: `/merchants/${first.partnerId}`,
+    },
+  ];
+}
+
+function aboutAnnouncements([first, ...others]: WaitingAnnouncement[]): Decision[] {
+  if (!first) return [];
+  return [
+    {
+      key: "announcements",
+      icon: Megaphone,
+      tone: "warn",
+      title: `إعلان للتجار ينتظر موافقتك: ${first.title}`,
+      detail:
+        others.length > 0
+          ? `ومعه ${formatNumber(others.length)} غيره`
+          : "كتبه زميل، ولا يخرج قبل موافقتك",
+      action: "اقرأه",
+      href: "/announcements",
+    },
+  ];
+}
+
 const aboutDownloads = (count: string): Decision => ({
   key: "downloads",
   icon: Download,
@@ -140,9 +228,20 @@ const aboutDownloads = (count: string): Decision => ({
   href: "/files",
 });
 
-function aboutShipments({ now, mostLate }: Overview, branchId: string | number): Decision[] {
-  const at = branchId ? `&atBranchId=${branchId}` : "";
-  const inBranch = branchId ? `&branchId=${branchId}` : "";
+function aboutShipments(
+  { now, mostLate }: Overview,
+  branchId: string,
+  regionId: string,
+): Decision[] {
+  const late: Record<string, string> = { late: "true" };
+  const area: Record<string, string> = { needsArea: "true", open: "true" };
+  if (branchId) {
+    late.atBranchId = branchId;
+    area.fromBranchId = branchId;
+  } else if (regionId) {
+    late.regionId = regionId;
+    area.fromRegionId = regionId;
+  }
   const items: Decision[] = [];
   if (now.late > 0) {
     items.push({
@@ -155,8 +254,8 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
           ? `أكثرها في ${mostLate.name}: ${formatNumber(mostLate.late)}`
           : "تبقى مفتوحة حتى يحركها أحد",
       action: "راجعها",
-      href: `/shipments?late=true${at}`,
-      shipments: { late: "true", ...(branchId && { atBranchId: String(branchId) }) },
+      href: `/shipments${queryString(late)}`,
+      shipments: late,
     });
   }
   if (now.needsArea > 0) {
@@ -167,8 +266,8 @@ function aboutShipments({ now, mostLate }: Overview, branchId: string | number):
       title: `شحنات بلا منطقة: ${formatNumber(now.needsArea)}`,
       detail: "عنوانها غير واضح، ولا تُنقل ولا تُحسب أجرتها قبل تحديدها",
       action: "حددها",
-      href: `/shipments?needsArea=true${inBranch}`,
-      shipments: { needsArea: "true", ...(branchId && { branchId: String(branchId) }) },
+      href: `/shipments${queryString(area)}`,
+      shipments: area,
     });
   }
   return items;
@@ -229,19 +328,21 @@ function aboutTeam(
   { team, withoutManager }: Overview,
   branchId: string | number,
   regionId: string,
+  mayAssign: boolean,
+  mayBrowse: boolean,
 ): Decision[] {
   const items: Decision[] = [];
   if (!team) return items;
   const inBranch = branchId ? `&branchId=${branchId}` : "";
   const { count, first } = withoutManager;
-  if (first) {
+  if (first && (count === 1 || mayBrowse)) {
     items.push({
       key: "manager",
       icon: UserX,
       tone: "warn",
       title: count === 1 ? `${first.name} بلا مدير` : `فروع بلا مدير: ${formatNumber(count)}`,
-      detail: "أضف مديراً حتى يدير موظفيه بنفسه",
-      action: "عيّن مديراً",
+      detail: mayAssign ? "أضف مديراً حتى يدير موظفيه بنفسه" : "أبلغ الإدارة بالحاجة إلى مدير للفرع",
+      action: mayAssign ? "عيّن مديراً" : count === 1 ? "راجع الفريق" : "راجع الفروع",
       ...(count === 1
         ? { href: `/users?branchId=${first.id}` }
         : {
@@ -267,7 +368,10 @@ function aboutTeam(
       icon: ShieldAlert,
       tone: "brand",
       title: `حسابات إدارية أو مالية بلا تحقق بخطوتين: ${formatNumber(team.withoutMfa)}`,
-      detail: "النظام يطلبه منهم عند أول دخول",
+      detail:
+        regionId && !branchId
+          ? "العدد للإقليم المختار. افتح الحسابات وحدّد فرعاً للمراجعة."
+          : "النظام يطلبه منهم عند أول دخول",
       action: "الحسابات",
       href: `/users?status=active&pending=mfa${inBranch}`,
     });
@@ -278,7 +382,10 @@ function aboutTeam(
       icon: UserRoundX,
       tone: "brand",
       title: `حسابات لم تدخل بعد: ${formatNumber(team.neverSignedIn)}`,
-      detail: "تأكد أن أصحابها استلموا كلمة السر المؤقتة",
+      detail:
+        regionId && !branchId
+          ? "العدد للإقليم المختار. قائمة الحسابات تشمل نطاقك الكامل."
+          : "تأكد أن أصحابها استلموا كلمة السر المؤقتة",
       action: "الحسابات",
       href: `/users?status=active&pending=first_login${inBranch}`,
     });

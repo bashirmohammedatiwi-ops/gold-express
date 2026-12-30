@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./fresh.ts";
-import { ORDER_ENTRY, OWNER, Phone, STORE_MANAGER, storedFor } from "./phone.ts";
+import { ORDER_ENTRY, OWNER, Phone, SHIPMENT_SEARCH, STORE_MANAGER } from "./phone.ts";
 
 const MESSAGE =
   "السلام عليكم اريد القميص الازرق\nسارة جبار 07705550177\nالنجف حي الأمير قرب جامع الرشيد\n45 الف مع التوصيل";
@@ -16,7 +16,10 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await clerk.shot("new-reading");
   await clerk.tap("صحيح، التالي");
   await clerk.sees("احفظ بـ45,000، والتالية");
-  await expect(clerk.page.getByText(/بعد أجرة التوصيل/)).toHaveCount(0);
+  const moneyDetails = /بعد أجرة التوصيل|(?:يصلك|أجرة التوصيل) [\d,]+/;
+  await expect(
+    clerk.page.getByText(moneyDetails).or(clerk.page.getByLabel(moneyDetails)),
+  ).toHaveCount(0);
   await clerk.shot("new-amount");
   await clerk.tap("تفاصيل");
   await clerk.shot("new-details");
@@ -31,7 +34,7 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   await manager.sees("أين شحناتك الآن");
   await manager.shot("home");
   await manager.tap("ابحث باسم الزبون أو هاتفه");
-  await manager.write("اسم الزبون أو هاتفه", "سارة جبار");
+  await manager.write(SHIPMENT_SEARCH, "سارة جبار");
   await manager.shot("orders-search");
   await manager.tap(/سارة جبار/);
   await manager.sees("الحركات والرقم وصورة الطرد");
@@ -96,7 +99,7 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
 test("بعد الاستلام: يغيّر العنوان ويتراجع، ويختار موعداً، ويطلب إيقافها", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
-  await owner.tap(storedFor("لمى سعد"));
+  await owner.openStoredShipment("لمى سعد");
   await owner.shot("order-stored");
   await owner.tap("عدّلها");
   await owner.sees("ماذا يتغير؟");
@@ -137,7 +140,7 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   await owner.sees(/^وافقت على/);
   await owner.shot("amount-approved");
   await owner.tap("شحناتي");
-  await owner.tap(storedFor("وسام نجم"));
+  await owner.openStoredShipment("وسام نجم");
   await owner.tap("عدّلها");
   await owner.tap(/^المبلغ/);
   await owner.typesOnPad("20000");

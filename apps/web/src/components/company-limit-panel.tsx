@@ -2,6 +2,7 @@
 
 import { can, type Permission } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
 import { useState } from "react";
 import { Button, Dialog, FormActions, fieldErrors, Panel, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -35,7 +36,14 @@ export function CompanyLimitPanel({
   if (!limit) return null;
   const close = () => setEditing(false);
   return (
-    <Panel waiting={limit.limit === null} className="flex flex-wrap items-center gap-4 p-5">
+    <Panel
+      waiting={limit.limit === null}
+      // قبل تحديده لا يعمل شيء تحته. وبعده يُراجع نادراً، فمكانه بعد ما ينتظر القرار
+      className={clsx(
+        "flex flex-wrap items-center gap-4 p-5",
+        limit.limit === null && "order-first",
+      )}
+    >
       <p className="flex-1">
         <b className="block text-lg">
           {limit.limit === null
@@ -45,7 +53,7 @@ export function CompanyLimitPanel({
         <span className="text-muted">{about}</span>
       </p>
       <Button variant="secondary" onClick={() => setEditing(true)}>
-        {limit.limit === null ? "حدد المبلغ" : "غيّره"}
+        {limit.limit === null ? "حدد المبلغ" : "غيّر الحد"}
       </Button>
       {editing && (
         <Dialog title="حد الشركة كلها" description={effect} onClose={close}>

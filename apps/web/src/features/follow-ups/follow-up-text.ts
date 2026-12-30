@@ -24,7 +24,9 @@ type Visited = Pick<
 export function whatHappened(task: Visited): string {
   const courier = task.courierName ?? "المندوب";
   if (task.kind === "courier_waiting") {
-    return `${courier} واقف عند الزبون الآن، وكتب: ${task.note}`;
+    return task.note
+      ? `${courier} واقف عند الزبون الآن، وكتب: ${task.note}`
+      : `${courier} ينتظر عند الزبون الآن.`;
   }
   if (task.kind === "carrier_partial") {
     return `سلّمت شركة التوصيل قسماً منها${task.note ? `، و${task.note}` : ""}. إذا وافق التاجر، اطلب موافقته على المبلغ وما يرجع، ثم سجّل «سُلّم قسم منها» في ملف الشركة.`;

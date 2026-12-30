@@ -31,15 +31,22 @@ export const returnsModule: Module = {
       "/api/return-counts",
       {
         onRequest: read,
-        schema: { querystring: returnCountsQuery, response: { 200: returnCountsSchema } },
+        schema: {
+          querystring: returnCountsQuery,
+          response: { 200: returnCountsSchema },
+        },
       },
-      async (request) => returns.counts(actorOf(request), request.query.branchId),
+      async (request) =>
+        returns.counts(actorOf(request), request.query.branchId, request.query.size),
     );
     app.get(
       "/api/return-groups",
       {
         onRequest: read,
-        schema: { querystring: returnGroupsQuery, response: { 200: z.array(returnGroupSchema) } },
+        schema: {
+          querystring: returnGroupsQuery,
+          response: { 200: z.array(returnGroupSchema) },
+        },
       },
       async (request) => returns.groups(actorOf(request), request.query),
     );

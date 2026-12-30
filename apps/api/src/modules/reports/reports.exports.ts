@@ -1,8 +1,10 @@
 /** ملفات تقارير الشحنات: ملف لكل تقرير باسمه، بأعمدة شاشته وأيامها ومكانها */
 import {
   ARRIVED_SHARE_LABEL,
+  ATTEMPT_SUCCESS_LABEL,
   addDays,
   arrivedShare,
+  attemptSuccess,
   DATE_BASES,
   dayOfText,
   ENTERED_BY,
@@ -37,6 +39,8 @@ import {
   type StuckCounts,
   type StuckRow,
   stuckReportQuery,
+  TODAY_PROGRESS_LABEL,
+  todayProgress,
   WORK_STAGES,
 } from "@dahab/shared";
 import type { Db } from "../../db/client.ts";
@@ -44,6 +48,7 @@ import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { type Filter, named } from "../../exports/filters.ts";
 import type { App } from "../../http/module.ts";
+import { dailyReport } from "./daily.ts";
 import { enteredReport } from "./entered.ts";
 import { outcomesReport } from "./outcomes.ts";
 import { repeatedReport } from "./repeated.ts";
@@ -170,6 +175,36 @@ export function reportExports(app: App, exporter: Exporter, db: Db): void {
         sheets: [
           sheet("المراحل", MAP_STAGES, stages),
           ...(branches.length > 0 ? [sheet("الفروع", MAP_BRANCHES, branches)] : []),
+        ],
+      };
+    },
+  });
+  exporter.route(app, {
+    ...reportFile("daily"),
+    query: reportQuery,
+    filters: periodFilters,
+    read: async (actor, query) => {
+      const { items, total } = await dailyReport(db, actor, query);
+      const rows = [...items, { day: null, ...total }];
+      return {
+        title: REPORTS.daily.label,
+        sheets: [
+          sheet(
+            "الأيام",
+            [
+              { label: "اليوم", value: (r) => (r.day ? formatDate(r.day) : "المجموع") },
+              { label: "المدخلات", kind: "number", value: (r) => r.created },
+              { label: "خرجت", kind: "number", value: (r) => r.outForDelivery },
+              { label: "سُلّمت منها", kind: "number", value: (r) => r.deliveredOfOut },
+              { label: TODAY_PROGRESS_LABEL, value: (r) => formatShare(todayProgress(r)) },
+              { label: "الناجح", kind: "number", value: (r) => r.delivered },
+              { label: "منه بقرار المدير", kind: "number", value: (r) => r.forced },
+              { label: "لم تنجح", kind: "number", value: (r) => r.failed },
+              { label: "الراجع للتاجر", kind: "number", value: (r) => r.returned },
+              { label: ATTEMPT_SUCCESS_LABEL, value: (r) => formatShare(attemptSuccess(r)) },
+            ],
+            rows,
+          ),
         ],
       };
     },

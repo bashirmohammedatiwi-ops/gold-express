@@ -1,10 +1,11 @@
 /** ما على الفرع توريده: ما في صناديقه، ناقص ما يبقى فيه */
-import { can, type RemitPlan, type RemitSums, requiredOf } from "@dahab/shared";
+import { type RemitPlan, type RemitSums, requiredOf } from "@dahab/shared";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { accounts, boxFlags, cashTransfers, payouts } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { receivesCash } from "../../lib/hidden-cash.ts";
 import { lockBoxes } from "../../lib/ledger.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { branchName } from "../organization/branches.service.ts";
@@ -73,7 +74,7 @@ export const remitPlan = (db: Db, actor: Actor, branchId: number): Promise<Remit
       .where(and(remits, isNotNull(cashTransfers.sentAt)))
       .orderBy(desc(cashTransfers.id))
       .limit(1);
-    const isHidden = can(actor, "cash.receive");
+    const isHidden = receivesCash(actor);
     return {
       sums: isHidden ? null : sums,
       required: isHidden ? null : requiredOf({ ...sums, own: boxes }),

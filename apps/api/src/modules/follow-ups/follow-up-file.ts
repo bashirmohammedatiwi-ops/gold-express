@@ -11,16 +11,33 @@ import {
   rankOf,
   shipmentValue,
 } from "@dahab/shared";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { followUps } from "../../db/schema/index.ts";
+import type { Actor } from "../../lib/actor.ts";
+import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
+import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { planStep } from "../reasons/automatic-plan.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type FollowUpRow = typeof followUps.$inferSelect;
 type Values = typeof followUps.$inferInsert;
+
+export const heldBy = (actor: Actor, expectedHeldUntil?: string): SQL | undefined =>
+  and(
+    isNull(followUps.closedAt),
+    inBranches(actor, followUps.branchId),
+    eq(followUps.holderId, actor.id),
+    expectedHeldUntil === undefined
+      ? undefined
+      : eq(followUps.heldUntil, new Date(expectedHeldUntil)),
+    gte(followUps.heldUntil, sql`statement_timestamp()`),
+  );
+
+export const taskChanged = () =>
+  new AppError(409, "task_changed", "تغيّرت المهمة أو انتهى حجزها. حدّث المتابعة");
 
 export const NOT_HELD = { holderId: null, holderName: null, heldUntil: null } as const;
 

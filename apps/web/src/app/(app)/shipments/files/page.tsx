@@ -8,11 +8,7 @@ import { useFilters } from "@/lib/filters";
 export default function ShipmentFilesPage() {
   const [filters] = useFilters("branchId", "merchantId");
   return (
-    <Page
-      title="شحنات من ملف"
-      description="ملف التاجر يصير شحنات بعد أن تراه"
-      download={{ name: "shipment-uploads", filters }}
-    >
+    <Page title="إدخال أكسل" download={{ name: "shipment-uploads", filters }}>
       <UploadPanel />
       <UploadLog {...filters} />
     </Page>

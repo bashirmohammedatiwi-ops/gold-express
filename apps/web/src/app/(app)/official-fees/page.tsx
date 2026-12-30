@@ -9,21 +9,18 @@ import { FeeMonth } from "@/features/official-fees/fee-month";
 import { FeesPanel } from "@/features/official-fees/fees-panel";
 import { formatMoney, formatMonth } from "@/lib/format";
 import { officialFeesQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe } from "@/lib/queries";
 
 /** كم تأخذ الدولة من أجورنا كل شهر، وكم يبقى */
 export default function OfficialFeesPage() {
   const me = useMe();
-  const query = useQuery(officialFeesQuery);
+  const query = useQuery(officialFeesQuery(useMoneyReader()));
   const [picked, setPicked] = useState<string>();
-  const months = query.data?.months ?? [];
+  const months = query.isSuccess ? query.data.months : [];
   const chosen = months.find(({ month }) => month === picked) ?? months[0];
   return (
-    <Page
-      title="الرسوم الرسمية"
-      description="ما يبقى لنا من أجور التسليم بعدها، على الشركة كلها"
-      download={{ name: "official-fees" }}
-    >
+    <Page title="الرسوم الرسمية" download={query.isSuccess ? { name: "official-fees" } : undefined}>
       {query.data && chosen ? (
         <WorkColumns
           current={formatMonth(chosen.month)}
@@ -33,7 +30,7 @@ export default function OfficialFeesPage() {
                 {months.map((month) => (
                   <Pick
                     key={month.month}
-                    tone="none"
+                    tone="brand"
                     title={formatMonth(month.month)}
                     aside={formatMoney(officialFeeTotals(month).owed)}
                     chosen={month === chosen}
@@ -49,7 +46,7 @@ export default function OfficialFeesPage() {
         </WorkColumns>
       ) : (
         <Panel>
-          <ListState query={query} empty={false} emptyText="" />
+          <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
         </Panel>
       )}
     </Page>

@@ -47,9 +47,7 @@ export class BulkService {
     const target = await this.#targetOf(actor, body);
     const items: Item[] = [];
     for (const item of body.items) {
-      const result = await this.#one(actor, body, item, target, run);
-      if (target && result.outcome === "changes") target.added += 1;
-      items.push(result);
+      items.push(await this.#one(actor, body, item, target, run));
     }
     if (!target) return { items, courier: null };
     const { courierId, courierName, load, before, added } = target;
@@ -71,14 +69,20 @@ export class BulkService {
     { meta, log, isPreview }: Run,
   ): Promise<Item> {
     const { number } = item;
+    let assigned = false;
+    // إذا ضاع الرد وأُعيد الطلب، يرجع النجاح نفسه دون إضافة شحنة محسوبة في before.
+    const success = (): Item => {
+      if (target && assigned) target.added += 1;
+      return { number, outcome: "changes", code: null, message: null };
+    };
     try {
       await this.#db.asActor(actor, async (tx) => {
-        await this.#act(tx, actor, body, item, target, meta);
+        assigned = await this.#act(tx, actor, body, item, target, meta);
         if (isPreview) throw new Undo();
       });
-      return { number, outcome: "changes", code: null, message: null };
+      return success();
     } catch (error) {
-      if (error instanceof Undo) return { number, outcome: "changes", code: null, message: null };
+      if (error instanceof Undo) return success();
       const known = error instanceof AppError ? error : fromDatabase(error, log);
       if (!known || known.status >= 500) {
         if (!known) log.error(error);
@@ -97,7 +101,7 @@ export class BulkService {
     { number, requestId }: Body["items"][number],
     target: Target | null,
     meta: RequestMeta,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (action === "assign") {
       if (!target) throw new Error("assigning needs a courier");
       return assignPicked(tx, actor, target, { number, requestId, accepted }, meta);
@@ -105,5 +109,6 @@ export class BulkService {
     // المعاينة تسبق كتابة السبب، ولا يُحفظ منها شيء
     const input = { requestId, operation: action, note: note ?? "معاينة" };
     await this.#operations.performIn(tx, actor, number, input);
+    return false;
   }
 }

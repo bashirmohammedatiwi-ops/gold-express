@@ -12,8 +12,10 @@ import {
   type ProfitRow,
 } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
+import Link from "next/link";
 import { Trail } from "@/components/trail";
-import { ListState, Pages, Panel, Toggle } from "@/components/ui";
+import { ListState, Pages, Panel, Toggle, textLink } from "@/components/ui";
 import { ProfitLines } from "@/features/money-reports/profit-lines";
 import { ReportPage } from "@/features/reports/report-page";
 import { Count, type ReportColumn, ReportTable } from "@/features/reports/report-table";
@@ -197,7 +199,23 @@ function columnsOf(
   return [
     {
       label: level === "merchant" ? "التاجر" : level === "branch" ? "الفرع" : "المحافظة",
-      cell: (row) => row.name,
+      cell: (row) => (
+        <>
+          {row.name}
+          {level === "branch" && !isTotal(row) && row.tripCost > 0 && (
+            <Link
+              href={`/reports/transport${queryString({
+                ...{ from: filters.from, to: filters.to, by: "branch" },
+                branchId: row.id === null ? "" : String(row.id),
+              })}`}
+              // سطر صغير تحت الاسم، ومكان إصبع حوله
+              className={clsx(textLink, "block text-xs font-normal max-md:-mb-2 max-md:py-2.5")}
+            >
+              كلفة رحلاته {formatNumber(row.tripCost)}
+            </Link>
+          )}
+        </>
+      ),
     },
     // الكلفة التي لم تقع في هذه الأيام لا عمود لها
     ...PROFIT_PART_CODES.filter((part) => part === "fees" || total[part] !== 0).map(amount),

@@ -7,16 +7,29 @@ import {
   type Pickup,
   type PickupView,
   pickupTimeText,
+  placeKey,
 } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { BranchFilter } from "@/components/choices";
+import { NamedOptions } from "@/components/choices";
 import { Page } from "@/components/page";
-import { Button, ListState, LoadMore, OpenLink, Panel, Table, Toggle } from "@/components/ui";
+import {
+  Button,
+  FilterSelect,
+  ListState,
+  LoadMore,
+  Notice,
+  OpenLink,
+  Panel,
+  SearchInput,
+  Table,
+  Toggle,
+} from "@/components/ui";
+import { RequestError } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatNumber, isoDate } from "@/lib/format";
-import { useMe } from "@/lib/queries";
+import { branchesQuery, meQuery, useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 import { pickupsQuery } from "@/lib/work-queries";
 import { PickupBadge } from "./handover-status";
@@ -38,63 +51,252 @@ export function PickupListPage() {
   const [filters, setFilters] = useFilters("view", "branchId");
   const { branchId } = filters;
   const view = VIEWS.find((code) => code === filters.view) ?? "open";
-  const query = useInfiniteQuery({
-    ...pickupsQuery({ view, branchId }),
-    placeholderData: keepPreviousData,
+  const cover = useQuery(meQuery).data?.cover?.id;
+  const own = me.scope === "branch";
+  const directory = !own && can(me, "branches.read");
+  const scope = JSON.stringify([
+    me.id,
+    cover,
+    me.role,
+    me.scope,
+    me.branchId,
+    me.regionId,
+    me.permissions,
+  ]);
+  const branches = useQuery({
+    ...branchesQuery,
+    queryKey: ["branches", "pickups", scope],
+    enabled: directory,
+    retry: false,
   });
-  const pickups = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const [asking, setAsking] = useState(false);
-  const [asked, setAsked] = useState<{ is: Asked; pickup: Pickup }>();
-  const Asked = asked && DIALOGS[asked.is];
+  const choices =
+    directory && branches.isSuccess
+      ? branches.data.filter(
+          (b) => me.scope === "company" || (me.regionId !== null && b.regionId === me.regionId),
+        )
+      : [];
   const works = can(me, "shipments.store") || can(me, "couriers.supervise");
+  const valid =
+    (!own || me.branchId !== null) &&
+    (me.scope !== "region" || me.regionId !== null) &&
+    (!branchId ||
+      (own ? String(me.branchId) === branchId : choices.some((b) => String(b.id) === branchId)));
+  const canAsk = valid && own && works && can(me, "merchants.read");
+  const key = JSON.stringify([scope, branchId, view]);
+  const [asking, setAsking] = useState<string>();
+  if (asking && (!canAsk || asking !== key)) setAsking(undefined);
+  const change = (partial: Partial<typeof filters>) => {
+    setAsking(undefined);
+    setFilters(partial);
+  };
+  if (!works && !can(me, "branches.read"))
+    return (
+      <Page title="طلبات الاستلام">
+        <Notice tone="warn">ليست لديك صلاحية قراءة هذه الطلبات.</Notice>
+      </Page>
+    );
+  const at = own ? String(me.branchId) : branchId;
   return (
     <Page
       title="طلبات الاستلام"
-      description="تجار ينتظرون مندوباً يأخذ شحناتهم"
-      download={{ name: "pickups", filters: { view, branchId } }}
+      {...(valid && { download: { name: "pickups" as const, filters: { view, branchId } } })}
       actions={
-        works &&
-        can(me, "merchants.read") && (
-          <Button onClick={() => setAsking(true)}>
+        canAsk && (
+          <Button onClick={() => setAsking(key)}>
             <Plus aria-hidden className="size-4" />
             طلب استلام
           </Button>
         )
       }
     >
-      <ValueChecks branchId={branchId} />
-      <div className="flex flex-wrap gap-2.5">
+      {valid && view !== "closed" && can(me, "pickups.approve") && (
+        <ValueChecks branchId={at} scope={scope} />
+      )}
+      <div className="flex flex-wrap items-center gap-2">
         {VIEWS.map((code) => (
-          <Toggle key={code} pressed={code === view} onChange={() => setFilters({ view: code })}>
+          <Toggle
+            key={code}
+            pressed={code === view}
+            onChange={() => {
+              if (code !== view) change({ view: code });
+            }}
+          >
             {PICKUP_VIEWS[code]}
           </Toggle>
         ))}
-        <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
-      </div>
-      <Panel>
-        {pickups.length > 0 && (
-          <PickupTable pickups={pickups} onAsk={(is, pickup) => setAsked({ is, pickup })} />
+        {directory && choices.length > 0 && (
+          <FilterSelect
+            label="الفرع"
+            value={branchId}
+            onChange={(event) => change({ branchId: event.target.value })}
+          >
+            <option value="">كل الفروع</option>
+            {!valid && branchId && (
+              <option disabled value={branchId}>
+                خارج القائمة
+              </option>
+            )}
+            <NamedOptions items={choices} />
+          </FilterSelect>
         )}
-        <ListState query={query} empty={pickups.length === 0} emptyText={EMPTY[view]} />
-        <LoadMore query={query} />
-      </Panel>
-      {asking && <AskPickupDialog onClose={() => setAsking(false)} />}
-      {asked && Asked && <Asked pickup={asked.pickup} onClose={() => setAsked(undefined)} />}
+      </div>
+      {directory && !branches.isSuccess && (
+        <Panel>
+          <ListState query={branches} empty={false} emptyText="" />
+        </Panel>
+      )}
+      {valid ? (
+        <PickupRows key={key} scope={scope} branchId={at} view={view} />
+      ) : (
+        (!directory || !branches.isPending) && (
+          <Notice tone="warn">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              الفرع المحدد غير متاح في نطاق عملك.
+              {branchId && (
+                <Button variant="secondary" onClick={() => change({ branchId: "" })}>
+                  إزالة تصفية الفرع
+                </Button>
+              )}
+            </div>
+          </Notice>
+        )
+      )}
+      {canAsk && asking === key && <AskPickupDialog onClose={() => setAsking(undefined)} />}
     </Page>
+  );
+}
+
+const plain = (text: string) => placeKey(text.toLowerCase().replace(/[ـً-ٰٟ]/g, ""));
+
+function PickupRows({
+  scope,
+  branchId,
+  view,
+}: {
+  scope: string;
+  branchId: string;
+  view: PickupView;
+}) {
+  const base = pickupsQuery({ view, branchId });
+  const query = useInfiniteQuery({
+    ...base,
+    queryKey: [...base.queryKey, scope],
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const [asked, setAsked] = useState<{ is: Asked; pickup: Pickup }>();
+  const [text, setText] = useState("");
+  const [unassigned, setUnassigned] = useState(false);
+  const denied =
+    query.error instanceof RequestError &&
+    ([401, 403, 404].includes(query.error.status) || query.error.code === "work_changed");
+  const pageFailed = query.isFetchNextPageError && !denied;
+  const usable =
+    query.isFetchedAfterMount &&
+    !query.isPlaceholderData &&
+    !query.isPaused &&
+    (query.isSuccess || pageFailed);
+  const pickups = usable
+    ? (query.data?.pages
+        .flatMap((page) => page.items)
+        .filter((p) => !branchId || String(p.branchId) === branchId) ?? [])
+    : [];
+  const term = plain(text);
+  const shown = pickups.filter(
+    (p) =>
+      (!unassigned || !p.courierId) &&
+      (!term ||
+        plain(
+          [p.merchantName, p.storeName, p.merchantPhone, p.courierName, p.branchName].join(" "),
+        ).includes(term)),
+  );
+  const Asked = asked && DIALOGS[asked.is];
+  if (asked && !shown.includes(asked.pickup)) setAsked(undefined);
+  const filter = !!text || unassigned;
+  return (
+    <Panel>
+      {usable && (pickups.length > 0 || filter) && (
+        <div className="grid min-w-0 gap-2 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchInput
+              label="بحث في الطلبات المحمّلة بالاسم أو الهاتف"
+              value={text}
+              onChange={setText}
+            />
+            {view !== "closed" && (
+              <Toggle pressed={unassigned} onChange={setUnassigned}>
+                بلا مندوب {formatNumber(pickups.filter((p) => !p.courierId).length)}
+              </Toggle>
+            )}
+            {filter && (
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  setText("");
+                  setUnassigned(false);
+                }}
+              >
+                مسح التصفية
+              </Button>
+            )}
+          </div>
+          <p role="status" className="text-sm text-muted">
+            {shown.length
+              ? `المعروض ${formatNumber(shown.length)} من ${formatNumber(pickups.length)} طلباً محمّلاً · الشحنات ${formatNumber(shown.reduce((n, p) => n + p.count, 0))}`
+              : "لا طلب مطابق ضمن الطلبات المحمّلة."}
+          </p>
+        </div>
+      )}
+      {query.isPaused && (
+        <p role="status" className="p-4">
+          بانتظار الاتصال لتحديث طلبات الاستلام.
+        </p>
+      )}
+      {shown.length > 0 && (
+        <PickupTable
+          pickups={shown}
+          busy={query.isFetching}
+          onAsk={(is, pickup) => setAsked({ is, pickup })}
+        />
+      )}
+      {pageFailed ? (
+        <p role="alert" className="p-3">
+          تعذّر تحميل بقية الطلبات. أعد المحاولة من «عرض المزيد».
+        </p>
+      ) : (
+        !query.isPaused && (
+          <ListState
+            query={{
+              error: query.error,
+              isPending: !usable && !query.isError,
+              refetch: query.refetch,
+            }}
+            empty={pickups.length === 0}
+            emptyText={EMPTY[view]}
+          />
+        )
+      )}
+      {usable && (!query.isFetching || query.isFetchingNextPage) && <LoadMore query={query} />}
+      {asked && Asked && shown.includes(asked.pickup) && (
+        <Asked pickup={asked.pickup} onClose={() => setAsked(undefined)} />
+      )}
+    </Panel>
   );
 }
 
 function PickupTable({
   pickups,
+  busy,
   onAsk,
 }: {
   pickups: Pickup[];
+  busy: boolean;
   onAsk: (is: Asked, pickup: Pickup) => void;
 }) {
   const me = useMe();
   const today = isoDate();
   return (
-    <Table head={["التاجر", "الموعد", "الشحنات", "المندوب", "الحال", ""]}>
+    <Table head={["التاجر", "الموعد", "الشحنات", "المندوب", "الحالة", ""]}>
       {pickups.map((pickup) => {
         const works =
           worksAt(me, pickup.branchId, "shipments.store") ||
@@ -102,14 +304,21 @@ function PickupTable({
         return (
           <tr key={pickup.id}>
             <td>
-              <span className="font-semibold">
+              {me.scope !== "branch" && (
+                <span className="block wrap-anywhere text-xs text-muted">{pickup.branchName}</span>
+              )}
+              <span className="font-semibold wrap-anywhere">
                 {[pickup.merchantName, pickup.storeName].filter(Boolean).join("، ")}
               </span>
-              <span className="block text-xs text-muted">
-                <bdi dir="ltr">{pickup.merchantPhone}</bdi>
+              <span className="block wrap-anywhere text-xs text-muted">
+                <a className="text-link underline" href={`tel:${pickup.merchantPhone}`}>
+                  <bdi dir="ltr">{pickup.merchantPhone}</bdi>
+                </a>
                 {pickup.address && `، ${pickup.address}`}
               </span>
-              {pickup.note && <span className="block text-xs text-muted">{pickup.note}</span>}
+              {pickup.note && (
+                <span className="block wrap-anywhere text-xs text-muted">{pickup.note}</span>
+              )}
             </td>
             <td className="whitespace-nowrap">{pickupTimeText(pickup, today)}</td>
             <td className="tabular-nums">{formatNumber(pickup.count)}</td>
@@ -123,15 +332,21 @@ function PickupTable({
               <PickupBadge pickup={pickup} />
             </td>
             <td className="text-end">
-              {pickup.endedAt === null && works ? (
-                <span className="inline-flex justify-end gap-1 max-sm:flex-wrap">
-                  <Button variant="secondary" onClick={() => onAsk("assign", pickup)}>
+              {pickup.endedAt === null &&
+              works &&
+              !["done", "cancelled"].includes(pickup.status) ? (
+                <span className="inline-flex flex-wrap justify-end gap-1">
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={() => onAsk("assign", pickup)}
+                  >
                     {pickup.courierId ? "غيّر المندوب" : "أسند مندوباً"}
                   </Button>
-                  <Button variant="quiet" onClick={() => onAsk("move", pickup)}>
+                  <Button disabled={busy} variant="quiet" onClick={() => onAsk("move", pickup)}>
                     الموعد
                   </Button>
-                  <Button variant="quiet" onClick={() => onAsk("cancel", pickup)}>
+                  <Button disabled={busy} variant="quiet" onClick={() => onAsk("cancel", pickup)}>
                     إلغاء
                   </Button>
                 </span>

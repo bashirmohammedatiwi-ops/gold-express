@@ -55,11 +55,26 @@ class DaySync extends Notifier<ApiFailure?> {
       _isWantedAgain = false;
       ApiFailure? failure;
       try {
-        await _sendReports(urgent: true);
+        final accepted = <KeptReport>[];
+        await _sendReports(accepted, urgent: true);
         await _sendResults();
-        await _sendReports(urgent: false);
+        await _sendReports(accepted, urgent: false);
         final day = await _api.get('/courier-app/day');
-        if (ref.mounted) await _store.keepDay(_courierId, day);
+        if (!ref.mounted) return;
+        // لا يختفي البلاغ إن انقطع الاتصال بعد إرساله وقبل وصول قائمة اليوم.
+        // يعاد بنفس المعرّف، والموقع الذي لحقه أثناء الإرسال يبقى للدورة التالية.
+        final store = _store;
+        final courierId = _courierId;
+        if (accepted.isEmpty) {
+          await store.keepDay(courierId, day);
+        } else {
+          await store.transaction(() async {
+            await store.keepDay(courierId, day);
+            for (final report in accepted) {
+              await store.reportSent(report);
+            }
+          });
+        }
         unawaited(_photos ??= _sendPhotos().whenComplete(() => _photos = null));
       } on ApiFailure catch (problem) {
         failure = problem;
@@ -69,13 +84,13 @@ class DaySync extends Notifier<ApiFailure?> {
   }
 
   /// الخطر قبل كل شيء. والمفقودة بعد النتائج، فقد تكون نتيجتها سُجلت قبلها
-  Future<void> _sendReports({required bool urgent}) async {
+  Future<void> _sendReports(List<KeptReport> accepted, {required bool urgent}) async {
     final waiting = await _store.reportsToSend(_courierId);
     for (final report in waiting.where((one) => isUrgentReport(one.kind) == urgent)) {
       if (!ref.mounted) return;
       try {
         await _api.post('/courier-app/reports', report.body);
-        await _store.reportSent(report);
+        accepted.add(report);
       } on ApiFailure catch (problem) {
         if (!const [403, 409, 422].contains(problem.status)) rethrow;
         await _store.refuseReport(report.requestId, problem.message);

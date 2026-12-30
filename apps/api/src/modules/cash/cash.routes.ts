@@ -1,19 +1,20 @@
 /** نقد المندوبين: قائمة اليوم، والعدّ، والفرق */
 import {
   cashClosingSchema,
-  cashCountBody,
   closingAnswerBody,
   closingListQuery,
   closingListSchema,
   closingWitnessBody,
+  courierCountBody,
   courierParam,
   deskQuery,
   deskRowSchema,
   idParam,
 } from "@dahab/shared";
 import { z } from "zod";
-import { actorOf, allow, metaOf } from "../../http/guards.ts";
+import { allow, metaOf } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
+import { moneyHeaders, moneyReader } from "../money/money-reader.ts";
 import { cashExports } from "./cash.exports.ts";
 import { ClosingsService } from "./closings.service.ts";
 import { cashDesk } from "./desk.ts";
@@ -29,69 +30,113 @@ export const cashModule: Module = {
       "/api/cash-desk",
       {
         onRequest: allow("cash.receive", "couriers.supervise", "money.read"),
-        schema: { querystring: deskQuery, response: { 200: z.array(deskRowSchema) } },
+        schema: {
+          headers: moneyHeaders,
+          querystring: deskQuery,
+          response: { 200: z.array(deskRowSchema) },
+        },
       },
-      async (request) => cashDesk(db, actorOf(request), request.query.branchId),
+      async (request, reply) => cashDesk(db, moneyReader(request, reply), request.query.branchId),
     );
     app.post(
       "/api/couriers/:courierId/cash-counts",
       {
         onRequest: allow("cash.receive"),
-        schema: { params: courierParam, body: cashCountBody, response: closing },
+        schema: {
+          headers: moneyHeaders,
+          params: courierParam,
+          body: courierCountBody,
+          response: closing,
+        },
       },
-      async (request) => {
+      async (request, reply) => {
         const { params, body } = request;
-        return closings.count(actorOf(request), params.courierId, body, metaOf(request));
+        return closings.count(moneyReader(request, reply), params.courierId, body, metaOf(request));
       },
     );
     app.get(
       "/api/cash-closings",
       {
         onRequest: allow("cash.receive", "couriers.supervise", "money.read"),
-        schema: { querystring: closingListQuery, response: { 200: closingListSchema } },
+        schema: {
+          headers: moneyHeaders,
+          querystring: closingListQuery,
+          response: { 200: closingListSchema },
+        },
       },
-      async (request) => closings.list(actorOf(request), request.query),
+      async (request, reply) => closings.list(moneyReader(request, reply), request.query),
     );
     app.get(
       "/api/cash-closings/:id",
       {
         // المندوب يفتح إقفاله هو، والسيرفر يفحص ذلك
         onRequest: allow("cash.receive", "couriers.supervise", "money.read", "shipments.carry"),
-        schema: { params: idParam, response: closing },
+        schema: { headers: moneyHeaders, params: idParam, response: closing },
       },
-      async (request) => closings.get(actorOf(request), request.params.id),
+      async (request, reply) => closings.get(moneyReader(request, reply), request.params.id),
     );
     app.post(
       "/api/cash-closings/:id/counts",
       {
         onRequest: allow("couriers.supervise"),
-        schema: { params: idParam, body: cashCountBody, response: closing },
+        schema: {
+          headers: moneyHeaders,
+          params: idParam,
+          body: courierCountBody,
+          response: closing,
+        },
       },
-      async (request) => {
+      async (request, reply) => {
         const { params, body } = request;
-        return closings.countAsWitness(actorOf(request), params.id, body, metaOf(request));
+        return closings.countAsWitness(
+          moneyReader(request, reply),
+          params.id,
+          body,
+          metaOf(request),
+        );
       },
     );
     app.post(
       "/api/cash-closings/:id/answer",
       {
         onRequest: allow("shipments.carry"),
-        schema: { params: idParam, body: closingAnswerBody, response: closing },
+        schema: {
+          headers: moneyHeaders,
+          params: idParam,
+          body: closingAnswerBody,
+          response: closing,
+        },
       },
-      async (request) => {
+      async (request, reply) => {
         const { params, body } = request;
-        return closings.answer(actorOf(request), params.id, body.answer, metaOf(request));
+        return closings.answer(
+          moneyReader(request, reply),
+          params.id,
+          body.answer,
+          metaOf(request),
+        );
       },
     );
     app.post(
       "/api/cash-closings/:id/witness",
       {
         onRequest: allow("couriers.supervise"),
-        schema: { params: idParam, body: closingWitnessBody, response: closing },
+        schema: {
+          headers: moneyHeaders,
+          params: idParam,
+          body: closingWitnessBody,
+          response: closing,
+        },
       },
-      async (request) => {
+      async (request, reply) => {
         const { params, body } = request;
-        return closings.witness(actorOf(request), params.id, body.note, metaOf(request));
+        return closings.witness(
+          moneyReader(request, reply),
+          params.id,
+          body.note,
+          metaOf(request),
+          body.review,
+        );
       },
     );
   },

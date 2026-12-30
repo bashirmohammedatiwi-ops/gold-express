@@ -13,6 +13,7 @@ import type {
   PickupList,
 } from "@dahab/shared";
 import { Client } from "pg";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { OWNER_URL } from "../../../test/env.ts";
@@ -188,6 +189,8 @@ describe("طلب المندوب", () => {
     await b.must(najafStore, "PUT", `/api/pickups/${id}/courier`, { courierId });
     expect((await b.call(courier2, "POST", `/api/pickups/${id}/set-out`)).statusCode).toBe(409);
     await b.must(courier, "POST", `/api/pickups/${id}/set-out`);
+    // تكرار طلب الإسناد بعد خروج المندوب لا يعيده إلى ما قبل الخروج.
+    await b.must(najafStore, "PUT", `/api/pickups/${id}/courier`, { courierId });
     expect((await packing.call("POST", `pickups/${id}/cancel`)).json().code).toBe("on_way");
     const mine = await errands();
     expect(only(mine.pickups)).toMatchObject({ id, count: 1, storeName: "الكرادة" });
@@ -356,6 +359,20 @@ describe("العد عند التاجر", () => {
     expect(only(own.items).codAmount).toBe(45_000);
   });
 
+  test("السند المطبوع فيه مكان التوقيعين، عندنا وعند التاجر", async () => {
+    const id = await counted(await create());
+    const labels = async ({ statusCode, rawPayload }: Awaited<ReturnType<typeof b.call>>) => {
+      expect(statusCode).toBe(200);
+      return (await readXlsx(rawPayload)).flatMap(({ data }) => data.map(([label]) => label));
+    };
+    const signed = ["توقيع التاجر", "توقيع من سلّم أو استلم"];
+    const query = `format=xlsx&id=${id}`;
+    const ours = await b.call(supervisor, "GET", `/api/exports/handover?${query}`);
+    expect(await labels(ours)).toEqual(expect.arrayContaining(signed));
+    const own = await owner.call("GET", `../exports/my-handover?${query}`);
+    expect(await labels(own)).toEqual(expect.arrayContaining(signed));
+  });
+
   test("لا يُنقل مندوب وعنده كشف مفتوح", async () => {
     await counted(await create());
     const moved = await b.call(b.cookies.admin, "PATCH", `/api/users/${courierId}`, {
@@ -497,4 +514,29 @@ describe("تسليم الراجع", () => {
     expect((await answer(packing, id, 1)).statusCode).toBe(200);
     expect(await statusOf(resent)).toBe("at_warehouse");
   });
+});
+
+test("التاجر متعدد الفروع لا يجيز طلب الاستلام من متجر خارج نطاق الموظف", async () => {
+  const { id } = await b.must<{ id: number }>(
+    b.cookies.admin,
+    "POST",
+    `/api/merchants/${b.shop}/stores`,
+    { name: "فرع ثان", branchId: b.mosul.id, address: "شارع الجامعة" },
+  );
+  const { times } = await b.must<{ times: { day: string; part: string }[] }>(
+    b.cookies.najafStore,
+    "GET",
+    `/api/pickups/options?branchId=${b.najaf.id}`,
+  );
+  const request = (storeId: number) =>
+    b.call(b.cookies.najafStore, "POST", "/api/pickups", {
+      merchantId: b.shop,
+      storeId,
+      requestId: randomUUID(),
+      note: null,
+      ...times[0],
+    });
+  expect((await request(id)).json().fields).toHaveProperty("storeId");
+  expect((await b.owner.query("select id from pickups where store_id=$1", [id])).rowCount).toBe(0);
+  expect((await request(karrada)).statusCode).toBe(201);
 });

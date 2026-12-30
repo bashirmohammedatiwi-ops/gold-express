@@ -5,13 +5,13 @@ import { and, desc, eq, gt, isNotNull, notExists } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { cases, merchantDues, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { Events } from "../../lib/events.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
 import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -21,7 +21,7 @@ export async function addProblemScenes(db: Db, { people, najaf }: DemoCompany): 
   const supervisor = actorFrom(people.najafSupervisor);
   const manager = actorFrom(people.najafManager);
   const steps = new CaseStepsService(db);
-  const compensations = new CompensationsService(db, new OperationsService(db, new Events()));
+  const compensations = new CompensationsService(db, new OperationsService(db, demoEvents()));
   await cancelCounted(db, najaf.id, manager);
   const delivered = await deliveredIn(db, najaf.id, 6);
   let next = 0;
@@ -128,7 +128,7 @@ export async function deliveredIn(db: Db, branchId: number, count: number): Prom
 
 /** تسليم أُلغي بعد أن عُدّ نقده، فصار أمانة تنتظر من يقرر لمن هي */
 async function cancelCounted(db: Db, branchId: number, manager: Actor): Promise<void> {
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followMoney);
   const [counted] = await db.asSystem((tx) =>
     tx

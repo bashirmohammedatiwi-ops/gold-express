@@ -5,7 +5,7 @@ import {
   carrierUpdateBody,
   type Governorate,
 } from "@dahab/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sum } from "drizzle-orm";
 import type { Config } from "../../config.ts";
 import { type Db, onlyRow } from "../../db/client.ts";
 import {
@@ -16,7 +16,6 @@ import {
   moduleSwitches,
   shipments,
 } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { countCarrierDays } from "../../modules/carriers/carrier-days.ts";
 import { NewsReader } from "../../modules/carriers/carrier-news.ts";
 import { CarrierWorkService } from "../../modules/carriers/carrier-work.service.ts";
@@ -29,24 +28,23 @@ import { followMoney } from "../../modules/money/shipment-money.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels } from "./parcels.ts";
 
 const NORTH = { name: "سهم الشمال للتوصيل", phone: "07829000011", link: "theirs" } as const;
 const BLUE = { name: "البرق الأزرق", phone: "07829000012", link: "manual" } as const;
 const NEW = { name: "طريق الخليج", phone: "07829000013", link: "api" } as const;
 
-export async function addCarrierScene(
+/** من يفتح الشركات ويسلّمها الشحنات في هذه المشاهد */
+export function carrierDesk(
   db: Db,
   config: Config,
   { people, najaf }: DemoCompany,
   parcels: DemoParcels,
-): Promise<void> {
+) {
   const [admin, manager] = [actorFrom(people.admin), actorFrom(people.najafManager)];
-  await db.asSystem((tx) =>
-    tx.insert(moduleSwitches).values({ module: "carriers", enabled: true }),
-  );
   const carriers = new CarriersService(db, config, new MerchantsService(db));
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followMoney);
   events.onShipment(followCarrier);
   const operations = new OperationsService(db, events);
@@ -77,20 +75,41 @@ export async function addCarrierScene(
     );
     return parcels.stored(count, undefined, { governorate, areaId: area.id });
   };
-  /** يمسحها ويسلّمها، ثم تؤكد الشركة ما وصلها منها */
-  const give = async (id: number, numbers: string[], confirmed: string[]): Promise<void> => {
+  /** يمسحها ويسلّمها لمندوب الشركة */
+  const hand = async (id: number, numbers: string[]): Promise<number> => {
     let batchId = 0;
     for (const code of numbers) {
       ({ batchId } = await work.scan(manager, id, { branchId: najaf.id, code }));
     }
     await work.give(manager, batchId, "كرار فاضل");
+    return batchId;
+  };
+  /** ثم تؤكد الشركة ما وصلها منها */
+  const give = async (id: number, numbers: string[], confirmed: string[]): Promise<void> => {
+    const batchId = await hand(id, numbers);
     await work.confirm(manager, batchId, { numbers: confirmed, confirmedBy: "كرار فاضل" });
   };
+  const news = new NewsReader(operations);
+  return { ...{ db, najaf, admin, manager, carriers, work, news }, open, storedFor, hand, give };
+}
+export type CarrierDesk = ReturnType<typeof carrierDesk>;
 
+export async function addCarrierScene(desk: CarrierDesk): Promise<void> {
+  const { db, najaf, admin, manager, carriers, work, news, open, storedFor, give } = desk;
+  await db.asSystem((tx) =>
+    tx.insert(moduleSwitches).values({ module: "carriers", enabled: true }),
+  );
   await carriers.create(admin, { ...NEW, branchId: najaf.id }, META);
-  const blue = await open(BLUE, "basra", 170_000);
-  const north = await open(NORTH, "nineveh", 2_000_000);
   const toBasra = await storedFor("basra", 4);
+  // حدها يكفي الأربع وحدها: ثلاث عندها، والرابعة على الرف تنتظر أن تُسلَّم لها
+  const [four] = await db.asSystem((tx) =>
+    tx
+      .select({ worth: sum(shipments.codAmount).mapWith(Number) })
+      .from(shipments)
+      .where(inArray(shipments.number, toBasra)),
+  );
+  const blue = await open(BLUE, "basra", four?.worth ?? 0);
+  const north = await open(NORTH, "nineveh", 2_000_000);
   await give(blue, toBasra.slice(0, 3), toBasra.slice(0, 3));
 
   const toMosul = await storedFor("nineveh", 14);
@@ -107,7 +126,7 @@ export async function addCarrierScene(
       .set({ heardAt: new Date(Date.now() - 30 * 3_600_000) })
       .where(inArray(carrierParcels.shipmentId, isSilent));
   });
-  await tellNews(db, north, new TheirLink(db, new NewsReader(operations)), held);
+  await tellNews(db, north, new TheirLink(db, news), held);
   await countCarrierDays(db);
 }
 

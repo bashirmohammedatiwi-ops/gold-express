@@ -29,6 +29,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
 import { endOf, startOf } from "../../lib/today.ts";
+import { hoursAgo } from "../branch-alerts/finding.ts";
 import { moneyIs } from "./money-place.ts";
 import { outcomesOf } from "./outcomes.ts";
 import type { Filters } from "./shipment-paths.ts";
@@ -56,10 +57,12 @@ const POSTPONED: Record<NonNullable<Filters["postponed"]>, SQL> = {
   later: sql`(${IS_OPEN} and ${shipments.postponedTo} > ${BAGHDAD_DAY})`,
 };
 
-/** ما يُدخل الشحنة مخزن فرع. غيرها قد يكتبه موظف فرع آخر وهي ليست عنده */
+/** ما يُدخل الشحنة مخزن فرع. غيرها قد يكتبه موظف فرع آخر وهي ليست عنده. لها فهرسها */
+export const isEntryOf = (branchId: number) =>
+  sql`e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse')`;
 const enteredStoreOf = (branchId: number) =>
   sql`exists (select from ${shipmentEvents} e where e.shipment_id = ${shipments.id}
-    and e.branch_id = ${branchId} and e.type in ('warehouse_in', 'arrive', 'back_to_warehouse'))`;
+    and ${isEntryOf(branchId)})`;
 
 /** أول دخولها أحد مخازننا */
 export const STORED_AT = sql<Date | null>`(select ${storeEntries.at} from ${storeEntries}
@@ -152,6 +155,7 @@ function recorded(query: Filters): Condition[] {
     given(
       query.sameAs,
       (number) => sql`(${status} <> 'cancelled' and ${shipments.splitFromId} is null and
+        coalesce(${shipments.parcelNo}, 1) = 1 and
         (${merchantId}, coalesce(${storeId}, 0), ${recipientPhone}, ${shipments.governorate}) = (
           select one.merchant_id, coalesce(one.store_id, 0), one.recipient_phone, one.governorate
           from ${shipments} one where one.number = ${number}))`,
@@ -191,6 +195,10 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
       query.idleDays,
       (days) => sql`(${IS_OPEN}
         and ${shipments.statusChangedAt} < now() - make_interval(days => ${days}))`,
+    ),
+    // تنبيه المخزن يعتمد الفرع الحالي (atBranchId) وآخر تغيير للمرحلة، لا يوم أول دخول.
+    given(query.idleHours, (hours) =>
+      and(eq(shipments.status, "at_warehouse"), lt(shipments.statusChangedAt, hoursAgo(hours))),
     ),
     given(query.withCourierHours, withCourierSince),
     given(query.reason, (reason) => eq(shipments.failureReason, reason)),

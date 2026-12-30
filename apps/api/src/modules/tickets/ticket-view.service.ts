@@ -26,7 +26,12 @@ import { stepsFor, ticketsInScope } from "./ticket-rules.ts";
 type Query = z.output<typeof ticketListQuery>;
 const RATED_DAYS = 30;
 
-const IS_LATE = and(eq(tickets.status, "open"), lt(tickets.dueAt, sql`now()`));
+// شرط الإغلاق الصريح يتيح فهرس التذاكر الحية عند تحديد الفرع.
+const IS_LATE = and(
+  isNull(tickets.closedAt),
+  eq(tickets.status, "open"),
+  lt(tickets.dueAt, sql`now()`),
+);
 /** تنتظره هو، والأقرب موعداً أولاً */
 const waitsFor = (actor: Actor) => and(eq(tickets.ownerId, actor.id), eq(tickets.status, "open"));
 
@@ -209,6 +214,8 @@ const ticketOf = (actor: Actor, { row, number, branchName }: Found): Ticket => (
 });
 
 async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail> {
+  // لا نرفق ببيانات قديمة رقم حدث أضيف بعد قراءتها فيُقبل رد على نسخة لم يرها الموظف.
+  const events = await eventsOf(tx, actor, id);
   const [found] = await rowsWhere(tx, and(ticketsInScope(actor), eq(tickets.id, id)), { limit: 1 });
   if (!found) throw notFound("التذكرة");
   const { row } = found;
@@ -222,7 +229,7 @@ async function detailOf(tx: Tx, actor: Actor, id: number): Promise<TicketDetail>
     outcome: row.outcome,
     phone: maskPhone(row.phone),
     shipment: await shipmentOf(tx, row),
-    events: await eventsOf(tx, id),
+    events,
     photos: await evidenceOf(tx, { ticketId: id }),
     steps: stepsFor(actor, row),
   };
@@ -264,12 +271,19 @@ async function shipmentOf(tx: Tx, { shipmentId }: TicketRow): Promise<TicketDeta
   return row ? { ...row, changedAt: row.changedAt.toISOString() } : null;
 }
 
-const eventsOf = async (tx: Tx, ticketId: number): Promise<TicketDetail["events"]> =>
+const eventsOf = async (tx: Tx, actor: Actor, ticketId: number): Promise<TicketDetail["events"]> =>
   (
     await tx
-      .select()
+      .select({
+        id: ticketEvents.id,
+        at: ticketEvents.at,
+        kind: ticketEvents.kind,
+        actorName: ticketEvents.actorName,
+        note: ticketEvents.note,
+      })
       .from(ticketEvents)
-      .where(eq(ticketEvents.ticketId, ticketId))
+      .innerJoin(tickets, eq(tickets.id, ticketEvents.ticketId))
+      .where(and(eq(ticketEvents.ticketId, ticketId), ticketsInScope(actor)))
       .orderBy(asc(ticketEvents.id))
   ).map(({ id, at, kind, actorName, note }) => ({
     id,

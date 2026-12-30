@@ -6,8 +6,9 @@ import {
   isoDayOf,
   nextWorkDay,
   type Workplace,
+  type WorkRules,
 } from "@dahab/shared";
-import { and, eq, gte, isNull, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
 import { holidays, workRules } from "../db/schema/index.ts";
@@ -35,6 +36,39 @@ export async function workplaceOf(tx: Tx, branchId: number | null): Promise<Work
     },
     today: isoDayOf(new Date()),
   };
+}
+
+/** أرقام عدة فروع بقراءة واحدة، بلا تقويمها. لقائمة شحنات من فروع مختلفة */
+export async function rulesIn(
+  tx: Tx,
+  branchIds: readonly number[],
+): Promise<(branchId: number | null) => WorkRules> {
+  const rows = await tx
+    .select({ branchId: workRules.branchId, rules: workRules.rules })
+    .from(workRules)
+    .where(or(isNull(workRules.branchId), inArray(workRules.branchId, [...branchIds])));
+  const byBranch = new Map(rows.map(({ branchId, rules }) => [branchId, rules]));
+  const defaults = { ...INITIAL_WORK_RULES, ...byBranch.get(null) };
+  return (branchId) => ({
+    ...defaults,
+    ...(branchId === null ? undefined : byBranch.get(branchId)),
+  });
+}
+
+/** يشمل ملف الإدارة العامة (null) عند طلبه، ولا يجلب العطل لحسابات لا تحتاجها. */
+export async function rulesForBranches(
+  tx: Tx,
+  branchIds: readonly (number | null)[],
+): Promise<Map<number | null, WorkRules>> {
+  const result = new Map<number | null, WorkRules>();
+  if (!branchIds.length) return result;
+  const ids = [...new Set(branchIds)];
+  const at = await rulesIn(
+    tx,
+    ids.filter((id) => id !== null),
+  );
+  for (const id of ids) result.set(id, at(id));
+  return result;
 }
 
 /** متى تنتهي مهلة تبدأ الآن في هذا المكان */

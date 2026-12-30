@@ -11,7 +11,7 @@ import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { shipments, users } from "../../db/schema/index.ts";
 import type { Actor, Signer } from "../../lib/actor.ts";
-import { AppError, invalidField, notFound } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
@@ -19,6 +19,7 @@ import type { AmountRow } from "../amounts/amount-file.ts";
 import { isPromised } from "../amounts/amount-file.ts";
 import { agreedBack, comesBackOf } from "../amounts/comes-back.ts";
 import { holdCourier, isAtWork } from "../courier-days/duty.ts";
+import { teamOf } from "../courier-days/main-courier.ts";
 import { forgetPlace, recordPlace } from "../delivery-proof/delivery-place.ts";
 import {
   assertCodeMissing,
@@ -49,6 +50,7 @@ import {
 } from "./operation-effects.ts";
 import { assertInput, feePaidWith } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
+import { leaveOrderFee, takeOrderFee } from "./order-parcels.ts";
 import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -64,7 +66,10 @@ import {
 } from "./shipment-row.ts";
 
 const DELIVERS: readonly Operation[] = ["deliver", "force_deliver"];
+/** تنتهي بها بلا تسليم */
+const ENDS: readonly Operation[] = ["cancel", "declare_lost", "return_to_merchant"];
 const UNDOES_DELIVERY: readonly Operation[] = ["correct_delivery", "cancel_delivery"];
+const CLEARS_CASH: readonly Operation[] = [...UNDOES_DELIVERY, "take_back"];
 const UNDELIVERED: readonly Operation[] = ["not_reached", "fail_attempt"];
 const NEEDS_PLACE: readonly Operation[] = ["postpone", "set_date", "confirm_return"];
 
@@ -89,8 +94,14 @@ const reasonFor = (tx: Tx, { operation, reason, reasonId }: OperationInput) =>
     ? reasonOf(tx, "failure", reason ?? null, reasonId)
     : reasonOf(tx, "postpone", null, operation === "postpone" ? reasonId : undefined);
 
+/** أجرة الطلب على أول ما يستلمه الزبون من طروده، ولا تبقى على ما انتهى بلا تسليم */
+async function withOrderFee(tx: Tx, row: ShipmentRow, operation: Operation) {
+  if (DELIVERS.includes(operation)) return takeOrderFee(tx, row, new Date());
+  return ENDS.includes(operation) ? leaveOrderFee(tx, row, new Date()) : row;
+}
+
 /** مندوب يعمل في هذا الفرع الآن */
-export async function courierAt(tx: Tx, id: string, branchId: number) {
+export async function courierAt(tx: Tx, id: string, branchId: number, field = "courierId") {
   // نقله إلى فرع آخر ينتظر حتى تصير الشحنة بعهدته، ثم يُرفض
   await holdCourier(tx, id);
   const [courier] = await tx
@@ -104,7 +115,7 @@ export async function courierAt(tx: Tx, id: string, branchId: number) {
         holdersOf("shipments.carry"),
       ),
     );
-  if (!courier) throw invalidField("courierId", "اختر مندوباً يعمل في هذا الفرع");
+  if (!courier) throw invalidField(field, "اختر مندوباً يعمل في هذا الفرع");
   return courier;
 }
 
@@ -157,8 +168,18 @@ export class OperationsService {
     operation: Operation,
     courierId?: string,
   ): Promise<void> {
-    const refused = refusal(operation, await operatorOf(tx, actor), row, courierId);
-    if (!refused) return;
+    const operator = await operatorOf(tx, actor);
+    // من يعطيها مندوباً غيره: موظف المخزن، أو مندوبه الرئيسي
+    const isGiven = operation === "hand_over" && courierId !== undefined && courierId !== actor.id;
+    const team = isGiven ? (await teamOf(tx, actor.id)).map(({ id }) => id) : [];
+    const refused = refusal(operation, { ...operator, team }, row, courierId);
+    if (!refused) {
+      // نقدها عليه، فلا يرفعه عن نفسه من جمع دورُه التوصيل وحلّ المشاكل
+      if (CLEARS_CASH.includes(operation) && row.courierId === actor.id) {
+        throw forbidden("سلّمتها أنت، فيصححها موظف غيرك");
+      }
+      return;
+    }
     throw new AppError(refused === "not_your_role" ? 403 : 409, refused, REFUSAL_LABELS[refused]);
   }
 
@@ -166,11 +187,12 @@ export class OperationsService {
   async apply(
     tx: Tx,
     actor: Actor,
-    row: ShipmentRow,
+    given: ShipmentRow,
     input: OperationInput,
     courierId?: string,
   ): Promise<ShipmentRow> {
     const { operation } = input;
+    const row = await withOrderFee(tx, given, operation);
     const trip = await tripFor(tx, row, input);
     const carrierId = operation === "load_transfer" ? trip?.driverId : courierId;
     await this.assertAllowed(tx, actor, row, operation, carrierId);
@@ -265,8 +287,9 @@ export class OperationsService {
   }
 
   /** من يناديها فحص أنه أدخلها ولم يلمسها أحد بعده، وأقفل الشحنة. رقم وصلها يبقى مكتوباً في خط سيرها */
-  async takeEntryBack(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
+  async takeEntryBack(tx: Tx, actor: Actor, given: ShipmentRow): Promise<void> {
     const at = new Date();
+    const row = await withOrderFee(tx, given, "cancel");
     const after = await this.#save(tx, row, NOT_ENTERED, at);
     const receipt = row.reference === null ? "" : `. كان رقم وصلها ${row.reference}`;
     const note = `أُدخلت خطأ، فتراجع عنها من أدخلها${receipt}`;
@@ -336,11 +359,12 @@ export class OperationsService {
   async carrierSaid(
     tx: Tx,
     by: CountedBy,
-    row: ShipmentRow,
+    given: ShipmentRow,
     said: CarrierSaid,
     { note, happenedAt }: { note: string | null; happenedAt: Date | null },
   ): Promise<ShipmentRow> {
     const now = new Date();
+    const row = await withOrderFee(tx, given, said.type);
     const place = said.type === "postpone" ? await workplaceOf(tx, row.currentBranchId) : null;
     // بكلامها هي: معناه عندنا فقط، بلا تفصيل
     const reason =
@@ -393,8 +417,9 @@ export class OperationsService {
   }
 
   /** انتهت مدة البحث، فيعلنها النظام ولا ينتظر أحداً. من يناديها أقفل الشحنة وفحص حالتها */
-  async declareLost(tx: Tx, row: ShipmentRow, note: string): Promise<void> {
+  async declareLost(tx: Tx, given: ShipmentRow, note: string): Promise<void> {
     const at = new Date();
+    const row = await withOrderFee(tx, given, "declare_lost");
     const after = await this.#save(tx, row, { ...LOST }, at);
     await recordEvent(tx, after, {
       at,

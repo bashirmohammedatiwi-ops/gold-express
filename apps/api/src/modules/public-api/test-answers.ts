@@ -12,7 +12,7 @@ import {
 } from "@dahab/shared";
 import { changeIn, waysIn } from "./answers.ts";
 import { ApiProblem } from "./api-problem.ts";
-import type { TestRow } from "./test-shipments.ts";
+import type { TestRow } from "./test-orders.ts";
 
 type Saved = TestRow["shipment"];
 

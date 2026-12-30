@@ -1,4 +1,5 @@
 import { apiGuide, type GuideBlock, type GuideLanguage } from "@dahab/shared";
+import { ArrowUp } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -33,7 +34,12 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
   return (
     <DeveloperFrame language={language} title={words.title} text={words.text}>
       <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:px-7">
-        <nav aria-label={words.contents} className="lg:sticky lg:top-5 lg:self-start">
+        {/* أطول من شاشة صغيرة، فتمشي وحدها حتى آخر روابطها */}
+        <nav
+          id="contents"
+          aria-label={words.contents}
+          className="scroll-mt-5 lg:sticky lg:top-5 lg:max-h-[calc(100dvh-2.5rem)] lg:self-start lg:overflow-y-auto"
+        >
           <Links title={words.contents}>
             {sections.map(({ id, title }) => (
               <a key={id} href={`#${id}`} className={textLink}>
@@ -71,6 +77,14 @@ export async function GuidePage({ language }: { language: GuideLanguage }) {
           ))}
         </main>
       </div>
+      {/* الدليل على الهاتف ثلاثون شاشة، والمبرمج يقفز بين أقسامه */}
+      <a
+        href="#contents"
+        className="on-blue sticky bottom-4 ms-4 inline-flex h-11 items-center gap-2 rounded-pill bg-brand px-4 font-bold text-white shadow-ticket lg:hidden"
+      >
+        <ArrowUp aria-hidden className="size-4.5" />
+        {words.contents}
+      </a>
     </DeveloperFrame>
   );
 }

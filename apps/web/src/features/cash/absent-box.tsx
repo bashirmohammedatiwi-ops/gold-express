@@ -4,12 +4,13 @@ import { type BoxCheck, type CountInput, can } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
-import { Button, Dialog, FormActions, fieldErrors, Notice, WorkPanel } from "@/components/ui";
+import { Button, Dialog, fieldErrors, Notice, WorkPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { boxWitnessQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 import { CountLines, Difference } from "./difference";
-import { useCount } from "./note-counter";
+import { CountActions, useCount } from "./note-counter";
 
 /** المدير يعدّ صندوق الغائب. لا يُقفل حتى يشهد غيره من حسابه */
 export function AbsentBoxDialog({
@@ -21,8 +22,10 @@ export function AbsentBoxDialog({
   owner: { id: string; name: string };
   onClose: () => void;
 }) {
+  const { id: expectedUserId } = useMe();
   const save = useSave((input: CountInput) =>
     api<BoxCheck>("/absent-boxes", {
+      expectedUserId,
       method: "POST",
       body: { ownerId: owner.id, branchId, ...input },
     }),
@@ -44,7 +47,7 @@ export function AbsentBoxDialog({
       >
         {fields}
         {error && <Notice tone="bad">{error}</Notice>}
-        <FormActions save={save} label="ثبّت العدّ" onCancel={onClose} />
+        <CountActions save={save} invalid={!input} onCancel={onClose} />
       </form>
     </Dialog>
   );
@@ -52,7 +55,14 @@ export function AbsentBoxDialog({
 
 /** ما ينتظر شهادة المستخدم. لا يظهر شيء حين لا ينتظره شيء */
 export function BoxesToWitness() {
-  const waiting = useQuery(boxWitnessQuery).data ?? [];
+  const me = useMe();
+  // المدقق يفتح الصفحة ولا يشهد، والسيرفر يردّ سؤاله
+  const mayWitness = (["cash.receive", "cash.approve", "couriers.witness"] as const).some(
+    (permission) => can(me, permission),
+  );
+  const reader = useMoneyReader();
+  const query = useQuery({ ...boxWitnessQuery(reader), enabled: mayWitness && !!reader.scope });
+  const waiting = mayWitness && query.isSuccess ? query.data : [];
   return waiting.map((check) => <ToWitness key={check.id} check={check} />);
 }
 
@@ -84,6 +94,7 @@ function ToWitness({ check }: { check: BoxCheck }) {
       <Difference amount={check.difference} />
       {action && (
         <NoteDialog
+          expectedUserId={me.id}
           path={`/box-checks/${check.id}/witness`}
           title={`أشهد على صندوق ${check.ownerName}`}
           description={

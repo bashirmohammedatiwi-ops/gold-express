@@ -1,5 +1,6 @@
 "use client";
 
+import type { OwnPayout } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, FileSpreadsheet, Plus } from "lucide-react";
 import Link from "next/link";
@@ -21,12 +22,14 @@ import { ownMoneyQuery } from "../money/queries";
 import { OrderTable } from "../orders/order-table";
 import { PlacesBar } from "../orders/places-bar";
 import { orderCountsQuery } from "../orders/queries";
+import { OwnShops } from "../partner/own-shops";
 import { useCan, useMember } from "../queries";
 import { mayAddOrders, NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { handoverWorkQuery } from "../shell/waiting";
 import { ActivationSteps } from "./activation";
 import { useNeeds } from "./needs";
+import { OrderShortcuts } from "./order-shortcuts";
 
 /** جوابان في نظرة: ما الذي ينتظرني، وأين طلباتي. والمال بجانبهما */
 export function HomePage() {
@@ -35,11 +38,14 @@ export function HomePage() {
   const counts = useQuery({ ...orderCountsQuery, enabled: seesOrders }).data;
   const usesMoney = useCan("money.use");
   const handsOver = useCan("shipments.handover");
+  // شريك لا طلبات باسمه هو لا يبدأ بأربعة أصفار
+  const hasOwn = !me.isPartner || (counts && counts.running + counts.deliveredToday > 0);
   return (
     <PortalPage
       title={me.merchantName}
       header={
-        seesOrders && (
+        seesOrders &&
+        hasOwn && (
           <div className="pb-4.5">
             <PlacesBar counts={counts} />
           </div>
@@ -49,10 +55,12 @@ export function HomePage() {
       {!me.isMerchantActive && (
         <Notice tone="bad">حسابك متوقف الآن، فلا نقبل منه طلبات جديدة. اتصل بفرعك.</Notice>
       )}
+      {seesOrders && <OrderShortcuts unprinted={counts?.unprinted} handsOver={handsOver} />}
       <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="grid min-w-0 gap-4.5">
           {me.isHeld && <ActivationSteps />}
           <Needs isIdle={counts?.running === 0} />
+          {me.isPartner && <OwnShops />}
         </div>
         <div className="grid min-w-0 gap-4.5">
           {usesMoney && <MoneyNow />}
@@ -101,7 +109,7 @@ function Needs({ isIdle }: { isIdle: boolean }) {
           />
         </Panel>
       )}
-      {isCalm && !missing && (
+      {isCalm && !missing && !me.isPartner && (
         <Panel>
           <StateNote
             icon={CircleCheck}
@@ -133,10 +141,18 @@ function Needs({ isIdle }: { isIdle: boolean }) {
   );
 }
 
-/** كم له الآن، وكم يأتيه بعده */
+/** أين وصل المال الذي طلبه، بكلمة */
+function openText({ ownerBy, status }: OwnPayout): string {
+  if (ownerBy) return "أوقفناه حتى يؤكده صاحب الحساب.";
+  if (status === "out") return "خرج إليك.";
+  return status === "approved" ? "وافقنا، وتستلمه الآن." : "يراجعه الفرع الآن.";
+}
+
+/** كم له الآن، وكم يأتيه بعده. من طلب ماله يرى ما طلبه، لا صفراً كأن ماله ضاع */
 function MoneyNow() {
   const query = useQuery(ownMoneyQuery);
   const money = query.data;
+  const open = money?.open;
   return (
     <Panel>
       <PanelTitle
@@ -146,11 +162,15 @@ function MoneyNow() {
           </Link>
         }
       >
-        جاهز لك الآن
+        {open ? "المال الذي طلبته" : "جاهز لك الآن"}
       </PanelTitle>
       {money ? (
         <div className="grid gap-1 px-5 pb-5">
-          <p className="figure text-3xl">{formatMoney(money.available)}</p>
+          <p className="figure text-3xl">{formatMoney(open ? open.amount : money.available)}</p>
+          {open && <p className="font-semibold">{openText(open)}</p>}
+          {open && money.available > 0 && (
+            <p className="text-muted">جاهز لك غيره: {formatNumber(money.available)}</p>
+          )}
           {money.waiting > 0 && (
             <p className="text-muted">
               وصل إلى زبائنك، ونقده في الطريق إلينا: {formatNumber(money.waiting)}

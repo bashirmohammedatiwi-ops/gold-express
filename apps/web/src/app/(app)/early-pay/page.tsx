@@ -11,6 +11,7 @@ import {
   Panel,
   Pick,
   Picks,
+  Strip,
   Toggle,
   WorkColumns,
 } from "@/components/ui";
@@ -40,14 +41,7 @@ export default function EarlyPayPage() {
   const chosen = items.find(({ id }) => id === open) ?? items[0];
   return (
     <Page title="الدفع عند التسليم" download={{ name: "early-pays", filters: { view } }}>
-      <CompanyLimitPanel
-        path="early-pay-limit"
-        permission="early_pay.decide"
-        question="حدد سقف الشركة حتى يعمل الدفع عند التسليم"
-        about="أكثر ما تدفعه الشركة للتجار كلهم قبل أن يصل نقدهم"
-        effect="خفضه لا يوقف من يعمل، ويمنع منح سقف جديد فوقه"
-      />
-      <div className="flex flex-wrap gap-2.5">
+      <Strip>
         {EARLY_PAY_VIEWS.map((code) => (
           <Toggle
             key={code}
@@ -57,7 +51,7 @@ export default function EarlyPayPage() {
             {EARLY_PAY_VIEW_LABELS[code]}
           </Toggle>
         ))}
-      </div>
+      </Strip>
       {chosen ? (
         <WorkColumns
           current={chosen.merchantName}
@@ -87,6 +81,13 @@ export default function EarlyPayPage() {
           <ListState query={query} empty emptyText="لا شيء هنا الآن." />
         </Panel>
       )}
+      <CompanyLimitPanel
+        path="early-pay-limit"
+        permission="early_pay.decide"
+        question="حدد سقف الشركة حتى يعمل الدفع عند التسليم"
+        about="أكثر ما تدفعه الشركة للتجار كلهم قبل أن يصل نقدهم"
+        effect="خفضه لا يوقف من يعمل، ويمنع منح سقف جديد فوقه"
+      />
     </Page>
   );
 }

@@ -7,6 +7,7 @@ import {
   type NextFollowUp,
   type Shipment,
 } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 
@@ -122,6 +123,122 @@ describe("ما يفتح المتابعة", () => {
 });
 
 describe("المهمة التالية", () => {
+  const userId = async (cookie: string) =>
+    (await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me")).user.id;
+
+  test("طلبان متزامنان من موظف واحد يحجزان مهمة واحدة ويكشفان رقماً واحداً", async () => {
+    const numbers = [await failed(), await failed()];
+    const body = { expectedUserId: await userId(support) };
+    const take = () => w.must<NextFollowUp>(support, "POST", "/api/follow-ups/next", body);
+    const [first, second] = await Promise.all([take(), take()]);
+    expect(first.task).not.toBeNull();
+    expect(second.task?.id).toBe(first.task?.id);
+    expect(await mine()).toMatchObject({ waiting: 1 });
+    const { rows } = await w.owner.query(
+      "select 1 from audit_log where action='shipment.phone_revealed' and entity_id=any($1::text[])",
+      [numbers],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test("تبدّل الحساب يمنع الحجز والكشف والتحرير وتسجيل الاتصال", async () => {
+    const number = await failed();
+    const expectedUserId = await userId(support2);
+    const wrong = { expectedUserId };
+    const denied = await w.call(support, "POST", "/api/follow-ups/next", wrong);
+    expect(denied.statusCode).toBe(409);
+    expect(denied.json()).toMatchObject({ code: "work_changed" });
+    expect((await mine()).task).toBeNull();
+    const { task } = await next();
+    const read = (id: string) =>
+      w.app.inject({
+        method: "GET",
+        url: "/api/follow-ups/mine",
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": id },
+      });
+    const valid = await read(await userId(support));
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    for (const response of [
+      await read(expectedUserId),
+      await w.call(support, "POST", "/api/follow-ups/release", { ...wrong, includeState: true }),
+      await call(number, "customer", "no_answer", wrong),
+    ]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "work_changed" });
+      expect(response.body).not.toContain("07701234567");
+    }
+    expect((await mine()).task).toMatchObject({ id: task?.id, calls: [] });
+  });
+
+  test("التحرير يطابق حجز الموظف ويرجع الحالة دون استلام مهمة أخرى", async () => {
+    const number = await failed();
+    const { id } = await taskOf(number);
+    const original = await next();
+    const path = "/api/follow-ups/release";
+    const params = {
+      expectedUserId: await userId(support),
+      expectedTaskId: id,
+      expectedHeldUntil: original.task?.heldUntil,
+      includeState: true,
+    };
+    for (const response of [
+      await w.call(support, "POST", path, { ...params, expectedTaskId: id + 1 }),
+      await w.call(najafSupport, "POST", path, { expectedTaskId: id }),
+      await call(number, "customer", "no_answer", { ...params, expectedTaskId: id + 1 }),
+      await call(number, "customer", "no_answer", { expectedTaskId: id }, support2),
+    ]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "task_changed" });
+    }
+    expect((await mine()).task?.id).toBe(id);
+    expect(await w.must(support, "POST", path, params)).toEqual({ ok: true, state: await mine() });
+    expect(await mine()).toMatchObject({ task: null, waiting: 1 });
+    expect((await call(number, "customer", "no_answer", params)).json()).toMatchObject({
+      code: "task_changed",
+    });
+    const renewed = await next();
+    expect(renewed.task?.id).toBe(id);
+    expect(renewed.task?.heldUntil).not.toBe(params.expectedHeldUntil);
+    for (const stale of [
+      await w.call(support, "POST", path, params),
+      await call(number, "customer", "no_answer", params),
+    ]) {
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "task_changed" });
+    }
+    expect((await mine()).task?.heldUntil).toBe(renewed.task?.heldUntil);
+    expect(await w.must(support, "POST", path)).toEqual({ ok: true });
+  });
+
+  test("الحجز المنتهي لا يسمح بحفظ جديد، أما إعادة الإرسال بعد الإغلاق فتنجح لصاحبها", async () => {
+    const number = await failed();
+    const { id } = await taskOf(number);
+    await next();
+    const body = {
+      requestId: randomUUID(),
+      expectedUserId: await userId(support),
+      expectedTaskId: id,
+      postponedTo: addDays(today, 2),
+    };
+    await w.owner.query("update follow_ups set held_until=now()-interval '1 minute' where id=$1", [
+      id,
+    ]);
+    const expired = await call(number, "customer", "date_set", body);
+    expect(expired.statusCode).toBe(409);
+    expect(expired.json()).toMatchObject({ code: "task_changed" });
+    const current = { ...body, expectedHeldUntil: (await next()).task?.heldUntil };
+    await mustCall(number, "customer", "date_set", current);
+    expect(await list()).toEqual([]);
+    await mustCall(number, "customer", "date_set", current);
+    const stale = await call(number, "customer", "date_set", {
+      ...body,
+      expectedUserId: await userId(support2),
+    });
+    expect(stale.json()).toMatchObject({ code: "work_changed" });
+  });
+
   test("الأهم أولاً، وموظفان لا يأخذان المهمة نفسها", async () => {
     const usual = await failed("refused");
     const big = await failed("no_answer", { codAmount: 3_000_000 });
@@ -338,4 +455,125 @@ test("لوحة المسؤول: من يعمل، وما أنقذه، ومواعي�
   );
   await w.owner.query("alter table follow_up_calls enable trigger user");
   expect((await board()).promises).toEqual({ total: 1, kept: 1 });
+});
+
+test("القائمة واللوحة تتحققان من الحساب والفرع قبل عرض العمل", async () => {
+  const number = await failed();
+  const { user } = await w.must<{ user: { id: string } }>(support, "GET", "/api/auth/me");
+  for (const path of ["/api/follow-ups", "/api/follow-up-board"]) {
+    const read = (id: string, branchId: number) =>
+      w.app.inject({
+        method: "GET",
+        url: `${path}?branchId=${branchId}`,
+        headers: { "x-expected-user-id": id },
+        cookies: { dahab_session: support },
+      });
+    const valid = await read(user.id, w.basra.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    expect(valid.json()).toMatchObject(
+      path.endsWith("board") ? { waiting: 1 } : { items: [{ number }] },
+    );
+    const switched = await read(randomUUID(), w.basra.id);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.body).not.toContain(number);
+    expect((await read("wrong", w.basra.id)).statusCode).toBe(422);
+    const outside = await read(user.id, w.najaf.id);
+    expect(outside.statusCode).toBe(404);
+    expect(outside.json()).toMatchObject({ code: "not_found" });
+    expect(outside.body).not.toContain(number);
+  }
+});
+
+test("الانتظار والتأخر في القائمة والتصدير يطابقان لوحة الفرع حتى عند انتهاء الحجز", async () => {
+  const held = await failed();
+  const heldTask = (await next()).task;
+  expect(heldTask?.number).toBe(held);
+  const old = await failed("address_problem");
+  const recent = await failed();
+  const future = await failed();
+  const closed = await failed();
+  await w.owner.query(
+    `update follow_ups f set next_at = case s.number
+      when $1 then now()-interval '29 minutes'
+      when $2 then now()+interval '15 minutes'
+      else now()-interval '31 minutes' end
+      from shipments s where s.id=f.shipment_id and f.closed_at is null`,
+    [recent, future],
+  );
+  await w.owner.query("update follow_ups set closed_at=now(), outcome='stopped' where id=$1", [
+    (await taskOf(closed)).id,
+  ]);
+  const board = () =>
+    w.must<FollowUpBoard>(support, "GET", `/api/follow-up-board?branchId=${w.basra.id}`);
+  const matching = async (query: string, cookie = support) =>
+    (await list(cookie, query)).map((row) => row.number).sort();
+  expect(await matching("")).toEqual([old, recent, held, future].sort());
+  expect(await board()).toMatchObject({ waiting: 2, untaken: 1 });
+  expect(await matching("?timing=waiting")).toEqual([old, recent].sort());
+  expect(await matching("?timing=overdue")).toEqual([old]);
+  expect(await matching("?timing=overdue&kind=no_answer")).toEqual([]);
+  expect(await matching("?timing=waiting&kind=no_answer")).toEqual([recent]);
+  expect(await matching("?timing=overdue", najafSupport)).toEqual([]);
+  expect((await w.call(support, "GET", "/api/follow-ups?timing=invalid")).statusCode).toBe(422);
+  for (const prefix of ["/api/follow-ups?", "/api/exports/follow-ups?format=xlsx&"]) {
+    const foreign = await w.call(support, "GET", `${prefix}timing=overdue&branchId=${w.najaf.id}`);
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.body).not.toContain(old);
+  }
+  const file = await w.call(
+    support,
+    "GET",
+    `/api/exports/follow-ups?format=xlsx&timing=overdue&branchId=${w.basra.id}`,
+  );
+  expect(file.statusCode).toBe(200);
+  const [sheet] = await readXlsx(file.rawPayload);
+  const cells = sheet?.data.flat();
+  expect(cells).toContain(old);
+  for (const excluded of [recent, held, future, closed]) expect(cells).not.toContain(excluded);
+  await w.owner.query("update follow_ups set held_until=now()-interval '1 minute' where id=$1", [
+    heldTask?.id,
+  ]);
+  expect(await board()).toMatchObject({ waiting: 3, untaken: 2 });
+  expect(await matching("?timing=overdue")).toEqual([old, held].sort());
+});
+
+test("الحجوزات القديمة لا تكرر الموظف ولا تدمج موظفين بالاسم نفسه ولا تُعدّ انتظاراً", async () => {
+  const first = await w.addPerson("support", "branch", { branchId: w.basra.id });
+  const second = await w.addPerson("support", "branch", { branchId: w.basra.id });
+  const board = () =>
+    w.must<FollowUpBoard>(support, "GET", `/api/follow-up-board?branchId=${w.basra.id}`);
+  const before = await board();
+  const held = [await failed(), await failed(), await failed()];
+  const delayed = await failed("address_problem");
+  await failed();
+  await w.owner.query(
+    `update follow_ups f set holder_id = case when s.number = $1 then $2::uuid else $3::uuid end,
+      holder_name = 'اسم مشترك', held_until = now()+interval '5 minutes', next_at=now()-interval '40 minutes'
+      from shipments s where s.id=f.shipment_id and f.closed_at is null and s.number=any($4::text[])`,
+    [held[0], second.id, first.id, held],
+  );
+  await w.owner.query(`update follow_ups set next_at=now()-interval '40 minutes' where id=$1`, [
+    (await taskOf(delayed)).id,
+  ]);
+  const result = await board();
+  expect(result).toMatchObject({
+    waiting: 2,
+    untaken: 1,
+    doneToday: before.doneToday,
+    kinds: [
+      { kind: "no_answer", count: 4 },
+      { kind: "address", count: 1 },
+    ],
+  });
+  expect(result.team.filter((person) => person.isBusy)).toEqual(
+    Array.from({ length: 2 }, () => ({
+      name: "اسم مشترك",
+      calls: 0,
+      done: 0,
+      saved: 0,
+      isBusy: true,
+    })),
+  );
 });

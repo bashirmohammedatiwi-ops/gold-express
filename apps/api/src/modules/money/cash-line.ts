@@ -8,17 +8,21 @@ import {
   cashStopSchema,
 } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { accounts, users } from "../../db/schema/index.ts";
+import { accounts, branches, users } from "../../db/schema/index.ts";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
-import { actorOf, allow } from "../../http/guards.ts";
+import { allow } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { countsCash } from "../../lib/hidden-cash.ts";
-import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { notFound } from "../../lib/errors.ts";
+import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
+import { branchesInScope, branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { uncountedBoxes } from "../money-reports/own-box.ts";
+import { moneyHeaders, moneyReader } from "./money-reader.ts";
 
 /** ما يظهر من أصحاب كل محطة */
 const SHOWN = 10;
@@ -32,17 +36,31 @@ const sentSince = sql<Date | null>`least(
   (select min(t.sent_at) from cash_transfers t where t.sender_id = ${owner} and t.status = 'sent'),
   (select min(p.out_at) from payouts p where p.carrier_id = ${owner} and p.status = 'out'))`;
 
-const STOPS: Record<CashStopCode, { where: SQL | undefined; since: SQL<Date | null> }> = {
-  couriers: { where: eq(accounts.kind, "courier_cash"), since: heldSince },
+/** place: فرع النقد. للصندوق فرعه هو، فمن يغطي فرعاً آخر له فيه صندوق غير صندوق فرعه */
+const STOPS: Record<
+  CashStopCode,
+  { where: SQL | undefined; since: SQL<Date | null>; place: PgColumn }
+> = {
+  couriers: {
+    where: eq(accounts.kind, "courier_cash"),
+    since: heldSince,
+    place: users.branchId,
+  },
   branches: {
     // نقد القديم في درج وحده، ويُعرض مع صندوق صاحبه
     where: and(inArray(accounts.kind, ["cash_box", "old_cash"]), isNotNull(accounts.branchId)),
     since: sql`null::timestamptz`,
+    place: accounts.branchId,
   },
-  on_the_way: { where: eq(accounts.kind, "cash_in_transit"), since: sentSince },
+  on_the_way: {
+    where: eq(accounts.kind, "cash_in_transit"),
+    since: sentSince,
+    place: users.branchId,
+  },
   company: {
     where: and(eq(accounts.kind, "cash_box"), isNull(accounts.branchId)),
     since: sql`null::timestamptz`,
+    place: accounts.branchId,
   },
 };
 
@@ -52,45 +70,68 @@ const cashLine = (
   branchId: number | undefined,
   size = SHOWN,
 ): Promise<CashStop[]> =>
-  db.asActor(actor, (tx) =>
+  db.asActor(actor, async (tx) => {
+    if (
+      branchId !== undefined &&
+      !(await tx.$count(branches, and(eq(branches.id, branchId), branchesInScope(actor))))
+    )
+      throw notFound("الفرع");
     // الحسابات تُقرأ بصلاحية الدفتر، فالنطاق شرط مكتوب هنا
-    elevated(tx, async () => {
-      const place = and(
-        inBranches(actor, users.branchId),
-        branchId ? eq(users.branchId, branchId) : undefined,
-      );
+    return elevated(tx, async () => {
+      const inPlace = (place: PgColumn) =>
+        and(inBranches(actor, place), branchId ? eq(place, branchId) : undefined);
       const seen = CASH_STOP_CODES.filter(
         (code) => code !== "company" || (actor.scope === "company" && !branchId),
       );
       const stops: CashStop[] = [];
-      for (const code of seen) stops.push(await stopOf(tx, code, place, size));
-      // مدير الفرع يشهد على إقفال المندوب، فلا يعرف ما عليه قبل العدّ. الإدارة لا تقف أمامه
-      const hidesCouriers = actor.scope === "branch" && countsCash(actor);
-      return stops.map((stop) =>
-        hidesCouriers && stop.code === "couriers" && stop.count > 0 ? withoutAmounts(stop) : stop,
-      );
-    }),
-  );
+      for (const code of seen) stops.push(await stopOf(tx, code, inPlace(STOPS[code].place), size));
+      const own = await uncountedBoxes(tx, actor);
+      const isOwnIn = (code: CashStopCode) =>
+        own.some((box) =>
+          box.branchId === null
+            ? code === "company"
+            : code === "branches" && (!branchId || box.branchId === branchId),
+        );
+      return stops.map((stop) => {
+        if (stop.count === 0) return stop;
+        if (willCount(actor, stop.code)) return withoutAmounts(stop);
+        return isOwnIn(stop.code) ? withoutAmounts(stop, actor.id) : stop;
+      });
+    });
+  });
 
-const withoutAmounts = (stop: CashStop): CashStop => ({
+/**
+ * ما سيعدّه من يسأل. مدير الفرع يشهد على إقفال المندوب، والإدارة لا تقف أمامه.
+ * ومن يستلم التوريد لا يرى ما خرج، ولا صناديق الفروع: صندوق نقص في لحظة الإرسال يقول كم أُرسل.
+ */
+function willCount(actor: Actor, code: CashStopCode): boolean {
+  if (code === "couriers") return actor.scope === "branch" && countsCash(actor);
+  if (code === "on_the_way") return receivesCash(actor);
+  return code === "branches" && actor.scope === "company" && receivesCash(actor);
+}
+
+/** كلها، أو صندوقه وحده ومعه المجموع الذي يكشفه */
+const withoutAmounts = (stop: CashStop, ownerId?: string): CashStop => ({
   ...stop,
   amount: null,
-  holders: stop.holders.map((holder) => ({ ...holder, amount: null })),
+  holders: stop.holders.map((holder) =>
+    ownerId === undefined || holder.userId === ownerId ? { ...holder, amount: null } : holder,
+  ),
 });
 
 async function stopOf(
   tx: Tx,
   code: CashStopCode,
-  place: SQL | undefined,
+  isInPlace: SQL | undefined,
   size: number,
 ): Promise<CashStop> {
-  const { where, since } = STOPS[code];
-  const held = and(where, ne(accounts.balance, 0), place);
+  const { where, since, place } = STOPS[code];
+  const held = and(where, ne(accounts.balance, 0), isInPlace);
   const holders = tx
     .select({
       userId: users.id,
       name: users.fullName,
-      branchName: branchNameOf(users.branchId).as("branch_name"),
+      branchName: branchNameOf(place).as("branch_name"),
       amount: sql<number>`sum(${accounts.balance})`.mapWith(Number).as("amount"),
       since: since.as("since"),
       // مجموع المحطة كلها، لا ما ظهر منها فقط
@@ -100,12 +141,17 @@ async function stopOf(
     .from(accounts)
     .innerJoin(users, eq(users.id, accounts.userId))
     .where(held)
-    .groupBy(users.id, accounts.userId)
+    .groupBy(users.id, accounts.userId, place)
     .as("holders");
   const rows = await tx
     .select()
     .from(holders)
-    .orderBy(sql`${holders.since} asc nulls last`, desc(holders.amount), asc(holders.userId))
+    .orderBy(
+      sql`${holders.since} asc nulls last`,
+      desc(holders.amount),
+      asc(holders.userId),
+      holders.branchName,
+    )
     .limit(size);
   return {
     code,
@@ -135,9 +181,13 @@ export function cashLineRoutes(app: App, exporter: Exporter, db: Db): void {
     "/api/cash-line",
     {
       onRequest: allow("money.read"),
-      schema: { querystring: cashLineQuery, response: { 200: z.array(cashStopSchema) } },
+      schema: {
+        headers: moneyHeaders,
+        querystring: cashLineQuery,
+        response: { 200: z.array(cashStopSchema) },
+      },
     },
-    async (request) => cashLine(db, actorOf(request), request.query.branchId),
+    async (request, reply) => cashLine(db, moneyReader(request, reply), request.query.branchId),
   );
   exporter.route(app, {
     name: "cash-line",
@@ -152,7 +202,8 @@ export function cashLineRoutes(app: App, exporter: Exporter, db: Db): void {
       return {
         title: "أين النقد الآن",
         sheets: [sheet("أصحاب النقد", HOLDERS, rows.slice(0, maxRows))],
-        complete: stops.every(({ count, holders }) => count === holders.length),
+        complete:
+          rows.length <= maxRows && stops.every(({ count, holders }) => count === holders.length),
       };
     },
   });

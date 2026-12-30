@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/client.ts";
+import type { CarrierExporter } from "../exports/carrier-exporter.ts";
 import type { Exporter } from "../exports/exporter.ts";
 import type { MemberExporter } from "../exports/member-exporter.ts";
 import type { Renderer } from "../exports/renderer.ts";
@@ -18,22 +19,14 @@ import type { FileStore } from "../lib/file-store.ts";
 import { isModuleOnAt, isModuleOnFor } from "../lib/switches.ts";
 import type { SessionsService } from "../modules/auth/sessions.service.ts";
 import { actorOf } from "./guards.ts";
-import { hideTokens } from "./hide-tokens.ts";
+import { LOGGING } from "./logging.ts";
 import { memberOf } from "./member-guard.ts";
 
 export function createServer(config: Config) {
   const app = Fastify({
     trustProxy: config.TRUST_PROXY || false,
     bodyLimit: 256 * 1024,
-    logger:
-      config.NODE_ENV === "test"
-        ? false
-        : {
-            redact: ["req.headers.cookie", "req.headers.authorization"],
-            serializers: {
-              req: ({ method, url, ip }) => ({ method, url: hideTokens(url), remoteAddress: ip }),
-            },
-          },
+    logger: config.NODE_ENV === "test" ? false : LOGGING,
   }).withTypeProvider<ZodTypeProvider>();
   // ملف جدول كما هو. الحد العام صغير، ومسار الرفع وحده يقبل حجمه
   app.addContentTypeParser(
@@ -55,6 +48,8 @@ interface Services {
   exporter: Exporter;
   /** مثله لتطبيق التاجر */
   memberExporter: MemberExporter;
+  /** ولبوابة شركات التوصيل */
+  carrierExporter: CarrierExporter;
   /** لملف لا يخص بيانات أحد، كنموذج فارغ */
   renderer: Pick<Renderer, "render">;
   /** ملفات التنزيل، وتُحذف بعد أيام */

@@ -84,7 +84,6 @@ export function GoodsList() {
   return (
     <Page
       title="بضاعة الشركة"
-      description="دفعنا ثمنها لتاجرها، فلا تخرج إلا بقرار"
       download={{ name: "company-goods", filters: shown }}
       header={
         query.data && (

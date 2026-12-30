@@ -10,9 +10,10 @@ import { countsCash } from "../../lib/hidden-cash.ts";
 import { postEntry } from "../../lib/ledger.ts";
 import { openClosing } from "../cash/closing-steps.ts";
 import { holdCourier } from "../courier-days/duty.ts";
+import { takenBy, whoOwes } from "../courier-days/main-courier.ts";
 import { lockMerchantMoney } from "../payouts/dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
-import { about, addDue, voidDue } from "./shipment-money.ts";
+import { about, addDue, takenFrom, voidDue } from "./shipment-money.ts";
 
 const isPaidFor = (shipmentId: number) =>
   and(
@@ -24,11 +25,13 @@ const isPaidFor = (shipmentId: number) =>
 export async function recordFeePaid(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { before, after, at, feePaid } = happening;
   if (!feePaid) return;
-  const courierId = before?.holderUserId;
-  if (!courierId) throw new Error(`${after.number} was refused with no courier`);
+  const holderId = before?.holderUserId;
+  if (!holderId) throw new Error(`${after.number} was refused with no courier`);
+  const courierId = await whoOwes(tx, holderId);
   const lines = returnPaidLines({ courierId, branchId: after.currentBranchId }, feePaid);
   await postEntry(tx, { ...about(happening), kind: "return_paid", lines });
-  await addDue(tx, after, "return_paid", { at, amount: 0, cash: feePaid, fee: feePaid, courierId });
+  const taken = takenFrom(courierId, holderId);
+  await addDue(tx, after, "return_paid", { at, amount: 0, cash: feePaid, fee: feePaid, ...taken });
 }
 
 /** قبضها هذا المندوب ولم يسلّم نقدها، فما زال يصححها */
@@ -40,13 +43,7 @@ const uncountedFee = (tx: Tx, row: ShipmentRow) =>
         : await tx
             .select()
             .from(merchantDues)
-            .where(
-              and(
-                isPaidFor(row.id),
-                eq(merchantDues.courierId, row.holderUserId),
-                isNull(merchantDues.cashAt),
-              ),
-            );
+            .where(and(isPaidFor(row.id), takenBy(row.holderUserId), isNull(merchantDues.cashAt)));
     return due;
   });
 export const hasUncountedFee = async (tx: Tx, row: ShipmentRow): Promise<boolean> =>
@@ -61,9 +58,11 @@ const CORRECTS: readonly ShipmentHappening["type"][] = [
 ];
 export async function undoFeePaid(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, before, after, at } = happening;
-  if (!before || !CORRECTS.includes(type) || !(await uncountedFee(tx, before))) return;
+  if (!before || !CORRECTS.includes(type)) return;
+  const owes = (await uncountedFee(tx, before))?.courierId;
+  if (!owes) return;
   await lockMerchantMoney(tx, after.merchantId);
-  await holdCourier(tx, before.holderUserId ?? "");
+  await holdCourier(tx, owes);
   // قد يكون عُدّ ونحن ننتظر القفل
   const due = await uncountedFee(tx, before);
   if (!due?.courierId || (await openClosing(tx, due.courierId))) {

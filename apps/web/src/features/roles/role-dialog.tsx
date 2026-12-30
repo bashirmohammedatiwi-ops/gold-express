@@ -2,8 +2,6 @@
 
 import {
   can,
-  PERMISSION_LABELS,
-  PERMISSIONS,
   type Role,
   type RoleInput,
   SCOPE_LABELS,
@@ -24,6 +22,9 @@ import {
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
+
+import { RoleAccess, RoleChanges } from "./role-access";
+import { RolePermissions } from "./role-permissions";
 
 const EMPTY: RoleInput = {
   label: "",
@@ -57,6 +58,7 @@ export function RoleDialog({
 
   return (
     <Dialog
+      wide
       title={role ? `تعديل ${role.label}` : "دور جديد"}
       description="الدور يحدد ما يفعله الشخص، والنطاق يحدد أين."
       onClose={onClose}
@@ -89,12 +91,8 @@ export function RoleDialog({
           onChange={(scopes) => change({ scopes })}
           error={errors.scopes}
         />
-        <CheckGroup
-          title="ماذا يستطيع"
-          options={PERMISSIONS.filter((p) => p !== SYSTEM_PERMISSION).map((p) => [
-            p,
-            PERMISSION_LABELS[p],
-          ])}
+        <RolePermissions
+          original={role?.permissions}
           chosen={draft.permissions}
           onChange={(permissions) => change({ permissions })}
           error={errors.permissions}
@@ -116,6 +114,8 @@ export function RoleDialog({
           التحقق بخطوتين إلزامي
           {isSensitive && <span className="text-muted">، لأن فيه صلاحية حساسة</span>}
         </CheckLine>
+        <RoleAccess role={draft} roles={roles} />
+        {role && <RoleChanges role={role} draft={{ ...draft, requiresMfa }} roles={roles} />}
         {role && role.holders > 0 && (
           <Notice tone="warn">
             يحمله {formatNumber(role.holders)} الآن، ويسري عليهم التعديل فوراً.

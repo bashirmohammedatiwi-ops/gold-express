@@ -64,7 +64,18 @@ export function PositionHolders({
   return (
     <>
       <Trail steps={[["المركز المالي", back]]}>{POSITION_ITEMS[item].label}</Trail>
-      <Panel>
+      <Panel className={hasBranch || kinds.size > 1 ? undefined : "max-w-2xl"}>
+        {data && data.count > 0 && !query.isPlaceholderData && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4">
+            <span className="flex flex-col gap-1 text-xs text-muted">
+              مجموع الحسابات (د.ع)
+              <b className="figure text-xl text-ink">{formatNumber(data.total)}</b>
+            </span>
+            <span className="rounded-pill bg-brand-tint px-3 py-1 text-xs font-bold text-link">
+              عدد الحسابات {formatNumber(data.count)}
+            </span>
+          </div>
+        )}
         {data && data.items.length > 0 && (
           <Table
             head={[

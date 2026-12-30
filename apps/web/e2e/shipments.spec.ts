@@ -51,7 +51,7 @@ test("زبونة سبق أن اشترت: درجتها، ثم عنوانها بع
 
 test("شحنة من الإنشاء إلى الإلغاء، ورقم الزبون لا يظهر إلا بطلب", async ({ page }) => {
   await page.goto("/");
-  await openSection(page, "الشحنات");
+  await openSection(page, "إدارة الطلبات");
   await expect(page.locator("tbody tr").first()).toBeVisible();
   await shot(page, "shipments");
 

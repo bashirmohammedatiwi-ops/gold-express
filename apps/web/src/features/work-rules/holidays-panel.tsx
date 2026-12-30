@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
-import { formatDate, isoDate } from "@/lib/format";
+import { dayText, isoDate } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 
 /** العطلة لا تُحسب من مدة بقاء الشحنة، ولا يُقبل تأجيل إليها */
@@ -40,7 +40,7 @@ export function HolidaysPanel({
           <Row
             key={id}
             title={name}
-            detail={formatDate(day)}
+            detail={dayText(day)}
             aside={
               <>
                 {branchId !== null && <Badge>{forCompany ? "للشركة" : "لهذا الفرع"}</Badge>}

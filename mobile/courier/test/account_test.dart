@@ -10,7 +10,7 @@ void main() {
   };
   Json past(String day, int delivered, [List<Json> closings = const []]) => {
     ...{'day': day, 'delivered': delivered, 'commission': delivered * 2000},
-    'closings': closings,
+    ...{'pickupPay': 0, 'closings': closings},
   };
 
   Future<Phone> openAccount(WidgetTester tester, Map<String, Answer> answers) async {

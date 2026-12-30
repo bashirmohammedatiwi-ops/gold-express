@@ -6,13 +6,15 @@ import {
   type TicketOpened,
   type TicketStep,
   type TicketStepBody,
+  type TicketStepExpectations,
   topicOf,
 } from "@dahab/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
-import { roles, tickets, users } from "../../db/schema/index.ts";
+import { ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { colleaguesWhere } from "../../lib/colleagues.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
@@ -38,9 +40,7 @@ import {
   toFollowUp,
 } from "./ticket-moves.ts";
 import { canOwn, stepsFor, ticketsInScope } from "./ticket-rules.ts";
-import { subjectOf } from "./ticket-subject.ts";
-
-const MOST_COLLEAGUES = 200;
+import { type Subject, subjectOf } from "./ticket-subject.ts";
 
 /** ما يدخل سجل التغييرات. البقية في سجل التذكرة وحده */
 const AUDITED: Partial<Record<TicketStep, AuditAction>> = {
@@ -58,6 +58,9 @@ export class TicketStepsService {
   /** مكالمة سجلها موظف */
   open(actor: Actor, body: TicketBody, meta: RequestMeta): Promise<TicketOpened> {
     return this.#db.asActor(actor, async (tx) => {
+      if (body.expectedUserId !== undefined && body.expectedUserId !== actor.id)
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح نموذج المكالمة من جديد.");
+      // حتى عند الإعادة لا نرجع تذكرة إن خرج مصدر المكالمة من نطاق الموظف.
       const subject = await subjectOf(tx, actor, body);
       const { requestId, asker, topic, text, priority: chosen } = body;
       const person = body.aboutId
@@ -69,7 +72,7 @@ export class TicketStepsService {
         channel: "phone",
         openedBy: actor,
       });
-      if (!opened) return this.#openedBefore(tx, actor, requestId);
+      if (!opened) return this.#openedBefore(tx, actor, body, subject);
       await noticeRepeated(tx, opened);
       await writeAudit(tx, meta, {
         actor,
@@ -82,40 +85,58 @@ export class TicketStepsService {
     });
   }
 
-  step(actor: Actor, id: number, body: TicketStepBody, meta: RequestMeta): Promise<void> {
+  step(actor: Actor, id: number, input: TicketStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const row = await lockVisible(tx, actor, id);
-      if (!stepsFor(actor, row).includes(body.step)) {
-        if (row.status === "closed") {
-          throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
-        }
-        throw forbidden("هذه الخطوة ليست لك في هذه التذكرة الآن");
-      }
-      await take(tx, actor, row, body);
-      const action = AUDITED[body.step];
-      if (!action) return;
-      await writeAudit(tx, meta, {
-        actor,
-        action,
-        entity: { id, label: topicOf(row.topic).label },
-        branchId: row.branchId,
-        isPrivate: row.isPrivate,
-        after: { ...body },
+      // لا تدخل توقعات الشاشة في سجل الإسناد وإعادة الفتح.
+      const { expectedUserId, expectedIsMine, expectedEventId, ...body } = input;
+      const row = await lockForStep(tx, actor, id, {
+        expectedUserId,
+        expectedIsMine,
+        expectedEventId,
       });
+      await this.stepLocked(tx, actor, row, body, meta);
+    });
+  }
+
+  /** صف قفله lockForStep. يطبّق اقتراح المساعد في معاملة الحكم عليه نفسها. */
+  async stepLocked(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody, meta: RequestMeta) {
+    const { id } = row;
+    if (!stepsFor(actor, row).includes(body.step)) {
+      if (row.status === "closed") {
+        throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
+      }
+      throw forbidden("هذه الخطوة ليست لك في هذه التذكرة الآن");
+    }
+    await take(tx, actor, row, body);
+    const action = AUDITED[body.step];
+    if (!action) return;
+    await writeAudit(tx, meta, {
+      actor,
+      action,
+      entity: { id, label: topicOf(row.topic).label },
+      branchId: row.branchId,
+      isPrivate: row.isPrivate,
+      after: { ...body },
     });
   }
 
   /** لمن يتصل. الكشف يُسجل */
-  phone(actor: Actor, id: number, meta: RequestMeta): Promise<{ phone: string }> {
+  phone(
+    actor: Actor,
+    id: number,
+    meta: RequestMeta,
+    expectedIsMine?: boolean,
+  ): Promise<{ phone: string }> {
     return this.#db.asActor(actor, async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(tickets)
-        .where(and(eq(tickets.id, id), ticketsInScope(actor)));
-      if (!row) throw notFound("التذكرة");
+      const row = await lockVisible(tx, actor, id);
+      if (row.closedAt !== null) throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
+      if (stepsFor(actor, row).length === 0) throw forbidden();
+      if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
+        throw new AppError(409, "ticket_changed", "تغيّر إسناد التذكرة. راجعها قبل كشف الهاتف.");
       await writeAudit(tx, meta, {
         actor,
         action: "ticket.phone_revealed",
+        isPrivate: row.isPrivate,
         entity: { id, label: row.askerName },
         branchId: row.branchId,
       });
@@ -124,30 +145,52 @@ export class TicketStepsService {
   }
 
   /** من يصلح أن تُعطى له */
-  colleagues(actor: Actor, id: number): Promise<CasePerson[]> {
+  colleagues(actor: Actor, id: number, q?: string, selectedId?: string): Promise<CasePerson[]> {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx
         .select()
         .from(tickets)
         .where(and(eq(tickets.id, id), ticketsInScope(actor)));
       if (!row) throw notFound("التذكرة");
-      return tx
-        .select({ id: users.id, name: users.fullName, role: roles.label })
-        .from(users)
-        .innerJoin(roles, eq(roles.key, users.role))
-        .where(and(usersInScope(actor), canOwn(row)))
-        .orderBy(asc(users.fullName))
-        .limit(MOST_COLLEAGUES);
+      if (!stepsFor(actor, row).includes("assign"))
+        throw forbidden("لا يمكنك تحويل هذه التذكرة الآن");
+      return colleaguesWhere(tx, canOwn(actor, row), q, selectedId);
     });
   }
 
-  async #openedBefore(tx: Tx, actor: Actor, requestId: string): Promise<TicketOpened> {
+  async #openedBefore(
+    tx: Tx,
+    actor: Actor,
+    body: TicketBody,
+    subject: Subject,
+  ): Promise<TicketOpened> {
     const [row] = await tx
       .select()
       .from(tickets)
-      .where(and(eq(tickets.requestId, requestId), eq(tickets.openedBy, actor.id)));
-    if (!row) throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
-    return openedOf(row);
+      .where(
+        and(
+          eq(tickets.requestId, body.requestId),
+          eq(tickets.openedBy, actor.id),
+          eq(tickets.channel, "phone"),
+          ticketsInScope(actor),
+        ),
+      );
+    // الموضوع والأولوية قد يعدلهما الفريق لاحقاً، فنطابق بيانات المكالمة الثابتة.
+    if (
+      !row ||
+      row.asker !== body.asker ||
+      row.merchantId !== subject.merchantId ||
+      row.shipmentId !== subject.shipmentId ||
+      row.text !== body.text ||
+      row.phone !== subject.phone ||
+      row.askerName !== subject.askerName ||
+      row.branchId !== subject.branchId
+    )
+      throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
+    return {
+      ...openedOf(row),
+      ...(row.repliedAt || row.status !== "open" ? { reviewStatus: true } : {}),
+    };
   }
 }
 
@@ -157,13 +200,44 @@ const openedOf = ({ id, priority, dueAt }: TicketRow): TicketOpened => ({
   respondBy: dueAt.toISOString(),
 });
 
+export async function lockForStep(
+  tx: Tx,
+  actor: Actor,
+  id: number,
+  { expectedUserId, expectedIsMine, expectedEventId }: TicketStepExpectations,
+): Promise<TicketRow> {
+  const row = await lockVisible(tx, actor, id);
+  if (expectedUserId !== undefined && expectedUserId !== actor.id)
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح التذكرة من جديد.");
+  if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
+    throw new AppError(409, "ticket_changed", "تغيّر إسناد التذكرة. راجعها قبل المتابعة.");
+  if (expectedEventId !== undefined) {
+    const [latest] = await tx
+      .select({ id: ticketEvents.id })
+      .from(ticketEvents)
+      .where(eq(ticketEvents.ticketId, id))
+      .orderBy(desc(ticketEvents.id))
+      .limit(1);
+    if (latest?.id !== expectedEventId)
+      throw new AppError(409, "ticket_changed", "تغيّر سجل التذكرة. راجعه قبل المتابعة.");
+  }
+  return row;
+}
+
 async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<TicketRow> {
   const [seen] = await tx
     .select({ id: tickets.id })
     .from(tickets)
     .where(and(eq(tickets.id, id), ticketsInScope(actor)));
   if (!seen) throw notFound("التذكرة");
-  return lockTicket(tx, id);
+  // ربما أصبحت شكوى خاصة أثناء انتظار القفل. نعيد فحص الرؤية بصلاحية الموظف نفسه.
+  await lockTicket(tx, id);
+  const [row] = await tx
+    .select()
+    .from(tickets)
+    .where(and(eq(tickets.id, id), ticketsInScope(actor)));
+  if (!row) throw notFound("التذكرة");
+  return row;
 }
 
 async function take(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody): Promise<void> {

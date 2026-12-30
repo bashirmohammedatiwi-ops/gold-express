@@ -72,7 +72,7 @@ export function Row({
   return (
     <li>
       {href ? (
-        <Link href={href} className={clsx("group", layout)}>
+        <Link prefetch={false} href={href} className={clsx("group", layout)}>
           {content}
         </Link>
       ) : (

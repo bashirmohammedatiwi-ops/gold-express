@@ -19,14 +19,13 @@ import {
   More,
   Panel,
   PanelTitle,
-  Row,
-  Rows,
   Table,
   type Tone,
 } from "@/components/ui";
 import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { partnerLinksQuery, partnerQuery, useMe } from "@/lib/queries";
+import { PartnerCommissionPanel } from "./partner-commission";
 import { PartnerDialog } from "./partner-dialog";
 
 const TONES: Record<PartnerLinkStatus, Tone> = {
@@ -36,67 +35,57 @@ const TONES: Record<PartnerLinkStatus, Tone> = {
   ended: "neutral",
 };
 
-/** حساب منصة يعمل نظامها باسم تجارها. أغلب التجار ليسوا كذلك، فلا يظهر إلا لمن يفتحه */
+/** ليس شريكاً بعد، ومن يقرأ يستطيع أن يجعله */
+export function useMayMakePartner(merchant: MerchantFile): boolean {
+  const manages = can(useMe(), "partners.write");
+  return useQuery(partnerQuery(merchant.id)).data?.partner === null && manages;
+}
+
+/** حساب منصة يعمل نظامها باسم تجارها. أغلب التجار ليسوا كذلك، فلا يظهر إلا لمن هو شريك */
 export function PartnerPanel({ merchant }: { merchant: MerchantFile }) {
   const manages = can(useMe(), "partners.write");
   const partner = useQuery(partnerQuery(merchant.id)).data?.partner;
   const [editing, setEditing] = useState(false);
-  if (partner === undefined || (partner === null && !manages)) return null;
-  const dialog = editing && (
-    <PartnerDialog merchant={merchant} partner={partner} onClose={() => setEditing(false)} />
-  );
-  if (partner === null) {
-    return (
-      <Panel>
-        <Rows>
-          <Row
-            title="منصة فيها تجار كثيرون؟"
-            detail="اجعل حسابها شريكاً، فيفتح نظامها حسابات تجارها ويرسل شحناتهم بمفتاح واحد"
-            aside={
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                اجعله شريكاً
-              </Button>
-            }
-          />
-        </Rows>
-        {dialog}
-      </Panel>
-    );
-  }
+  if (!partner) return null;
   return (
-    <Panel>
-      <PanelTitle
-        aside={
-          manages && (
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              تعديل الاتفاق
-            </Button>
-          )
-        }
-      >
-        شريك استراتيجي
-      </PanelTitle>
-      <Facts
-        items={[
-          [
-            "الحالة",
-            <Badge key="state" tone={partner.isActive ? "good" : "bad"}>
-              {partner.isActive ? "يعمل" : "متوقف، ولا يعمل نظامه باسم تجاره"}
-            </Badge>,
-          ],
-          ["مال من يفتح حساباتهم", PARTNER_PAY_LABELS[partner.pays]],
-          ["تجار يعمل باسمهم", formatNumber(partner.merchants)],
-          ["ينتظرون موافقة أصحابهم", formatNumber(partner.waiting)],
-          ["حد طلبات نظامه في الدقيقة", formatNumber(partner.requestsPerMinute)],
-        ]}
-      />
-      <div className="px-5 pb-5">
-        <More label="تجاره">
-          <PartnerMerchants partnerId={merchant.id} />
-        </More>
-      </div>
-      {dialog}
-    </Panel>
+    <>
+      <Panel>
+        <PanelTitle
+          aside={
+            manages && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                تعديل الاتفاق
+              </Button>
+            )
+          }
+        >
+          شريك استراتيجي
+        </PanelTitle>
+        <Facts
+          items={[
+            [
+              "الحالة",
+              <Badge key="state" tone={partner.isActive ? "good" : "bad"}>
+                {partner.isActive ? "يعمل" : "متوقف، ولا يعمل نظامه باسم تجاره"}
+              </Badge>,
+            ],
+            ["مال من يفتح حساباتهم", PARTNER_PAY_LABELS[partner.pays]],
+            ["تجار يعمل باسمهم", formatNumber(partner.merchants)],
+            ["ينتظرون موافقة أصحابهم", formatNumber(partner.waiting)],
+            ["حد طلبات نظامه في الدقيقة", formatNumber(partner.requestsPerMinute)],
+          ]}
+        />
+        <div className="px-5 pb-5">
+          <More label="تجاره">
+            <PartnerMerchants partnerId={merchant.id} />
+          </More>
+        </div>
+        {editing && (
+          <PartnerDialog merchant={merchant} partner={partner} onClose={() => setEditing(false)} />
+        )}
+      </Panel>
+      <PartnerCommissionPanel partnerId={merchant.id} />
+    </>
   );
 }
 

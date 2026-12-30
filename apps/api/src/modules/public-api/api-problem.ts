@@ -103,6 +103,8 @@ const PUBLIC_CODES: Record<string, ApiErrorCode> = {
   change_not_allowed: "cannot_change_now",
   many_photos: "daily_limit",
   many_reports: "daily_limit",
+  stores_closed: "store_closed",
+  too_many: "ask_branch",
 };
 
 function fromService({ status, code, fields = {} }: AppError): ApiProblem {

@@ -35,8 +35,8 @@ export interface Operation {
   path: string;
   query: Parameter[];
   body: Schema | null;
-  /** من يدخل منه: موظف بجلسته، أو موظف تاجر بجلسته، أو نظام بمفتاح */
-  door: "staff" | "merchant" | "key";
+  /** من يدخل منه: موظف بجلسته، أو موظف تاجر أو شريك أو شركة توصيل بجلسته، أو نظام بمفتاح */
+  door: "staff" | "merchant" | "partner" | "carrier" | "key";
 }
 
 /** ملفات المندوب من تطبيقه: my- هنا له لا للتاجر */
@@ -44,6 +44,9 @@ const OF_COURIER = ["/api/exports/my-days", "/api/exports/my-manifest"];
 const doorOf = (path: string): Operation["door"] => {
   if (path.startsWith("/v1/")) return "key";
   if (OF_COURIER.includes(path)) return "staff";
+  if (/^\/api\/(carrier-app\/|exports\/portal-)/.test(path)) return "carrier";
+  if (/^\/api\/(merchant-app\/partner(\/|$)|exports\/(partner-shop|my-commission))/.test(path))
+    return "partner";
   return /^\/api\/(merchant-app\/|exports\/my-)/.test(path) ? "merchant" : "staff";
 };
 

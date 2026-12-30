@@ -1,6 +1,9 @@
 /** مسحات الفرع كلها، من أي عمل كانت: قائمتها لحظة بلحظة، ولماذا رُفض ما رُفض */
 import {
+  MIN_SCAN_REFUSALS,
+  normalizeCode,
   outcomeOf,
+  REFUSAL_PAGE_SIZE,
   SCAN_DAYS,
   SCAN_OUTCOMES,
   SCAN_QUESTIONS,
@@ -12,6 +15,7 @@ import {
 } from "@dahab/shared";
 import {
   and,
+  count,
   desc,
   eq,
   gt,
@@ -72,7 +76,7 @@ async function workDuring(tx: Tx, { branchId, from, to }: Period, sessionId?: nu
         or(isNull(scanSessions.closedAt), gte(scanSessions.closedAt, startOf(from))),
       ),
     );
-  return sql`${sql.param(work.map(({ id }) => id))}::integer[]`;
+  return work.length ? sql`${sql.param(work.map(({ id }) => id))}::integer[]` : null;
 }
 const during = ({ from, to }: Period) => and(...onDays(scans.at, from, to));
 
@@ -88,11 +92,13 @@ export async function listScans(
   const wanted = and(
     during(query),
     outcome && OUTCOMES[outcome],
+    query.code ? eq(scans.code, normalizeCode(query.code)) : undefined,
     reason ? eq(scans.refusal, reason) : undefined,
     after === undefined ? undefined : gt(scans.id, after),
     cursor ? lt(scans.id, cursor) : undefined,
   );
   const work = await workDuring(tx, query, sessionId);
+  if (!work) return { items: [], nextCursor: null };
   // آخر مسحات كل عمل من فهرسه، ثم الأحدث منها كلها. الأعمال قرأها بصلاحيته، فلا يُفحص عمل كل مسحة ثانية
   const latest = await elevated(tx, () =>
     tx.execute<{ id: string }>(sql`select recent.id
@@ -101,6 +107,9 @@ export async function listScans(
         order by ${scans.id} desc limit ${size + 1}) recent
       order by recent.id desc limit ${size + 1}`),
   );
+  if (!latest.rows.length) return { items: [], nextCursor: null };
+  // قد يتجاوز ملف Excel عدد معاملات PostgreSQL. نمرّر المعرّفات دفعةً واحدة دون تحويلها إلى أعداد JS.
+  const ids = latest.rows.map(({ id }) => id);
   const rows = await tx
     .select({
       scan: scans,
@@ -113,12 +122,7 @@ export async function listScans(
     .innerJoin(scanSessions, eq(scanSessions.id, scans.sessionId))
     .leftJoin(users, eq(users.id, scans.actorId))
     .leftJoin(shipments, eq(shipments.id, scans.shipmentId))
-    .where(
-      inArray(
-        scans.id,
-        latest.rows.map(({ id }) => Number(id)),
-      ),
-    )
+    .where(sql`${scans.id} = any(${sql.param(ids)}::bigint[])`)
     .orderBy(desc(scans.id));
   const page = pageOf(rows, ({ scan }) => scan.id, size);
   return {
@@ -131,9 +135,21 @@ export async function listScans(
   };
 }
 
-export async function countRefusals(tx: Tx, actor: Actor, query: Period): Promise<ScanRefusals> {
+export async function countRefusals(
+  tx: Tx,
+  actor: Actor,
+  query: Period,
+  size = REFUSAL_PAGE_SIZE,
+): Promise<ScanRefusals> {
   await assertReadable(tx, actor, query);
   const work = await workDuring(tx, query);
+  if (!work)
+    return {
+      outcomes: { accepted: 0, refused: 0, asked: 0, repeated: 0 },
+      recurring: [],
+      hasMoreCodes: false,
+      reasons: [],
+    };
   // عملاً عملاً من فهرسه وحده: فيه السبب والوقت، فلا تُقرأ المسحات نفسها
   const { rows } = await elevated(tx, () =>
     tx.execute<{ reason: string | null; count: number }>(sql`select reason, sum(count)::int as count
@@ -150,8 +166,28 @@ export async function countRefusals(tx: Tx, actor: Actor, query: Period): Promis
         .reduce((sum, { count }) => sum + count, 0),
     ]),
   ) as ScanRefusals["outcomes"];
+  // نقرأ الرموز بصلاحية الموظف نفسه، وفقط إن بلغ مجموع الرفض عتبة التكرار.
+  const latest = sql`max(${scans.at})`.mapWith(scans.at);
+  const codes =
+    outcomes.refused < MIN_SCAN_REFUSALS
+      ? []
+      : await tx
+          .select({ code: scans.code, count: count(), lastAt: latest })
+          .from(scans)
+          .where(and(sql`${scans.sessionId} = any(${work})`, during(query), OUTCOMES.refused))
+          .groupBy(scans.code)
+          .having(gte(count(), MIN_SCAN_REFUSALS))
+          .orderBy(desc(count()), desc(latest), scans.code)
+          .limit(size + 1)
+          .offset(((query.codePage ?? 1) - 1) * REFUSAL_PAGE_SIZE);
   return {
     outcomes,
+    recurring: codes.slice(0, size).map(({ code, count, lastAt }) => ({
+      code,
+      count,
+      lastAt: lastAt.toISOString(),
+    })),
+    hasMoreCodes: codes.length > size,
     reasons: rows
       .flatMap(({ reason, count }) =>
         reason !== null && outcomeOf(reason) === "refused" ? [{ reason, count }] : [],

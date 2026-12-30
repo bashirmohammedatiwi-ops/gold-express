@@ -39,7 +39,13 @@ export function OpenChargeDialog({ item, onClose }: { item: CaseDetail; onClose:
           الأصل أن الشركة تتحمل. الخطأ البسيط وما لا يُعرف سببه لا يُخصم من أحد.
         </Notice>
         {!isFixed && (
-          <PersonPicker label="على من؟" value={person} onChange={setPerson} error={errors.userId} />
+          <PersonPicker
+            purpose="charge"
+            label="على من؟"
+            value={person}
+            onChange={setPerson}
+            error={errors.userId}
+          />
         )}
         <SelectField
           label="ماذا ثبت عليه؟"

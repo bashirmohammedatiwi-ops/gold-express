@@ -36,9 +36,13 @@ export function StationList({ branchId }: { branchId: number }) {
             <li key={station.id} className="flex items-center gap-3.5 px-5 py-3.5">
               <Icon aria-hidden className="size-5 shrink-0 text-link" />
               <span className="min-w-0 flex-1">
-                <Link href={`/shipments?stationId=${station.id}`} className={textLink}>
-                  {station.name}
-                </Link>
+                {can(me, "shipments.read") ? (
+                  <Link href={`/shipments?stationId=${station.id}`} className={textLink}>
+                    {station.name}
+                  </Link>
+                ) : (
+                  <b>{station.name}</b>
+                )}
                 <span className="block text-xs text-muted">
                   {STATION_KIND_LABELS[station.kind]}، فيها{" "}
                   {counted(station.shipmentCount, "shipment")}. الموظفون{" "}

@@ -1,6 +1,7 @@
 /** مندوب يدخل من هاتف جديد، فيُسأل عنه مدير فرعه */
 import { expect, test } from "@playwright/test";
-import { MANAGER, PASSWORD, shot, signedInOnce } from "../helpers.ts";
+import { apiOrigin, web } from "../addresses.ts";
+import { MANAGER, PASSWORD, shot, showAllDecisions, signedInOnce } from "../helpers.ts";
 
 const COURIER = "07700000011";
 
@@ -11,8 +12,8 @@ test("المدير يوافق على هاتف المندوب، ويرفض آخر
 }) => {
   const enters = async () => {
     const phone = await playwright.request.newContext({
-      ...{ baseURL: "http://127.0.0.1:4100", userAgent: "DahabExpress/1 (android)" },
-      extraHTTPHeaders: { origin: "http://localhost:3100" },
+      ...{ baseURL: apiOrigin, userAgent: "DahabExpress/1 (android)" },
+      extraHTTPHeaders: { origin: web },
     });
     const data = { phone: COURIER, password: PASSWORD };
     expect((await phone.post("/api/auth/login", { data })).ok()).toBe(true);
@@ -22,6 +23,9 @@ test("المدير يوافق على هاتف المندوب، ويرفض آخر
   const page = await (await browser.newContext({ storageState })).newPage();
   const his = await enters();
   await page.goto("/");
+  const waiting = page.getByText(/^هواتف جديدة لمندوبين/);
+  await expect(waiting).toBeAttached();
+  if (!(await waiting.isVisible())) await showAllDecisions(page);
   await page
     .getByRole("listitem")
     .filter({ hasText: "هواتف جديدة لمندوبين" })

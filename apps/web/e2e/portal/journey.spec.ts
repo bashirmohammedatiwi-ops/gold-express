@@ -1,4 +1,4 @@
-import type { Handover, MemberMe, OwnMoney, OwnShipmentList, Pickup } from "@dahab/shared";
+import type { Handover, MemberMe, OwnMoney, OwnShipmentList, PickupList } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { phoneOf, shotAll } from "../helpers.ts";
 import { firstTime, openSection, own, ownMake } from "./merchant.ts";
@@ -43,19 +43,40 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
       ...{ requestId: crypto.randomUUID(), operation, courierId },
     });
 
-  // طلب له موظف مندوباً في بيانات التجربة. هنا يطلبه هو
-  const { items } = await asked<{ items: Pickup[] }>(store, "/pickups?view=open");
-  const old = items.find(({ merchantName }) => merchantName === MERCHANT.name);
-  if (old) await asked(store, `/pickups/${old.id}/cancel`, {});
-
   await firstTime(page, MERCHANT.phone);
+  const { current } = await own<MemberMe>(page, "/me");
+  if (!current) throw new Error("لم يفتح حساب التاجر");
   const before = await own<OwnMoney>(page, "/money");
-  // وقد تكون عنده طلبات بلا ملصق من بيانات التجربة، فتُسأل طباعتها قبل طلب المندوب
-  const unprinted = await own<OwnShipmentList>(page, "/shipments?place=yours&mark=unprinted");
-  if (unprinted.items.length > 0) {
-    const numbers = unprinted.items.map((order) => order.number);
-    await ownMake(page, "/labels/printed", { numbers });
-  }
+
+  // تضيف اختبارات الموظفين طلبات استلام؛ لا نفترض بقاء طلب هذا المتجر في أول صفحة.
+  let cursor: number | null = null;
+  do {
+    const batch: PickupList = await asked(
+      store,
+      `/pickups?view=open${cursor ? `&cursor=${cursor}` : ""}`,
+    );
+    const old = batch.items.find(
+      (item) =>
+        item.merchantId === current.merchantId && item.storeId === (current.stores[0]?.id ?? null),
+    );
+    if (old) {
+      expect(old.merchantName).toBe(MERCHANT.name);
+      await asked(store, `/pickups/${old.id}/cancel`, {});
+      break;
+    }
+    cursor = batch.nextCursor;
+  } while (cursor !== null);
+  // نطبع كل صفحة قبل إضافة الطلب الجديد حتى لو تجاوزت شحنات التجربة صفحة واحدة.
+  cursor = null;
+  do {
+    const batch: OwnShipmentList = await own(
+      page,
+      `/shipments?place=yours&mark=unprinted${cursor ? `&cursor=${cursor}` : ""}`,
+    );
+    if (batch.items.length)
+      await ownMake(page, "/labels/printed", { numbers: batch.items.map((order) => order.number) });
+    cursor = batch.nextCursor;
+  } while (cursor !== null);
 
   // يضيفه في شاشة واحدة، وما يبقى له ظاهر قبل أن يحفظ
   await page.getByRole("link", { name: "طلب جديد" }).first().click();
@@ -102,7 +123,9 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
   await expect(page.getByText("هدى سامي")).toBeVisible();
   await shotAll(page, "journey-count");
   await page.getByRole("button", { name: `نعم، أخذ ${count}` }).click();
-  await expect(page.getByText(`${count}`).first()).toBeVisible();
+  // العدد ظاهر قبل التأكيد أيضاً. ننتظر السند حتى لا يقطع الانتقال طلب الإجابة.
+  await expect(page.getByText(/^أكّد العدد |^أُكّد العدد\./)).toBeVisible();
+  await expect(page.getByText("هدى سامي")).toBeVisible();
 
   // ثم يراه يتحرك من مكان إلى مكان
   const road = page.getByRole("list", { name: "طريق الطلب" });

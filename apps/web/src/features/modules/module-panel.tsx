@@ -52,7 +52,7 @@ export function ModulePanel({ module }: { module: OptionalModule }) {
       </PanelTitle>
       <div className="grid gap-3 p-5">
         <p>{about}</p>
-        <p className="text-muted">قبل تشغيله: {before}</p>
+        {!isOn && <p className="text-muted">قبل تشغيله: {before}</p>}
         <div className="flex flex-wrap gap-2.5">
           {isOn ? (
             <Button variant="danger" busy={change.isPending} onClick={() => turnOff(null)}>

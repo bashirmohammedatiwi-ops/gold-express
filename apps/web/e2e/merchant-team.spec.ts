@@ -11,7 +11,7 @@ import {
 
 test("الدعم يوقف موظف تاجر بطلب صاحبه، ولا يوقف صاحب الحساب", async ({ page }) => {
   await enterPassword(page, SUPPORT_PHONE);
-  await openSection(page, "التجار");
+  await openSection(page, "إدارة التجار");
   await page.getByRole("searchbox").first().fill("أزياء ليان النجف");
   await page
     .getByRole("link", { name: /أزياء ليان النجف/ })
@@ -56,7 +56,7 @@ test("توقفت الرموز عن صاحب حساب: يفتحها له الدع
     await page.request.post("/api/merchant-app/auth/code", { data: { phone: "07821000030" } });
   }
   await enterPassword(page, SUPPORT_PHONE);
-  await openSection(page, "التجار");
+  await openSection(page, "إدارة التجار");
   await page.getByRole("searchbox").first().fill("أزياء ليان النجف");
   await page
     .getByRole("link", { name: /أزياء ليان النجف/ })

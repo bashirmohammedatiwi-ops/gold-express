@@ -2,6 +2,7 @@ import type {
   GoodsAsked,
   Governorate,
   OwnAmountAsk,
+  OwnOrderSort,
   OwnPlace,
   OwnShipment,
   OwnShipmentCounts,
@@ -26,8 +27,11 @@ export const orderCountsQuery = queryOptions({
 });
 
 type Filters = Partial<
-  Record<"q" | "mark" | "reason" | "storeId" | "governorate" | "from" | "to", string>
+  Record<"q" | "code" | "mark" | "reason" | "storeId" | "governorate" | "from" | "to", string>
 > & {
+  sort?: OwnOrderSort | undefined;
+  order?: "asc" | "desc" | undefined;
+  channel?: string;
   place?: OwnPlace | undefined;
   view?: "needs" | "running" | undefined;
 };

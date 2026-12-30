@@ -9,7 +9,6 @@ import {
   type Expense,
   type ExpenseCategory,
   type ExpenseStatus,
-  formatDate,
 } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -25,8 +24,10 @@ import {
   Headline,
   ListState,
   LoadMore,
+  More,
   Panel,
   PanelTitle,
+  Strip,
   Table,
   Toggle,
   type Tone,
@@ -36,7 +37,7 @@ import { ExpenseDialog } from "@/features/expenses/expense-dialog";
 import { PeriodPicker } from "@/features/reports/report-filters";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { dayText, formatMoment, formatNumber } from "@/lib/format";
 import { expenseSumsQuery, expensesQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
 
@@ -52,6 +53,7 @@ const WAITING: readonly string[] = ["requested", "approved"] satisfies ExpenseSt
 
 export default function ExpensesPage() {
   const me = useMe();
+  const isMany = me.scope !== "branch";
   const [chosen, setFilters] = useFilters(
     "id",
     "branchId",
@@ -89,7 +91,17 @@ export default function ExpensesPage() {
   const sum = category
     ? (sums?.items.find((one) => one.category === category) ?? { paid: 0, waiting: 0 })
     : sums?.total;
-  const isSummed = !isWaiting && !id && category === "" && sums && sums.items.length > 0;
+  const bars = !isWaiting && !id && category === "" && sums && sums.items.length > 0 && (
+    <AmountBars
+      items={sums.items.map((sum) => ({
+        key: sum.category,
+        label: EXPENSE_CATEGORIES[sum.category],
+        amount: sum.paid,
+        note: sum.waiting > 0 && `ولم يُدفع بعد ${formatNumber(sum.waiting)}`,
+        href: `/expenses${queryString({ ...place, ...days, category: sum.category, status: "paid" })}`,
+      }))}
+    />
+  );
   return (
     <Page
       title="المصروفات"
@@ -140,14 +152,20 @@ export default function ExpensesPage() {
         <Trail steps={[["المصروفات", "/expenses"]]}>المصروف {id}</Trail>
       ) : (
         <div className="flex flex-wrap gap-2.5">
-          <Toggle pressed={status === ""} onChange={() => setFilters({ status: "" })}>
-            الكل
-          </Toggle>
-          {(["requested", "approved", "paid"] as const).map((one) => (
-            <Toggle key={one} pressed={status === one} onChange={() => setFilters({ status: one })}>
-              {EXPENSE_STATUS_LABELS[one]}
+          <Strip>
+            <Toggle pressed={status === ""} onChange={() => setFilters({ status: "" })}>
+              الكل
             </Toggle>
-          ))}
+            {(["requested", "approved", "paid"] as const).map((one) => (
+              <Toggle
+                key={one}
+                pressed={status === one}
+                onChange={() => setFilters({ status: one })}
+              >
+                {EXPENSE_STATUS_LABELS[one]}
+              </Toggle>
+            ))}
+          </Strip>
           {!isWaiting && (
             <>
               <PeriodPicker from={days.from} to={days.to} onChange={setFilters} />
@@ -186,25 +204,38 @@ export default function ExpensesPage() {
           />
         </div>
       )}
-      {isSummed && (
+      {bars && (
         <Panel>
-          <PanelTitle>كل بند، ما دُفع منه</PanelTitle>
-          <AmountBars
-            items={sums.items.map((sum) => ({
-              key: sum.category,
-              label: EXPENSE_CATEGORIES[sum.category],
-              amount: sum.paid,
-              note: sum.waiting > 0 && `ولم يُدفع بعد ${formatNumber(sum.waiting)}`,
-              href: `/expenses${queryString({ ...place, ...days, category: sum.category, status: "paid" })}`,
-            }))}
-          />
+          {isMany ? (
+            <>
+              <PanelTitle>كل بند، ما دُفع منه</PanelTitle>
+              {bars}
+            </>
+          ) : (
+            // الفرع يأتي ليكتب مصروفاً أو يدفعه، فالقائمة أولاً
+            <div className="px-5 py-1">
+              <More label="كل بند، ما دُفع منه">
+                <div className="-mx-5">{bars}</div>
+              </More>
+            </div>
+          )}
         </Panel>
       )}
       <Panel>
         {expenses.length > 0 && (
-          <Table head={["المصروف", "يومه", "المبلغ (د.ع)", "الفرع", "كتبه", "الحالة", ""]}>
+          <Table
+            head={[
+              "المصروف",
+              "يومه",
+              "المبلغ (د.ع)",
+              ...(isMany ? ["الفرع"] : []),
+              "كتبه",
+              "الحالة",
+              "",
+            ]}
+          >
             {expenses.map((expense) => (
-              <ExpenseRow key={expense.id} expense={expense} />
+              <ExpenseRow key={expense.id} expense={expense} withBranch={isMany} />
             ))}
           </Table>
         )}
@@ -220,7 +251,7 @@ export default function ExpensesPage() {
   );
 }
 
-function ExpenseRow({ expense }: { expense: Expense }) {
+function ExpenseRow({ expense, withBranch }: { expense: Expense; withBranch: boolean }) {
   const { status, decidedByName, paidByName } = expense;
   return (
     <tr>
@@ -231,9 +262,9 @@ function ExpenseRow({ expense }: { expense: Expense }) {
           {expense.receipt && `، وصل ${expense.receipt}`}
         </span>
       </td>
-      <td className="whitespace-nowrap">{formatDate(expense.spentOn)}</td>
+      <td className="whitespace-nowrap">{dayText(expense.spentOn)}</td>
       <td className="font-semibold tabular-nums">{formatNumber(expense.amount)}</td>
-      <td>{expense.branchName ?? "الإدارة العامة"}</td>
+      {withBranch && <td>{expense.branchName ?? "الإدارة العامة"}</td>}
       <td className="whitespace-nowrap">
         {expense.preparedByName}
         <span className="block text-xs text-muted">أدخله {formatMoment(expense.createdAt)}</span>

@@ -4,6 +4,7 @@ import {
   callsReportSchema,
   couriersReportQuery,
   couriersReportSchema,
+  dailyReportSchema,
   enteredReportQuery,
   enteredReportSchema,
   mapReportSchema,
@@ -30,7 +31,9 @@ import { actorOf, allow } from "../../http/guards.ts";
 import type { Module } from "../../http/module.ts";
 import { callsReport } from "./calls.ts";
 import { couriersReport } from "./couriers.ts";
+import { dailyReport } from "./daily.ts";
 import { enteredReport } from "./entered.ts";
+import { sumReports } from "./entry-sums.ts";
 import { merchantsReport } from "./merchants.ts";
 import { outcomesReport } from "./outcomes.ts";
 import { peopleExports } from "./people.exports.ts";
@@ -41,6 +44,8 @@ import { staffReport } from "./staff.ts";
 import { stagesReport } from "./stages.ts";
 import { stuckReport } from "./stuck.ts";
 import { mapReport } from "./work-map.ts";
+
+const HOUR = 3_600_000;
 
 const report = <Query extends z.ZodType, Answer extends z.ZodType>(
   name: ReportName,
@@ -53,12 +58,18 @@ const report = <Query extends z.ZodType, Answer extends z.ZodType>(
 
 export const reportsModule: Module = {
   name: "reports",
-  register(app, { db, exporter }) {
+  register(app, { db, exporter, background }) {
+    background.add({ name: "report_sums", everyMs: HOUR, run: () => sumReports(db) });
     reportExports(app, exporter, db);
     peopleExports(app, exporter, db);
 
     app.get("/api/reports/map", report("map", reportPlaceQuery, mapReportSchema), async (request) =>
       mapReport(db, actorOf(request), request.query),
+    );
+    app.get(
+      "/api/reports/daily",
+      report("daily", reportQuery, dailyReportSchema),
+      async (request) => dailyReport(db, actorOf(request), request.query),
     );
     app.get(
       "/api/reports/stages",

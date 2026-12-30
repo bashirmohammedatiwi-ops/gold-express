@@ -73,7 +73,7 @@ class _WhichShipmentScreenState extends ConsumerState<WhichShipmentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final orders = ordersProvider((view: _view, q: _q));
+    final orders = ordersProvider((view: _view, q: _q, slice: null));
     return AppScreen(
       title: 'أي شحنة؟',
       onBack: () => backToHelp(context),

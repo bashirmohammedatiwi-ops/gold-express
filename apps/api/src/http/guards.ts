@@ -1,5 +1,5 @@
 /** من صاحب الطلب، وما المسموح له */
-import { can, type Permission, type Stage } from "@dahab/shared";
+import { can, HOME_WORK, onlyReads, type Permission, type Stage, WORK_HEADER } from "@dahab/shared";
 import type { FastifyRequest } from "fastify";
 import type { RequestMeta } from "../lib/actor.ts";
 import type { Background } from "../lib/background.ts";
@@ -38,7 +38,33 @@ export const atStage =
       throw new AppError(403, "stage", "أكمل خطوات الدخول أولاً");
     }
   };
-export const ready = atStage("ready");
+/** أكمل الدخول. لما يبدّل به عمله، فلا يمنعه منه أن تغطيته انتهت */
+export const signedInFully = atStage("ready");
+
+/** ما كُتب لفرع لا يُنفذ في غيره: بدّل عمله من نافذة ثانية، أو انتهت تغطيته وهو يكتب */
+function assertSameWork(request: FastifyRequest): void {
+  const { actor, chosenCoverId } = authOf(request);
+  const wanted = request.headers[WORK_HEADER] ?? chosenCoverId ?? HOME_WORK;
+  if (String(wanted) !== String(actor.coverId ?? HOME_WORK)) {
+    throw new AppError(
+      409,
+      "work_changed",
+      "تبدّل الفرع الذي تعمل فيه بعد أن فتحت هذه الشاشة. لم يُحفظ شيء",
+    );
+  }
+}
+const READS = ["GET", "HEAD"];
+/** هنا لكل المسارات معاً، فمسار جديد يكتب بصلاحية قراءة لا يُفتح لمن دوره اطلاع فقط */
+function assertMayWrite({ method, auth }: FastifyRequest): void {
+  if (!READS.includes(method) && auth && onlyReads(auth.actor)) {
+    throw forbidden("دورك للاطلاع فقط، ولا يغيّر شيئاً");
+  }
+}
+export const ready = async (request: FastifyRequest) => {
+  await signedInFully(request);
+  assertSameWork(request);
+  assertMayWrite(request);
+};
 
 /** يفتح الطلب لمن أكمل الدخول وله واحدة من هذه الصلاحيات */
 export const allow = (...permissions: Permission[]) => [

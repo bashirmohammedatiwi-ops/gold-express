@@ -5,10 +5,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
 import '../shipments/kept_shipments.dart';
-import '../shipments/order_row.dart';
 import '../shipments/shipment_form.dart';
 import 'kept_card.dart';
+import 'saved_step.dart';
 import 'step_frame.dart';
+
+/// قد تتغيّر المتاجر المسموحة أثناء دفعة الإدخال نفسها.
+bool canShowEntry(MemberNow member, OwnShipment order) =>
+    member.can(MemberPower.shipmentsRead) &&
+    (member.governorates.isEmpty || member.governorates.contains(order.governorate)) &&
+    (member.allStores ||
+        (order.storeId == null
+            ? member.stores.isEmpty
+            : member.stores.any((store) => store.id == order.storeId)));
 
 /// أول الخطوات: هاتف الزبون بلوحة كبيرة، أو رسالته كلها. وتحتها ما أدخله الآن
 class PhoneStep extends ConsumerWidget {
@@ -47,7 +56,8 @@ class PhoneStep extends ConsumerWidget {
     final asksStore = stores.length > 1 && form.storeId == null;
     // في الهاتف القصير تأخذ لوحة الأرقام مكان اللصق وما أدخله، فلهما زران
     final isShort = isShortPhone(context);
-    final mayFinish = saved.isNotEmpty && ref.watch(nowProvider).can(MemberPower.shipmentsHandover);
+    final now = ref.watch(nowProvider);
+    final mayFinish = saved.isNotEmpty && now.can(MemberPower.shipmentsHandover);
     final done = AppButton('أنهيت (${saved.length})', kind: ButtonKind.plain, onPressed: onDone);
     return StepFrame(
       at: 0,
@@ -58,7 +68,10 @@ class PhoneStep extends ConsumerWidget {
         (_, final count) => 'أدخلت الآن: $count',
       },
       onBack: onBack,
-      actions: [if (isShort && saved.isNotEmpty) _SavedCount(saved)],
+      actions: [
+        if (isShort && saved.isNotEmpty && now.can(MemberPower.shipmentsRead))
+          _SavedCount(saved, now.memberId),
+      ],
       footer: [
         if (form.isPhoneReady)
           AppButton(
@@ -100,9 +113,10 @@ class PhoneStep extends ConsumerWidget {
           child: _Number(form.phone.text, problem: error ?? form.phoneProblem),
         ),
         if (!isShort) _PasteRow(onPaste),
-        TypingPad(form.phone, format: _format, onChanged: onTyped),
+        TypingPad(form.phone, roomy: true, format: _format, onChanged: onTyped),
         KeptCard(onFix: onFix),
-        if (saved.isNotEmpty && !isShort) _Saved(saved),
+        if (saved.isNotEmpty && !isShort && now.can(MemberPower.shipmentsRead))
+          _Saved(saved, now.memberId),
       ],
     );
   }
@@ -208,40 +222,40 @@ class _PasteRow extends StatelessWidget {
 
 /// عددها في رأس الهاتف القصير، وضغطته تفتحها
 class _SavedCount extends StatelessWidget {
-  const _SavedCount(this.saved);
+  const _SavedCount(this.saved, this.memberId);
+  final int memberId;
   final List<OwnShipment> saved;
 
   @override
   Widget build(BuildContext context) => HeaderWord(
     'أدخلت ${saved.length}',
-    () => showSheet<void>(context, title: 'ما أدخلته الآن', child: _Saved(saved)),
+    () => showSheet<void>(context, title: 'ما أدخلته الآن', child: _Saved(saved, memberId)),
   );
 }
 
 /// آخر ما أدخله، ليراجعه قبل أن ينهي. وزر الأسفل صار «أنهيت»، فينتقل الملف إلى هنا
-class _Saved extends StatelessWidget {
-  const _Saved(this.saved);
+class _Saved extends ConsumerWidget {
+  const _Saved(this.saved, this.memberId);
   final List<OwnShipment> saved;
+  final int memberId;
 
   static const _most = 3;
 
   @override
-  Widget build(BuildContext context) => AppCard.rows([
-    LineRow(title: 'أدخلتها الآن', aside: Text(formatNumber(saved.length))),
-    for (final shipment in saved.take(_most))
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    if (now.memberId != memberId || !now.can(MemberPower.shipmentsRead)) {
+      return const SizedBox.shrink();
+    }
+    final recent = saved.where((shipment) => canShowEntry(now, shipment)).take(_most);
+    return AppCard.rows([
+      LineRow(title: 'أدخلتها الآن', aside: Text(formatNumber(saved.length))),
+      for (final shipment in recent) SavedItem(shipment),
       LineRow(
-        title: shipment.recipientName ?? shipment.number,
-        note: placeText(shipment.governorate, shipment.areaName),
-        aside: Text(
-          shipment.codAmount == 0 ? 'مدفوعة' : formatNumber(shipment.codAmount),
-          style: Texts.strong,
-        ),
-        onTap: () => context.push('/orders/${shipment.number}'),
+        title: 'عندي ملف Excel',
+        mark: const DiamondIcon(LucideIcons.fileSpreadsheet),
+        onTap: () => _openUploads(context),
       ),
-    LineRow(
-      title: 'عندي ملف Excel',
-      mark: const DiamondIcon(LucideIcons.fileSpreadsheet),
-      onTap: () => _openUploads(context),
-    ),
-  ]);
+    ]);
+  }
 }

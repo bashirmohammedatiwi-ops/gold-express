@@ -3,7 +3,6 @@ import type { Status } from "@dahab/shared";
 import { and, asc, desc, eq, inArray, notExists, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { cases, merchantMembers, shipments } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import type { FileStore } from "../../lib/file-store.ts";
 import { CaseStepsService } from "../../modules/cases/case-steps.service.ts";
 import { CompensationsService } from "../../modules/compensations/compensations.service.ts";
@@ -14,6 +13,7 @@ import { OperationsService } from "../../modules/shipments/operations.service.ts
 import { TicketStepsService } from "../../modules/tickets/ticket-steps.service.ts";
 import { actorFrom, META } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import { brokenBox } from "./photos.ts";
 
 const ON_WAY: Status[] = ["at_warehouse", "in_transit", "out_for_delivery"];
@@ -69,7 +69,7 @@ export async function addHelpScenes(
     },
     META,
   );
-  const compensations = new CompensationsService(db, new OperationsService(db, new Events()));
+  const compensations = new CompensationsService(db, new OperationsService(db, demoEvents()));
   const claim = await compensations.propose(
     support,
     caseId,

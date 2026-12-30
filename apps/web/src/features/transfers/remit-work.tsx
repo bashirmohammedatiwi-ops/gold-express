@@ -15,6 +15,7 @@ import {
 import { api } from "@/lib/api";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { remitPlanQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 import { RequiredSums } from "./required-sums";
 import { TransferWork } from "./transfer-work";
@@ -22,19 +23,25 @@ import { TransferWork } from "./transfer-work";
 /** توريد الفرع: يعتمده المدير، ثم يعدّه المحاسب ويختمه ويرسله */
 export function RemitWork({ branchId }: { branchId: number }) {
   const me = useMe();
-  const query = useQuery(remitPlanQuery(branchId));
+  const query = useQuery(remitPlanQuery(branchId, useMoneyReader()));
+  const expectedUserId = useMe().id;
   const approve = useSave(() =>
-    api<TransferDetail>("/cash-transfers", { method: "POST", body: { kind: "remit", branchId } }),
+    api<TransferDetail>("/cash-transfers", {
+      expectedUserId,
+      method: "POST",
+      body: { kind: "remit", branchId },
+    }),
   );
-  const { data: plan } = query;
+  const plan = query.isSuccess ? query.data : undefined;
   if (!plan) {
     return (
       <Panel>
-        <ListState query={query} empty={false} emptyText="" />
+        <ListState query={{ ...query, data: undefined }} empty={false} emptyText="" />
       </Panel>
     );
   }
-  if (plan.openTransferId !== null) return <TransferWork id={plan.openTransferId} />;
+  if (plan.openTransferId !== null)
+    return <TransferWork key={plan.openTransferId} id={plan.openTransferId} />;
   const mayApprove = can(me, "cash.approve");
   return (
     <WorkPanel

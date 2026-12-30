@@ -82,6 +82,12 @@ describe("التسليم إلى الشركة", () => {
     expect(emptied.json().code).toBe("carrier_setup");
   });
 
+  test("حفظ بلا تغيير يعيد الملف كما هو", async () => {
+    const same = await b.call(b.cookies.admin, "PATCH", `/api/carriers/${id}`, {});
+    expect(same.statusCode).toBe(200);
+    expect(same.json()).toEqual(await file());
+  });
+
   test("ليست في قائمة التجار، وحسابها حساب تاجر", async () => {
     const { items } = await b.must<{ items: { id: number }[] }>(
       b.cookies.admin,
@@ -259,9 +265,24 @@ describe("أخبارها والحساب", () => {
     await giveTo(b, id, more);
     await mustSay(more, "delivered", { amount: 52_000 });
     const [second] = await linesOf("disputed");
-    await b.must(b.cookies.admin, "POST", `/api/carrier-lines/${second?.id}/decide`, {
+    // دور مخصص يجمع القرار والنقد: من حسم لا يأخذ نقد ما حسمه
+    const { key } = await b.must<{ key: string }>(b.cookies.admin, "POST", "/api/roles", {
+      ...{ label: "مسؤول شركات", hint: "يحسم ويسوّي", scopes: ["company"], grants: [] },
+      ...{ permissions: ["differences.decide", "cash.receive", "payouts.prepare"] },
+      requiresMfa: true,
+    });
+    const both = await b.signIn(await b.addPerson(key, "company"));
+    await b.must(both, "POST", `/api/carrier-lines/${second?.id}/decide`, {
       ...{ verdict: "theirs", note: "قبضت زيادة" },
     });
+    const { net } = await file(both);
+    const refused = await b.call(both, "POST", `/api/carriers/${id}/settle`, {
+      ...{ way: "cash", reference: null, net },
+    });
+    expect([refused.statusCode, refused.json().message]).toEqual([
+      403,
+      "حسمتَ فرقاً في هذا الحساب، فيسوّيه غيرك",
+    ]);
     expect((await balances(b)).customer_deposit).toBe(2000);
     const { rows } = await b.owner.query(
       "select kind, value from cases where kind = 'cash_surplus'",

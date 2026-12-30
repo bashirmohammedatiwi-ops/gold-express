@@ -15,6 +15,7 @@ import {
   LoadMore,
   Panel,
   SearchInput,
+  Strip,
   Table,
   Toggle,
   textLink,
@@ -41,28 +42,29 @@ export function PlacesPage() {
   return (
     <Page
       title="أماكن الاستلام"
-      description="كل متجر نستلم منه، ومن يذهب إليه عادة. طلب الاستلام الجديد يُسند إليه وحده"
       download={{ name: "merchant-places", filters: { ...filters, q: search.settled } }}
     >
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput
           label="اسم التاجر أو المتجر أو الهاتف"
           value={search.text}
           onChange={search.setText}
         />
-        <Toggle pressed={!filters.lacks} onChange={() => setFilters({ lacks: "" })}>
-          الكل
-        </Toggle>
-        {PLACE_LACK_CODES.map((code) => (
-          <Toggle
-            key={code}
-            pressed={filters.lacks === code}
-            onChange={() => setFilters({ lacks: code })}
-          >
-            {PLACE_LACKS[code]}
-          </Toggle>
-        ))}
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
+        <Strip>
+          <Toggle pressed={!filters.lacks} onChange={() => setFilters({ lacks: "" })}>
+            الكل
+          </Toggle>
+          {PLACE_LACK_CODES.map((code) => (
+            <Toggle
+              key={code}
+              pressed={filters.lacks === code}
+              onChange={() => setFilters({ lacks: code })}
+            >
+              {PLACE_LACKS[code]}
+            </Toggle>
+          ))}
+        </Strip>
       </div>
       <Panel>
         {places.length > 0 && (
@@ -74,7 +76,9 @@ export function PlacesPage() {
                     {place.storeName ?? place.merchantName}
                   </Link>
                   <span className="block text-xs text-muted">
-                    {place.storeName && `${place.merchantName}، `}
+                    {place.storeName &&
+                      place.storeName !== place.merchantName &&
+                      `${place.merchantName}، `}
                     <bdi dir="ltr">{place.phone}</bdi>
                   </span>
                 </td>
@@ -86,7 +90,10 @@ export function PlacesPage() {
                     <span className="text-muted">لم يرسل بعد</span>
                   )}
                 </td>
-                <td>{place.courierName ?? <span className="text-muted">بلا مندوب</span>}</td>
+                {/* على الهاتف يقولها زر «اختر مندوباً» بجانب الاسم */}
+                <td className={place.courierName || !chooses ? undefined : "max-md:hidden"}>
+                  {place.courierName ?? <span className="text-muted">بلا مندوب</span>}
+                </td>
                 <td className="text-end">
                   {chooses && (
                     <Button variant="quiet" onClick={() => setChoosing(place)}>

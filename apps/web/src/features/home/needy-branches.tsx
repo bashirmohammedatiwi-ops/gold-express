@@ -1,20 +1,22 @@
 "use client";
 
 import { ATTEMPT_SUCCESS_LABEL } from "@dahab/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
+import Link from "next/link";
 import { useState } from "react";
 import {
   Badge,
-  ButtonLink,
   ListState,
   OpenLink,
   Pages,
   Panel,
   PanelTitle,
   Table,
+  textLink,
 } from "@/components/ui";
-import { amountText, formatNumber, pastDay } from "@/lib/format";
+import { queryString } from "@/lib/api";
+import { amountText, formatNumber, isoDate, pastDay } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
 import { useIsWide } from "@/lib/use-is-wide";
 import { AttemptSuccess } from "./delivery-figures";
@@ -30,14 +32,25 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
   const isWide = useIsWide();
   const size = isWide ? PAGE_SIZE : ON_PHONE;
   const query = useQuery({
-    ...branchBoardQuery({ regionId, day, page, size }),
-    placeholderData: keepPreviousData,
+    ...branchBoardQuery({ regionId, day, page: isWide ? page : 1, size }),
+    placeholderData: undefined,
   });
   const { data } = query;
   return (
     <Panel>
-      <PanelTitle aside={<ButtonLink href="/branches">كل الفروع</ButtonLink>}>
-        الفروع، الأكثر حاجة للتدخل أولاً
+      <PanelTitle
+        aside={
+          <Link
+            prefetch={false}
+            href={`/branches${queryString({ regionId })}`}
+            className={textLink}
+          >
+            {regionId ? "فروع الإقليم" : "كل الفروع"}
+            {day && day !== isoDate() ? " اليوم" : ""}
+          </Link>
+        }
+      >
+        الفروع، الأحوج أولاً
       </PanelTitle>
       <p className="-mt-1 px-5 pb-3 text-muted">
         {data && `من لم ينتهِ يومه ${pastDay(data.closingDay)}، ثم الأكثر شحنات متأخرة`}

@@ -99,3 +99,38 @@ test("نقد الفرع: فوق الحد، ويوم لم يُقفل، ونقل �
   expect(await kinds(await w.signIn(cashier))).toEqual(money);
   expect(await kinds(w.cookies.store)).toEqual([]);
 });
+
+test("تنبيه الخطر يسبق الأقدم ولا يقرأه المخزن أو فرع آخر أو حساب تبدل", async () => {
+  const { manager, store, mosulManager } = w.cookies;
+  const courier = w.people.courier;
+  await w.owner.query(
+    `insert into courier_reports(request_id,kind,courier_id,courier_name,branch_id,number,happened_at)
+ select gen_random_uuid(),'lost',$1,'قديم',$2,i::text,now() from generate_series(1,7) as series(i)`,
+    [courier.id, w.basra.id],
+  );
+  await w.owner.query(
+    `insert into courier_reports(request_id,kind,courier_id,courier_name,branch_id,happened_at)
+ values(gen_random_uuid(),'danger',$1,'طارئ',$2,now())`,
+    [courier.id, w.basra.id],
+  );
+  const url = `/api/branch-alerts?branchId=${w.basra.id}`;
+  const userId = (await w.must<{ user: { id: string } }>(manager, "GET", "/api/auth/me")).user.id;
+  const read = (cookie: string, id: string) =>
+    w.app.inject({
+      method: "GET",
+      url,
+      headers: { "x-expected-user-id": id },
+      cookies: { dahab_session: cookie },
+    });
+  const result = await read(manager, userId);
+  expect(result.statusCode).toBe(200);
+  expect(result.headers["cache-control"]).toContain("no-store");
+  const alert = result.json<BranchAlert[]>().find((a) => a.kind === "courier_reports");
+  expect(alert?.count).toBe(8);
+  expect(alert?.first[0]?.label).toContain("طارئ");
+  expect(
+    (await w.must<BranchAlert[]>(store, "GET", url)).some((a) => a.kind === "courier_reports"),
+  ).toBe(false);
+  expect((await read(store, userId)).statusCode).toBe(409);
+  expect((await w.call(mosulManager, "GET", url)).statusCode).toBe(404);
+});

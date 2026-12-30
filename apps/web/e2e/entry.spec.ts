@@ -9,7 +9,7 @@ test.describe("مدير الفرع", () => {
     const keys = page.keyboard;
     const receipt = page.getByLabel("رقم الوصل", { exact: true });
     await page.goto("/shipments/entry");
-    await expect(page.getByRole("heading", { level: 1, name: "إدخال متتابع" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "إدخال الطلبات" })).toBeVisible();
     const count = page.locator("header").getByRole("link", { name: /^\d+$/ });
     const before = Number(await count.textContent());
 

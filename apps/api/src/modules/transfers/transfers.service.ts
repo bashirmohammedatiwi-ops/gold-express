@@ -15,10 +15,10 @@ import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cashTransfers, cashTransferWitnesses, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
+import { worksInBranch } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { PAGE } from "../../lib/page.ts";
-import { holdersOf } from "../../lib/roles.ts";
-import { inBranches } from "../../lib/scope.ts";
+import { inBranches, openBranchName } from "../../lib/scope.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { arrive, countToSend, sendOff } from "./transfer-moves.ts";
 import { mayApprove, type TransferRow, transferActions } from "./transfer-rules.ts";
@@ -38,7 +38,7 @@ const NOT_NOW: Record<TransferAction, string> = {
   pack: "عُدّ النقد أولاً، ثم اكتب رقم الختم",
   witness: "لست من الشاهدين، أو سُجل تأكيدك",
   send: "لا يخرج قبل أن يؤكد الشاهدان من حسابيهما",
-  receive: "يستلمه موظف النقد في المكان الذي وصله",
+  receive: "يستلمه موظف النقد في المكان الذي وصله، غير من أمر به أو أرسله أو حمله أو شهد عليه",
   accept: "يشهد على الفرق موظف آخر بعد عدّ المستلم",
   cancel: "خرج النقد، فلا يُلغى",
 };
@@ -71,6 +71,9 @@ export class TransfersService {
     return this.#db.asActor(actor, async (tx) => {
       if (!mayApprove(actor, input)) throw forbidden("تمويل الفروع تأمر به الإدارة العامة");
       await branchName(tx, input.branchId);
+      if ((await openBranchName(tx, input.branchId)) === null) {
+        throw invalidField("branchId", "الفرع مغلق");
+      }
       const row = await store.insert(tx, {
         kind: input.kind,
         branchId: input.branchId,
@@ -224,10 +227,9 @@ const cashColleagues = (tx: Tx, { id, branchId }: Actor): Promise<{ id: string; 
     .from(users)
     .where(
       and(
-        branchId === null ? sql`false` : eq(users.branchId, branchId),
+        branchId === null ? sql`false` : worksInBranch(branchId, "cash.receive"),
         ne(users.id, id),
         users.isActive,
-        holdersOf("cash.receive"),
       ),
     )
     .orderBy(asc(users.fullName));

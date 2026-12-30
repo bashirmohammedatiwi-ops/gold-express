@@ -9,8 +9,8 @@ import { DownloadButton } from "@/features/downloads/download-button";
 import { formatMoment } from "@/lib/format";
 import { merchantTeamQuery, useMe } from "@/lib/queries";
 
-const STATES: Record<MerchantMember["state"], [Tone, string]> = {
-  active: ["good", "يعمل"],
+/** من يعمل بلا شارة */
+const STATES: Partial<Record<MerchantMember["state"], [Tone, string]>> = {
   invited: ["warn", "لم يدخل بعد"],
   invite_ended: ["neutral", "انتهت دعوته"],
   stopped: ["bad", "موقوف"],
@@ -28,17 +28,21 @@ export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
   const [stopping, setStopping] = useState<MerchantMember>();
   const [opening, setOpening] = useState<MerchantMember>();
   const members = query.data ?? [];
+  const hasStates = members.some(({ state, codesBlocked }) => STATES[state] || codesBlocked);
   return (
     <Panel>
       <PanelTitle aside={<DownloadButton name="merchant-team" filters={{ id: merchant.id }} />}>
         من يعمل بحسابه
       </PanelTitle>
       {members.length > 0 && (
-        <Table head={["الاسم", "العمل", "المتاجر", "آخر دخول", "الحالة", ""]}>
+        <Table
+          head={["الاسم", "العمل", "المتاجر", "آخر دخول", ...(hasStates ? ["الحالة"] : []), ""]}
+        >
           {members.map((member) => (
             <MemberRow
               key={member.id}
               member={member}
+              hasStates={hasStates}
               onStop={
                 mayStop && member.job !== "owner" && member.state !== "stopped"
                   ? () => setStopping(member)
@@ -76,14 +80,16 @@ export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
 
 function MemberRow({
   member,
+  hasStates,
   onStop,
   onOpenCodes,
 }: {
   member: MerchantMember;
+  hasStates: boolean;
   onStop: (() => void) | undefined;
   onOpenCodes: (() => void) | undefined;
 }) {
-  const [tone, state] = STATES[member.state];
+  const state = STATES[member.state];
   return (
     <tr>
       <td>
@@ -101,15 +107,17 @@ function MemberRow({
       <td className="text-xs text-muted">
         {member.lastSeenAt ? formatMoment(member.lastSeenAt) : "لم يدخل بعد"}
       </td>
-      <td>
-        <Badge tone={tone}>{state}</Badge>
-        {member.stopReason && (
-          <span className="block text-xs text-muted">{STOPPED_BY[member.stopReason]}</span>
-        )}
-        {member.codesBlocked && (
-          <span className="block text-xs text-bad">توقفت عنه الرموز اليوم</span>
-        )}
-      </td>
+      {hasStates && (
+        <td className="empty:hidden md:empty:table-cell">
+          {state && <Badge tone={state[0]}>{state[1]}</Badge>}
+          {member.stopReason && (
+            <span className="block text-xs text-muted">{STOPPED_BY[member.stopReason]}</span>
+          )}
+          {member.codesBlocked && (
+            <span className="block text-xs text-bad">توقفت عنه الرموز اليوم</span>
+          )}
+        </td>
+      )}
       <td className="text-end">
         {onOpenCodes && (
           <Button variant="quiet" onClick={onOpenCodes}>

@@ -1,10 +1,10 @@
 "use client";
 
-import type { ExportFile, ExportState, Scope } from "@dahab/shared";
+import { type ExportFile, type ExportState, onlyReads, type Scope } from "@dahab/shared";
 import { Button, FormError, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
 export const FILE_TONES: Record<ExportState, Tone> = {
   done: "good",
@@ -24,11 +24,12 @@ export const APPROVERS: Record<Scope, string> = {
 
 /** ما يستطيع صاحب الملف فعله الآن: يفتحه إذا جهز، أو يطلب الموافقة إذا تجاوز الحد */
 export function FileAction({ file, main = false }: { file: ExportFile; main?: boolean }) {
+  const reads = onlyReads(useMe());
   const save = useSave(async () => {
     if (file.state === "ready") await downloadFile(`/export-files/${file.id}/content`);
     else await api(`/export-files/${file.id}/ask`, { method: "POST" });
   });
-  if (file.state !== "ready" && file.state !== "over_limit") return null;
+  if (file.state !== "ready" && (file.state !== "over_limit" || reads)) return null;
   return (
     <>
       <Button

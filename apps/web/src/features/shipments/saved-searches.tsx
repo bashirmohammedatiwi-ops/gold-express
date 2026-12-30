@@ -1,6 +1,6 @@
 "use client";
 
-import type { FilterValues, SavedSearch, ShipmentColumn } from "@dahab/shared";
+import { type FilterValues, onlyReads, type SavedSearch, type ShipmentColumn } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, BookmarkMinus, BookmarkPlus } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import {
   Toggle,
 } from "@/components/ui";
 import { api } from "@/lib/api";
-import { savedSearchesQuery, useSave } from "@/lib/queries";
+import { savedSearchesQuery, useMe, useSave } from "@/lib/queries";
 import { isSameSearch } from "./list-filters";
 
 /** ما يُسأل عنه كل يوم في كل فرع */
@@ -32,18 +32,27 @@ const isOpen = (saved: SavedSearch, filters: FilterValues, columns: ShipmentColu
   return isSameSearch(values, filters) && codes === columns.join(",");
 };
 
+function useSaved(scope: string) {
+  const query = useQuery({
+    ...savedSearchesQuery,
+    queryKey: [...savedSearchesQuery.queryKey, scope],
+  });
+  return query.isSuccess ? query.data : [];
+}
 interface Search {
+  scope: string;
   filters: FilterValues;
   columns: ShipmentColumn[];
 }
 
 /** بحوث بضغطة: الجاهزة، ثم ما حفظه الموظف لنفسه */
 export function SearchTabs({
+  scope,
   filters,
   columns,
   onOpen,
 }: Search & { onOpen: (values: SavedSearch["filters"]) => void }) {
-  const saved = useQuery(savedSearchesQuery).data ?? [];
+  const saved = useSaved(scope);
   const mine = saved.find((search) => isOpen(search, filters, columns));
   return (
     <Strip>
@@ -71,11 +80,13 @@ export function SearchTabs({
 }
 
 /** احفظ ما أمامك، أو احذفه إذا كان محفوظاً */
-export function SaveSearch({ filters, columns }: Search) {
+export function SaveSearch({ scope, filters, columns }: Search) {
+  const reads = onlyReads(useMe());
   const [open, setOpen] = useState(false);
-  const saved = useQuery(savedSearchesQuery).data ?? [];
+  const saved = useSaved(scope);
   const mine = saved.find((search) => isOpen(search, filters, columns));
   const remove = useSave((id: number) => api(`/saved-searches/${id}`, { method: "DELETE" }));
+  if (reads) return null;
   if (mine) {
     return (
       <Button variant="quiet" busy={remove.isPending} onClick={() => remove.mutate(mine.id)}>
@@ -97,7 +108,11 @@ export function SaveSearch({ filters, columns }: Search) {
   );
 }
 
-function SaveDialog({ filters, columns, onClose }: Search & { onClose: () => void }) {
+function SaveDialog({
+  filters,
+  columns,
+  onClose,
+}: Omit<Search, "scope"> & { onClose: () => void }) {
   const save = useSave((name: string) => {
     const chosen = Object.entries({ ...filters, columns: columns.join(",") });
     return api("/saved-searches", {

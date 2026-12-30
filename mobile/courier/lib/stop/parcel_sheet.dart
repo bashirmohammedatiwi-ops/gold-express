@@ -22,6 +22,7 @@ class ParcelSheet extends StatelessWidget {
       ('المتجر', stop.storeName ?? stop.merchantName),
       ('فيها', stop.description ?? 'لم يكتبه التاجر'),
       if (stop.pieces > 1) ('القطع', '${stop.pieces}'),
+      if (stop.handling case final text?) ('مناولة الطرد', text),
       ('الفتح قبل الدفع', stop.allowOpen ? 'مسموح' : 'غير مسموح'),
       ('الزيارة', '${stop.visit} من $maxVisits'),
       ('هاتف الزبون', formatPhone(stop.phone)),

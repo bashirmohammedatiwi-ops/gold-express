@@ -8,15 +8,17 @@ import {
   type OwnShipmentStep,
   type OwnShipmentSummary,
   ownShipmentListQuery,
+  parcelHandling,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
 import type { MemberExporter } from "../../exports/member-exporter.ts";
 import type { App } from "../../http/module.ts";
 import type { OwnShipmentsReader } from "./own-shipments.reader.ts";
 
-const LIST: Column<OwnShipmentSummary>[] = [
+export const LIST: Column<OwnShipmentSummary>[] = [
   { label: "رقم الشحنة", kind: "code", value: (s) => s.number },
   { label: "رقم الوصل", kind: "code", value: (s) => s.reference, excelOnly: true },
+  { label: "مناولة الطرد", value: parcelHandling, excelOnly: true },
   { label: "المتجر", value: (s) => s.storeName, excelOnly: true },
   { label: "الزبون", width: 24, value: (s) => s.recipientName },
   { label: "الهاتف", kind: "code", value: (s) => s.recipientPhone },
@@ -68,6 +70,9 @@ export function ownShipmentExports(
         ["الحالة", s.title],
         ["رقم الوصل", s.reference],
         ["المتجر", s.storeName],
+        ["قناة البيع", s.channelName],
+        ["عدد القطع", s.pieces],
+        ["مناولة الطرد", parcelHandling(s)],
         ["الزبون", s.recipientName],
         ["الهاتف", s.recipientPhone],
         ["العنوان", place.join("، ")],

@@ -8,6 +8,7 @@ import { useCan } from "../queries";
 import { NEW_ORDER } from "../shell/nav";
 import { PortalPage } from "../shell/page";
 import { MoneyLines } from "./money-lines";
+import { toPrint, wholeOrder } from "./order-together";
 import { PrintLabels } from "./print-labels";
 import { orderQuery } from "./queries";
 
@@ -20,10 +21,12 @@ export function SavedOrder({ number }: { number: string }) {
   const handsOver = useCan("shipments.handover");
   const data = order.data;
   const isPrinted = data?.isPrinted ?? false;
+  const isMany = data ? data.siblings.length > 0 : false;
+  const label = isMany ? "ملصقاته" : "ملصقه";
   /** طُلب المندوب إلى هذا المكان من قبل، فيأخذ هذا مع غيره */
   const isAsked = isPrinted && handsOver && data?.next?.step !== "ask_courier";
   return (
-    <PortalPage narrow title={isPrinted ? "طُبع ملصقه" : "حُفظ الطلب"}>
+    <PortalPage narrow title={isPrinted ? `طُبع ${label}` : "حُفظ الطلب"}>
       <Panel className="p-5 sm:p-8">
         <ListState query={order} empty={false} emptyText="" />
         {data && (
@@ -34,18 +37,21 @@ export function SavedOrder({ number }: { number: string }) {
                 {isPrinted ? "جاهز للمندوب" : "حُفظ"}: طلب {data.recipientName}
               </h2>
               <p className="mt-1 text-lg">
+                {isPrinted && (isMany ? "ألصق على كل طرد ملصقه. " : "ألصق الملصق على الطرد. ")}
                 {isAsked
-                  ? "ألصق الملصق على الطرد. طلبت المندوب من قبل، فيأخذه مع غيره."
+                  ? "طلبت المندوب من قبل، فيأخذه مع غيره."
                   : isPrinted
-                    ? "ألصق الملصق على الطرد. الطلب ما زال عندك."
-                    : "الطلب عندك الآن، ولم يُرسل بعد."}
+                    ? "الطلب ما زال عندك."
+                    : isMany
+                      ? `الطلب عندك الآن بكل طروده (${data.siblings.length + 1})، ولم يُرسل بعد.`
+                      : "الطلب عندك الآن، ولم يُرسل بعد."}
               </p>
             </div>
             <StepsLine
               label="ما بقي حتى يخرج من عندك"
               steps={[
                 { label: "حفظته", state: "done" },
-                { label: "اطبع ملصقه", state: isPrinted ? "done" : "now" },
+                { label: `اطبع ${label}`, state: isPrinted ? "done" : "now" },
                 {
                   label: "اطلب المندوب",
                   state: isAsked ? "done" : isPrinted ? "now" : "next",
@@ -54,7 +60,7 @@ export function SavedOrder({ number }: { number: string }) {
               ]}
             />
             <div className="text-start">
-              <MoneyLines paid={data.codAmount} fee={data.fee} net={data.net} />
+              <MoneyLines {...wholeOrder(data)} />
             </div>
             <div className="grid gap-2.5">
               {isPrinted ? (
@@ -64,8 +70,8 @@ export function SavedOrder({ number }: { number: string }) {
                   </ButtonLink>
                 )
               ) : (
-                <PrintLabels numbers={[number]} variant="gold" size="main">
-                  اطبع الملصق
+                <PrintLabels numbers={toPrint(data)} variant="gold" size="main">
+                  {isMany ? "اطبع الملصقات" : "اطبع الملصق"}
                 </PrintLabels>
               )}
               <div className="flex flex-wrap justify-center gap-2.5 *:flex-1">

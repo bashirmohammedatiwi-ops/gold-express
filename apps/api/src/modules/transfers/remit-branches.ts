@@ -1,11 +1,5 @@
 /** المطلوب توريده من كل فرع في جدول واحد، فتُعرف الفروع التي تأخرت بلا فتحها واحداً واحداً */
-import {
-  can,
-  INITIAL_WORK_RULES,
-  type RemitBranch,
-  requiredOf,
-  type WorkRules,
-} from "@dahab/shared";
+import { INITIAL_WORK_RULES, type RemitBranch, requiredOf, type WorkRules } from "@dahab/shared";
 import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
@@ -18,6 +12,7 @@ import {
   workRules,
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { receivesCash } from "../../lib/hidden-cash.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { OPEN_TRANSFERS } from "./transfer-view.ts";
 
@@ -29,7 +24,7 @@ export const remitBranches = (db: Db, actor: Actor): Promise<RemitBranch[]> =>
     const rows = await elevated(tx, () => readBranches(tx, actor));
     const rulesOf = await workRulesOf(tx);
     // من يعدّ التوريد لا يعرف مبلغه قبل عدّه
-    const isHidden = can(actor, "cash.receive");
+    const isHidden = receivesCash(actor);
     return rows
       .map(({ id, name, boxes, payouts, flagged, open, lastSentAt }) => {
         const { operatingFloat: float, branchCashLimit } = rulesOf(id);

@@ -8,7 +8,7 @@ readonly NEEDED=(DASHBOARD PORTAL MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET
 readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب .env عند Docker
-unset "${!COMPOSE_@}" "${NEEDED[@]}" "${MADE[@]}" "${!BUCKET_@}" "${!MESSAGES@}" "${!PUSH@}" "${!APP_@}"
+unset "${!COMPOSE_@}" "${NEEDED[@]}" CARRIERS "${MADE[@]}" "${!BUCKET_@}" "${!MESSAGES@}" "${!PUSH@}" "${!APP_@}"
 
 # ربع ذاكرة هذا الخادم، فالسيرفرات والواجهة معها عليه. يُحسب كل مرة، فـ.env قد يأتي من خادم أكبر.
 # مقرب إلى 256، فتحديث النواة يغيّر المجموع قليلاً، وكل تغيير هنا يعيد إنشاء القاعدة أثناء update
@@ -24,8 +24,8 @@ check_settings() {
   for name in "${NEEDED[@]}"; do
     [[ -n $(value "$name") ]] || fail "$name is empty in .env"
   done
-  for name in DASHBOARD PORTAL MERCHANT COURIER; do
-    [[ $(value "$name") =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
+  for name in DASHBOARD PORTAL MERCHANT COURIER CARRIERS; do
+    [[ $name == CARRIERS && -z $(value CARRIERS) ]] || [[ $(value "$name") =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
       fail "$name must be a name alone, like app.example.com"
   done
 }

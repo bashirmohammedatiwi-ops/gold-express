@@ -1,113 +1,240 @@
 "use client";
 
-import { can, FOLLOW_UPS, type FollowUp, type FollowUpBoard } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { can, FOLLOW_UP_KINDS, FOLLOW_UPS, onlyReads, toLatinDigits } from "@dahab/shared";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import {
   Button,
   ButtonLink,
-  Dot,
-  type DotTone,
-  Headline,
   ListState,
   LoadMore,
+  Notice,
   Panel,
   PanelTitle,
-  Row,
-  Rows,
   Strip,
   Toggle,
 } from "@/components/ui";
 import { SilentCarriers } from "@/features/carriers/silent-carriers";
 import { useFilters } from "@/lib/filters";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { followUpBoardQuery, followUpsQuery } from "@/lib/work-queries";
+import { BoardHeadline, TaskRows, TeamPanel } from "./board-panels";
 
-const TONES: Partial<Record<FollowUp["kind"], DotTone>> = {
-  courier_waiting: "bad",
-  high_value: "warn",
-  confirm_return: "return",
-};
-
-/** الأهم أول القائمة، وتُؤخذ المهام بالدور لا بالاختيار منها */
 const FIRST = 20;
 
-/** ما ينتظر المتابعة ومن يعمل عليه. الأهم أولاً، كما يأخذه الفريق */
 export function FollowUpBoardView() {
-  const [{ branchId, kind }, setFilters] = useFilters("branchId", "kind");
-  const board = useQuery(followUpBoardQuery(branchId)).data;
-  const list = useInfiniteQuery({
-    ...followUpsQuery({ branchId, kind }),
-    placeholderData: keepPreviousData,
-  });
-  const tasks = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const [showsAll, setShowsAll] = useState(false);
-  const shown = showsAll ? tasks : tasks.slice(0, FIRST);
+  const me = useMe();
+  const scope = useTicketScope();
+  const [filters, setFilters] = useFilters("branchId", "kind", "timing");
+  const { timing } = filters;
+  const branchId = toLatinDigits(filters.branchId.trim());
+  const kind = FOLLOW_UP_KINDS.find((code) => code === filters.kind);
+  const allowed = !!scope && can(me, "shipments.follow_up");
+  const invalid =
+    (timing !== "" && timing !== "waiting" && timing !== "overdue") ||
+    !!(filters.kind && !kind) ||
+    !!(
+      filters.branchId &&
+      (!/^[1-9]\d*$/.test(branchId) ||
+        Number(branchId) > 2147483647 ||
+        (me.scope === "branch" && String(me.branchId) !== branchId))
+    );
+  if (!allowed || invalid)
+    return (
+      <Page narrow title="مهام المتابعة">
+        <Notice tone="warn">
+          <p role="alert">
+            {!allowed
+              ? "تعذّر التحقق من صلاحية المتابعة."
+              : "تعذّر تطبيق فلاتر المتابعة ضمن نطاق عملك."}
+          </p>
+          {allowed && (
+            <Button
+              variant="secondary"
+              onClick={() => setFilters({ branchId: "", kind: "", timing: "" })}
+            >
+              إزالة الفلاتر
+            </Button>
+          )}
+        </Notice>
+      </Page>
+    );
+  return (
+    <Board
+      key={JSON.stringify([scope, branchId])}
+      scope={scope}
+      branchId={branchId}
+      kind={kind}
+      timing={timing}
+      change={setFilters}
+    />
+  );
+}
+
+function Board({
+  scope,
+  branchId,
+  kind,
+  timing,
+  change,
+}: {
+  scope: string;
+  branchId: string;
+  kind?: keyof typeof FOLLOW_UPS;
+  timing: string;
+  change: (filters: { branchId?: string; kind?: string; timing?: string }) => void;
+}) {
+  const me = useMe();
+  const client = useQueryClient();
+  const filters = { branchId, kind: kind ?? "", timing };
+  const summary = useQuery(followUpBoardQuery(branchId, scope, me.id));
+  const base = followUpsQuery(filters, scope, me.id);
+  const list = useInfiniteQuery(base);
+  const [expanded, setExpanded] = useState<string>();
+  const selection = JSON.stringify([kind, timing]);
+  const failed = summary.isError || list.isError;
+  const board = !failed && summary.isSuccess ? summary.data : undefined;
+  const ready = !!board && list.isSuccess;
+  const pages = ready ? list.data.pages : [];
+  const tasks = pages.flatMap((page) => page.items);
+  const paged = pages.length > 1;
+  const shown = expanded === selection ? tasks : tasks.slice(0, FIRST);
+  const refresh = () => {
+    setExpanded(undefined);
+    void client.resetQueries({ queryKey: base.queryKey, exact: true });
+    void summary.refetch();
+  };
+  const reset = () => change({ branchId: "", kind: "", timing: "" });
   return (
     <Page
       title="مهام المتابعة"
       header={board && <BoardHeadline board={board} />}
-      download={{ name: "follow-ups", filters: { branchId, kind } }}
+      download={ready ? { name: "follow-ups", filters } : undefined}
       actions={
-        can(useMe(), "shipments.follow_up") && (
+        !failed &&
+        !onlyReads(me) && (
           <ButtonLink href="/follow-ups/task" variant="gold">
-            خذ مهمة
+            {branchId || kind || timing ? "خذ مهمة من دورك" : "خذ مهمة"}
           </ButtonLink>
         )
       }
     >
-      <SilentCarriers />
+      {!branchId && !failed && <SilentCarriers />}
       <div className="grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Panel>
           <PanelTitle
             aside={
-              <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
+              me.scope !== "branch" && (
+                <BranchFilter value={branchId} onChange={(id) => change({ branchId: id })} />
+              )
             }
           >
-            تنتظر الاتصال
+            المهام المفتوحة
           </PanelTitle>
-          {board && board.kinds.length > 1 && (
+          {board && (
+            <fieldset aria-label="وقت المتابعة" className="flex flex-wrap gap-2 px-4 pb-2 text-sm">
+              <Toggle
+                pressed={timing === "waiting"}
+                onChange={(pressed) => change({ timing: pressed ? "waiting" : "" })}
+              >
+                تنتظر الآن
+                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.waiting)}</b>}
+              </Toggle>
+              <Toggle
+                pressed={timing === "overdue"}
+                onChange={(pressed) => change({ timing: pressed ? "overdue" : "" })}
+              >
+                متأخرة أكثر من 30 دقيقة
+                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.untaken)}</b>}
+              </Toggle>
+            </fieldset>
+          )}
+          {(branchId || kind || timing) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+              <p className="text-sm text-muted">
+                الفلاتر تخصّ القائمة والتنزيل. سحب المهام حسب دورك في نطاق عملك.
+              </p>
+              <Button variant="secondary" onClick={reset}>
+                إزالة الفلاتر
+              </Button>
+            </div>
+          )}
+          {board && (kind || board.kinds.length > 1) && (
             <div className="px-4 pb-2">
               <Strip>
-                {board.kinds.map(({ kind: code, count }) => (
-                  <Toggle
-                    key={code}
-                    pressed={kind === code}
-                    onChange={(pressed) => setFilters({ kind: pressed ? code : "" })}
-                  >
-                    {FOLLOW_UPS[code]}
-                    <b className="ms-2 tabular-nums">{formatNumber(count)}</b>
-                  </Toggle>
-                ))}
+                {FOLLOW_UP_KINDS.map((code) => {
+                  const count = board.kinds.find((item) => item.kind === code)?.count ?? 0;
+                  if (!count && code !== kind) return null;
+                  return (
+                    <Toggle
+                      key={code}
+                      pressed={kind === code}
+                      onChange={(pressed) => change({ kind: pressed ? code : "" })}
+                    >
+                      {FOLLOW_UPS[code]}
+                      {!timing && <b className="ms-2 tabular-nums">{formatNumber(count)}</b>}
+                    </Toggle>
+                  );
+                })}
               </Strip>
             </div>
           )}
-          {tasks.length > 0 && (
-            <Rows>
-              {shown.map((task) => (
-                <Row
-                  key={task.id}
-                  mark={<Dot tone={TONES[task.kind] ?? "brand"} />}
-                  title={`${task.recipientName ?? "بلا اسم"}: ${FOLLOW_UPS[task.kind]}`}
-                  detail={detailOf(task)}
-                  aside={<span className="text-xs text-muted">{whoOrWhen(task)}</span>}
-                  href={`/shipments/${task.number}`}
-                />
-              ))}
-            </Rows>
-          )}
-          <ListState query={list} empty={tasks.length === 0} emptyText="لا شحنة تحتاج اتصالاً." />
-          {shown.length < tasks.length ? (
-            <div className="flex justify-center border-t border-line p-3">
-              <Button variant="quiet" onClick={() => setShowsAll(true)}>
-                اعرض الباقي
+          {failed ? (
+            <Notice tone="warn">
+              <p role="alert">تعذّر تحديث المتابعة ضمن نطاق عملك. راجع الفلاتر أو أعد المحاولة.</p>
+              <Button
+                variant="secondary"
+                onClick={refresh}
+                busy={summary.isFetching || list.isFetching}
+              >
+                إعادة المحاولة
               </Button>
-            </div>
+            </Notice>
           ) : (
-            <LoadMore query={list} />
+            <>
+              {paged && (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-sand px-4 py-2">
+                  <p className="text-sm text-muted">تتحدّث الأعداد فقط أثناء تصفّح عدة صفحات.</p>
+                  <Button variant="secondary" onClick={refresh} disabled={list.isFetching}>
+                    تحديث من البداية
+                  </Button>
+                </div>
+              )}
+              {ready && shown.length > 0 && (
+                <TaskRows tasks={shown} reads={can(me, "shipments.read")} />
+              )}
+              {!board ? (
+                <ListState query={summary} empty={false} emptyText="" />
+              ) : (
+                <ListState
+                  query={list}
+                  empty={tasks.length === 0}
+                  emptyText={
+                    timing === "overdue"
+                      ? "لا مهام متأخرة أكثر من نصف ساعة ضمن التصفية."
+                      : timing
+                        ? "لا مهام تنتظر الآن ضمن التصفية."
+                        : kind
+                          ? "لا مهام مفتوحة من هذا النوع."
+                          : "لا شحنة تحتاج اتصالاً."
+                  }
+                />
+              )}
+              {ready &&
+                (shown.length < tasks.length ? (
+                  <div className="flex justify-center border-t border-line p-3">
+                    <Button variant="quiet" onClick={() => setExpanded(selection)}>
+                      اعرض الباقي
+                    </Button>
+                  </div>
+                ) : (
+                  <LoadMore query={list} />
+                ))}
+            </>
           )}
         </Panel>
         {board && <TeamPanel team={board.team} />}
@@ -115,63 +242,3 @@ export function FollowUpBoardView() {
     </Page>
   );
 }
-
-function BoardHeadline({ board }: { board: FollowUpBoard }) {
-  const { waiting, untaken, doneToday, promises } = board;
-  return (
-    <Headline
-      value={formatNumber(waiting)}
-      label="مهمة تنتظر الآن"
-      figures={[
-        { label: "أُنجزت اليوم", value: formatNumber(doneToday) },
-        {
-          label: "لم يأخذها أحد",
-          value: formatNumber(untaken),
-          note: "منذ نصف ساعة",
-          isAlert: untaken > 0,
-        },
-        {
-          label: "مواعيد وفينا بها",
-          value:
-            promises.total === 0
-              ? "لا يوجد"
-              : `${formatNumber(promises.kept)} من ${formatNumber(promises.total)}`,
-          note: "آخر 7 أيام",
-        },
-      ]}
-    />
-  );
-}
-
-const detailOf = ({ branchName, areaName, merchantName, courierName, status }: FollowUp): string =>
-  [
-    [branchName, areaName].filter(Boolean).join(" "),
-    merchantName,
-    status === "out_for_delivery" ? `مع ${courierName ?? "شركة توصيل"}` : "في المخزن",
-  ].join("، ");
-
-function whoOrWhen({ holderName, nextAt }: FollowUp): string {
-  if (holderName) return `عند ${holderName}`;
-  return new Date(nextAt) > new Date() ? formatMoment(nextAt) : "";
-}
-
-const TeamPanel = ({ team }: { team: FollowUpBoard["team"] }) => (
-  <Panel>
-    <PanelTitle>الموظفون اليوم</PanelTitle>
-    {team.length === 0 ? (
-      <p className="px-5 pb-5 text-muted">لم يسجل أحد اتصالاً اليوم.</p>
-    ) : (
-      <Rows>
-        {team.map(({ name, done, saved, calls, isBusy }) => (
-          <Row
-            key={name}
-            mark={<Dot tone={isBusy ? "good" : "none"} />}
-            title={name}
-            detail={`أنهى ${formatNumber(done)}، منها ${formatNumber(saved)} بموعد أو عنوان. اتصالاته ${formatNumber(calls)}`}
-            aside={<span className="text-xs text-muted">{isBusy ? "بيده مهمة" : ""}</span>}
-          />
-        ))}
-      </Rows>
-    )}
-  </Panel>
-);

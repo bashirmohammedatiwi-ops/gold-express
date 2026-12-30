@@ -7,7 +7,8 @@ import {
   can,
   DESK_STATE_LABELS,
 } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+
+import Link from "next/link";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import {
@@ -15,15 +16,14 @@ import {
   Dot,
   type DotTone,
   FormError,
-  ListState,
-  Panel,
   Row,
   Rows,
+  textLink,
   WorkPanel,
 } from "@/components/ui";
-import { api } from "@/lib/api";
-import { formatDate, formatMoment } from "@/lib/format";
-import { branchDayQuery } from "@/lib/money-queries";
+import { api, queryString } from "@/lib/api";
+import { calendarDay, formatMoment } from "@/lib/format";
+import { seesDesk } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 import { AbsentBoxDialog } from "./absent-box";
 
@@ -37,26 +37,18 @@ type Box = BranchDayNow["boxes"][number];
 type Courier = BranchDayNow["couriers"][number];
 
 /** ما يلزم قبل إنهاء يوم الفرع: نقد كل مندوب، ثم جرد كل صندوق، ثم اعتماد المدير */
-export function DayClose({ branchId }: { branchId: number }) {
+export function DayClose({ branchId, day }: { branchId: number; day: BranchDayNow }) {
   const me = useMe();
-  const query = useQuery(branchDayQuery(branchId));
+
   const [absent, setAbsent] = useState<Courier>();
   const [counting, setCounting] = useState<Box>();
   const close = useSave(() =>
-    api("/branch-days", { method: "POST", body: { branchId, note: null } }),
+    api("/branch-days", { expectedUserId: me.id, method: "POST", body: { branchId, note: null } }),
   );
-  const { data: day } = query;
-  if (!day) {
-    return (
-      <Panel>
-        <ListState query={query} empty={false} emptyText="" />
-      </Panel>
-    );
-  }
   if (day.closedAt) {
     return (
       <WorkPanel>
-        <b className="text-lg">انتهى يوم {formatDate(day.day)}</b>
+        <b className="text-lg">انتهى يوم {calendarDay(day.day)}</b>
         <p className="text-muted">{formatMoment(day.closedAt)}. ما يتحرك بعده يدخل في الغد.</p>
       </WorkPanel>
     );
@@ -67,6 +59,8 @@ export function DayClose({ branchId }: { branchId: number }) {
     day.boxes.every(({ state }) => state === "checked");
   return (
     <WorkPanel
+      // زر لا يعمل بعد لا يغطي القائمة على الهاتف
+      readFirst={!day.canClose}
       actions={
         mayClose && (
           <Button
@@ -76,7 +70,7 @@ export function DayClose({ branchId }: { branchId: number }) {
             busy={close.isPending}
             onClick={() => close.mutate(undefined)}
           >
-            أنهِ يوم {formatDate(day.day)}
+            أنهِ يوم {calendarDay(day.day)}
           </Button>
         )
       }
@@ -88,7 +82,18 @@ export function DayClose({ branchId }: { branchId: number }) {
             <Row
               key={courier.courierId}
               mark={<Dot tone={courier.absentCaseId === null ? "warn" : "bad"} />}
-              title={courier.courierName}
+              title={
+                courier.absentCaseId === null && seesDesk(me) ? (
+                  <Link
+                    href={`/cash${queryString({ courierId: courier.courierId, branchId: String(branchId) })}`}
+                    className={textLink}
+                  >
+                    {courier.courierName}
+                  </Link>
+                ) : (
+                  courier.courierName
+                )
+              }
               detail={
                 courier.absentCaseId === null
                   ? `نقد مندوب: ${DESK_STATE_LABELS[courier.state]}`
@@ -96,7 +101,7 @@ export function DayClose({ branchId }: { branchId: number }) {
               }
               aside={
                 courier.absentCaseId === null &&
-                mayClose && (
+                can(me, "differences.decide") && (
                   <Button variant="quiet" onClick={() => setAbsent(courier)}>
                     لم يرجع
                   </Button>
@@ -124,23 +129,30 @@ export function DayClose({ branchId }: { branchId: number }) {
         </Rows>
       </div>
       <FormError error={close.error} />
-      {counting && (
-        <AbsentBoxDialog
-          branchId={branchId}
-          owner={{ id: counting.ownerId, name: counting.ownerName }}
-          onClose={() => setCounting(undefined)}
-        />
-      )}
-      {absent && (
-        <NoteDialog
-          path={`/couriers/${absent.courierId}/absence`}
-          title={`${absent.courierName} لم يرجع`}
-          description="تُفتح قضية باسمه، ويبقى نقده بذمته وشحناته بعهدته"
-          label="ماذا فعلتم للوصول إليه؟"
-          action="سجّل انقطاعه"
-          onClose={() => setAbsent(undefined)}
-        />
-      )}
+      {counting &&
+        mayClose &&
+        day.boxes.some(
+          (box) => box.ownerId === counting.ownerId && box.state === counting.state,
+        ) && (
+          <AbsentBoxDialog
+            branchId={branchId}
+            owner={{ id: counting.ownerId, name: counting.ownerName }}
+            onClose={() => setCounting(undefined)}
+          />
+        )}
+      {absent &&
+        can(me, "differences.decide") &&
+        day.couriers.some((c) => c.courierId === absent.courierId && c.absentCaseId === null) && (
+          <NoteDialog
+            expectedUserId={me.id}
+            path={`/couriers/${absent.courierId}/absence`}
+            title={`${absent.courierName} لم يرجع`}
+            description="تُفتح قضية باسمه، ويبقى نقده بذمته وشحناته بعهدته"
+            label="ماذا فعلتم للوصول إليه؟"
+            action="سجّل انقطاعه"
+            onClose={() => setAbsent(undefined)}
+          />
+        )}
     </WorkPanel>
   );
 }

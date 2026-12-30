@@ -6,12 +6,15 @@ import { useState } from "react";
 import { Button, Dialog, Dot, FormActions, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { api } from "@/lib/api";
 import { oldCashQuery } from "@/lib/money-queries";
+import { useMoneyReader } from "@/lib/money-reader";
 import { useMe, useSave } from "@/lib/queries";
 
 /** نقد القديم في درج وحده حتى يثبت النقل. لا يظهر شيء حين لا يبقى منه شيء */
 export function OldCashPanel() {
-  const me = useMe();
-  const drawers = useQuery(oldCashQuery).data ?? [];
+  const reader = useMoneyReader();
+  const { me } = reader;
+  const query = useQuery(oldCashQuery(reader));
+  const drawers = query.isSuccess ? query.data : [];
   const [chosen, setChosen] = useState<OldCash>();
   if (drawers.length === 0) return null;
   return (
@@ -38,13 +41,18 @@ export function OldCashPanel() {
           />
         ))}
       </Rows>
-      {chosen && <MergeDialog drawer={chosen} onClose={() => setChosen(undefined)} />}
+      {chosen && drawers.some((d) => d.ownerId === chosen.ownerId && d.canMerge) && (
+        <MergeDialog drawer={chosen} onClose={() => setChosen(undefined)} />
+      )}
     </Panel>
   );
 }
 
 function MergeDialog({ drawer, onClose }: { drawer: OldCash; onClose: () => void }) {
-  const save = useSave(() => api(`/old-cash/${drawer.ownerId}/merge`, { method: "POST" }));
+  const { id: expectedUserId } = useMe();
+  const save = useSave(() =>
+    api(`/old-cash/${drawer.ownerId}/merge`, { expectedUserId, method: "POST" }),
+  );
   return (
     <Dialog
       title="ضم نقد القديم إلى الصندوق"

@@ -35,10 +35,12 @@ const TONES: Partial<Record<ShipmentSummary["status"], DotTone>> = {
 
 /** أول ما وُجد تحت خانة البحث وأنت تكتب. الأولى وصل كامل، فأكثر الأسئلة تُجاب بلا فتح شيء */
 export function SearchResults({ text }: { text: string }) {
-  const filters = useSentenceReader()(text);
+  const numeric = /^[\d٠-٩۰-۹\s+-]+$/.test(text);
+  const read = useSentenceReader(!numeric);
+  const filters = numeric ? { q: text } : read(text);
   const isSentence = Object.keys(filters).some((key) => key !== "q");
   const mayOpen = can(useMe(), "merchants.read");
-  const isName = !/\d/.test(text);
+  const isName = !/[\d٠-٩۰-۹]/.test(text);
   const merchants = useInfiniteQuery({
     ...merchantsQuery({ q: text }),
     enabled: mayOpen && isName,

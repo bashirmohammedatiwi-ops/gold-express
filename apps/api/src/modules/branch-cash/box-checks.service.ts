@@ -174,6 +174,24 @@ export const counterOf = (tx: Tx, checkId: number): Promise<string> =>
     return last.countedBy;
   });
 
+/** بعد تحديد الجردات المسموحة، نقرأ آخر عدّ للجميع مرة واحدة داخل معاملة الدفتر. */
+export async function countersOf(tx: Tx, ids: number[]) {
+  const counters = new Map<number, string>();
+  if (!ids.length) return counters;
+  const latest = await tx
+    .selectDistinctOn([cashCounts.boxCheckId], {
+      id: cashCounts.boxCheckId,
+      countedBy: cashCounts.countedBy,
+    })
+    .from(cashCounts)
+    .where(inArray(cashCounts.boxCheckId, ids))
+    .orderBy(cashCounts.boxCheckId, desc(cashCounts.position));
+  for (const { id, countedBy } of latest) if (id !== null) counters.set(id, countedBy);
+  for (const id of ids)
+    if (!counters.has(id)) throw new Error(`box check ${id} was counted by no one`);
+  return counters;
+}
+
 const openCheck = (tx: Tx, ownerId: string): Promise<CheckRow | undefined> =>
   elevated(tx, async () => {
     const [row] = await tx
@@ -252,9 +270,11 @@ async function viewAll(tx: Tx, actor: Actor, found: readonly Found[]): Promise<B
     .select({ id: cases.id, boxCheckId: cases.boxCheckId })
     .from(cases)
     .where(inArray(cases.boxCheckId, ids));
+  const byCheck = Map.groupBy(counts, (count) => count.boxCheckId);
+  const casesByCheck = Map.groupBy(opened, (row) => row.boxCheckId);
   const waitsFor = ({ id, ownerId, closedAt }: CheckRow): BoxCheck["waitsFor"] => {
     if (closedAt) return null;
-    const last = counts.findLast(({ boxCheckId }) => boxCheckId === id);
+    const last = byCheck.get(id)?.at(-1);
     return last?.countedBy === ownerId ? "owner" : "witness";
   };
   return found.map(({ row, branchName, isInScope, blocker }) => ({
@@ -264,14 +284,14 @@ async function viewAll(tx: Tx, actor: Actor, found: readonly Found[]): Promise<B
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     branchName,
-    counts: counts.filter(({ boxCheckId }) => boxCheckId === row.id).map(viewCount),
+    counts: (byCheck.get(row.id) ?? []).map(viewCount),
     expected: row.expected,
     counted: row.counted,
     difference: row.counted - row.expected,
     checkedAt: row.checkedAt.toISOString(),
     closedAt: row.closedAt?.toISOString() ?? null,
     note: row.note,
-    caseId: opened.find(({ boxCheckId }) => boxCheckId === row.id)?.id ?? null,
+    caseId: casesByCheck.get(row.id)?.[0]?.id ?? null,
     undone: row.undoneAt && {
       at: row.undoneAt.toISOString(),
       byName: row.undoneByName ?? "",
@@ -280,7 +300,7 @@ async function viewAll(tx: Tx, actor: Actor, found: readonly Found[]): Promise<B
     undo: blocker
       ? null
       : undoWay(actor, row, {
-          counterId: counts.findLast(({ boxCheckId }) => boxCheckId === row.id)?.countedBy,
+          counterId: byCheck.get(row.id)?.at(-1)?.countedBy,
           isInScope,
         }),
   }));

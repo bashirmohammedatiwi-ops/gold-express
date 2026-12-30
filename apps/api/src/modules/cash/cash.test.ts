@@ -131,7 +131,7 @@ describe("قيد التسليم", () => {
     await change(w.cookies.manager, 0);
     await delivered();
     expect(await balances(w)).toMatchObject({ courier_commission: 3000 });
-    expect(await w.must(w.cookies.manager, "GET", pay)).toEqual({
+    expect(await w.must(w.cookies.manager, "GET", pay)).toMatchObject({
       commission: 0,
       takesAtClosing: true,
       branchCommission: 2000,
@@ -522,4 +522,90 @@ describe("المبلغ مخفي عمّن يعدّ حتى يعدّ", () => {
     expect(deliveryOf(after)?.details).toMatchObject({ collected: 50_000 });
     expect(await collected(cashier)).toEqual(expect.any(Number));
   });
+});
+
+describe("مطابقة جلسة العد ومحضر الاستلام", () => {
+  test("تبديل الحساب يوقف قراءة الشاشة والعد، ولا يُخزّن الرد المالي", async () => {
+    await delivered();
+    await confirmDay();
+    const read = (expected: string) =>
+      w.app.inject({
+        url: `/api/cash-desk?branchId=${w.basra.id}`,
+        method: "GET",
+        headers: { "x-expected-user-id": expected },
+        cookies: { dahab_session: cashier },
+      });
+    const ok = await read(
+      (await w.must<{ user: { id: string } }>(cashier, "GET", "/api/auth/me")).user.id,
+    );
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers["cache-control"]).toContain("no-store");
+    expect((await read(courier.id)).statusCode).toBe(409);
+    const blocked = await w.app.inject({
+      url: `/api/couriers/${courier.id}/cash-counts`,
+      method: "POST",
+      headers: { "x-expected-user-id": courier.id },
+      cookies: { dahab_session: cashier },
+      payload: { notes: THE_48, review: null },
+    });
+    expect(blocked.statusCode).toBe(409);
+    expect(await desk()).toMatchObject({ state: "waiting", closingId: null });
+  });
+  test("تبويبان للعد الأول لا يستهلكان إعادة العد ولا يفتحان إقفالاً جديداً بعد انتهائه", async () => {
+    await delivered();
+    await confirmDay();
+    const send = (review: unknown, notes = THE_38) =>
+      w.call(cashier, "POST", `/api/couriers/${courier.id}/cash-counts`, { notes, review });
+    const pair = await Promise.all([send(null), send(null)]);
+    expect(pair.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const first = pair.find((r) => r.statusCode === 200)?.json() as CashClosing;
+    expect(first.counts).toHaveLength(1);
+    const review = { id: first.id, counts: 1, answer: null };
+    expect((await send({ ...review, id: first.id + 1 })).json().code).toBe("count_changed");
+    expect((await post(w.cookies.courier, first, "answer", { answer: "recount" })).statusCode).toBe(
+      200,
+    );
+    expect((await send(review)).json().code).toBe("count_changed");
+    expect(
+      (await post(w.cookies.supervisor, first, "counts", { notes: THE_38, review })).json().code,
+    ).toBe("count_changed");
+    const current = { ...review, answer: "recount" };
+    const second = await send(current);
+    expect(second.json().counts).toHaveLength(2);
+    expect(
+      (
+        await post(w.cookies.supervisor, first, "witness", {
+          note: "أمام المندوب",
+          review: current,
+        })
+      ).json().code,
+    ).toBe("count_changed");
+    const accepted = await post(w.cookies.supervisor, first, "witness", {
+      note: "أمام المندوب",
+      review: { ...current, counts: 2 },
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect((await send(current)).json().code).toBe("count_changed");
+    expect(await desk()).toMatchObject({ state: "closed", closingId: first.id });
+  });
+});
+
+test("قراءة المحضر مرتبطة بعمل النقد في الفرع دون اشتراط دليل الفروع", async () => {
+  const { key } = await w.must<{ key: string }>(w.cookies.admin, "POST", "/api/roles", {
+    label: "قارئ حسابات الفرع",
+    hint: "يراجع الحسابات دون إدارة الفروع",
+    scopes: ["branch"],
+    permissions: ["dashboard.use", "money.read"],
+    grants: [],
+    requiresMfa: false,
+  });
+  await delivered();
+  await confirmDay();
+  const closing = await counted(THE_38);
+  const path = `/api/cash-closings/${closing.id}`;
+  for (const branch of [w.basra, w.mosul]) {
+    const session = await w.signIn(await w.addPerson(key, "branch", { branchId: branch.id }));
+    expect((await w.call(session, "GET", path)).statusCode).toBe(branch === w.basra ? 200 : 404);
+    expect((await post(session, closing, "counts", { notes: THE_48 })).statusCode).toBe(403);
+  }
 });

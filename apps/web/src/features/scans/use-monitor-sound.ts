@@ -11,8 +11,15 @@ export function useMonitorSound(scans: ScanRow[] | undefined) {
   const [sound, setSound] = useState<Sound>("blocked");
   const turnOn = useCallback(async () => setSound((await wakeSound()) ? "on" : "blocked"), []);
   useEffect(() => {
-    if (localStorage.getItem(KEY) === "muted") setSound("muted");
-    else turnOn();
+    try {
+      if (localStorage.getItem(KEY) === "muted") {
+        setSound("muted");
+        return;
+      }
+    } catch {
+      return;
+    }
+    void turnOn();
   }, [turnOn]);
 
   const heard = useRef<Set<number>>(undefined);
@@ -29,7 +36,11 @@ export function useMonitorSound(scans: ScanRow[] | undefined) {
 
   const toggle = () => {
     const next = sound === "on" ? "muted" : "on";
-    localStorage.setItem(KEY, next);
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+      /* يبقى الاختيار في هذه الشاشة إذا كان التخزين محظوراً */
+    }
     if (next === "on") turnOn();
     else setSound("muted");
   };

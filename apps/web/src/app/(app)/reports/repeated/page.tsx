@@ -7,7 +7,7 @@ import { ReportPage } from "@/features/reports/report-page";
 import { Count, Pager, type ReportColumn, ReportTable } from "@/features/reports/report-table";
 import { useReport } from "@/features/reports/use-report";
 import { listHref } from "@/features/shipments/list-filters";
-import { formatDate, formatNumber } from "@/lib/format";
+import { dayText, formatNumber } from "@/lib/format";
 import { repeatedReportQuery } from "@/lib/report-queries";
 
 export default function RepeatedReportPage() {
@@ -43,7 +43,7 @@ export default function RepeatedReportPage() {
       ),
     },
     { label: "لم تنته بعد", cell: ({ open }) => <Count value={open} /> },
-    { label: "آخرها", cell: ({ lastAt }) => formatDate(lastAt) },
+    { label: "آخرها", cell: ({ lastAt }) => dayText(lastAt) },
   ];
   const ask = (change: Parameters<typeof set>[0]) => set({ page: "", ...change });
   return (

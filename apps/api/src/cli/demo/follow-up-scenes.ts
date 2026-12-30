@@ -3,12 +3,12 @@ import { addDays, type CallBody, followUpAfter, INITIAL_WORK_RULES, isoDayOf } f
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { followUps, shipments } from "../../db/schema/index.ts";
-import { Events } from "../../lib/events.ts";
 import { CallsService } from "../../modules/follow-ups/calls.service.ts";
 import { followShipments, needFollowUp } from "../../modules/follow-ups/follow-up-file.ts";
 import { OperationsService } from "../../modules/shipments/operations.service.ts";
 import { actorFrom } from "./actors.ts";
 import type { DemoCompany } from "./company.ts";
+import { demoEvents } from "./demo-events.ts";
 import type { DemoParcels } from "./parcels.ts";
 
 export async function addFollowUpScenes(
@@ -18,7 +18,7 @@ export async function addFollowUpScenes(
 ): Promise<void> {
   await failVisits(db, parcels);
   const waiting = await openForFailed(db, najaf.id);
-  const events = new Events();
+  const events = demoEvents();
   events.onShipment(followShipments);
   const calls = new CallsService(db, new OperationsService(db, events));
   const support = actorFrom(people.najafSupport);

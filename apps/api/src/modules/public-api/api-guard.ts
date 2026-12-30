@@ -47,6 +47,13 @@ function merchantIn({ headers }: FastifyRequest): number | null {
 }
 export type ApiGuard = ReturnType<typeof createApiGuard>;
 
+/** مفتاح لمتاجر بعينها لا يفتح حساباً ولا متجراً */
+export function wholeAccount(request: FastifyRequest): Member {
+  const { member } = keyOf(request);
+  if (!member.allStores) throw new ApiProblem(403, "key_not_allowed");
+  return member;
+}
+
 /** ما يحرك عملنا الحقيقي: مندوب يخرج، وقضية تُفتح، ومال يُقرأ */
 export const forLiveKeys =
   (guard: ApiGuard): ApiGuard =>

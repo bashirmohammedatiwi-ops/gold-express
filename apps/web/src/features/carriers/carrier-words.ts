@@ -1,5 +1,13 @@
 /** كلمات شركات التوصيل على الشاشة: من يدفع لمن، وحال ربطها، وعدد ما ينتظر معناه */
-import type { CarrierRow } from "@dahab/shared";
+import {
+  CARRIER_MEANINGS,
+  type CarrierLink,
+  type CarrierRow,
+  FAILURE_REASONS,
+  type FailureReason,
+  speaksOurWords,
+  wordsOfCode,
+} from "@dahab/shared";
 import type { Tone } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 
@@ -15,9 +23,16 @@ export function linkBadge({ state, link, linkError }: Linked): { tone: Tone; tex
   if (state === "stopped") return { tone: "neutral", text: "أوقفناها" };
   if (state === "full") return { tone: "bad", text: "متوقفة، بلغت حدها" };
   if (linkError) return { tone: "bad", text: "نظامها لا يجيب" };
-  return link === "manual"
-    ? { tone: "neutral", text: "بلا نظام، بالمسح" }
-    : { tone: "good", text: "يعمل" };
+  if (link === "manual") return { tone: "neutral", text: "بلا نظام، بالمسح" };
+  return { tone: "good", text: link === "portal" ? "من بوابتها" : "يعمل" };
+}
+
+/** ما قالته كما يُقرأ. رموز نظامها هي تبقى كما كتبها */
+export function saidText(link: CarrierLink, code: string): string {
+  const words = speaksOurWords(link) ? wordsOfCode(code) : null;
+  if (!words) return code;
+  const why = words.reason && FAILURE_REASONS[words.reason as FailureReason];
+  return [CARRIER_MEANINGS[words.saying], why].filter(Boolean).join("، ");
 }
 
 /** «حالة واحدة»، «حالتان»، «3 حالات»، «11 حالة» */

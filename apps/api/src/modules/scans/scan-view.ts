@@ -77,19 +77,36 @@ export async function viewSession(
   id: number,
   last: number,
 ): Promise<ScanSession> {
-  const session = await readSession(tx, actor, id);
-  const [row] = await tx.select(LISTED).from(scanSessions).where(eq(scanSessions.id, id));
-  if (!row) throw notFound("عمل المسح");
+  const [found] = await tx
+    .select({ session: scanSessions, branchName: LISTED.branchName })
+    .from(scanSessions)
+    .where(and(eq(scanSessions.id, id), inBranches(actor, scanSessions.branchId)));
+  if (!found) throw notFound("عمل المسح");
+  const { session, branchName } = found;
   const done = await tx
     .select()
     .from(scans)
     .where(eq(scans.sessionId, id))
     .orderBy(desc(scans.id))
     .limit(last);
-  const { scanned, refused, ...shown } = withTimes(row);
+  const { kind, branchId, subject, openedByName, openedAt, closedAt, tripId } = session;
+  const shown = withTimes({
+    id,
+    kind,
+    branchId,
+    branchName,
+    subject,
+    openedByName,
+    openedAt,
+    closedAt,
+    tripId,
+  });
+  const counters = await countersOf(tx, session);
   return {
-    ...{ ...shown, tripId: session.tripId, counters: await countersOf(tx, session) },
-    ...{ aside: await asideOf(tx, session, last), scans: done.map(toScan) },
+    ...shown,
+    counters,
+    aside: counters.extra ? await asideOf(tx, session, last) : [],
+    scans: done.map(toScan),
   };
 }
 

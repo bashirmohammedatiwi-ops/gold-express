@@ -58,6 +58,7 @@ export const PERMISSION_LABELS = {
   "advances.decide": "قرار سلف التجار وحدها للشركة كلها",
   "differences.decide": "قرار النقص والزيادة في النقد",
   "tickets.work": "الرد على تذاكر الدعم",
+  "messages.manage": "رسائل الزبائن وإعلانات التجار",
   "merchant_teams.stop": "إيقاف موظف تاجر، وفتح رموز رقمه، بطلب صاحب الحساب",
   "cases.work": "فتح القضايا والعمل عليها",
   "cases.decide": "قرار القضايا وإغلاقها",
@@ -110,6 +111,7 @@ export const SENSITIVE_PERMISSIONS: readonly Permission[] = [
   "openings.sign",
   "openings.check",
   "openings.approve",
+  "messages.manage",
 ];
 
 export interface PermissionHolder {
@@ -117,6 +119,33 @@ export interface PermissionHolder {
 }
 export const can = (who: PermissionHolder, permission: Permission): boolean =>
   who.permissions.includes(permission);
+
+/** يعيد الإدخال الصف المنشأ، فتحتاج الكتابة إلى إحدى صلاحيات رؤية الصف في قاعدة البيانات. */
+export const canQuickEnter = (who: PermissionHolder): boolean =>
+  can(who, "shipments.write") &&
+  (can(who, "shipments.read") || can(who, "shipments.store") || can(who, "shipments.carry"));
+
+/** تُري ولا تفعل. السجل ليس منها: من يراجعه يحفظ بحثه ويطلب هاتفاً باسمه */
+const VIEW_PERMISSIONS: readonly Permission[] = [
+  "dashboard.use",
+  "branches.read",
+  "users.read",
+  "merchants.read",
+  "prices.read",
+  "shipments.read",
+  "money.read",
+];
+/** دوره اطلاع فقط: السيرفر يرفض منه كل كتابة إلا على حسابه، والشاشات لا تعرض له زراً */
+export const onlyReads = (who: PermissionHolder): boolean =>
+  who.permissions.every((permission) => VIEW_PERMISSIONS.includes(permission));
+
+/** يكتب الشحنات ولا يعمل عليها بعد ذلك، فلا يحتاج مجموع نقد */
+export const onlyEnters = (who: PermissionHolder): boolean =>
+  can(who, "shipments.write") &&
+  !can(who, "money.read") &&
+  who.permissions.every(
+    (permission) => permission === "shipments.write" || VIEW_PERMISSIONS.includes(permission),
+  );
 
 /** أين يقف المستخدم */
 export interface Place {

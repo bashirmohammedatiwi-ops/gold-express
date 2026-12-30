@@ -23,16 +23,22 @@ test("الإعداد الحقيقي بلا حسابات خارجية يعمل، 
 
 test("ما يكشف بيانات الناس يوقف السيرفر الحقيقي قبل أن يبدأ", () => {
   expect(load({ MESSAGES: "print" })).toThrow(/print/);
+  expect(load({ PUSH: "print" })).toThrow(/PUSH=print/);
   expect(load({ WEBHOOKS_LOCAL: "true" })).toThrow(/WEBHOOKS_LOCAL/);
   expect(load({ ASSISTANT: "rehearsal" })).toThrow(/rehearsal/);
   expect(load({ ...BUCKET, BUCKET_URL: "http://s3.example/dahab" })).toThrow(/https/);
 });
 
-test("بوابة التاجر على اسم غير اسم لوحة الموظفين، وإلا اختلط دخولهم", () => {
+test("لكل بوابة اسم وحدها غير اسم لوحة الموظفين، وإلا اختلط دخولهم", () => {
   expect(load({ PORTAL_ORIGIN: "https://portal.example/" })().PORTAL_ORIGIN).toBe(
     "https://portal.example",
   );
   expect(load({ PORTAL_ORIGIN: REAL.WEB_ORIGIN })).toThrow(/PORTAL_ORIGIN/);
+  const portal = "https://portal.example";
+  for (const taken of [REAL.WEB_ORIGIN, portal]) {
+    const both = { PORTAL_ORIGIN: portal, CARRIERS_ORIGIN: taken };
+    expect(load(both)).toThrow(/CARRIERS_ORIGIN/);
+  }
 });
 
 test("نسخة التدريب لا تصل حساباً مدفوعاً ولا مخزن الصور", () => {

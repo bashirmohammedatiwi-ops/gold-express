@@ -1,0 +1,1 @@
+ALTER TABLE "branches" ADD COLUMN "areas_at_opening" integer[] DEFAULT '{}' NOT NULL;

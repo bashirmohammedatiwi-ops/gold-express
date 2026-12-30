@@ -6,25 +6,29 @@ import {
   type CaseDetail,
   type CaseEventKind,
   type CaseStep,
+  can,
+  onlyReads,
   problemOf,
 } from "@dahab/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, FormError } from "@/components/ui";
 import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
 import { ProposeDialog } from "@/features/compensations/propose-dialog";
-import { api } from "@/lib/api";
-import { useSave } from "@/lib/queries";
-import { AssignDialog, CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
+import { api, RequestError } from "@/lib/api";
+import { useMe } from "@/lib/queries";
+import { DecideDialog } from "./case-dialogs";
 import { LateCashDialog } from "./late-cash-dialog";
 
-type Asked = Exclude<CaseStep, "take"> | "decide" | "propose" | "charge" | "late_cash";
-type Action = Asked | "take";
+export type DraftStep = Exclude<CaseStep, "take">;
+type Asked = "decide" | "propose" | "charge" | "late_cash";
+type Action = Asked | "take" | DraftStep;
 
 /** بعدها صار للقضية جواب، فإغلاقها هو الأقرب */
 const ANSWERED: readonly CaseEventKind[] = ["resume", "waited_long", "decided"];
 
 /** الأقرب إلى الحل أولاً: أول المتاح زر ذهبي، والثاني بجانبه، والبقية عند الطلب */
-function actionsOf(item: CaseDetail) {
+function actionsOf(item: CaseDetail, me: ReturnType<typeof useMe>) {
   const { steps, decisions, canPropose, isMine, ownerName, kind } = item;
   // قبل أن يُسأل أحد، السؤال جواب مساوٍ للإغلاق
   const isUnasked = item.events.every((event) => !ANSWERED.includes(event.kind));
@@ -48,7 +52,26 @@ function actionsOf(item: CaseDetail) {
     ["charge", item.chargeable !== null && item.closedAt !== null],
     ["late_cash", item.lateCash !== null],
   ];
-  const actions = ordered.filter(([, allowed]) => allowed).map(([action]) => action);
+  const actions = ordered
+    .filter(([action, allowed]) => {
+      if (!allowed || onlyReads(me)) return false;
+      switch (action) {
+        case "decide":
+          return can(me, "differences.decide") || can(me, "cash.receive");
+        case "propose":
+          return can(me, "compensations.propose");
+        case "charge":
+          return (
+            can(me, "differences.decide") &&
+            (kind === "cash_shortage" || can(me, "cases.work") || can(me, "tickets.work"))
+          );
+        case "late_cash":
+          return can(me, "cash.receive");
+        default:
+          return can(me, "cases.work");
+      }
+    })
+    .map(([action]) => action);
   const isOpen = item.closedAt === null;
   const isWaitingForMe = isOpen && (isMine || decisions.length > 0 || ownerName === null);
   // إغلاق ما قد يُعوّض تاجره ليس الجواب الأول
@@ -60,21 +83,68 @@ function actionsOf(item: CaseDetail) {
   return { actions, isGold: isWaitingForMe && isPlain && !isEven };
 }
 
-/** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها */
-export function useCaseActions(item: CaseDetail, withGold: boolean) {
+/** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها. isSecond: كلها عند الطلب */
+export function useCaseActions(
+  item: CaseDetail,
+  {
+    withGold,
+    isSecond,
+    onDraft,
+  }: { withGold: boolean; isSecond: boolean; onDraft: (step: DraftStep) => void },
+) {
   const [asked, setAsked] = useState<Asked>();
-  const take = useSave(() =>
-    api(`/cases/${item.id}/steps`, { method: "POST", body: { step: "take" } }),
-  );
-  const { actions, isGold } = actionsOf(item);
-  const [first, second, ...others] = actions;
+  const me = useMe();
+  const client = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["case", item.id] }),
+      client.invalidateQueries({ queryKey: ["cases"] }),
+      client.invalidateQueries({ queryKey: ["overview"] }),
+    ]);
+  const take = useMutation({
+    retry: false,
+    mutationFn: () =>
+      api(`/cases/${item.id}/steps`, {
+        method: "POST",
+        body: {
+          step: "take",
+          expectedUserId: me.id,
+          expectedEventId: item.events.at(-1)?.id ?? null,
+          expectedIsMine: item.isMine,
+        },
+      }),
+    onSuccess: refresh,
+    onError: async (error) => {
+      if (error instanceof RequestError && [403, 404, 409].includes(error.status)) await refresh();
+    },
+  });
+  const { actions, isGold } = actionsOf(item, me);
+  const [first, second] = isSecond ? [] : actions;
+  const others = isSecond ? actions : actions.slice(2);
   const button = (action: Action, size: "main" | "normal", isMain = false) => (
     <Button
       key={action}
       size={size}
       variant={isMain ? "gold" : "secondary"}
       busy={take.isPending}
-      onClick={() => (action === "take" ? take.mutate(undefined) : setAsked(action))}
+      onClick={() => {
+        switch (action) {
+          case "take":
+            take.mutate(undefined);
+            break;
+          case "close":
+          case "reopen":
+          case "assign":
+          case "note":
+          case "wait":
+          case "resume":
+          case "ask_decision":
+            onDraft(action);
+            break;
+          default:
+            setAsked(action);
+        }
+      }}
     >
       {labelOf(action, item)}
     </Button>
@@ -87,8 +157,15 @@ export function useCaseActions(item: CaseDetail, withGold: boolean) {
         {second && button(second, "main")}
       </>
     ),
-    more: others.length > 0 && others.map((action) => button(action, "normal")),
-    dialog: asked && <Asking action={asked} item={item} onClose={() => setAsked(undefined)} />,
+    more: others.length > 0 && (
+      <>
+        {others.map((action) => button(action, "normal"))}
+        {isSecond && <FormError error={take.error} />}
+      </>
+    ),
+    dialog: asked && actions.includes(asked) && (
+      <Asking action={asked} item={item} onClose={() => setAsked(undefined)} />
+    ),
   };
 }
 
@@ -111,13 +188,5 @@ function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose
       return <OpenChargeDialog {...props} />;
     case "late_cash":
       return <LateCashDialog {...props} />;
-    case "assign":
-      return <AssignDialog {...props} />;
-    case "wait":
-      return <WaitDialog {...props} />;
-    case "close":
-      return <CloseDialog {...props} />;
-    default:
-      return <StepDialog {...props} step={action} />;
   }
 }

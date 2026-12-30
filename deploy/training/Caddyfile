@@ -29,6 +29,8 @@
 		header Cache-Control "no-cache"
 		header X-Content-Type-Options nosniff
 		header Referrer-Policy same-origin
+		# صفحة غيرنا لا تضع التطبيق داخلها وتخدع من يضغط
+		header X-Frame-Options DENY
 		try_files {path} /index.html
 		file_server
 	}
@@ -52,6 +54,11 @@
 	# نسخة نُصبت قبل البوابة تأخذ من compose.yml اسماً لا يصل إليه أحد
 	@portal header Host {$PORTAL}
 	handle @portal {
+		import web
+	}
+
+	@carriers header Host {$CARRIERS}
+	handle @carriers {
 		import web
 	}
 
