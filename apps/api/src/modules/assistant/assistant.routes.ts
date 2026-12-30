@@ -20,6 +20,7 @@ import { OwnMoneyService } from "../merchant-money/own-money.service.ts";
 import { OwnShipmentsReader } from "../merchant-shipments/own-shipments.reader.ts";
 import { phoneCodesFor } from "../merchant-team/phone-codes.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
+import { ticketReader, ticketReadHeaders } from "../tickets/ticket-read.ts";
 import { TicketStepsService } from "../tickets/ticket-steps.service.ts";
 import { AssistantChangesService } from "./assistant-changes.ts";
 import { AssistantChatService, forgetOldChats } from "./chat.service.ts";
@@ -117,9 +118,15 @@ function readingRoutes(app: App, readings: ReadingsService): void {
     "/api/tickets/:id/reading",
     {
       onRequest: allow("tickets.work"),
-      schema: { params: idParam, response: { 200: ticketReadingResponse } },
+      schema: {
+        headers: ticketReadHeaders,
+        params: idParam,
+        response: { 200: ticketReadingResponse },
+      },
     },
-    async (request) => ({ reading: await readings.get(actorOf(request), request.params.id) }),
+    async (request, reply) => ({
+      reading: await readings.get(ticketReader(request, reply), request.params.id),
+    }),
   );
   app.post(
     "/api/tickets/:id/reading",

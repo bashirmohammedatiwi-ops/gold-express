@@ -315,6 +315,28 @@ describe("الجواب والإغلاق", () => {
     expect(await next()).toMatchObject({ mine: 1, doneToday: 1 });
   });
 
+  test("التذكرة والتالية لا تُخزّنان ولا تُعرضان بعد تبدّل حساب الموظف", async () => {
+    const id = await open();
+    for (const url of ["/api/tickets/next", `/api/tickets/${id}`]) {
+      const read = (expectedUserId: string) =>
+        w.app.inject({
+          method: "GET",
+          url,
+          cookies: { dahab_session: support },
+          headers: { "x-expected-user-id": expectedUserId },
+        });
+      const valid = await read(supportPerson.id);
+      expect(valid.statusCode).toBe(200);
+      expect(valid.headers["cache-control"]).toContain("no-store");
+      expect(valid.json()).toMatchObject(url.endsWith("next") ? { ticket: { id } } : { id });
+      const stale = await read(managerPerson.id);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "work_changed" });
+      expect(stale.body).not.toContain("متى تصل الدفعة");
+      expect((await read("bad")).statusCode).toBe(422);
+    }
+  });
+
   test("لا يكشف الهاتف للمدقق أو الحساب المتبدّل أو بعد انتقال التذكرة أو إغلاقها", async () => {
     const id = await open();
     const path = `/api/tickets/${id}/phone`;

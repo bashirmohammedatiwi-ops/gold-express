@@ -12,6 +12,7 @@ import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { nextTicketQuery, ticketQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
+import type { AnswerDraft } from "./ticket-answer";
 import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
 import { stillAllowed, useWritten } from "./written-ticket";
@@ -34,24 +35,28 @@ export function SupportNow() {
 
 function Queue({ scope }: { scope: string }) {
   const [draft, setDraft] = useState<TicketDetail>();
-  const [draftText, setDraftText] = useState<string>();
+  const [answer, setAnswer] = useState<AnswerDraft>();
+  const userId = useMe().id;
   const [generation, setGeneration] = useState(0);
   const [saved, setSaved] = useState<{ id: number; said: string }>();
   const [leaving, setLeaving] = useState(false);
   const writing = useWritten();
   const { draft: message, set: setMessage } = writing;
   const pinned = draft ?? message?.ticket;
-  const base = nextTicketQuery;
+  const base = nextTicketQuery(userId);
   const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !pinned });
   const client = useQueryClient();
-  const writingId = message?.ticket.id;
+  const writingId = message?.ticket.id ?? (answer?.rejection !== undefined ? draft?.id : undefined);
   // لا نعيد نسخة الدور السابقة بعد سحب الإسناد أو مغادرة الحوار.
   useEffect(() => {
     if (writingId)
-      void client.resetQueries({ queryKey: [...nextTicketQuery.queryKey, scope], exact: true });
-  }, [client, scope, writingId]);
+      void client.resetQueries({
+        queryKey: [...nextTicketQuery(userId).queryKey, scope],
+        exact: true,
+      });
+  }, [client, scope, writingId, userId]);
   // عند الكتابة نحدّث التذكرة نفسها بدلاً من تبديلها بتذكرة أعجل.
-  const detail = ticketQuery(pinned?.id ?? 0);
+  const detail = ticketQuery(pinned?.id ?? 0, userId);
   const current = useQuery({
     ...detail,
     queryKey: [...detail.queryKey, "editing", scope],
@@ -67,34 +72,37 @@ function Queue({ scope }: { scope: string }) {
     setLeaving(true);
     await query.refetch();
     setGeneration((value) => value + 1);
-    setDraftText(undefined);
+    setAnswer(undefined);
     setMessage(undefined);
     setDraft(undefined);
     setLeaving(false);
   }
   const temporary =
     current.error instanceof RequestError &&
-    (current.error.status === 0 || current.error.status >= 500);
+    (current.error.code === "offline" ||
+      current.error.status === 429 ||
+      current.error.status === 0 ||
+      current.error.status >= 500);
   const lost =
     !!draft &&
     !temporary &&
     (!ticket?.isMine || !!ticket.closedAt || !ticket.steps.includes("solve"));
   useEffect(() => {
-    if (lost) setDraftText(undefined);
+    if (lost) setAnswer(undefined);
   }, [lost]);
   const invalid = !!message && !temporary && !stillAllowed(ticket, message);
   useEffect(() => {
     if (invalid || lost) setMessage(undefined);
   }, [invalid, lost, setMessage]);
   if (
-    (draft && (temporary || lost || draftText === undefined)) ||
+    (draft && (temporary || lost || answer === undefined)) ||
     (message && (temporary || invalid))
   ) {
     return (
       <Page narrow title="الدعم الآن">
         <Panel>
           <div className="grid gap-3 p-5">
-            {temporary && (draftText !== undefined || message) ? (
+            {temporary && (answer !== undefined || message) ? (
               <>
                 <p role="alert">تعذّر تحديث التذكرة. مسودتك باقية في هذه الصفحة حتى يعود الاتصال.</p>
                 <Button busy={current.isFetching} onClick={() => void current.refetch()}>
@@ -150,9 +158,13 @@ function Queue({ scope }: { scope: string }) {
           writing={writing}
           key={JSON.stringify([scope, ticket.id, generation, ticket.isMine])}
           ticket={ticket}
-          initialText={draftText}
+          answer={answer}
           onDraft={(value) => {
-            setDraftText(value);
+            setAnswer(value);
+            if (!value) {
+              setDraft(undefined);
+              return;
+            }
             if (!draft) {
               setSaved(undefined);
               setDraft(ticket);

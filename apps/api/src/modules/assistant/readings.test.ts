@@ -205,6 +205,59 @@ describe("اقتراح الرد", () => {
     return id;
   };
 
+  test("لا تُخزّن قراءة المساعد ولا تظهر لحساب تبدّل", async () => {
+    const id = await suggested();
+    const { user } = await b.must<{ user: { id: string } }>(support, "GET", "/api/auth/me");
+    const read = (expectedUserId: string) =>
+      b.app.inject({
+        method: "GET",
+        url: `/api/tickets/${id}/reading`,
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": expectedUserId },
+      });
+    const valid = await read(user.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    expect(valid.json()).toMatchObject({ reading: { reply: "نعود إليك اليوم" } });
+    const stale = await read(randomUUID());
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "work_changed" });
+    expect(stale.body).not.toContain("نعود إليك اليوم");
+    expect((await read("bad")).statusCode).toBe(422);
+  });
+
+  test("الحدث الأحدث يمنع إرسال الاقتراح أو رفضه قبل أن يراجعه الموظف", async () => {
+    const id = await suggested();
+    const expectedEventId = (await get(id)).events.at(-1)?.id;
+    expect(expectedEventId).toBeGreaterThan(0);
+    await b.must(support, "POST", `/api/tickets/${id}/steps`, {
+      step: "note",
+      note: "نحتاج تأكيداً جديداً",
+    });
+    const before = await get(id);
+    expect(before.events.at(-1)?.kind).toBe("note");
+    const draft = await readingOf(id);
+    expect(draft).toMatchObject({ verdict: null, mayJudge: true });
+    for (const action of [
+      { verdict: "send", text: "نعود إليك اليوم" },
+      { verdict: "reject", note: "اقتراح قديم" },
+    ]) {
+      const response = await judge(id, { ...action, expectedEventId });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "ticket_changed" });
+      expect(await readingOf(id)).toEqual(draft);
+      expect((await get(id)).events).toEqual(before.events);
+      expect((await get(id)).status).toBe("open");
+    }
+    const fresh = await judge(id, {
+      verdict: "send",
+      text: "نعود إليك اليوم",
+      expectedEventId: before.events.at(-1)?.id,
+    });
+    expect(fresh.statusCode).toBe(200);
+    expect((await readingOf(id))?.verdict).toBe("sent");
+  });
+
   test("تبدّل الموظف أو الإسناد لا يستهلك اقتراح المساعد بالإرسال أو الرفض", async () => {
     const id = await suggested();
     const { user } = await b.must<{ user: { id: string } }>(support, "GET", "/api/auth/me");
@@ -227,8 +280,9 @@ describe("اقتراح الرد", () => {
     expect((await get(id)).status).toBe("open");
     expect((await readingOf(id))?.verdict).toBeNull();
     await b.must(support, "POST", `/api/tickets/${id}/steps`, { step: "take" });
+    const expectedEventId = (await get(id)).events.at(-1)?.id;
     const results = await Promise.all(
-      answers.map((answer) => judge(id, { ...answer, ...expected })),
+      answers.map((answer) => judge(id, { ...answer, ...expected, expectedEventId })),
     );
     expect(results.map((response) => response.statusCode).sort()).toEqual([200, 409]);
     const sent = results[0]?.statusCode === 200;

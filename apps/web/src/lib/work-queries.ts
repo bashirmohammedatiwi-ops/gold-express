@@ -118,11 +118,12 @@ export const myFollowUpQuery = (scope: string, expectedUserId: string) =>
     queryFn: ({ signal }) => api<NextFollowUp>("/follow-ups/mine", { signal, expectedUserId }),
     ...LIVE,
   });
-export const nextTicketQuery = queryOptions({
-  queryKey: ["tickets", "next"],
-  queryFn: () => api<NextTicket>("/tickets/next"),
-  ...LIVE,
-});
+export const nextTicketQuery = (expectedUserId: string) =>
+  queryOptions({
+    queryKey: ["tickets", "next"],
+    queryFn: ({ signal }) => api<NextTicket>("/tickets/next", { signal, expectedUserId }),
+    ...LIVE,
+  });
 export const ticketsQuery = (filters: Filters) => ({
   ...listQuery<Ticket, string>("tickets", filters),
   ...LIVE,
@@ -133,10 +134,10 @@ export const ticketCountsQuery = (branchId: string | number, scope: string) =>
     queryFn: () => api<TicketCounts>(`/ticket-counts${queryString({ branchId })}`),
     ...LIVE,
   });
-export const ticketQuery = (id: number) =>
+export const ticketQuery = (id: number, expectedUserId: string) =>
   queryOptions({
     queryKey: ["ticket", id],
-    queryFn: () => api<TicketDetail>(`/tickets/${id}`),
+    queryFn: ({ signal }) => api<TicketDetail>(`/tickets/${id}`, { signal, expectedUserId }),
     ...LIVE,
   });
 /** تحت مفتاح التذكرة، فيتجدد معها */
@@ -145,10 +146,11 @@ export const customerPrivacyQuery = (id: number) =>
     queryKey: ["ticket", id, "customer-card"],
     queryFn: () => api<CustomerPrivacy>(`/tickets/${id}/customer-card`),
   });
-export const ticketReadingQuery = (id: number) =>
+export const ticketReadingQuery = (id: number, expectedUserId: string) =>
   queryOptions({
     queryKey: ["ticket", id, "reading"],
-    queryFn: () => api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`),
+    queryFn: ({ signal }) =>
+      api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`, { signal, expectedUserId }),
     ...LIVE,
   });
 export const ticketColleaguesQuery = (id: number) =>

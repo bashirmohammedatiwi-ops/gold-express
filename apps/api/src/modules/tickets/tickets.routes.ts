@@ -19,6 +19,7 @@ import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { AppError } from "../../lib/errors.ts";
 import { ticketClock } from "./ticket-clock.ts";
+import { ticketReader, ticketReadHeaders } from "./ticket-read.ts";
 import { TicketStepsService } from "./ticket-steps.service.ts";
 import { TicketViewService } from "./ticket-view.service.ts";
 import { ticketExports } from "./tickets.exports.ts";
@@ -68,16 +69,23 @@ export const ticketsModule: Module = {
     );
     app.get(
       "/api/tickets/next",
-      { onRequest: allow(...READERS), schema: { response: { 200: nextTicketSchema } } },
-      async (request) => tickets.next(actorOf(request)),
+      {
+        onRequest: allow(...READERS),
+        schema: { headers: ticketReadHeaders, response: { 200: nextTicketSchema } },
+      },
+      async (request, reply) => tickets.next(ticketReader(request, reply)),
     );
     app.get(
       "/api/tickets/:id",
       {
         onRequest: allow(...READERS),
-        schema: { params: idParam, response: { 200: ticketDetailSchema } },
+        schema: {
+          headers: ticketReadHeaders,
+          params: idParam,
+          response: { 200: ticketDetailSchema },
+        },
       },
-      async (request) => tickets.get(actorOf(request), request.params.id),
+      async (request, reply) => tickets.get(ticketReader(request, reply), request.params.id),
     );
     app.get(
       "/api/tickets/:id/colleagues",

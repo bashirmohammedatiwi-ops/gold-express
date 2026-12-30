@@ -1,25 +1,24 @@
 "use client";
 
 import { can, onlyReads, TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
 import { useState } from "react";
 import { Beside } from "@/components/beside";
-import { NoteDialog } from "@/components/note-dialog";
 import { PhotoStrip } from "@/components/photo-strip";
-import { Button, FormError, TextArea, WorkPanel } from "@/components/ui";
+import { Button, FormError, WorkPanel } from "@/components/ui";
 import { ReadingNote } from "@/features/assistant/reading-note";
 import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
 import { useMe, useModuleIsOn, useSave } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
-import { forgetSaved, markWritten } from "@/lib/unsaved";
 import { ticketReadingQuery } from "@/lib/work-queries";
+import { Answer, type DraftControls } from "./ticket-answer";
 import { isWritten, TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
 import { TicketPhone } from "./ticket-phone";
-import { endOf, isLate, priorityOf, stateOf, suggestedAnswer } from "./ticket-text";
+import { endOf, isLate, priorityOf, stateOf } from "./ticket-text";
 import type { Writing } from "./written-ticket";
 
 /** ما يُكتب أو يُختار في نافذة. الجواب وحده يُكتب في البطاقة نفسها */
@@ -43,13 +42,6 @@ const ORDER = Object.keys(LABELS) as TicketQuestion[];
 const MAIN: readonly TicketStep[] = ["to_case", "answer", "confirm", "review"];
 
 /** تذكرة واحدة: من ومتى وماذا قال، ثم الجواب أو القضية. والتفاصيل عند الطلب */
-interface DraftControls {
-  initialText?: string;
-  onDraft?: (value: string) => void;
-  onDiscard?: () => void;
-  leaving?: boolean;
-}
-
 export function TicketPanel({
   ticket,
   writing,
@@ -79,7 +71,7 @@ export function TicketPanel({
     }),
   );
   const isRead = useModuleIsOn("assistant");
-  const base = ticketReadingQuery(id);
+  const base = ticketReadingQuery(id, me.id);
   const enabled = mayWork && isRead;
   const read = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
   const reading = enabled && read.isSuccess ? read.data.reading : undefined;
@@ -143,6 +135,7 @@ export function TicketPanel({
               {...draft}
               ticket={ticket}
               suggested={reading?.mayJudge ? reading.reply : null}
+              uncertain={enabled && !read.isSuccess}
               onDone={() => onDone("أُجيب عنها")}
             />
           )}
@@ -208,116 +201,5 @@ function LastWord({ ticket }: { ticket: TicketDetail }) {
       {said?.note && `: ${said.note}`}
       {said && <span className="text-sm text-muted">، {formatMoment(said.at)}</span>}
     </p>
-  );
-}
-
-/** اقتراح المساعد أو حال الشحنة يملأ الحقل، والموظف يغيره كما يريد */
-function Answer({
-  initialText,
-  onDraft,
-  onDiscard,
-  leaving,
-  ticket,
-  suggested,
-  onDone,
-}: DraftControls & {
-  ticket: TicketDetail;
-  suggested: string | null;
-  onDone: () => void;
-}) {
-  const [typed, setTyped] = useState(initialText);
-  const [rejects, setRejects] = useState(false);
-  const note = typed ?? suggested ?? suggestedAnswer(ticket);
-  const guard = { expectedUserId: useMe().id, expectedIsMine: ticket.isMine };
-  const client = useQueryClient();
-  const save = useMutation({
-    retry: false,
-    mutationFn: () =>
-      suggested
-        ? api(`/tickets/${ticket.id}/reading`, {
-            method: "POST",
-            body: { verdict: "send", text: note, ...guard },
-          })
-        : api(`/tickets/${ticket.id}/steps`, {
-            method: "POST",
-            body: { step: "solve", note, ...guard },
-          }),
-    onSuccess: async () => {
-      forgetSaved();
-      onDone();
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["tickets"] }),
-        client.invalidateQueries({
-          queryKey: ["ticket", ticket.id],
-          refetchType: onDraft ? "none" : "active",
-        }),
-        client.invalidateQueries({ queryKey: ["assistant-reviews"] }),
-        client.invalidateQueries({ queryKey: ["overview"] }),
-      ]);
-    },
-  });
-  const locked = leaving || save.isPending || save.isSuccess;
-
-  return (
-    <>
-      <form
-        ref={(form) => {
-          if (form && typed !== undefined && !locked) markWritten(form);
-        }}
-        className="grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!locked) save.mutate();
-        }}
-      >
-        <TextArea
-          label={ticket.asker === "merchant" ? "جوابك له، ويقرؤه في تطبيقه" : "الجواب الذي قلته له"}
-          name="note"
-          required
-          value={note}
-          readOnly={locked}
-          onChange={(event) => {
-            onDraft?.(event.target.value);
-            setTyped(event.target.value);
-          }}
-          {...(suggested && { hint: "اقترحه المساعد. اقرأه قبل إرساله." })}
-        />
-        {typed !== undefined && onDiscard && !save.isSuccess && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-sand p-3">
-            <p className="text-sm text-muted">مسودة على هذا الجهاز فقط، تُحذف عند مغادرة الصفحة.</p>
-            <Button
-              variant="quiet"
-              disabled={locked}
-              onClick={() => {
-                if (window.confirm("ترك المسودة والعودة إلى دورك؟ سيُحذف ما كتبت.")) onDiscard();
-              }}
-            >
-              ترك المسودة
-            </Button>
-          </div>
-        )}
-        <Button type="submit" variant="gold" size="main" disabled={locked} busy={save.isPending}>
-          أجبته
-        </Button>
-        {suggested && (
-          <Button variant="quiet" onClick={() => setRejects(true)}>
-            اقتراح المساعد لا يناسب
-          </Button>
-        )}
-        <FormError error={save.error} />
-      </form>
-      {/* خارج النموذج، وإلا أرسل حفظها الجواب أيضاً */}
-      {rejects && (
-        <NoteDialog
-          path={`/tickets/${ticket.id}/reading`}
-          body={{ verdict: "reject", ...guard }}
-          title="اقتراح لا يناسب"
-          description="يُمسح من الحقل، ويُحسب في نتيجة المساعد."
-          label="ما الخطأ فيه؟"
-          action="امسحه"
-          onClose={() => setRejects(false)}
-        />
-      )}
-    </>
   );
 }

@@ -3,10 +3,10 @@ import {
   type AuditAction,
   type CasePerson,
   type TicketBody,
-  type TicketExpectations,
   type TicketOpened,
   type TicketStep,
   type TicketStepBody,
+  type TicketStepExpectations,
   topicOf,
 } from "@dahab/shared";
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -88,17 +88,11 @@ export class TicketStepsService {
     return this.#db.asActor(actor, async (tx) => {
       // لا تدخل توقعات الشاشة في سجل الإسناد وإعادة الفتح.
       const { expectedUserId, expectedIsMine, expectedEventId, ...body } = input;
-      const row = await lockForStep(tx, actor, id, { expectedUserId, expectedIsMine });
-      if (expectedEventId !== undefined) {
-        const [latest] = await tx
-          .select({ id: ticketEvents.id })
-          .from(ticketEvents)
-          .where(eq(ticketEvents.ticketId, id))
-          .orderBy(desc(ticketEvents.id))
-          .limit(1);
-        if (latest?.id !== expectedEventId)
-          throw new AppError(409, "ticket_changed", "تغيّر سجل التذكرة. راجعه قبل المتابعة.");
-      }
+      const row = await lockForStep(tx, actor, id, {
+        expectedUserId,
+        expectedIsMine,
+        expectedEventId,
+      });
       await this.stepLocked(tx, actor, row, body, meta);
     });
   }
@@ -187,13 +181,23 @@ export async function lockForStep(
   tx: Tx,
   actor: Actor,
   id: number,
-  { expectedUserId, expectedIsMine }: TicketExpectations,
+  { expectedUserId, expectedIsMine, expectedEventId }: TicketStepExpectations,
 ): Promise<TicketRow> {
   const row = await lockVisible(tx, actor, id);
   if (expectedUserId !== undefined && expectedUserId !== actor.id)
     throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح التذكرة من جديد.");
   if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
     throw new AppError(409, "ticket_changed", "تغيّر إسناد التذكرة. راجعها قبل المتابعة.");
+  if (expectedEventId !== undefined) {
+    const [latest] = await tx
+      .select({ id: ticketEvents.id })
+      .from(ticketEvents)
+      .where(eq(ticketEvents.ticketId, id))
+      .orderBy(desc(ticketEvents.id))
+      .limit(1);
+    if (latest?.id !== expectedEventId)
+      throw new AppError(409, "ticket_changed", "تغيّر سجل التذكرة. راجعه قبل المتابعة.");
+  }
   return row;
 }
 

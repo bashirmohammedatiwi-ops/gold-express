@@ -71,8 +71,9 @@ export const ticketExpectations = z.object({
   expectedIsMine: z.boolean().optional(),
 });
 export type TicketExpectations = z.infer<typeof ticketExpectations>;
-// نسخة السجل تخص الخطوات المباشرة. لكشف الهاتف وقراءة المساعد عقدهما السابق.
-const ticketStepExpectations = ticketExpectations.extend({ expectedEventId: id.optional() });
+// الخطوات المباشرة والحكم على اقتراح المساعد يعتمدان على آخر حدث شاهده الموظف.
+export const ticketStepExpectations = ticketExpectations.extend({ expectedEventId: id.optional() });
+export type TicketStepExpectations = z.infer<typeof ticketStepExpectations>;
 const withNote = <S extends TicketStep>(step: S) =>
   ticketStepExpectations.extend({ step: z.literal(step), note: why });
 export const ticketStepBody = z.discriminatedUnion("step", [
