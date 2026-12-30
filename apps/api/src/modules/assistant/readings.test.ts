@@ -205,6 +205,37 @@ describe("اقتراح الرد", () => {
     return id;
   };
 
+  test("تبدّل الموظف أو الإسناد لا يستهلك اقتراح المساعد بالإرسال أو الرفض", async () => {
+    const id = await suggested();
+    const { user } = await b.must<{ user: { id: string } }>(support, "GET", "/api/auth/me");
+    const expected = { expectedUserId: user.id, expectedIsMine: true };
+    const answers = [
+      { verdict: "send", text: "نعود إليك اليوم" },
+      { verdict: "reject", note: null },
+    ];
+    for (const answer of answers) {
+      const switched = await judge(id, { ...answer, ...expected }, b.cookies.admin);
+      expect(switched.statusCode).toBe(409);
+      expect(switched.json()).toMatchObject({ code: "work_changed" });
+    }
+    await b.must(b.cookies.admin, "POST", `/api/tickets/${id}/steps`, { step: "take" });
+    for (const answer of answers) {
+      const moved = await judge(id, { ...answer, ...expected });
+      expect(moved.statusCode).toBe(409);
+      expect(moved.json()).toMatchObject({ code: "ticket_changed" });
+    }
+    expect((await get(id)).status).toBe("open");
+    expect((await readingOf(id))?.verdict).toBeNull();
+    await b.must(support, "POST", `/api/tickets/${id}/steps`, { step: "take" });
+    const results = await Promise.all(
+      answers.map((answer) => judge(id, { ...answer, ...expected })),
+    );
+    expect(results.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    const sent = results[0]?.statusCode === 200;
+    expect((await readingOf(id))?.verdict).toBe(sent ? "sent" : "rejected");
+    expect((await get(id)).status).toBe(sent ? "solved" : "open");
+  });
+
   test("يرسله الموظف كما هو أو بعد تعديله، أو يقول إنه لا يناسب", async () => {
     const [sent, edited, rejected] = [await suggested(), await suggested(), await suggested()];
     expect((await judge(sent, { verdict: "send", text: "نعود إليك اليوم" })).statusCode).toBe(200);

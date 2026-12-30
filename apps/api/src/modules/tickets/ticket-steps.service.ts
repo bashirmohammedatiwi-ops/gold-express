@@ -3,6 +3,7 @@ import {
   type AuditAction,
   type CasePerson,
   type TicketBody,
+  type TicketExpectations,
   type TicketOpened,
   type TicketStep,
   type TicketStepBody,
@@ -83,26 +84,34 @@ export class TicketStepsService {
     });
   }
 
-  step(actor: Actor, id: number, body: TicketStepBody, meta: RequestMeta): Promise<void> {
+  step(actor: Actor, id: number, input: TicketStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const row = await lockVisible(tx, actor, id);
-      if (!stepsFor(actor, row).includes(body.step)) {
-        if (row.status === "closed") {
-          throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
-        }
-        throw forbidden("هذه الخطوة ليست لك في هذه التذكرة الآن");
+      // لا تدخل توقعات الشاشة في سجل الإسناد وإعادة الفتح.
+      const { expectedUserId, expectedIsMine, ...body } = input;
+      const row = await lockForStep(tx, actor, id, { expectedUserId, expectedIsMine });
+      await this.stepLocked(tx, actor, row, body, meta);
+    });
+  }
+
+  /** صف قفله lockForStep. يطبّق اقتراح المساعد في معاملة الحكم عليه نفسها. */
+  async stepLocked(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody, meta: RequestMeta) {
+    const { id } = row;
+    if (!stepsFor(actor, row).includes(body.step)) {
+      if (row.status === "closed") {
+        throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
       }
-      await take(tx, actor, row, body);
-      const action = AUDITED[body.step];
-      if (!action) return;
-      await writeAudit(tx, meta, {
-        actor,
-        action,
-        entity: { id, label: topicOf(row.topic).label },
-        branchId: row.branchId,
-        isPrivate: row.isPrivate,
-        after: { ...body },
-      });
+      throw forbidden("هذه الخطوة ليست لك في هذه التذكرة الآن");
+    }
+    await take(tx, actor, row, body);
+    const action = AUDITED[body.step];
+    if (!action) return;
+    await writeAudit(tx, meta, {
+      actor,
+      action,
+      entity: { id, label: topicOf(row.topic).label },
+      branchId: row.branchId,
+      isPrivate: row.isPrivate,
+      after: { ...body },
     });
   }
 
@@ -114,13 +123,7 @@ export class TicketStepsService {
     expectedIsMine?: boolean,
   ): Promise<{ phone: string }> {
     return this.#db.asActor(actor, async (tx) => {
-      // ربما أصبحت شكوى خاصة أثناء انتظار القفل. نعيد فحص الرؤية بصلاحية الموظف نفسه.
-      await lockVisible(tx, actor, id);
-      const [row] = await tx
-        .select()
-        .from(tickets)
-        .where(and(eq(tickets.id, id), ticketsInScope(actor)));
-      if (!row) throw notFound("التذكرة");
+      const row = await lockVisible(tx, actor, id);
       if (row.closedAt !== null) throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
       if (stepsFor(actor, row).length === 0) throw forbidden();
       if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
@@ -170,13 +173,34 @@ const openedOf = ({ id, priority, dueAt }: TicketRow): TicketOpened => ({
   respondBy: dueAt.toISOString(),
 });
 
+export async function lockForStep(
+  tx: Tx,
+  actor: Actor,
+  id: number,
+  { expectedUserId, expectedIsMine }: TicketExpectations,
+): Promise<TicketRow> {
+  const row = await lockVisible(tx, actor, id);
+  if (expectedUserId !== undefined && expectedUserId !== actor.id)
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح التذكرة من جديد.");
+  if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
+    throw new AppError(409, "ticket_changed", "تغيّر إسناد التذكرة. راجعها قبل المتابعة.");
+  return row;
+}
+
 async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<TicketRow> {
   const [seen] = await tx
     .select({ id: tickets.id })
     .from(tickets)
     .where(and(eq(tickets.id, id), ticketsInScope(actor)));
   if (!seen) throw notFound("التذكرة");
-  return lockTicket(tx, id);
+  // ربما أصبحت شكوى خاصة أثناء انتظار القفل. نعيد فحص الرؤية بصلاحية الموظف نفسه.
+  await lockTicket(tx, id);
+  const [row] = await tx
+    .select()
+    .from(tickets)
+    .where(and(eq(tickets.id, id), ticketsInScope(actor)));
+  if (!row) throw notFound("التذكرة");
+  return row;
 }
 
 async function take(tx: Tx, actor: Actor, row: TicketRow, body: TicketStepBody): Promise<void> {

@@ -1,7 +1,7 @@
 "use client";
 
 import { can, onlyReads, TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
 import { useMe, useModuleIsOn, useSave } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
+import { forgetSaved, markWritten } from "@/lib/unsaved";
 import { ticketReadingQuery } from "@/lib/work-queries";
 import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
@@ -41,10 +42,18 @@ const ORDER = Object.keys(LABELS) as TicketQuestion[];
 const MAIN: readonly TicketStep[] = ["to_case", "answer", "confirm", "review"];
 
 /** تذكرة واحدة: من ومتى وماذا قال، ثم الجواب أو القضية. والتفاصيل عند الطلب */
+interface DraftControls {
+  initialText?: string;
+  onDraft?: (value: string) => void;
+  onDiscard?: () => void;
+  leaving?: boolean;
+}
+
 export function TicketPanel({
   ticket,
   onDone = () => {},
-}: {
+  ...draft
+}: DraftControls & {
   ticket: TicketDetail;
   /** بعد خطوة تخرجها من يد صاحبها */
   onDone?: (said: string) => void;
@@ -56,7 +65,10 @@ export function TicketPanel({
   const mayWork = !!scope && can(me, "tickets.work") && !onlyReads(me);
   const steps = mayWork ? ticket.steps : [];
   const step = useSave((body: { step: TicketStep; note?: string }) =>
-    api(`/tickets/${id}/steps`, { method: "POST", body }),
+    api(`/tickets/${id}/steps`, {
+      method: "POST",
+      body: { ...body, expectedUserId: me.id, expectedIsMine: ticket.isMine },
+    }),
   );
   const isRead = useModuleIsOn("assistant");
   const base = ticketReadingQuery(id);
@@ -117,6 +129,8 @@ export function TicketPanel({
           <TicketPhone ticket={ticket} />
           {answers && (
             <Answer
+              key={String(ticket.isMine)}
+              {...draft}
               ticket={ticket}
               suggested={reading?.mayJudge ? reading.reply : null}
               onDone={() => onDone("أُجيب عنها")}
@@ -187,32 +201,61 @@ function LastWord({ ticket }: { ticket: TicketDetail }) {
 
 /** اقتراح المساعد أو حال الشحنة يملأ الحقل، والموظف يغيره كما يريد */
 function Answer({
+  initialText,
+  onDraft,
+  onDiscard,
+  leaving,
   ticket,
   suggested,
   onDone,
-}: {
+}: DraftControls & {
   ticket: TicketDetail;
   suggested: string | null;
   onDone: () => void;
 }) {
-  const [typed, setTyped] = useState<string>();
+  const [typed, setTyped] = useState(initialText);
   const [rejects, setRejects] = useState(false);
   const note = typed ?? suggested ?? suggestedAnswer(ticket);
-  const save = useSave(() =>
-    suggested
-      ? api(`/tickets/${ticket.id}/reading`, {
-          method: "POST",
-          body: { verdict: "send", text: note },
-        })
-      : api(`/tickets/${ticket.id}/steps`, { method: "POST", body: { step: "solve", note } }),
-  );
+  const guard = { expectedUserId: useMe().id, expectedIsMine: ticket.isMine };
+  const client = useQueryClient();
+  const save = useMutation({
+    retry: false,
+    mutationFn: () =>
+      suggested
+        ? api(`/tickets/${ticket.id}/reading`, {
+            method: "POST",
+            body: { verdict: "send", text: note, ...guard },
+          })
+        : api(`/tickets/${ticket.id}/steps`, {
+            method: "POST",
+            body: { step: "solve", note, ...guard },
+          }),
+    onSuccess: async () => {
+      forgetSaved();
+      onDone();
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["tickets"] }),
+        client.invalidateQueries({
+          queryKey: ["ticket", ticket.id],
+          refetchType: onDraft ? "none" : "active",
+        }),
+        client.invalidateQueries({ queryKey: ["assistant-reviews"] }),
+        client.invalidateQueries({ queryKey: ["overview"] }),
+      ]);
+    },
+  });
+  const locked = leaving || save.isPending || save.isSuccess;
+
   return (
     <>
       <form
+        ref={(form) => {
+          if (form && typed !== undefined && !locked) markWritten(form);
+        }}
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate(undefined, { onSuccess: onDone });
+          if (!locked) save.mutate();
         }}
       >
         <TextArea
@@ -220,10 +263,28 @@ function Answer({
           name="note"
           required
           value={note}
-          onChange={(event) => setTyped(event.target.value)}
+          readOnly={locked}
+          onChange={(event) => {
+            onDraft?.(event.target.value);
+            setTyped(event.target.value);
+          }}
           {...(suggested && { hint: "اقترحه المساعد. اقرأه قبل إرساله." })}
         />
-        <Button type="submit" variant="gold" size="main" busy={save.isPending}>
+        {typed !== undefined && onDiscard && !save.isSuccess && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-sand p-3">
+            <p className="text-sm text-muted">مسودة على هذا الجهاز فقط، تُحذف عند مغادرة الصفحة.</p>
+            <Button
+              variant="quiet"
+              disabled={locked}
+              onClick={() => {
+                if (window.confirm("ترك المسودة والعودة إلى دورك؟ سيُحذف ما كتبت.")) onDiscard();
+              }}
+            >
+              ترك المسودة
+            </Button>
+          </div>
+        )}
+        <Button type="submit" variant="gold" size="main" disabled={locked} busy={save.isPending}>
           أجبته
         </Button>
         {suggested && (
@@ -237,7 +298,7 @@ function Answer({
       {rejects && (
         <NoteDialog
           path={`/tickets/${ticket.id}/reading`}
-          body={{ verdict: "reject" }}
+          body={{ verdict: "reject", ...guard }}
           title="اقتراح لا يناسب"
           description="يُمسح من الحقل، ويُحسب في نتيجة المساعد."
           label="ما الخطأ فيه؟"

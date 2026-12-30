@@ -8,14 +8,14 @@ import { AppError, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { ticketsOfMember } from "../merchant-help/own-ticket-view.ts";
 import { stepsFor, ticketsInScope } from "../tickets/ticket-rules.ts";
-import type { TicketStepsService } from "../tickets/ticket-steps.service.ts";
+import { lockForStep, type TicketStepsService } from "../tickets/ticket-steps.service.ts";
 import { changesWhere } from "./assistant-changes.ts";
 
 export class ReadingsService {
   readonly #db: Db;
-  readonly #steps: Pick<TicketStepsService, "step">;
+  readonly #steps: Pick<TicketStepsService, "stepLocked">;
 
-  constructor(db: Db, steps: Pick<TicketStepsService, "step">) {
+  constructor(db: Db, steps: Pick<TicketStepsService, "stepLocked">) {
     this.#db = db;
     this.#steps = steps;
   }
@@ -45,14 +45,16 @@ export class ReadingsService {
     body: ReadingVerdictBody,
     meta: RequestMeta,
   ): Promise<void> {
-    const reading = await this.get(actor, ticketId);
-    if (!reading?.mayJudge) throw new AppError(409, "nothing_to_judge", "لا اقتراح ينتظر رأيك هنا");
-    if (body.verdict === "send") {
-      await this.#steps.step(actor, ticketId, { step: "solve", note: body.text }, meta);
-    }
-    const isSame = body.verdict === "send" && body.text === reading.reply;
-    await this.#db.asActor(actor, (tx) =>
-      tx
+    await this.#db.asActor(actor, async (tx) => {
+      const ticket = await lockForStep(tx, actor, ticketId, body);
+      const reading = await readingOf(tx, actor, ticketId);
+      if (!reading?.mayJudge)
+        throw new AppError(409, "nothing_to_judge", "لا اقتراح ينتظر رأيك هنا");
+      if (body.verdict === "send") {
+        await this.#steps.stepLocked(tx, actor, ticket, { step: "solve", note: body.text }, meta);
+      }
+      const isSame = body.verdict === "send" && body.text === reading.reply;
+      await tx
         .update(ticketReadings)
         .set({
           ...(body.verdict === "send"
@@ -61,8 +63,8 @@ export class ReadingsService {
           judgedBy: actor.id,
           judgedAt: new Date(),
         })
-        .where(eq(ticketReadings.ticketId, ticketId)),
-    );
+        .where(eq(ticketReadings.ticketId, ticketId));
+    });
   }
 }
 

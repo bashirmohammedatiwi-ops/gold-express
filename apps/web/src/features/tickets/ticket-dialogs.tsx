@@ -23,7 +23,7 @@ import { Dialog, FormActions, fieldErrors, Notice, SelectField } from "@/compone
 import { PersonPicker } from "@/features/cases/person-picker";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketColleaguesQuery } from "@/lib/work-queries";
 
@@ -56,6 +56,7 @@ const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
 const titleOf = ({ id, topic }: TicketDetail) => `التذكرة ${id}، ${TICKET_TOPICS[topic].label}`;
 
 export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion }) {
+  const expectedUserId = useMe().id;
   if (isWritten(step)) {
     const { ticket, onDone, onClose } = props;
     const [title, question, action] = WRITTEN[step];
@@ -63,7 +64,7 @@ export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion 
     return (
       <NoteDialog
         path={`/tickets/${ticket.id}/steps`}
-        body={{ step }}
+        body={{ step, expectedUserId, expectedIsMine: ticket.isMine }}
         description={titleOf(ticket)}
         {...{ title, label, action, onDone, onClose }}
       />
@@ -84,12 +85,17 @@ export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion 
 }
 
 type Fixed = "path" | "description" | "onDone" | "onClose";
-const Choice = ({
-  ticket,
-  ...rest
-}: Props & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) => (
-  <ChoiceNoteDialog path={`/tickets/${ticket.id}/steps`} description={titleOf(ticket)} {...rest} />
-);
+function Choice({ ticket, ...rest }: Props & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) {
+  const expectedUserId = useMe().id;
+  return (
+    <ChoiceNoteDialog
+      path={`/tickets/${ticket.id}/steps`}
+      description={titleOf(ticket)}
+      {...rest}
+      body={{ ...rest.body, expectedUserId, expectedIsMine: ticket.isMine }}
+    />
+  );
+}
 
 function AssignDialog(props: Props) {
   const scope = useTicketScope();
@@ -175,8 +181,12 @@ function ConfirmDialog(props: Props) {
 }
 
 function TopicDialog({ ticket, onDone, onClose }: Props) {
+  const expectedUserId = useMe().id;
   const save = useSave((topic: string | undefined) =>
-    api(`/tickets/${ticket.id}/steps`, { method: "POST", body: { step: "retopic", topic } }),
+    api(`/tickets/${ticket.id}/steps`, {
+      method: "POST",
+      body: { step: "retopic", topic, expectedUserId, expectedIsMine: ticket.isMine },
+    }),
   );
   return (
     <Dialog title="الموضوع غير صحيح" description={titleOf(ticket)} onClose={onClose}>

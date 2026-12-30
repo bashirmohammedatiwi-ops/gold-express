@@ -1,15 +1,16 @@
 "use client";
 
-import { can, TICKET_TOPICS } from "@dahab/shared";
+import { can, TICKET_TOPICS, type TicketDetail } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Page } from "@/components/page";
-import { ButtonLink, ListState, Panel, StateNote } from "@/components/ui";
+import { Button, ButtonLink, ListState, Panel, StateNote } from "@/components/ui";
+import { RequestError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
-import { nextTicketQuery } from "@/lib/work-queries";
+import { nextTicketQuery, ticketQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
 import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
@@ -19,9 +20,6 @@ export function SupportNow() {
   const me = useMe();
   const scope = useTicketScope();
   const enabled = !!scope && (can(me, "tickets.work") || can(me, "audit.read"));
-  const base = nextTicketQuery;
-  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
-  const [saved, setSaved] = useState<{ scope: string; id: number; said: string }>();
   if (!enabled)
     return (
       <Page narrow title="تذاكر الدعم">
@@ -30,8 +28,83 @@ export function SupportNow() {
         </Panel>
       </Page>
     );
+  return <Queue key={scope} scope={scope} />;
+}
+
+function Queue({ scope }: { scope: string }) {
+  const [draft, setDraft] = useState<TicketDetail>();
+  const [draftText, setDraftText] = useState<string>();
+  const [generation, setGeneration] = useState(0);
+  const [saved, setSaved] = useState<{ id: number; said: string }>();
+  const [leaving, setLeaving] = useState(false);
+  const base = nextTicketQuery;
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !draft });
+  // عند الكتابة نحدّث التذكرة نفسها بدلاً من تبديلها بتذكرة أعجل.
+  const detail = ticketQuery(draft?.id ?? 0);
+  const current = useQuery({
+    ...detail,
+    queryKey: [...detail.queryKey, "editing", scope],
+    enabled: !!draft,
+    initialData: draft,
+    retry: false,
+    refetchOnMount: false,
+    gcTime: 0,
+  });
   const data = query.isSuccess ? query.data : undefined;
-  const ticket = data?.ticket;
+  const ticket = draft ? (current.isSuccess ? current.data : undefined) : data?.ticket;
+  async function resume() {
+    setLeaving(true);
+    await query.refetch();
+    setGeneration((value) => value + 1);
+    setDraftText(undefined);
+    setDraft(undefined);
+    setLeaving(false);
+  }
+  const temporary =
+    current.error instanceof RequestError &&
+    (current.error.status === 0 || current.error.status >= 500);
+  const lost =
+    !!draft &&
+    !temporary &&
+    (!ticket?.isMine || !!ticket.closedAt || !ticket.steps.includes("solve"));
+  useEffect(() => {
+    if (lost) setDraftText(undefined);
+  }, [lost]);
+  if (draft && (temporary || lost || draftText === undefined)) {
+    return (
+      <Page narrow title="الدعم الآن">
+        <Panel>
+          <div className="grid gap-3 p-5">
+            {temporary && draftText !== undefined ? (
+              <>
+                <p role="alert">تعذّر تحديث التذكرة. مسودتك باقية في هذه الصفحة حتى يعود الاتصال.</p>
+                <Button busy={current.isFetching} onClick={() => void current.refetch()}>
+                  إعادة التحقق
+                </Button>
+                <Button
+                  variant="quiet"
+                  busy={leaving}
+                  onClick={() => {
+                    if (window.confirm("ترك المسودة والعودة إلى دورك؟ سيُحذف ما كتبت."))
+                      void resume();
+                  }}
+                >
+                  ترك المسودة
+                </Button>
+              </>
+            ) : (
+              <>
+                <p role="alert">تعذّر تأكيد أن التذكرة ما زالت عندك. أُوقف تحرير الجواب.</p>
+                <Button busy={leaving} onClick={resume}>
+                  العودة إلى دوري
+                </Button>
+              </>
+            )}
+          </div>
+        </Panel>
+      </Page>
+    );
+  }
   const left = data ? data.mine - 1 : 0;
   return (
     <Page
@@ -48,22 +121,35 @@ export function SupportNow() {
       }
       actions={<OpenTicketButton />}
     >
-      {!data && (
+      {!data && !draft && (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
         </Panel>
       )}
       {ticket && (
         <TicketPanel
-          key={JSON.stringify([scope, ticket.id])}
+          key={JSON.stringify([scope, ticket.id, generation, ticket.isMine])}
           ticket={ticket}
-          onDone={(said) => setSaved({ scope, id: ticket.id, said })}
+          initialText={draftText}
+          onDraft={(value) => {
+            setDraftText(value);
+            if (!draft) {
+              setSaved(undefined);
+              setDraft(ticket);
+            }
+          }}
+          onDiscard={resume}
+          leaving={leaving}
+          onDone={(said) => {
+            setSaved({ id: ticket.id, said });
+            if (draft) void resume();
+          }}
         />
       )}
       {ticket && (
         <TicketChanges key={JSON.stringify(["changes", scope, ticket.id])} ticket={ticket} />
       )}
-      {data && !ticket && (
+      {data && !draft && !ticket && (
         <Panel>
           <StateNote icon={CircleCheck} title="لا تذكرة تنتظرك الآن.">
             <ButtonLink href="/tickets" variant="secondary">
@@ -73,7 +159,7 @@ export function SupportNow() {
         </Panel>
       )}
       <p role="status" className="text-sm text-muted">
-        {saved?.scope === scope &&
+        {saved &&
           `حُفظ: ${saved.said}. ${ticket && ticket.id !== saved.id && !query.isFetching ? "هذه التذكرة التالية." : ""}`}
       </p>
     </Page>

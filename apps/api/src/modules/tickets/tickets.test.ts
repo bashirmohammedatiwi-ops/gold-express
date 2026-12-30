@@ -378,6 +378,49 @@ describe("الجواب والإغلاق", () => {
 });
 
 describe("من يعمل عليها", () => {
+  test("تبدّل الكاتب أو إسناد التذكرة يوقف الحل والاستلام دون تسجيل خطوة", async () => {
+    const id = await open();
+    const original = { expectedUserId: supportPerson.id, expectedIsMine: true };
+    const take = { expectedUserId: managerPerson.id, expectedIsMine: false };
+    const before = (await get(id)).events;
+    const switched = await step(manager, id, "solve", original);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect((await get(id)).events).toEqual(before);
+
+    await mustStep(manager, id, "take", take);
+    const now = await get(id, manager);
+    expect(now).toMatchObject({ status: "open", isMine: true });
+    for (const stale of [
+      await step(support, id, "solve", original),
+      await step(manager, id, "take", take),
+    ]) {
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "ticket_changed" });
+    }
+    expect((await get(id, manager)).events).toEqual(now.events);
+    await mustStep(manager, id, "solve", { ...take, expectedIsMine: true });
+    expect((await get(id)).status).toBe("solved");
+  });
+
+  test("محاولتا استلام من شاشة واحدة تنجح إحداهما فقط، ولا تُحفظ توقعات الشاشة في السجل", async () => {
+    const id = await open();
+    const expected = { expectedUserId: managerPerson.id, expectedIsMine: false };
+    const send = () => step(manager, id, "take", expected);
+    const responses = await Promise.all([send(), send()]);
+    expect(responses.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find((res) => res.statusCode === 409)?.json()).toMatchObject({
+      code: "ticket_changed",
+    });
+    const ownerId = supportPerson.id;
+    await mustStep(manager, id, "assign", { ...expected, expectedIsMine: true, ownerId });
+    const { rows } = await w.owner.query(
+      "select after from audit_log where action='ticket.assigned' and entity_id=$1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ after: { step: "assign", ownerId, note: "ما قيل" } }]);
+  });
+
   test("غير صاحبها يأخذها أولاً، ثم يعمل", async () => {
     const id = await open();
     const second = await w.addPerson("support", "branch", { branchId: w.basra.id });

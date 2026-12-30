@@ -6,6 +6,7 @@ import {
   ticketBody,
   ticketCountsSchema,
   ticketDetailSchema,
+  ticketExpectations,
   ticketListQuery,
   ticketListSchema,
   ticketOpenedSchema,
@@ -92,12 +93,7 @@ export const ticketsModule: Module = {
         onRequest: allow("tickets.work"),
         schema: {
           params: idParam,
-          body: z
-            .object({
-              expectedUserId: z.uuid().optional(),
-              expectedIsMine: z.boolean().optional(),
-            })
-            .nullish(),
+          body: ticketExpectations.nullish(),
           response: { 200: ticketPhoneSchema },
         },
       },
