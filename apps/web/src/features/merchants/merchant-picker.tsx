@@ -15,19 +15,26 @@ export function MerchantPicker({
   value,
   onChange,
   error,
+  scope,
+  resolving = false,
   autoFocus = false,
 }: {
   value: Merchant | undefined;
   onChange: (merchant: Merchant | undefined) => void;
   error?: string | undefined;
   /** أول ما يُكتب في الشاشة */
+  scope?: string;
+  resolving?: boolean;
   autoFocus?: boolean;
 }) {
   const search = useSearchText();
+  const options = merchantsQuery({ q: search.settled, status: "active" });
   const query = useInfiniteQuery({
-    ...merchantsQuery({ q: search.settled, status: "active" }),
-    enabled: !value,
+    ...options,
+    queryKey: scope ? [...options.queryKey, scope] : options.queryKey,
+    enabled: !value && !resolving,
   });
+  if (resolving) return null;
   if (value) {
     return (
       <Picked

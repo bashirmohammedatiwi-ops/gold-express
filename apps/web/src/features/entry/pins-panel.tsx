@@ -25,7 +25,18 @@ export function PinsPanel({
     courierId !== "" && !pins.couriers.some((row) => row.courierId === courierId);
   return (
     <Panel>
-      <PanelTitle>ثابت لكل وصل</PanelTitle>
+      <PanelTitle
+        aside={
+          merchant &&
+          !pins.blocked && (
+            <span className="rounded-control bg-brand-tint px-2.5 py-1 text-sm font-semibold text-link">
+              {courierId ? "تخزين وإسناد" : isHere ? "تخزين عند الحفظ" : "تسجيل فقط"}
+            </span>
+          )
+        }
+      >
+        ثابت لكل وصل
+      </PanelTitle>
       {pins.problem ? (
         <div className="mx-5 mb-3">
           <Notice tone={pins.blocked ? "bad" : "warn"}>
@@ -66,11 +77,13 @@ export function PinsPanel({
           جارٍ التحقق من اختيارات الوصل…
         </p>
       ) : null}
-      <div className="grid items-start gap-x-4 gap-y-3 px-5 pt-1 pb-5 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid items-start gap-x-4 gap-y-2 px-4 pt-1 pb-4 sm:gap-y-3 sm:px-5 md:grid-cols-2 xl:grid-cols-4">
         {/* قبل اختياره تأخذ الأسماء المقترحة عرضاً يكفيها، فلا تطول البطاقة وينزل الوصل */}
         {pins.canReadMerchants && (
-          <div className={merchant ? undefined : "md:col-span-2"}>
+          <div className={merchant && stores.length ? "min-w-0" : "min-w-0 md:col-span-2"}>
             <MerchantPicker
+              scope={pins.scope}
+              resolving={pins.resolvingMerchant}
               value={merchant}
               onChange={onMerchant}
               error={errors.merchantId}

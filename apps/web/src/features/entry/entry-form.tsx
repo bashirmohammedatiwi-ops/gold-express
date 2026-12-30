@@ -10,8 +10,17 @@ import {
 } from "@dahab/shared";
 import { type UseMutationResult, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type RefObject, useEffect, useState } from "react";
-import { Button, FormError, Notice, Panel, TextArea, TextField, textLink } from "@/components/ui";
+import { type KeyboardEvent, type RefObject, useEffect, useState } from "react";
+import {
+  Button,
+  FormError,
+  Notice,
+  Panel,
+  PanelTitle,
+  TextArea,
+  TextField,
+  textLink,
+} from "@/components/ui";
 import { ACCEPT_LABELS } from "@/features/bulk/bulk-answer";
 import { type GoodsPhoto, GoodsPhotos } from "@/features/shipments/goods-photos";
 import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
@@ -39,6 +48,44 @@ const questionOf = (error: unknown): AssignQuestion | undefined =>
   error instanceof RequestError && error.code in ASSIGN_QUESTIONS
     ? (error.code as AssignQuestion)
     : undefined;
+
+/** الرجوع يمرّ بالحقول الأساسية حتى الممتلئة، ولا يرسل الوصل من أول حقل. */
+function stepThrough(event: KeyboardEvent<HTMLFormElement>) {
+  if (
+    event.key !== "Enter" ||
+    event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey
+  )
+    return;
+  if (!event.shiftKey) return moveOnEnter(event);
+  const target = event.target;
+  if (
+    !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) ||
+    target.matches("[type=checkbox],[type=radio],[type=file]")
+  )
+    return;
+  event.preventDefault();
+  const fields = Array.from(
+    event.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input,select"),
+  );
+  const index = fields.indexOf(target);
+  for (let i = index - 1; i >= 0; i--) {
+    const field = fields[i];
+    if (
+      !field ||
+      field.matches(":disabled,[type=hidden],[type=checkbox],[type=radio],[type=file]") ||
+      !field.getClientRects().length
+    )
+      continue;
+    if (field.required || field.name === "reference" || field.name === "areaId") {
+      field.focus();
+      return;
+    }
+  }
+}
 
 /** وصل واحد. يبدأ مما ثُبّت، أو مما كُتب في وصل تراجع عنه */
 export function EntryForm({
@@ -118,7 +165,7 @@ export function EntryForm({
   return (
     <form
       ref={form}
-      onKeyDown={moveOnEnter}
+      onKeyDown={stepThrough}
       onSubmit={(event) => {
         const fields = formObject(event);
         if (!canSave || save.isPending || uncertainEntry(save.error)) return;
@@ -130,7 +177,23 @@ export function EntryForm({
       className="flex flex-col gap-4"
     >
       <Panel>
-        <div className="grid grid-flow-dense items-start gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4 xl:[&>:has(textarea)]:col-span-2">
+        <PanelTitle
+          aside={
+            <p className="hidden text-sm text-muted sm:block">
+              <kbd dir="ltr" className="font-bold">
+                Enter
+              </kbd>{" "}
+              للتقدّم ·{" "}
+              <kbd dir="ltr" className="font-bold">
+                Shift + Enter
+              </kbd>{" "}
+              للرجوع إلى الحقل الأساسي السابق
+            </p>
+          }
+        >
+          الوصل والزبون
+        </PanelTitle>
+        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:last-child]:col-span-2">
           <Receipt
             scope={scope}
             value={written.reference}
@@ -150,6 +213,11 @@ export function EntryForm({
             customerOf={sender?.merchantId}
             sender={sender}
           />
+        </div>
+      </Panel>
+      <Panel>
+        <PanelTitle>الطرد والتحصيل</PanelTitle>
+        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2">
           <ParcelFields
             values={{
               codAmount: numberOrNull(written.codAmount),
@@ -200,9 +268,23 @@ export function EntryForm({
       ) : (
         !uncertainEntry(save.error) && <FormError error={save.error} />
       )}
-      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-        <p className="text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
-        <Button type="submit" busy={save.isPending} disabled={!canSave}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          {canSave && merchant && (
+            <p className="font-semibold wrap-anywhere">
+              للتاجر <bdi>{merchant.name}</bdi>
+              {pins.store && (
+                <>
+                  {" "}
+                  · <bdi>{pins.store.name}</bdi>
+                </>
+              )}
+              {pins.isHere && " · دخول المخزن"}
+            </p>
+          )}
+          <p className="text-sm text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
+        </div>
+        <Button type="submit" className="max-sm:w-full" busy={save.isPending} disabled={!canSave}>
           احفظ وابدأ التالي
         </Button>
       </div>

@@ -10,7 +10,7 @@ const idOf = (text: string) =>
   /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : undefined;
 
 /** يطابق فرع المنشأ المتجر النشط، ولا يعود لفرع التاجر إن كان له متجر نشط. */
-export function usePins() {
+export function usePins(scope: string) {
   const [pins, replace] = useFilters("merchantId", "storeId", "governorate", "courierId", "isHere");
   const [switching, startTransition] = useTransition();
   const set = (change: Parameters<typeof replace>[0]) => startTransition(() => replace(change));
@@ -24,12 +24,22 @@ export function usePins() {
   const badAssignment = (!canAssign && !!courierId) || (!canStore && pins.isHere === "true");
   const merchantId = idOf(pins.merchantId);
   const read = canReadMerchants && merchantId !== undefined;
-  const found = useQuery({ ...merchantQuery(merchantId ?? 0), enabled: read, retry: false });
+  const file = merchantQuery(merchantId ?? 0);
+  const found = useQuery({
+    ...file,
+    queryKey: [...file.queryKey, scope],
+    enabled: read,
+    retry: false,
+  });
   const merchant = read && found.isSuccess && found.data.id === merchantId ? found.data : undefined;
   const active = merchant?.stores.filter((s) => s.isActive) ?? [];
   const region = me.scope === "region";
   const directory = region && !!merchant?.isActive && can(me, "branches.read");
-  const branches = useQuery({ ...branchesQuery, enabled: directory });
+  const branches = useQuery({
+    ...branchesQuery,
+    queryKey: [...branchesQuery.queryKey, scope],
+    enabled: directory,
+  });
   // عندما لا يملك موظف الإقليم دليل الفروع، يتحقق الخادم من المنشأ المختار عبر شروط البضاعة.
   const eligible = (id: number) =>
     me.scope === "company" ||
@@ -72,15 +82,17 @@ export function usePins() {
   const asked = goodsAskedQuery(candidate?.merchantId ?? 0, candidate?.storeId ?? null);
   const rules = useQuery({
     ...asked,
-    queryKey: [...asked.queryKey, origin ?? null, me.id, me.scope, me.regionId, me.branchId],
+    queryKey: [...asked.queryKey, origin ?? null, scope],
     enabled: !!candidate,
   });
   const verified = !!candidate && rules.isSuccess && !rules.isPlaceholderData;
   const sender = verified ? candidate : undefined;
   const branchId = verified ? origin : undefined;
   const list = canAssign && branchId !== undefined;
+  const roster = courierRowsQuery(branchId ?? 0);
   const rows = useQuery({
-    ...courierRowsQuery(branchId ?? 0),
+    ...roster,
+    queryKey: [...roster.queryKey, scope],
     enabled: list,
     retry: false,
     placeholderData: undefined,
@@ -134,6 +146,8 @@ export function usePins() {
   const acceptedNow = () =>
     agreed && agreed.key === key && agreed.day === isoDate() ? agreed.accepted : [];
   return {
+    scope,
+    resolvingMerchant: read && found.isPending,
     merchant,
     stores,
     store,

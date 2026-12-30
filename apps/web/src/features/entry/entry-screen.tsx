@@ -55,6 +55,7 @@ export function EntryScreen() {
     user?.regionId,
     user?.branchId,
     user?.role,
+    user?.permissions.toSorted(),
   ]);
   const [opened] = useState(scope);
   if (!user || opened !== scope) return changed;
@@ -63,7 +64,7 @@ export function EntryScreen() {
 
 /** وصل بعد وصل، بلوحة المفاتيح وحدها */
 function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: string }) {
-  const pins = usePins();
+  const pins = usePins(scope);
   const client = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
   const [turn, setTurn] = useState(() => turnOf());
@@ -78,7 +79,8 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
   const [undoBlocked, setUndoBlocked] = useState(false);
   const today = useQuery({
     queryKey: ["entries-today", scope],
-    queryFn: () => api<EntriesToday>(`/shipments/entries${queryString({ expectedUserId })}`),
+    queryFn: ({ signal }) =>
+      api<EntriesToday>(`/shipments/entries${queryString({ expectedUserId })}`, { signal }),
     retry: (count, error) => !workChanged(error) && count < 1,
   });
   const save = useMutation({
@@ -98,6 +100,8 @@ function EntryDesk({ scope, expectedUserId }: { scope: string; expectedUserId: s
         refetchType: "none",
         predicate: ({ queryKey }) => queryKey[0] !== "areas" && queryKey[0] !== "goods-asked",
       });
+      // قد تكون القراءة الأولى معلّقة بلا بيانات، فلا ندمج طلب ما بعد الحفظ معها.
+      void client.cancelQueries({ queryKey: ["entries-today", scope], exact: true });
       void client.refetchQueries({
         queryKey: ["entries-today", scope],
         exact: true,
