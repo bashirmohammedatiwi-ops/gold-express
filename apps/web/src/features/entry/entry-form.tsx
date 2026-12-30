@@ -118,6 +118,7 @@ export function EntryForm({
   const asked = pins.asked;
   const question = questionOf(save.error);
   const [changed, setChanged] = useState(false);
+  const [missed, setMissed] = useState(false);
   // لا تُبدّل إعادة قراءة التاجر اختيار الموظف عند مراجعة فرع المنشأ.
   const [opening, setOpening] = useState<{ merchantId: string; allowed: boolean }>();
   if (opening && opening.merchantId !== pins.merchantId) setOpening(undefined);
@@ -179,7 +180,13 @@ export function EntryForm({
       }}
       onSubmit={(event) => {
         const fields = formObject(event);
-        if (!canSave || save.isPending || uncertainEntry(save.error)) return;
+        if (save.isPending || uncertainEntry(save.error) || review) return;
+        // لا نُرسل تلقائياً بعد التحقق، فقد يطلب فرع المنشأ حقولاً أخرى.
+        if (!canSave) {
+          setMissed(true);
+          return;
+        }
+        setMissed(false);
         setChanged(false);
         save.mutate(
           structuredClone({ written: fields, body: bodyOf(fields), parcels: more.parcels }),
@@ -231,6 +238,20 @@ export function EntryForm({
       </Panel>
       <Panel>
         <PanelTitle>الطرد والتحصيل</PanelTitle>
+        {missed && (
+          <p
+            role="alert"
+            className="mx-4 mb-2 rounded-control bg-sand p-3 text-sm font-semibold sm:mx-5"
+          >
+            لم يُحفظ الوصل.{" "}
+            {canSave
+              ? "اكتمل التحقق. راجع الوصل واضغط Enter مجدداً للحفظ."
+              : (pins.problem ??
+                (pins.loading
+                  ? "جارٍ التحقق من بيانات التاجر واختيارات الوصل. انتظر اكتمال التحقق."
+                  : "اختر التاجر قبل الحفظ."))}
+          </p>
+        )}
         <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2">
           <ParcelFields
             values={{

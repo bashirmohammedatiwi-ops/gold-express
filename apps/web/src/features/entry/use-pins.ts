@@ -1,6 +1,6 @@
 import { type AssignQuestion, can, type Merchant } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useFilters } from "@/lib/filters";
 import { isoDate } from "@/lib/format";
 import { branchesQuery, goodsAskedQuery, merchantQuery, useMe } from "@/lib/queries";
@@ -11,12 +11,16 @@ const idOf = (text: string) =>
 
 /** يطابق فرع المنشأ المتجر النشط، ولا يعود لفرع التاجر إن كان له متجر نشط. */
 export function usePins(scope: string) {
-  const [pins, replace] = useFilters("merchantId", "storeId", "governorate", "courierId", "isHere");
+  const [pins, set, switching] = useFilters(
+    "merchantId",
+    "storeId",
+    "governorate",
+    "courierId",
+    "isHere",
+  );
   // بعد رفض المنشأ لا تؤخذ بيانات من طلب بدأ قبل الرفض، حتى إذا بقي رقم المتجر نفسه.
   const [revision, refresh] = useState("");
   const directoryScope = revision ? JSON.stringify([scope, revision]) : scope;
-  const [switching, startTransition] = useTransition();
-  const set = (change: Parameters<typeof replace>[0]) => startTransition(() => replace(change));
   const [isMerchantKept, keepMerchant] = useState(true);
   const [agreed, setAgreed] = useState<{ key: string; day: string; accepted: AssignQuestion[] }>();
   const me = useMe();
