@@ -36,17 +36,19 @@ async function edit(page: Page, record: User = employee) {
 }
 
 async function limited(page: Page) {
-  await page.route("**/api/auth/me", async (route) => {
-    const response = await route.fetch();
-    const me: Me = await response.json();
-    await route.fulfill({
-      response,
+  // يعيد الحفظ قراءة الحساب. نجهز صلاحيات المختبِر مرة واحدة كي لا يبقى
+  // طلب خلفي إلى الخادم بعد انتهاء الاختبار وإغلاق الصفحة.
+  const response = await page.request.get("/api/auth/me");
+  expect(response.ok()).toBe(true);
+  const me: Me = await response.json();
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
       json: {
         ...me,
         user: { ...me.user, permissions: ["dashboard.use", "users.read", "users.write"] },
       },
-    });
-  });
+    }),
+  );
   const requested: string[] = [];
   page.on("request", (req) => {
     const path = new URL(req.url()).pathname;
@@ -57,7 +59,10 @@ async function limited(page: Page) {
 async function save(page: Page) {
   const request = page.waitForRequest(patch);
   await page.getByRole("dialog").getByRole("button", { name: "حفظ التعديل" }).click();
-  return (await request).postDataJSON();
+  const sent = await request;
+  expect((await sent.response())?.ok()).toBe(true);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  return sent.postDataJSON();
 }
 
 test("تظهر المحطة والفرع قبل النقل وبعده ولا تُنقل محطة الفرع السابق", async ({ page }) => {

@@ -214,9 +214,22 @@ test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما �
   await expect(page.getByText("امسح أول شحنة")).toBeVisible();
   await scan(page, first);
   await expect(page.getByRole("status")).toContainText(first);
+  // حفظ الخادم السؤال، ثم انقطع الاتصال قبل ظهور الجواب للموظف.
+  const scansPath = "**/api/scan-sessions/*/scans";
+  const attempts: string[] = [];
+  await page.route(scansPath, async (route) => {
+    attempts.push(route.request().postDataJSON().requestId);
+    if (attempts.length > 1) return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).otherTrip.id).toBe(other);
+    return route.abort("internetdisconnected");
+  });
   await scan(page, stranger);
   const question = page.getByRole("dialog", { name: "هل تستلمها الآن؟" });
-  await expect(question).toContainText(`رحلة ${other}`);
+  await expect(question).toContainText(`رحلة ${other}`, { timeout: 15_000 });
+  await page.unroute(scansPath);
+  expect(attempts).toEqual([expect.any(String), attempts[0]]);
   await shot(page, "ware-other-trip");
   // مسحة جاءت قبل الجواب لا تجيب عنه، مع أن الماسح يرسل Enter
   await scan(page, second);
