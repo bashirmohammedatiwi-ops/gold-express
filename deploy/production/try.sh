@@ -22,6 +22,11 @@ cat >>../common.sh <<'SH'
 build() { :; }
 check_server() { :; }
 compose() {
+  # افحص إعداد البوابة الفعلي لحظة استبدال كل نسخة، ولو لم يصادفها طلب في تلك اللحظة.
+  if [[ ${CHECK_ROUTES:-} == yes && $1 == up && ${!#} == api-[ab] ]]; then
+    compose exec -T gateway wget -qO- http://127.0.0.1:2019/config/apps/http/servers |
+      grep -oE 'api-[ab]:4000' | sort -u >"before-${!#}"
+  fi
   docker compose --project-name "$PROJECT" --file compose.yml --file trial.yml --env-file .env "$@"
 }
 SH
@@ -35,6 +40,9 @@ x-app: &app
   environment: { NODE_EXTRA_CA_CERTS: /trial/cert.pem }
   volumes: ["./cert:/trial:ro"]
 services:
+  gateway:
+    # المنافذ داخل البوابة كما هي، ويختار Docker لها منافذ شاغرة على جهاز الفحص.
+    ports: !override ["80", "443", "443/udp"]
   db: *trust
   backup: *trust
   api-a: *app
@@ -68,8 +76,14 @@ trap finish EXIT
 sql() {
   compose exec -T db psql --username postgres --dbname dahab --tuples-only --no-align --command "$1"
 }
+gateway_port() {
+  local address
+  address=$(compose port gateway 443)
+  [[ ${address##*:} =~ ^[0-9]+$ ]] || fail "no HTTPS port for the gateway"
+  https_port=${address##*:}
+}
 get() {
-  curl --silent --insecure --max-time 10 --resolve "$1:443:127.0.0.1" "https://$1$2"
+  curl --silent --insecure --max-time 10 --connect-to "$1:443:127.0.0.1:$https_port" "https://$1$2"
 }
 step() {
   echo "== $*"
@@ -86,6 +100,7 @@ docker run --detach --name dahab-trial-store --network dahab-trial --network-ali
   versity/versitygw --port :443 --cert /cert/cert.pem --key /cert/key.pem posix /store >/dev/null
 docker exec dahab-trial-store mkdir -p /store/copies /store/pictures
 ./production.sh install
+gateway_port
 [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || fail "the dashboard's server does not answer"
 [[ $(get app.localhost /) == *'<html'* ]] || fail "the dashboard does not answer"
 [[ $(get portal.localhost /login) == *'بوابة التاجر'* ]] || fail "the merchant portal does not answer"
@@ -111,9 +126,13 @@ docker exec dahab-trial-store sh -c '! grep -rlE "Before|7701234567" /store/copi
 step "an update while the screens are asked"
 (while [[ ! -e stop ]]; do get app.localhost /api/health | grep -q '"ok":true' || echo missed; sleep 0.1; done) >missed &
 sed -i 's/^APP_NEWEST=.*/APP_NEWEST=2/' .env
-./production.sh update
+CHECK_ROUTES=yes ./production.sh update
 touch stop && wait $!
 is "requests missed during the update" "$(grep -c missed missed || true)" 0
+is "traffic before replacing api-a" "$(cat before-api-a)" api-b:4000
+is "traffic before replacing api-b" "$(cat before-api-b)" api-a:4000
+routes=$(compose exec -T gateway wget -qO- http://127.0.0.1:2019/config/apps/http/servers | grep -oE 'api-[ab]:4000' | sort -u)
+is "both APIs after the update" "$routes" $'api-a:4000\napi-b:4000'
 [[ $(get app.localhost /api/health) == *'"newest":2'* ]] || fail "the update did not take the new settings"
 
 step "the server is lost, and a new one starts from the copy alone"
@@ -121,6 +140,7 @@ sql "update users set full_name = 'After the backup' where phone like '%77012345
 sleep 75
 compose down --volumes >/dev/null 2>&1
 ./production.sh restore
+gateway_port
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"
 is "the photos" "$(on_disk)" "$photos"
 compose exec -T api-a mkdir -p /data/files/new || fail "the server cannot write on its new disk"

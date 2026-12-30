@@ -47,3 +47,9 @@ wp wc product create --user=admin --name="قميص قطن" --slug=shirt --regula
 # صفحة الدفع القديمة، لمتاجر لم تنتقل إلى الجديدة
 wp post create --post_type=page --post_status=publish --post_title="الدفع" --post_name=old-checkout \
   --post_content="[woocommerce_checkout]"
+
+# لإعادة اختبار السباق بين ظهور الصفحة واكتمال الطلب على متجر التجربة وحده.
+if [[ ${SLOW_SHOP:-0} == 1 ]]; then
+  mkdir -p "$folder/wp-content/mu-plugins"
+  cp "$here/e2e/slow-shop.php" "$folder/wp-content/mu-plugins/"
+fi
