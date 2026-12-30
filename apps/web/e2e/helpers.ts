@@ -76,6 +76,45 @@ export async function phoneOf(
   return app;
 }
 
+/** يوم مستقل لكل اختبار، فلا يرث عُهدة مندوب التجربة إذا مرّ منتصف ليل بغداد. */
+export async function freshCourier(
+  playwright: PlaywrightWorkerArgs["playwright"],
+  origin: string,
+  fullName: string,
+) {
+  const options = { baseURL: origin, extraHTTPHeaders: { origin } };
+  const manager = await playwright.request.newContext({
+    ...options,
+    storageState: MANAGER.session,
+  });
+  const phone = `0774${String(Date.now()).slice(-7)}`;
+  try {
+    const me = await manager.get("/api/auth/me");
+    expect(me.ok(), await me.text()).toBe(true);
+    const { user } = await me.json();
+    const hired = await manager.post("/api/users", {
+      data: {
+        fullName,
+        phone,
+        scope: "branch",
+        branchId: user.branchId,
+        stationId: null,
+        regionId: null,
+        role: "courier",
+      },
+    });
+    expect(hired.ok(), hired.ok() ? "" : await hired.text()).toBe(true);
+    const {
+      user: { id },
+      temporaryPassword,
+    }: { user: { id: string }; temporaryPassword: string } = await hired.json();
+    const storageState = await signedIn(playwright, origin, { phone, password: temporaryPassword });
+    return { id, storageState };
+  } finally {
+    await manager.dispose();
+  }
+}
+
 export async function enterPassword(page: Page, phone: string, password = PASSWORD) {
   await page.goto("/login");
   await page.getByLabel("رقم الموبايل").fill(phone);
