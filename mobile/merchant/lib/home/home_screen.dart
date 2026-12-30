@@ -70,9 +70,10 @@ class HomeScreen extends ConsumerWidget {
             canWithdraw:
                 withdrawalOf(money, now) == Withdrawal.open && money.destination.heldUntil == null,
           ),
+        // لا تتحرك الاختصارات تحت إصبع التاجر عند وصول طلب موافقة أو انتهاء مهلته.
+        const QuickTools(),
         if (needs.firstOrNull?.isUrgent == true)
           ..._first(context, needs, hasMore: orders.value?.nextCursor != null),
-        const QuickTools(),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,

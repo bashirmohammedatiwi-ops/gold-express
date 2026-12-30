@@ -27,6 +27,37 @@ void main() {
     return server;
   }
 
+  testWidgets('وصول طلب الموافقة لا يزيح اختصارات التاجر من الشاشة', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(loadFonts);
+    var waiting = false;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /amounts': (_) => waiting ? [amountAsk()] : <Json>[],
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+
+    final create = find.text('إنشاء شحنة');
+    final position = tester.getCenter(create);
+    expect(find.text('الزبون يدفع أقل'), findsNothing);
+    waiting = true;
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+    expect(find.text('الزبون يدفع أقل').hitTestable(), findsOneWidget);
+    for (final name in ['إنشاء شحنة', 'جاهز للطباعة', 'جاهز للنقل']) {
+      expect(find.text(name).hitTestable(), findsOneWidget);
+    }
+    expect(tester.getCenter(create), position);
+    await tester.tapAt(position);
+    await tester.pumpAndSettle();
+    expect(find.text('هاتف الزبون'), findsOneWidget);
+    expect(server.allTo('POST /amounts/3/answer'), isEmpty);
+  });
+
   testWidgets('لا ينكسر اسم التبويب عند تكبير الخط وتبقى شارة التنبيهات مقروءة', (tester) async {
     await open(tester, large: true, unread: 124);
     expect(tester.getSize(find.byType(AppTabBar)).height, lessThanOrEqualTo(85));
