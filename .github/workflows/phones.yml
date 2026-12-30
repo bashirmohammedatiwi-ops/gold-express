@@ -103,6 +103,7 @@ jobs:
           retention-days: 7
 
   android-draft:
+    concurrency: results-android-${{ github.ref }}
     needs: android
     # فحص أزاحه أحدث منه، أو لم يجد جهازاً، لا نتائج له
     if: ${{ !cancelled() && needs.android.outputs.results == 'success' }}
@@ -111,6 +112,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      - run: bash mobile/release/test-draft.sh
       - uses: actions/download-artifact@v5
         with:
           pattern: phones-android-*
@@ -150,6 +152,7 @@ jobs:
           retention-days: 7
 
   iphone-draft:
+    concurrency: results-iphone-${{ github.ref }}
     needs: iphone
     if: ${{ !cancelled() && needs.iphone.outputs.results == 'success' }}
     runs-on: ubuntu-latest
