@@ -23,12 +23,14 @@ class MyReport {
 bool isUrgentReport(CourierReportKind kind) =>
     kind == CourierReportKind.danger || kind == CourierReportKind.vehicle;
 
-/// ما وصل السيرفر تكفي نسخته، والأحدث أولاً
+/// قد تبقى النسخة المرسلة في الهاتف ليلحقها الموقع بعد انتهاء الانتظار في الفرع.
+/// للسيرفر وحده تحديد ما يظهر بعد الإرسال، ويبقى ما ينتظر الإرسال أو رُفض.
 List<MyReport> reportsOf(CourierDay day, List<KeptReport> kept) {
   final known = {for (final report in day.reports) report.requestId};
   return [
     for (final report in kept)
-      if (!known.contains(report.requestId)) MyReport.kept(report),
+      if ((!report.isSent || report.refusal != null) && !known.contains(report.requestId))
+        MyReport.kept(report),
     for (final report in day.reports) MyReport.server(report),
   ];
 }
