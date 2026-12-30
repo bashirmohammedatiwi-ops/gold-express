@@ -1,12 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { apiOrigin, slot, web } from "./e2e/addresses.ts";
 import { MESSAGES_FILE } from "./e2e/portal/merchant.ts";
 
 mkdirSync("e2e/.auth", { recursive: true });
 
-/** مع E2E_SLOT تعمل نسخة ثانية بجانب الأولى. رابط السيرفر يُثبَّت عند البناء، فلكل نسخة بناؤها */
-const slot = Number(process.env.E2E_SLOT ?? 0);
-const web = `http://localhost:${3100 + slot}`;
 /** المتصفح يفتح كل اسم ينتهي بـlocalhost على الجهاز نفسه */
 const portal = `http://portal.localhost:${3100 + slot}`;
 const carriers = `http://carriers.localhost:${3100 + slot}`;
@@ -69,7 +67,7 @@ export default defineConfig({
     {
       command: `node test/e2e-server.ts > "${MESSAGES_FILE}"`,
       cwd: "../api",
-      url: `http://127.0.0.1:${4100 + slot}/api/health`,
+      url: `${apiOrigin}/api/health`,
     },
     {
       command: `pnpm exec next start --port ${3100 + slot}`,

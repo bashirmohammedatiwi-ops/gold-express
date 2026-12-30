@@ -1,6 +1,7 @@
 /** يحضر التاجر إلى الفرع، وتتصل به الإدارة العامة على رقم عقده */
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { ADMIN, MANAGER, openSection, shot, signedInOnce } from "../helpers.ts";
+import { apiOrigin } from "../addresses.ts";
+import { ADMIN, MANAGER, openSection, shot, showAllDecisions, signedInOnce } from "../helpers.ts";
 import { authenticatorCode } from "../totp.ts";
 
 const SHOP = "عطور الشرق النجف";
@@ -46,7 +47,7 @@ test("تفعيل حساب تاجر من الفرع حتى موافقة الإد�
   await expect(panel.getByText("يفتح التاجر التطبيق بكلمته المؤقتة")).toBeVisible();
 
   const phone = await playwright.request.newContext({
-    ...{ baseURL: "http://127.0.0.1:4100" },
+    baseURL: apiOrigin,
     extraHTTPHeaders: { origin: "http://localhost:3200" },
   });
   await setUpPhone(phone, number, temporary);
@@ -67,8 +68,12 @@ test("تفعيل حساب تاجر من الفرع حتى موافقة الإد�
 
   const office = await enter(ADMIN.phone);
   await office.goto("/");
-  await expect(office.getByText("تجار ينتظرون اتصالنا: 1")).toBeVisible();
-  await office.goto("/merchants/approvals");
+  const waiting = office.getByText("تجار ينتظرون اتصالنا: 1", { exact: true });
+  await expect(waiting).toBeAttached();
+  if (!(await waiting.isVisible())) await showAllDecisions(office);
+  await expect(waiting).toBeVisible();
+  await waiting.click();
+  await expect(office).toHaveURL(/\/merchants\/approvals$/);
   await expect(office.getByRole("link", { name: number })).toBeVisible();
   await shot(office, "activation-calls", true);
   await office.getByLabel(/لم يرد/).check();
