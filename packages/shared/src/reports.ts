@@ -110,7 +110,7 @@ const ALL = {
     permissions: ["money.read"],
   },
   position: {
-    label: "الموقف المالي",
+    label: "المركز المالي",
     about: "أين مال الشركة في أي يوم: ما عندنا، وما علينا، وما بقي لنا",
     group: "money",
     permissions: ["money.read"],

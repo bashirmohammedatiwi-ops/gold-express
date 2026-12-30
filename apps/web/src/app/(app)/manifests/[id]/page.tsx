@@ -9,7 +9,7 @@ import { useManifestScope, validId } from "@/features/manifests/use-manifest-sco
 import { formatMoment } from "@/lib/format";
 import { manifestQuery } from "@/lib/work-queries";
 
-const BACK = { href: "/manifests", label: "رجوع إلى منفيست التوصيل" };
+const BACK = { href: "/manifests", label: "رجوع إلى كشوف التوزيع" };
 
 export default function ManifestPage({ params }: { params: Promise<{ id: string }> }) {
   const raw = use(params).id;

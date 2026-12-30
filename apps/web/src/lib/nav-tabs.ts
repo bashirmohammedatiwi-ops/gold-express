@@ -159,7 +159,7 @@ export const DISPATCH_TABS: readonly Tab[] = [
 ];
 export const STORE_TABS: readonly Tab[] = [
   { href: "/store", label: "عمل المخزن", needsAny: ["branches.read", "shipments.store"] },
-  { href: "/manifests", label: "منفيست التوصيل", needsAny: SEES_MANIFESTS },
+  { href: "/manifests", label: "كشوف التوزيع", needsAny: SEES_MANIFESTS },
   { href: "/pickups", label: "طلبات الاستلام", needsAny: SEES_PICKUPS },
   { href: "/handovers", label: "العد مع التجار", needsAny: SEES_PICKUPS },
   { href: "/returns", label: "الراجع", needsAny: ["branches.read", "shipments.store"] },

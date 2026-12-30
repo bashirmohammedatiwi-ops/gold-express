@@ -154,9 +154,9 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
     key: "general_accountant",
     label: "محاسب عام",
-    hint: "يستلم توريد الفروع، ويراجع الموقف المالي والأرباح وحساب كل فرع.",
+    hint: "يستلم توريد الفروع، ويراجع المركز المالي والأرباح وحساب كل فرع.",
     scopes: ["company"],
-    // لا يشهد على مندوب ولا يعدّ نقده، فيرى الموقف المالي حتى آخر يوم وصل توريده
+    // لا يشهد على مندوب ولا يعدّ نقده، فيرى المركز المالي حتى آخر يوم وصل توريده
     permissions: [...EVERY_STAFF, "prices.read", "money.read", "cash.receive"],
     grants: [],
     requiresMfa: true,

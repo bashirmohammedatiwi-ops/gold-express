@@ -138,7 +138,7 @@ export function AssigneeField({
         <div role="alert" className="grid gap-2">
           تعذّر تحديث قائمة الموظفين
           <Button type="button" busy={busy} onClick={retry}>
-            أعد تحميل الموظفين
+            أعد جلب قائمة الموظفين
           </Button>
         </div>
       )}

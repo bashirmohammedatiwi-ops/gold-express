@@ -100,7 +100,7 @@ export function AccountantTasks({ branchId }: { branchId: number }) {
                   : "حركة نقد الفرع"
         }
       />
-      <Task icon={ClipboardCheck} href="/branch-days" title="إقفال اليوم" text={state} />
+      <Task icon={ClipboardCheck} href="/branch-days" title="إنهاء يوم الفرع" text={state} />
     </nav>
   );
 }

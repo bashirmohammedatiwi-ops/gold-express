@@ -1,4 +1,4 @@
-/** منفيست التوصيل: كل قائمة خرج بها مندوب، برقمها الثابت */
+/** كشوف التوزيع: كل قائمة خرج بها مندوب، برقمها الثابت */
 import {
   formatDate,
   formatDateTime,
@@ -131,7 +131,7 @@ function manifestExports(app: App, exporter: Exporter, db: Db): void {
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await listManifests(db, actor, query, maxRows);
       return {
-        title: "منفيست التوصيل",
+        title: "كشوف التوزيع",
         sheets: [sheet("الكشوف", MANIFESTS, items)],
         complete: nextCursor === null,
       };

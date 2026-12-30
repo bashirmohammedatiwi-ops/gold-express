@@ -15,7 +15,7 @@ test.describe("مهام محاسب الفرع", () => {
       ["جرد صندوقي", "/box"],
       ["كشف الصندوق", "/box/statement"],
       ["التوريد والتحويل", "/remit"],
-      ["إقفال اليوم", "/branch-days"],
+      ["إنهاء يوم الفرع", "/branch-days"],
     ] as const) {
       await expect(tasks.getByRole("link", { name: new RegExp(label) })).toHaveAttribute(
         "href",

@@ -116,12 +116,12 @@ test.describe("البحث بالأسماء السابقة", () => {
     await page.keyboard.press("Control+k");
     const finder = page.getByRole("dialog");
     for (const [previous, title, href] of [
-      ["كشوف التوزيع", "منفيست التوصيل", "/manifests"],
+      ["منفيست التوصيل", "كشوف التوزيع", "/manifests"],
       ["سجل المسح", "سجل فحص الباركود", "/scans"],
       ["الشحنات المدخلة", "تقرير المدخلات", "/reports/entered"],
       ["الواصلة والراجعة", "الناجح والراجع", "/reports/outcomes"],
       ["التجار المتوقفون", "التجار غير النشطين", "/reports/merchants"],
-      ["المركز المالي", "الموقف المالي", "/reports/position"],
+      ["الموقف المالي", "المركز المالي", "/reports/position"],
       ["مراتب مستخدمي النظام", "الأدوار والصلاحيات", "/settings/roles"],
     ] as const) {
       await finder.getByRole("combobox").fill(previous);

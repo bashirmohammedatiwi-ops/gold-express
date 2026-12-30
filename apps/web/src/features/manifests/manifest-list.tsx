@@ -118,13 +118,13 @@ export function ManifestList() {
   const narrowed = !!(text || day || courierId || branchId);
   if (!allowed)
     return (
-      <Page title="منفيست التوصيل">
+      <Page title="كشوف التوزيع">
         <Notice tone="warn">لا تتوفر صلاحية قراءة الكشوف في نطاق العمل الحالي.</Notice>
       </Page>
     );
   return (
     <Page
-      title={courier ? `خروج ${courier}` : "منفيست التوصيل"}
+      title={courier ? `خروج ${courier}` : "كشوف التوزيع"}
       {...(visible &&
         manifests.length > 0 && { download: { name: "manifests", filters: applied } })}
     >
