@@ -250,7 +250,9 @@ select n.branch_id, n.day, pg_temp.at_hour(n.day, 22.5), s.manager_id, s.manager
     'closing', n.closing), 0
 from demo_nights n join demo_staff s on s.branch_id = n.branch_id
 where s.manager_id is not null
-  and n.day < pg_temp.day_of(now()) - (n.branch_id % 3 = 1)::int
+  -- ثلث الفروع التجريبية متأخر بإقفال ليلتين. لوحة الإقليم تسأل عن قبل أمس
+  -- قبل السادسة بتوقيت بغداد، وعن أمس بعدها. يبقى الفرع متأخراً على جانبي الحد.
+  and n.day < pg_temp.day_of(now()) - 2 * (n.branch_id % 3 = 1)::int
 order by n.day, n.branch_id;
 analyze cash_closings, cash_counts, payouts, cash_transfers, ledger_entries, ledger_lines,
   accounts, box_checks, branch_closings, merchant_dues;

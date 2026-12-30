@@ -50,7 +50,10 @@ test("مدير الإقليم: يوافق ثانياً على دفعة فوق ح
   await expect(page.getByRole("button", { name: /^وافق على دفع/ })).toHaveCount(0);
 
   await openSection(page, "الفروع");
-  await page.getByRole("button", { name: /^لم ينتهِ يومها/ }).click();
+  await expect(page).toHaveURL(/\/branches$/);
+  const unclosed = page.getByRole("button", { name: /^لم ينتهِ يومها/ });
+  await expect(unclosed).toBeVisible();
+  await unclosed.click();
   await page
     .getByRole("link", { name: /^فتح فرع/ })
     .first()
