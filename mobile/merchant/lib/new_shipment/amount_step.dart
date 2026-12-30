@@ -15,6 +15,7 @@ class AmountStep extends StatefulWidget {
     this.form, {
     super.key,
     required this.errorOf,
+    this.labelSummary,
     required this.failure,
     required this.isBusy,
     required this.onChanged,
@@ -25,6 +26,7 @@ class AmountStep extends StatefulWidget {
   });
   final ShipmentForm form;
   final ErrorOf errorOf;
+  final String? labelSummary;
   final Widget? failure;
   final bool isBusy;
   final VoidCallback onChanged;
@@ -78,6 +80,7 @@ class _AmountStepState extends State<AmountStep> {
         ),
       ],
       children: [
+        if (widget.labelSummary case final summary?) Notice(summary),
         HoldToPaste(
           field,
           format: _format,

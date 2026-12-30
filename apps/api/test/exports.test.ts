@@ -225,6 +225,10 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/shipments/entries":
     "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",
+  "/api/merchant-app/blank-labels/{requestId}":
+    "ملف طباعة الدفعة نفسه، تصدر منه الملصقات غير المستعملة فقط",
+  "/api/merchant-app/shipments/{number}/help":
+    "خيارات البلاغ الآن وآخر طلبات هذه الشحنة، والطلبات في ملف my-tickets",
   "/api/merchant-app/presets": "إعدادات لإدخال طلب جديد، وتظهر القناة المستعملة في ملف الطلبات",
   "/api/merchant-app/goods-asked": "ما يُسأل عنه التاجر وهو يضيف شحنة، وليس قائمة",
   "/api/courier-app/reasons": "ما يختار منه المندوب في هاتفه، والقائمة نفسها في ملف reasons",

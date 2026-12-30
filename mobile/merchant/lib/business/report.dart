@@ -48,6 +48,13 @@ class _ReportState extends ConsumerState<_Report> {
   }
 
   void _orders(String title, Map<String, Object> filters) {
+    if (ref.read(walletHiddenProvider)) return;
+    if (filters['storeId'] != null &&
+        _period.storeId != null &&
+        filters['storeId'] != _period.storeId) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
     context.push(
       '/business/list',
       extra: BusinessList(

@@ -4,10 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import '../shipments/copied_phone.dart';
+import '../shipments/order_copy.dart';
 import '../shipments/order_row.dart';
 import 'business_list.dart';
 
 typedef _Search = ({int memberId, String query});
+
+Map<String, Object> _filters(String query) => {if (query.isNotEmpty) 'q': query};
+
+final _shortNumber = RegExp(r'^\d{1,3}$');
 
 class _Customers extends PagedNotifier<OwnCustomer> {
   _Customers(this.search);
@@ -21,9 +27,11 @@ class _Customers extends PagedNotifier<OwnCustomer> {
 
   @override
   Future<Paged<OwnCustomer>> read(int? cursor) async {
-    if (ref.read(workplaceProvider) != search.memberId) return const Paged([], null);
+    if (ref.read(workplaceProvider) != search.memberId || _shortNumber.hasMatch(search.query)) {
+      return const Paged([], null);
+    }
     final json = await ref.read(apiProvider).get('/merchant-app/customer-list', {
-      if (search.query.isNotEmpty) 'q': search.query,
+      ..._filters(search.query),
       'cursor': ?cursor,
     });
     return Paged.fromJson(json, OwnCustomer.fromJson);
@@ -62,30 +70,38 @@ class _Directory extends ConsumerStatefulWidget {
 class _DirectoryState extends ConsumerState<_Directory> {
   String _query = '';
 
+  void _search(String value) {
+    // الدليل يبحث بالهاتف والاسم فقط. لا نخزّن النص في المسار أو خارج العضوية.
+    final text = localDigits(value).trim();
+    final compact = text.replaceAll(RegExp(r'[\s()-]'), '');
+    final next = copiedPhone(text) ?? (RegExp(r'^\d+$').hasMatch(compact) ? compact : text);
+    if (_query != next) setState(() => _query = next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = widget.now;
     final provider = _customers((memberId: now.memberId, query: _query));
     final pages = ref.watch(provider);
+    final short = _shortNumber.hasMatch(_query);
+    final loaded = pages.value;
     return AppScreen(
       title: 'زبائني',
       onBack: () => backFromBusiness(context),
-      onRefresh: () => ref.refresh(provider.future),
+      onRefresh: short ? null : () => ref.refresh(provider.future),
       actions: [
-        if (now.can(MemberPower.exportsDownload))
-          DownloadAction('my-customers', filters: {if (_query.isNotEmpty) 'q': _query}),
+        if (!short && now.can(MemberPower.exportsDownload))
+          DownloadAction('my-customers', filters: _filters(_query)),
       ],
-      below: SearchBox(
-        hint: 'اسم الزبون أو هاتفه',
-        query: _query,
-        onSearch: (value) => setState(() => _query = value),
-      ),
+      below: SearchBox(hint: 'اسم الزبون أو هاتفه', query: _query, onSearch: _search),
       sliver: PagedRows(
         pages,
         key: ValueKey(_query),
         isApart: true,
         isSliver: true,
-        emptyText: pages.value?.nextCursor != null
+        emptyText: short
+            ? 'اكتب أربعة أرقام على الأقل من الهاتف.'
+            : loaded?.nextCursor != null
             ? 'لا توجد أسماء في هذه الصفحة. اعرض المزيد لمتابعة البحث.'
             : _query.isEmpty
             ? 'سيظهر الزبائن هنا عند إضافة شحناتهم.'
@@ -95,7 +111,16 @@ class _DirectoryState extends ConsumerState<_Directory> {
         onMore: () => ref.read(provider.notifier).more(),
         row: (customer) => _CustomerCard(customer, now.memberId),
       ),
-      children: const [],
+      children: [
+        if (loaded != null && loaded.items.isNotEmpty && !pages.hasError)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'الزبائن المعروضون: ${formatNumber(loaded.items.length)} · الأحدث أولاً',
+              style: Texts.small.copyWith(color: context.palette.muted),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -107,7 +132,9 @@ class _CustomerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = formatPhone(customer.phone);
+    // الرقم الناقص أو المحجوب لا يصل إلى الحافظة ولا يصبح بحثاً جزئياً عن زبائن آخرين.
+    final number = copiedPhone(customer.phone);
+    final phone = number == null ? 'الهاتف غير متاح' : formatPhone(number);
     final name = customer.name?.trim();
     final named = name != null && name.isNotEmpty;
     final title = named ? name : phone;
@@ -120,8 +147,19 @@ class _CustomerCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 3,
           children: [
-            Semantics(header: true, child: Text(title, style: Texts.title)),
-            if (named) Text(phone, style: Texts.strong, textDirection: TextDirection.ltr),
+            if (named) Semantics(header: true, child: Text(title, style: Texts.title)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    phone,
+                    style: named ? Texts.strong : Texts.title,
+                    textDirection: number == null ? null : TextDirection.ltr,
+                  ),
+                ),
+                if (number != null) OrderCopy('هاتف الزبون', number),
+              ],
+            ),
             Text(placeText(customer.governorate, customer.areaName), style: muted),
           ],
         ),
@@ -131,20 +169,21 @@ class _CustomerCard extends StatelessWidget {
           note: formatMoment(customer.lastAt),
           onTap: () => context.push('/orders/${customer.lastNumber}'),
         ),
-        AppButton(
-          'سجل الشحنات',
-          icon: LucideIcons.history,
-          kind: ButtonKind.plain,
-          onPressed: () => context.push(
-            '/business/list',
-            extra: BusinessList(
-              memberId: memberId,
-              title: 'شحنات $title',
-              note: 'تشمل الشحنات التي استعملت هذا الرقم هاتفاً رئيسياً أو ثانياً.',
-              filters: {'q': customer.phone},
+        if (number != null)
+          AppButton(
+            'سجل الشحنات',
+            icon: LucideIcons.history,
+            kind: ButtonKind.plain,
+            onPressed: () => context.push(
+              '/business/list',
+              extra: BusinessList(
+                memberId: memberId,
+                title: 'شحنات $title',
+                note: 'تشمل الشحنات التي استعملت هذا الرقم هاتفاً رئيسياً أو ثانياً.',
+                filters: {'q': number},
+              ),
             ),
           ),
-        ),
       ],
     );
   }

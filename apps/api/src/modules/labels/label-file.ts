@@ -28,3 +28,23 @@ export async function sendLabels(
     .header("Cache-Control", "no-store")
     .send(file);
 }
+
+export async function sendBlankLabels(
+  reply: FastifyReply,
+  sheet: { numbers: string[]; shop: string },
+  paper: LabelPaper,
+  config: Config,
+) {
+  const file = await turns.take(() =>
+    inWorker(new URL("./labels.worker.ts", import.meta.url), {
+      ...sheet,
+      paper,
+      isTraining: config.TRAINING,
+    }),
+  );
+  return reply
+    .type("application/pdf")
+    .header("Content-Disposition", 'inline; filename="blank-labels.pdf"')
+    .header("Cache-Control", "no-store")
+    .send(file);
+}

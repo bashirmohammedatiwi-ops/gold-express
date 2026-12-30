@@ -64,6 +64,10 @@ class FakeServer {
     received.add((call, body));
     queries[call] = request.url.queryParameters;
     final reply = answers[call] ?? firstReads[call];
+    // خادم سابق لا يعرف اقتراحات البلاغ الاختيارية. الرد الصريح يسبق هذا البديل.
+    if (reply == null && RegExp(r'^GET /shipments/[^/]+/help$').hasMatch(call)) {
+      return http.Response('{"code":"not_found","message":"Not found"}', 404);
+    }
     if (reply == null) fail('no answer for $call');
     final answer = reply(body);
     if (answer is Uint8List) return http.Response.bytes(answer, 200);

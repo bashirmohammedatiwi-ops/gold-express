@@ -15,16 +15,33 @@ import 'ticket_parts.dart';
 import 'ticket_row.dart';
 
 /// طلب واحد كمحادثة: ما قيل فيه، وأين وصل، ورده أسفلها
-class TicketScreen extends ConsumerStatefulWidget {
+class TicketScreen extends ConsumerWidget {
   const TicketScreen(this.id, {super.key});
   final int id;
 
   @override
-  ConsumerState<TicketScreen> createState() => _TicketScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    if (!now.usesHelp || now.isActivating) {
+      return AppScreen(
+        title: 'طلبك',
+        onBack: () => backToHelp(context),
+        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
+      );
+    }
+    return _Thread(id, key: ValueKey((now.memberId, id)));
+  }
 }
 
-class _TicketScreenState extends ConsumerState<TicketScreen>
-    with Submitting, TakingPhotos, ShowsEnd {
+class _Thread extends ConsumerStatefulWidget {
+  const _Thread(this.id, {super.key});
+  final int id;
+
+  @override
+  ConsumerState<_Thread> createState() => _TicketScreenState();
+}
+
+class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingPhotos, ShowsEnd {
   final _text = TextEditingController();
   final _box = FocusNode();
 
@@ -39,6 +56,11 @@ class _TicketScreenState extends ConsumerState<TicketScreen>
   }
 
   Future<void> _step(OwnTicketStep step, Json said) async {
+    final current = ref.read(ticketProvider(widget.id));
+    if (current.hasError || current.value?.steps.contains(step) != true) {
+      showToast(context, 'تحدّث الطلب. راجع حالته قبل الإرسال.');
+      return;
+    }
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/tickets/${widget.id}/steps', {
         'step': step.code,
@@ -105,6 +127,13 @@ class _TicketScreenState extends ConsumerState<TicketScreen>
   Widget build(BuildContext context) {
     final provider = ticketProvider(widget.id);
     final found = ref.watch(provider);
+    if (found.error case ApiFailure(status: 401 || 403 || 404)) {
+      return AppScreen(
+        title: 'طلبك',
+        onBack: () => backToHelp(context),
+        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
+      );
+    }
     final ticket = found.value;
     final now = ref.watch(nowProvider);
     return AppScreen(
@@ -118,7 +147,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen>
             ),
       onBack: () => backToHelp(context),
       actions: [
-        if (now.can(MemberPower.exportsDownload))
+        if (ticket != null && now.can(MemberPower.exportsDownload))
           DownloadAction('my-ticket', filters: {'id': widget.id}),
       ],
       onRefresh: () => ref.refresh(provider.future),
@@ -131,6 +160,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
+              _TicketSummary(ticket),
               for (final line in ticket.lines) TalkLine(line),
               if (ticket.photos.isNotEmpty)
                 PhotoStrip([for (final photo in ticket.photos) photoPath(photo.id)]),
@@ -233,5 +263,36 @@ class _Opens extends ConsumerWidget {
         ),
     ];
     return rows.isEmpty ? const SizedBox.shrink() : AppCard.rows(rows);
+  }
+}
+
+class _TicketSummary extends StatelessWidget {
+  const _TicketSummary(this.ticket);
+  final OwnTicket ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = switch (ticket.status) {
+      TicketStatus.waiting when ticket.steps.contains(OwnTicketStep.answer) =>
+        'راجع سؤال الفريق واكتب ردك أسفل المحادثة.',
+      TicketStatus.solved when ticket.steps.contains(OwnTicketStep.confirm) =>
+        'راجع الجواب ثم أكّد الحل أو اكتب ما بقي.',
+      TicketStatus.closed when ticket.steps.contains(OwnTicketStep.reopen) =>
+        'يمكنك إعادة فتح الطلب إذا بقيت المشكلة.',
+      TicketStatus.inCase => 'يتابع الفريق تفاصيل القضية هنا.',
+      TicketStatus.open => 'تابع الرد في هذه المحادثة.',
+      _ => null,
+    };
+    return AppCard.rows([
+      LineRow(
+        title: 'طلب ${ticket.id} · ${ticket.status.label}',
+        detail: [
+          if (ticket.number != null) 'شحنة ${ticket.number}',
+          formatMoment(ticket.openedAt),
+        ].join(' · '),
+        note: next,
+        mark: Dot(ticket.status.tone),
+      ),
+    ]);
   }
 }

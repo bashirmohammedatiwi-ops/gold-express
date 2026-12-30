@@ -9,6 +9,7 @@ import '../changes/asking_change.dart';
 import '../changes/change_note.dart';
 import '../changes/what_changes_screen.dart';
 import '../handovers/print_labels.dart';
+import '../help/help_data.dart';
 import '../session/me.dart';
 import 'order_copy.dart';
 import 'order_facts.dart';
@@ -26,8 +27,22 @@ class OrderScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
+    if (now.isActivating || !now.can(MemberPower.shipmentsRead)) {
+      return AppScreen(
+        title: 'الشحنة',
+        onBack: () => context.canPop() ? context.pop() : context.go('/'),
+        children: const [Notice('هذه الشحنة غير متاحة في حسابك الحالي.')],
+      );
+    }
     final provider = shipmentProvider(number);
     final found = ref.watch(provider);
+    if (found.error case ApiFailure(status: 401 || 403 || 404)) {
+      return AppScreen(
+        title: 'الشحنة',
+        onBack: () => backToOrders(context),
+        children: const [Notice('هذه الشحنة غير متاحة في حسابك الحالي.')],
+      );
+    }
     final shipment = found.value;
     return AppScreen(
       title: shipment?.recipientName ?? 'الشحنة',
@@ -45,9 +60,7 @@ class OrderScreen extends ConsumerWidget {
           DownloadAction('my-shipment', filters: {'number': number}),
       ],
       onRefresh: () => ref.refresh(provider.future),
-      footer: shipment == null
-          ? const []
-          : _buttons(context, shipment, mayWrite: now.can(MemberPower.changesRequest)),
+      footer: shipment == null ? const [] : _buttons(context, shipment, now),
       children: [
         Loaded(
           found,
@@ -68,6 +81,15 @@ class OrderScreen extends ConsumerWidget {
                 onPressed: () => context.push('/orders/$number/moves'),
               ),
               OrderFacts(shipment),
+              if (now.can(MemberPower.ticketsOpen) && (!shipment.mayReport || shipment.mayPrint))
+                AppCard.rows([
+                  LineRow(
+                    title: 'طلبات هذه الشحنة',
+                    note: 'تابع طلباً سابقاً أو اكتب لفريق الدعم',
+                    mark: const DiamondIcon(LucideIcons.headset),
+                    onTap: () => context.push('/orders/$number/problem'),
+                  ),
+                ]),
             ],
           ),
         ),
@@ -76,7 +98,8 @@ class OrderScreen extends ConsumerWidget {
   }
 
   /// زران متجاوران على الأكثر: التعديل، ثم ما يليق بحالها
-  List<Widget> _buttons(BuildContext context, OwnShipment shipment, {required bool mayWrite}) {
+  List<Widget> _buttons(BuildContext context, OwnShipment shipment, MemberNow now) {
+    final mayWrite = now.can(MemberPower.changesRequest);
     final edits = switch (shipment) {
       OwnShipment(mayEdit: true) => '/orders/$number/edit',
       _ when mayChange(shipment, mayWrite: mayWrite) => changesPath(number),
@@ -101,7 +124,7 @@ class OrderScreen extends ConsumerWidget {
         ),
       if (shipment.mayPrint)
         PrintLabels({'numbers': number})
-      else if (shipment.mayReport)
+      else if (shipment.mayReport && now.mayReport(OwnProblem.late))
         AppButton(
           'عندي مشكلة',
           icon: LucideIcons.triangleAlert,

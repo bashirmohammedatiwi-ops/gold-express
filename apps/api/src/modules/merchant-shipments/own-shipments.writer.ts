@@ -44,6 +44,7 @@ import {
   type ShipmentRow,
 } from "../shipments/shipment-row.ts";
 import { UNPRICED } from "../shipments/shipment-writer.service.ts";
+import { checkLabel } from "./blank-labels.ts";
 import { viewOwnShipment } from "./own-shipment-view.ts";
 
 export class OwnShipmentsWriter {
@@ -94,13 +95,18 @@ export class OwnShipmentsWriter {
       ...fields
     }: z.output<typeof ownShipmentBody>,
     meta: RequestMeta,
+    labelNumber?: string,
   ): Promise<OwnShipment> {
     const existing = await claimRequest(
       tx,
       { memberId: member.id },
-      { id: requestId, operation: "create" },
+      { id: requestId, operation: "create", ...(labelNumber && { number: labelNumber }) },
     );
     if (existing) return viewOwnShipment(tx, member, existing, this.#trackingBase);
+    if (labelNumber) {
+      if (moreParcels.length) throw invalidField("moreParcels", "يحتاج كل طرد إلى ملصق مستقل");
+      await checkLabel(tx, member, fields.storeId, labelNumber, true);
+    }
     const { lines, text } = await pickGoods(tx, member, goods);
     const channel =
       channelId == null ? null : await requireSalesChannel(tx, member, fields.storeId, channelId);
@@ -112,7 +118,8 @@ export class OwnShipmentsWriter {
         description: text || fields.description,
       },
       moreParcels,
-      (parcel, order) => this.insertIn(tx, member, parcel, meta, { goods: { photoIds }, order }),
+      (parcel, order) =>
+        this.insertIn(tx, member, parcel, meta, { goods: { photoIds }, order, labelNumber }),
     );
     if (!row) throw new Error("an order has no parcels");
     await putGoods(tx, row, lines);
@@ -135,11 +142,13 @@ export class OwnShipmentsWriter {
       expectedOriginBranchId,
       goods,
       order,
+      labelNumber,
     }: {
       source?: Creator["source"];
       expectedOriginBranchId?: number;
       goods?: { photoIds: readonly number[] | undefined };
       order?: OrderPlace | undefined;
+      labelNumber?: string | undefined;
     },
   ): Promise<ShipmentRow> {
     assertWorksIn(member, fields.governorate);
@@ -153,6 +162,7 @@ export class OwnShipmentsWriter {
         fields,
         { memberId: member.id, actorName: member.fullName, branchId: null, source },
         order,
+        labelNumber,
       ),
     );
     await this.#tell(tx, { type: "create", at: row.createdAt, before: null, after: row });

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/print_labels.dart';
 import '../session/me.dart';
+import 'copied_phone.dart';
 import 'order_row.dart';
 import 'shipment_data.dart';
 
@@ -65,6 +66,62 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
   // حدّ الملصقات بالأرقام في رابط PDF، لا حدّ الطباعة بالمتجر.
   static const _limit = 100;
   final _selected = <String>{};
+  final _search = TextEditingController();
+  bool _searching = false;
+  bool _onlySelected = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() => setState(() {
+    _searching = !_searching;
+    _search.clear();
+    _onlySelected = false;
+  });
+
+  void _toggleReview() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _onlySelected = !_onlySelected;
+      _searching = false;
+      _search.clear();
+    });
+  }
+
+  // لا نؤخر تصفية العرض كي يشمل التحديد فوراً نتيجة آخر حرف كتبه التاجر.
+  List<OwnShipmentRow> _matching(List<OwnShipmentRow> rows) {
+    final text = localDigits(_search.text).toLowerCase();
+    if (text.isEmpty) return rows;
+    final phone = copiedPhone(text, searching: true) ?? text.replaceAll(RegExp(r'[ ()]'), '');
+    return [
+      for (final row in rows)
+        if (row.number.contains(text) ||
+            localDigits(row.reference ?? '').toLowerCase().contains(text) ||
+            (row.oldNumber?.toLowerCase().contains(text) ?? false) ||
+            (row.recipientName?.toLowerCase().contains(text) ?? false) ||
+            (phone.isNotEmpty && row.recipientPhone.contains(phone)))
+          row,
+    ];
+  }
+
+  void _toggleVisible(List<OwnShipmentRow> shown, {required bool clear}) {
+    if (isBusy || shown.isEmpty) return;
+    setState(() {
+      failure = null;
+      for (final row in shown) {
+        if (clear) {
+          _selected.remove(row.number);
+        } else if (_selected.length < _limit) {
+          _selected.add(row.number);
+        }
+      }
+      if (_selected.isEmpty) _onlySelected = false;
+    });
+  }
+
   late final _pages = orderPages((view: OwnView.running, q: '', slice: widget.slice), widget.scope);
 
   void _back() => context.canPop() ? context.pop() : context.go('/orders');
@@ -78,6 +135,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
     setState(() {
       failure = null;
       if (!_selected.remove(number)) _selected.add(number);
+      if (_selected.isEmpty) _onlySelected = false;
     });
   }
 
@@ -189,17 +247,57 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
     final pages = ref.watch(_pages);
     final rows = pages.value?.items ?? const <OwnShipmentRow>[];
     final selected = rows.where((row) => _selected.contains(row.number)).toList();
+    final shown = _onlySelected ? selected : _matching(rows);
+    final visibleSelected = shown.where((row) => _selected.contains(row.number)).length;
+    final hidden = selected.length - visibleSelected;
+    final available = _limit - selected.length;
+    final clear = visibleSelected == shown.length;
+    final narrowed = _search.text.trim().isNotEmpty;
+    final more = pages.value?.nextCursor != null;
     ref.listen(_pages, (_, next) {
       if (!next.hasValue || next.isLoading || next.hasError) return;
       _selected.retainAll(next.requireValue.items.map((row) => row.number));
+      if (_selected.isEmpty) _onlySelected = false;
     });
     final enabled = !pages.isLoading && !pages.hasError && !isBusy;
     return AppScreen(
       title: widget.slice.label,
       onBack: _back,
+      actions: [
+        HeaderAction(
+          _searching ? LucideIcons.x : LucideIcons.search,
+          _searching ? 'إغلاق البحث' : 'بحث في الشحنات المحمّلة',
+          isBusy ? null : _toggleSearch,
+        ),
+      ],
+      below: _searching
+          ? TextField(
+              controller: _search,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              style: Texts.body.copyWith(color: context.palette.ink),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: context.palette.panel,
+                hintText: 'الاسم أو الهاتف أو رقم الوصل',
+                hintStyle: Texts.small.copyWith(color: context.palette.muted),
+                border: const OutlineInputBorder(borderRadius: Shape.control),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'امسح البحث',
+                        onPressed: () => setState(_search.clear),
+                        icon: Icon(LucideIcons.x, color: context.palette.muted),
+                      ),
+              ),
+            )
+          : null,
+      footerWhileTyping: const [],
       onRefresh: () => ref.refresh(_pages.future),
       footer: [
         if (failure case final problem?) Notice(problem.message, tone: Tone.bad),
+        if (hidden > 0) Text('يشمل التحديد $hidden خارج نتائج البحث', style: Texts.small),
         AppButton(
           'تجهيز المحدد (${selected.length})',
           icon: LucideIcons.packageCheck,
@@ -209,11 +307,15 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
         ),
       ],
       sliver: PagedRows(
-        pages,
+        pages.whenData((page) => Paged(shown, _onlySelected ? null : page.nextCursor)),
         isSliver: true,
         isApart: true,
         moreLabel: 'عرض المزيد',
-        emptyText: 'لا توجد شحنات في هذه القائمة الآن',
+        emptyText: narrowed
+            ? more
+                  ? 'لا تطابق في الشحنات المحمّلة. اعرض المزيد لتوسيع البحث.'
+                  : 'لا شحنة تطابق البحث'
+            : 'لا توجد شحنات في هذه القائمة الآن',
         onRetry: () => ref.invalidate(_pages),
         onMore: () => ref.read(_pages.notifier).more(),
         row: (row) {
@@ -269,34 +371,47 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
         },
       ),
       children: [
-        if (rows.isNotEmpty)
+        if (rows.isNotEmpty) ...[
           Wrap(
             spacing: 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('المعروض ${formatNumber(rows.length)}', style: Texts.body),
-              AppButton(
-                selected.isNotEmpty
-                    ? 'ألغِ التحديد'
-                    : rows.length > _limit
-                    ? 'حدّد أول $_limit'
-                    : 'حدّد المعروض',
-                kind: ButtonKind.plain,
-                isSmall: true,
-                onPressed: !enabled
-                    ? null
-                    : () => setState(() {
-                        failure = null;
-                        if (selected.isEmpty) {
-                          _selected.addAll(rows.take(_limit).map((row) => row.number));
-                        } else {
-                          _selected.clear();
-                        }
-                      }),
+              Text(
+                _searching
+                    ? 'النتائج ${shown.length} من ${rows.length} محمّلة'
+                    : 'المعروض ${formatNumber(shown.length)}',
+                style: Texts.body,
               ),
+              if (shown.isNotEmpty && !_onlySelected)
+                AppButton(
+                  clear
+                      ? hidden > 0
+                            ? 'ألغِ تحديد المعروض'
+                            : 'ألغِ التحديد'
+                      : available == 0
+                      ? 'اكتمل حدّ $_limit'
+                      : shown.length - visibleSelected > available
+                      ? 'حدّد أول $available'
+                      : 'حدّد المعروض',
+                  kind: ButtonKind.plain,
+                  isSmall: true,
+                  onPressed: !enabled || (!clear && available == 0)
+                      ? null
+                      : () => _toggleVisible(shown, clear: clear),
+                ),
+              if (selected.isNotEmpty)
+                AppButton(
+                  _onlySelected ? 'عرض الكل' : 'المحدد فقط',
+                  kind: _onlySelected ? ButtonKind.brand : ButtonKind.plain,
+                  isSmall: true,
+                  onPressed: enabled ? _toggleReview : null,
+                ),
             ],
           ),
+          if (_searching && selected.isNotEmpty)
+            Text('المحدد ${selected.length} · خارج النتائج $hidden', style: Texts.small),
+        ],
       ],
     );
   }

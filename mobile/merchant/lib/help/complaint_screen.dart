@@ -2,20 +2,63 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../session/me.dart';
 import '../shipments/shipment_data.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
 
 /// شكوى على شخص. من ملف شحنة يُعرف مندوبها، وغيره تعرفه الإدارة من الشرح
-class ComplaintScreen extends ConsumerStatefulWidget {
+class ComplaintScreen extends ConsumerWidget {
   const ComplaintScreen({super.key, this.number});
   final String? number;
 
   @override
-  ConsumerState<ComplaintScreen> createState() => _ComplaintScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(nowProvider);
+    if (!now.mayReport(OwnProblem.person) ||
+        now.isActivating ||
+        (number != null && !now.can(MemberPower.shipmentsRead))) {
+      return AppScreen(
+        title: OwnProblem.person.label,
+        onBack: () => backToHelp(context),
+        children: const [Notice('لا يمكنك تقديم هذه الشكوى من حسابك الحالي.')],
+      );
+    }
+    final result = number == null ? null : ref.watch(shipmentProvider(number!));
+    final shipment = result?.value;
+    final error = result?.error;
+    if (number != null &&
+        (shipment == null ||
+            !shipment.mayReport ||
+            error is ApiFailure && const [401, 403, 404].contains(error.status))) {
+      return AppScreen(
+        title: OwnProblem.person.label,
+        onBack: () => backToHelp(context),
+        children: [
+          if (result?.isLoading == true)
+            const Center(child: CircularProgressIndicator())
+          else
+            const Notice('ارجع إلى الشحنة للتحقق من حالتها.'),
+        ],
+      );
+    }
+    return _Complaint(
+      number: number,
+      shipment: shipment,
+      key: ValueKey((now.memberId, number, shipment?.courierName, shipment?.statusChangedAt)),
+    );
+  }
 }
 
-class _ComplaintScreenState extends ConsumerState<ComplaintScreen> with Submitting, Reporting {
+class _Complaint extends ConsumerStatefulWidget {
+  const _Complaint({super.key, required this.number, required this.shipment});
+  final String? number;
+  final OwnShipment? shipment;
+  @override
+  ConsumerState<_Complaint> createState() => _ComplaintScreenState();
+}
+
+class _ComplaintScreenState extends ConsumerState<_Complaint> with Submitting, Reporting {
   final _text = TextEditingController();
   bool _isAnother = false;
 
@@ -29,6 +72,7 @@ class _ComplaintScreenState extends ConsumerState<ComplaintScreen> with Submitti
     final sent = await report(
       OwnProblem.person,
       number: widget.number,
+      verify: widget.shipment,
       isCourier: isCourier,
       text: _text.text,
     );
@@ -37,10 +81,7 @@ class _ComplaintScreenState extends ConsumerState<ComplaintScreen> with Submitti
 
   @override
   Widget build(BuildContext context) {
-    final courierName = switch (widget.number) {
-      final number? => ref.watch(shipmentProvider(number)).value?.courierName,
-      null => null,
-    };
+    final courierName = widget.shipment?.courierName;
     final isCourier = courierName != null && !_isAnother;
     return AppScreen(
       title: OwnProblem.person.label,

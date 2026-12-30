@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
+import '../shipments/shipment_data.dart';
 
 /// لمن في عمله شيء من المساعدة: بلاغ، أو مطالبة، أو سؤال عن مال
 extension Helped on MemberNow {
@@ -17,6 +18,51 @@ final helpProvider = FutureProvider.autoDispose<OwnHelp>((ref) async {
     ..watch(workplaceProvider)
     ..refreshWhileShown();
   return OwnHelp.fromJson(await ref.read(apiProvider).get('/merchant-app/help'));
+});
+
+/// اقتراحات للشحنة المفتوحة فقط. لا نطلب سجلاً عاماً عند غياب دعم الخادم.
+typedef ShipmentHelp = ({
+  List<OwnProblem> problems,
+  List<OwnTicketRow> tickets,
+  Map<OwnProblem, int> existing,
+});
+typedef HelpScope = ({int member, String number, String changedAt, bool reportable});
+
+final shipmentHelpProvider = FutureProvider.autoDispose.family<ShipmentHelp?, HelpScope>((
+  ref,
+  scope,
+) async {
+  if (ref.watch(workplaceProvider) != scope.member) return null;
+  try {
+    final data = await ref.read(apiProvider).get('/merchant-app/shipments/${scope.number}/help');
+    if (data['problems'] is! List || data['tickets'] is! List) return null;
+    final problems = (data['problems'] as List).whereType<String>().map(OwnProblem.of).toSet();
+    final tickets = (data['tickets'] as List)
+        .whereType<Json>()
+        .where((row) => row['number'] == scope.number && row['payoutId'] == null)
+        .take(20)
+        .map(OwnTicketRow.fromJson)
+        .toList();
+    final open = {
+      for (final row in tickets)
+        if (row.status != TicketStatus.closed) row.id,
+    };
+    final existing = <OwnProblem, int>{};
+    if (data['existing'] case final List<dynamic> links) {
+      for (final link in links) {
+        if (link case {'problem': final String code, 'id': final int id}) {
+          final kind = OwnProblem.of(code);
+          if (kind != OwnProblem.person && problems.contains(kind) && open.contains(id)) {
+            existing[kind] = id;
+          }
+        }
+      }
+    }
+    return (problems: problems.toList(), tickets: tickets, existing: existing);
+  } on ApiFailure catch (error) {
+    if (error.status == 401 || error.status == 403) rethrow;
+    return null;
+  }
 });
 
 class TicketPages extends PagedNotifier<OwnTicketRow> {
@@ -76,6 +122,7 @@ final compensationProvider = FutureProvider.autoDispose.family<OwnCompensation, 
 });
 
 void refreshTickets(WidgetRef ref) => ref
+  ..invalidate(shipmentHelpProvider)
   ..invalidate(ticketsProvider)
   ..invalidate(ticketProvider);
 
@@ -93,6 +140,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
   Future<OwnProblemSent?> report(
     OwnProblem problem, {
     String? number,
+    OwnShipment? verify,
     int? payoutId,
     bool isCourier = false,
     String text = '',
@@ -100,8 +148,31 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
   }) async {
     OwnProblemSent? sent;
     await submit(() async {
+      if (verify != null) {
+        final member = ref.read(nowProvider).memberId;
+        final latest = await ref.refresh(shipmentProvider(verify.number).future);
+        if (!mounted) return;
+        final user = ref.read(nowProvider);
+        if (member != user.memberId ||
+            member != ref.read(workplaceProvider) ||
+            !user.mayReport(problem) ||
+            !user.can(MemberPower.shipmentsRead) ||
+            (problem == OwnProblem.other && !user.can(MemberPower.ticketsOpen)) ||
+            latest.number != verify.number ||
+            latest.statusChangedAt != verify.statusChangedAt ||
+            latest.place != verify.place ||
+            latest.mayReport != verify.mayReport ||
+            (isCourier && latest.courierName != verify.courierName)) {
+          showToast(context, 'تغيّرت الشحنة أو صلاحياتك. راجع الخيارات قبل الإرسال.');
+          return;
+        }
+      }
+      final path = Uri(
+        path: '/merchant-app/tickets',
+        queryParameters: verify == null ? null : {'statusChangedAt': verify.statusChangedAt},
+      );
       sent = OwnProblemSent.fromJson(
-        await ref.read(apiProvider).post('/merchant-app/tickets', {
+        await ref.read(apiProvider).post(path.toString(), {
           'requestId': _requestId,
           'problem': problem.code,
           'number': number,

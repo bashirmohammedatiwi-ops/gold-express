@@ -3,6 +3,7 @@ export * from "./agreements.ts";
 export * from "./amounts.ts";
 export * from "./assistant.ts";
 export * from "./audit.ts";
+export * from "./blank-labels.ts";
 export * from "./branch-cash.ts";
 export * from "./branch-covers.ts";
 export * from "./carrier-portal.ts";

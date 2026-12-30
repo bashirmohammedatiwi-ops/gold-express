@@ -1,5 +1,6 @@
 /** يرسم الملصقات في خيط مستقل ثم ينتهي */
 import { parentPort, workerData } from "node:worker_threads";
-import { type LabelSheet, printLabels } from "./print-labels.ts";
+import { type BlankSheet, type LabelSheet, printBlankLabels, printLabels } from "./print-labels.ts";
 
-parentPort?.postMessage(printLabels(workerData as LabelSheet));
+const sheet = workerData as LabelSheet | BlankSheet;
+parentPort?.postMessage("numbers" in sheet ? printBlankLabels(sheet) : printLabels(sheet));

@@ -1,6 +1,8 @@
 /** المساعدة في تطبيق التاجر: مشكلة يبلّغ عنها، وطلباته، وتعويض ينتظر جوابه */
 import {
   idParam,
+  numberParam,
+  OWN_PROBLEM_KINDS,
   ownCompensationAnswerBody,
   ownCompensationListQuery,
   ownCompensationListSchema,
@@ -10,9 +12,11 @@ import {
   ownProblemSentSchema,
   ownTicketListQuery,
   ownTicketListSchema,
+  ownTicketRowSchema,
   ownTicketSchema,
   ownTicketStepBody,
 } from "@dahab/shared";
+import { z } from "zod";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
@@ -21,6 +25,8 @@ import { OperationsService } from "../shipments/operations.service.ts";
 import { ownHelpExports } from "./merchant-help.exports.ts";
 import { OwnCompensationsReader } from "./own-compensations.reader.ts";
 import { OwnTicketsService } from "./own-tickets.service.ts";
+
+import { shipmentHelp } from "./shipment-help.ts";
 
 const BASE = "/api/merchant-app";
 /** ما يراه كل واحد منهم تختاره القاعدة: المال لمن له صلاحيته، والشحنة لمن يراها */
@@ -33,6 +39,28 @@ export const merchantHelpModule: Module = {
     const tickets = new OwnTicketsService(db);
     const reader = new OwnCompensationsReader(db);
     const compensations = new CompensationsService(db, new OperationsService(db, events));
+    app.get(
+      `${BASE}/shipments/:number/help`,
+      {
+        onRequest: asks,
+        schema: {
+          params: numberParam,
+          response: {
+            200: z.object({
+              existing: z.array(
+                z.object({ problem: z.enum(OWN_PROBLEM_KINDS), id: z.number().int().positive() }),
+              ),
+              problems: z.array(z.enum(OWN_PROBLEM_KINDS)),
+              tickets: z.array(ownTicketRowSchema),
+            }),
+          },
+        },
+      },
+      async (request) => {
+        const member = memberOf(request);
+        return db.asMember(member, (tx) => shipmentHelp(tx, member, request.params.number));
+      },
+    );
     ticketRoutes(app, tickets);
     compensationRoutes(app, reader, compensations);
     ownHelpExports(app, memberExporter, tickets, reader);
@@ -50,8 +78,21 @@ function ticketRoutes(app: App, tickets: OwnTicketsService): void {
   );
   app.post(
     `${BASE}/tickets`,
-    { onRequest: asks, schema: { body: ownProblemBody, response: { 200: ownProblemSentSchema } } },
-    async (request) => tickets.report(memberOf(request), request.body, metaOf(request)),
+    {
+      onRequest: asks,
+      schema: {
+        querystring: z.object({ statusChangedAt: z.iso.datetime({ offset: true }).optional() }),
+        body: ownProblemBody,
+        response: { 200: ownProblemSentSchema },
+      },
+    },
+    async (request) =>
+      tickets.report(
+        memberOf(request),
+        request.body,
+        metaOf(request),
+        request.query.statusChangedAt,
+      ),
   );
   app.get(
     `${BASE}/tickets/:id`,

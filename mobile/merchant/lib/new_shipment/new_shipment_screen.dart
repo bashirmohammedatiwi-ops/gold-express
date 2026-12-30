@@ -16,6 +16,7 @@ import '../shipments/shipment_form.dart';
 import '../tabs.dart';
 import 'address_step.dart';
 import 'amount_step.dart';
+import 'blank_label_step.dart';
 import 'details_step.dart';
 import 'known_step.dart';
 import 'paste_step.dart';
@@ -23,7 +24,7 @@ import 'phone_step.dart';
 import 'reading_step.dart';
 import 'saved_step.dart';
 
-enum _Step { phone, paste, reading, known, address, amount, details, saved }
+enum _Step { phone, label, paste, reading, known, address, amount, details, saved }
 
 /// شحنة جديدة. مكان عمل آخر يعني متاجر أخرى، فيبدأ النموذج من جديد
 class NewShipmentScreen extends ConsumerWidget {
@@ -54,6 +55,75 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   late ShipmentForm _form = _empty();
   _Step _step = _Step.phone;
   String _message = '';
+  CheckedLabel? _label;
+  bool _fixing = false;
+  // تبقى في الذاكرة فقط عند ضياع رد الخادم. لا تدخل طابور الشحنات العادية.
+  Map<String, Object?>? _pending;
+
+  bool _matches(CheckedLabel label) =>
+      label.memberId == widget.now.memberId &&
+      label.storeId == _form.storeId &&
+      canUseBlank(widget.now, label.storeId);
+
+  bool get _lostStore {
+    final label = _label;
+    if (label != null) return !_matches(label);
+    if (_step == _Step.label) return !canUseBlank(widget.now, _form.storeId);
+    return _form.storeId != null && !widget.now.stores.any((store) => store.id == _form.storeId);
+  }
+
+  // لا ننقل بيانات المتجر السابق إلى الموقع الجديد حتى لو بقي متجر واحد فقط.
+  void _restartAfterLoss() {
+    if (isBusy || _pending != null || !_lostStore) return;
+    _message = '';
+    _storeId = widget.now.stores.length == 1 ? widget.now.stores.single.id : null;
+    _start(_empty(), const Uuid().v4(), at: _Step.phone);
+  }
+
+  void _useLabel(CheckedLabel checked) {
+    if (_step != _Step.label || !_matches(checked) || _fixing) return;
+    _label = checked;
+    _go(_Step.phone);
+  }
+
+  Future<void> _changeLabel() async {
+    if (isBusy || _pending != null || _fixing) return;
+    final label = _label;
+    if (label == null) {
+      if (canUseBlank(widget.now, _form.storeId)) _go(_Step.label);
+      return;
+    }
+    final remove = await showSheet<bool>(
+      context,
+      title: 'إزالة الملصق ${label.number}؟',
+      child: Builder(
+        builder: (sheet) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            const Text('يبقى ما كتبته. عند الحفظ سيصدر رقم جديد للشحنة.'),
+            AppButton('متابعة بملصق جديد', onPressed: () => Navigator.pop(sheet, true)),
+            AppButton(
+              'احتفظ بالملصق',
+              kind: ButtonKind.plain,
+              onPressed: () => Navigator.pop(sheet, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted ||
+        remove != true ||
+        _label != label ||
+        _pending != null ||
+        isBusy ||
+        !_matches(label)) {
+      return;
+    }
+    _label = null;
+    _requestId = const Uuid().v4();
+    _go(_Step.phone);
+  }
 
   /// رقم الطلب نفسه إذا انقطع الاتصال وأُعيد الحفظ، فلا تُسجل مرتين
   String _requestId = const Uuid().v4();
@@ -108,6 +178,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   };
 
   void _chooseStore(int id) {
+    if (_label != null || _pending != null || isBusy) return;
     _storeId = id;
     _form.storeId = id;
     _phoneTyped();
@@ -125,11 +196,43 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   Future<void> _save() async {
     // قد تصل ضغطة أخرى من زر النموذج السابق قبل أن تُرسم لمحة الحفظ.
-    if (isBusy || _step != _Step.amount) return;
-    final kept = ref.read(keptShipmentsProvider.notifier);
-    final shipment = {'requestId': _requestId, ..._form.toJson(creating: true)};
+    if (isBusy || _step != _Step.amount || _lostStore) return;
+    final label = _label;
+    if (label == null && _pending != null) return;
+    if (label != null && !_matches(label)) return;
+    final replay = _pending != null;
+    final shipment =
+        _pending ??
+        {
+          'requestId': _requestId,
+          ..._form.toJson(creating: true),
+          if (label != null) 'labelNumber': label.number,
+        };
+    if (label != null) _pending = shipment;
     OwnShipment? saved;
     final isSaved = await submit(() async {
+      if (label != null) {
+        try {
+          final result = await ref
+              .read(apiProvider)
+              .post('/merchant-app/blank-labels/shipments', shipment);
+          final received = OwnShipment.fromJson(result);
+          if (received.number != label.number || received.storeId != label.storeId) {
+            throw const ApiFailure(
+              0,
+              'label_mismatch',
+              'تعذّر التحقق من مطابقة الشحنة للملصق والمتجر.',
+            );
+          }
+          saved = received;
+        } on FormatException {
+          throw ApiFailure.offline;
+        } on TypeError {
+          throw ApiFailure.offline;
+        }
+        return;
+      }
+      final kept = ref.read(keptShipmentsProvider.notifier);
       try {
         saved = OwnShipment.fromJson(
           await ref.read(apiProvider).post('/merchant-app/shipments', shipment),
@@ -141,7 +244,24 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
       }
     });
     if (!mounted) return;
-    if (!isSaved) return _showFault();
+    if (!isSaved) {
+      if (label != null) {
+        final status = failure?.status ?? 0;
+        if (replay || status == 0 || status == 408 || status == 429 || status >= 500) return;
+        _pending = null;
+        if (errorOf('labelNumber') != null || errorOf('number') != null || status == 409) {
+          return setState(() => _show(_Step.phone));
+        }
+      }
+      return _showFault();
+    }
+    if (label != null && !_matches(label)) {
+      _pending = null;
+      refreshReadyShipments(ref);
+      setState(() {});
+      showToast(context, 'حُفظت الشحنة في المتجر السابق.');
+      return;
+    }
     if (saved case final saved?) {
       _saved.insert(0, saved);
       refreshReadyShipments(ref);
@@ -160,6 +280,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     setState(() {
       failure = null;
       _form = form;
+      _pending = null;
+      _label = null;
+      _fixing = false;
       _requestId = requestId;
       _show(at);
     });
@@ -170,8 +293,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   /// رقم الطلب نفسه، فلا تُنشأ مرتين
   Future<void> _fix(KeptShipment kept) async {
     final areas = await ref.read(areasProvider.future);
-    if (!mounted) return;
+    if (!mounted || _label != null || _pending != null || _step != _Step.phone) return;
     _start(ShipmentForm.kept(kept.shipment, areas), kept.requestId, at: _Step.phone);
+    _fixing = true;
     _goOn();
   }
 
@@ -214,9 +338,58 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   @override
   Widget build(BuildContext context) {
-    // تُقرأ قبل الحاجة إليها، فتبقى القائمة إذا انقطع الإنترنت
+    final label = _label;
+    if (label != null && _pending != null) {
+      final allowed = _matches(label);
+      return PopScope(
+        canPop: false,
+        child: AppScreen(
+          title: isBusy ? 'جارٍ حفظ الشحنة' : 'لم نتأكد من الحفظ',
+          children: [
+            if (allowed) ...[
+              Text(
+                'ملصق ${label.number} · ${labelStore(widget.now, label.storeId)}',
+                style: Texts.strong,
+              ),
+              if (!isBusy) ...[
+                if (failure case final problem?) Notice(problem.message, tone: Tone.bad),
+                const Text(
+                  'لا تنشئ شحنة ثانية. أعد إرسال البيانات نفسها بعد عودة الاتصال. لم تُضف الشحنة إلى قائمة الإرسال بلا إنترنت.',
+                ),
+              ],
+              AppButton('أعد إرسال الشحنة نفسها', isBusy: isBusy, onPressed: isBusy ? null : _save),
+              if (!isBusy && widget.now.can(MemberPower.shipmentsRead))
+                AppButton(
+                  'راجع شحناتك',
+                  kind: ButtonKind.plain,
+                  onPressed: () => context.push('/orders/search'),
+                ),
+            ] else
+              const Notice(
+                'لم تعد صلاحية هذا المتجر متاحة. راجع مسؤول الحساب قبل المتابعة.',
+                tone: Tone.warn,
+              ),
+          ],
+        ),
+      );
+    }
+    if (_lostStore) {
+      return AppScreen(
+        title: 'تغيّر موقع التجهيز',
+        children: [
+          const Notice(
+            'تغيّر المتجر أو صلاحية الإنشاء. أوقفنا الإدخال حتى لا تنتقل بيانات الشحنة إلى متجر آخر.',
+            tone: Tone.warn,
+          ),
+          if (widget.now.isMerchantActive && widget.now.can(MemberPower.shipmentsCreate))
+            AppButton('اترك المسودة وابدأ من جديد', onPressed: isBusy ? null : _restartAfterLoss)
+          else
+            AppButton('العودة إلى حسابي', onPressed: () => context.go(Section.account.path)),
+        ],
+      );
+    }
+    // لا نبحث عن هاتف من مسودة موقع لم يعد متاحاً.
     ref.watch(areasProvider);
-    // يبقى الجواب ما دام الرقم نفسه، فالرجوع خطوة لا يُحسب بحثاً جديداً
     if (_form.isPhoneReady) ref.watch(customerLookupProvider(_form.phone.text));
     final back = _back;
     return PopScope(
@@ -231,11 +404,19 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
   _Step get _shown => _step == _Step.known && !isCustomerAsked(ref, _form) ? _Step.address : _step;
 
   Widget _screen(_Step step) => switch (step) {
+    _Step.label => BlankLabelStep(storeId: _form.storeId, onChecked: _useLabel, onBack: _back!),
     _Step.phone => PhoneStep(
       _form,
       stores: widget.now.stores,
       saved: _saved,
-      error: errorOf('recipientPhone') ?? errorOf('storeId'),
+      label: _label,
+      onLabel: _fixing ? null : _changeLabel,
+      error:
+          errorOf('labelNumber') ??
+          errorOf('number') ??
+          errorOf('recipientPhone') ??
+          errorOf('storeId') ??
+          (_label != null ? failure?.message : null),
       onStore: _chooseStore,
       onTyped: _phoneTyped,
       onNext: _goOn,
@@ -271,6 +452,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     ),
     _Step.amount => AmountStep(
       _form,
+      labelSummary: _label == null
+          ? null
+          : 'ملصق ${_label!.number} · ${labelStore(widget.now, _form.storeId)}',
       errorOf: errorOf,
       failure: failureNotice,
       isBusy: isBusy,
