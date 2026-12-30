@@ -201,6 +201,9 @@ function useAllWaiting(
     ...caseCountsQuery(
       me.scope === "branch" && String(me.branchId) === String(branchId) ? "" : branchId,
       scope,
+      "",
+      undefined,
+      me.id,
     ),
     enabled: maySeeCases,
   });
@@ -210,7 +213,7 @@ function useAllWaiting(
   const mine = useWaiting(
     health,
     source("cases"),
-    casesQuery({ ...inBranch, view: "mine" }, scope),
+    casesQuery({ ...inBranch, view: "mine" }, scope, me.id),
     Boolean(caseCount),
     () => true,
     (item) => [CASE_KIND_LABELS[item.kind], item.branchName ?? "الإدارة العامة"],

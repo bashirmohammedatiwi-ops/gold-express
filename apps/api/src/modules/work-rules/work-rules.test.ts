@@ -1,7 +1,10 @@
 /** أرقام العمل: رقم واحد في كل مرة، ومن غيّره، والعودة إلى رقم الشركة */
-import type { AuditList, WorkRulesView } from "@dahab/shared";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { type AuditList, INITIAL_WORK_RULES, type WorkRulesView } from "@dahab/shared";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { actorOf } from "../../../test/world.ts";
+import type { Tx } from "../../db/client.ts";
+import { rulesForBranches, workplaceOf } from "../../lib/workplace.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -144,4 +147,71 @@ test("عمولات الأماكن وحدها، وما حُفظ معها يبقى
   });
   expect((await put(w.cookies.admin, COMPANY, [...rates, ...rates])).statusCode).toBe(422);
   expect((await put(w.cookies.manager, w.basra.id, [])).statusCode).toBe(403);
+});
+
+test("أرقام الفروع المجمّعة تطابق القراءة المفردة للشركة والفروع ضمن نطاق الموظف، من دون تغيير العطل", async () => {
+  const basra = w.basra.id;
+  const najaf = w.najaf.id;
+  const ids = [null, basra, najaf, w.mosul.id, basra, null];
+  const compare = async (tx: Tx) => {
+    const rules = await rulesForBranches(tx, ids);
+    expect([...rules.keys()]).toEqual([...new Set(ids)]);
+    for (const id of rules.keys()) expect(rules.get(id)).toEqual((await workplaceOf(tx, id)).rules);
+    return rules;
+  };
+  await w.db.asSystem(async (tx) => {
+    expect(await rulesForBranches(tx, [])).toEqual(new Map());
+    expect((await rulesForBranches(tx, [null])).get(null)).toEqual(INITIAL_WORK_RULES);
+    expect((await compare(tx)).get(basra)).toEqual(INITIAL_WORK_RULES);
+  });
+  await w.owner.query(
+    `insert into work_rules(branch_id,rules,days_off) values
+    (null,'{"keepDays":5,"maxVisits":4}','{5}'),
+    ($1,'{"keepDays":2}','{4}'),
+    ($2,'{"keepDays":7}',null)`,
+    [basra, najaf],
+  );
+  await w.owner.query(
+    `insert into holidays(branch_id,day,name) values
+    (null,'2099-01-01','عطلة الشركة'),($1,'2099-01-02','عطلة البصرة')`,
+    [basra],
+  );
+  await w.db.asSystem(async (tx) => {
+    const before = await workplaceOf(tx, basra);
+    const all = await compare(tx);
+    expect(all.get(null)).toMatchObject({ keepDays: 5, maxVisits: 4 });
+    expect(all.get(basra)).toMatchObject({ keepDays: 2, maxVisits: 4 });
+    expect(await rulesForBranches(tx, [basra, basra])).toEqual(new Map([[basra, all.get(basra)]]));
+    expect(all.get(najaf)?.keepDays).toBe(7);
+    expect(all.get(w.mosul.id)).toEqual(all.get(null));
+    expect(await rulesForBranches(tx, [null])).toEqual(new Map([[null, all.get(null)]]));
+    expect((await workplaceOf(tx, basra)).calendar).toEqual(before.calendar);
+    expect(before.calendar.daysOff).toEqual([4]);
+    expect(before.calendar.holidays).toEqual(expect.arrayContaining(["2099-01-01", "2099-01-02"]));
+    expect((await workplaceOf(tx, najaf)).calendar.daysOff).toEqual([5]);
+  });
+  const actor = actorOf("courier", w.people.courier.id, {
+    branchId: basra,
+    branchRegionId: w.south.id,
+  });
+  await w.db.asActor(actor, async (tx) => {
+    const here = await compare(tx);
+    expect(here.get(basra)?.keepDays).toBe(2);
+    expect(here.get(najaf)).toEqual(here.get(null));
+    expect(here.get(najaf)?.keepDays).toBe(5);
+  });
+});
+
+test("لا تزداد قراءات قواعد العمل بتعدد الفروع ولا تُقرأ للقائمة الفارغة", async () => {
+  await w.db.asSystem(async (tx) => {
+    const reads = vi.spyOn(tx, "select");
+    try {
+      await rulesForBranches(tx, []);
+      expect(reads).not.toHaveBeenCalled();
+      await rulesForBranches(tx, [w.basra.id, null, w.najaf.id, w.basra.id, w.mosul.id]);
+      expect(reads).toHaveBeenCalledTimes(1);
+    } finally {
+      reads.mockRestore();
+    }
+  });
 });

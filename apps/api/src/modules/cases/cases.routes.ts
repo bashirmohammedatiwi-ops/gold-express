@@ -12,6 +12,7 @@ import {
   idParam,
   lateCashBody,
 } from "@dahab/shared";
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
@@ -26,6 +27,14 @@ import { CashDecisionsService } from "./cash-decisions.ts";
 import { receiveLateCash } from "./late-cash.ts";
 import { followCases } from "./shipment-cases.ts";
 
+const readHeaders = z.looseObject({ "x-expected-user-id": z.uuid().optional() });
+function reader(request: FastifyRequest) {
+  const actor = actorOf(request);
+  const expected = request.headers["x-expected-user-id"];
+  if (expected !== undefined && expected !== actor.id)
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح القضايا من جديد.");
+  return actor;
+}
 const MINUTE = 60_000;
 
 export const casesModule: Module = {
@@ -45,9 +54,16 @@ export const casesModule: Module = {
       "/api/cases",
       {
         onRequest: allow("shipments.read"),
-        schema: { querystring: caseListQuery, response: { 200: caseListSchema } },
+        schema: {
+          headers: readHeaders,
+          querystring: caseListQuery,
+          response: { 200: caseListSchema },
+        },
       },
-      async (request) => cases.list(actorOf(request), request.query),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return cases.list(reader(request), request.query);
+      },
     );
     app.post(
       "/api/cases",
@@ -65,11 +81,15 @@ export const casesModule: Module = {
       {
         onRequest: allow("shipments.read"),
         schema: {
+          headers: readHeaders,
           querystring: caseListQuery.pick({ branchId: true, kind: true, view: true }),
           response: { 200: caseCountsSchema },
         },
       },
-      async (request) => cases.counts(actorOf(request), request.query),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return cases.counts(reader(request), request.query);
+      },
     );
     app.get(
       "/api/case-people",
@@ -85,17 +105,13 @@ export const casesModule: Module = {
         onRequest: allow("shipments.read"),
         schema: {
           params: idParam,
-          headers: z.looseObject({ "x-expected-user-id": z.uuid().optional() }),
+          headers: readHeaders,
           response: { 200: caseDetailSchema },
         },
       },
       async (request, reply) => {
         reply.header("Cache-Control", "no-store");
-        const actor = actorOf(request);
-        const expectedUserId = request.headers["x-expected-user-id"];
-        if (expectedUserId !== undefined && expectedUserId !== actor.id)
-          throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح القضية من جديد.");
-        return cases.get(actor, request.params.id);
+        return cases.get(reader(request), request.params.id);
       },
     );
     app.get(

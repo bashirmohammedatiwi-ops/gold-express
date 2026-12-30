@@ -12,7 +12,11 @@ export function useMenuCounts(): Partial<Record<string, number>> {
   const me = useMe();
   const ticketScope = useTicketScope();
   const maySeeCases = !!ticketScope && can(me, "cases.work") && can(me, "shipments.read");
-  const cases = useQuery({ ...caseCountsQuery("", ticketScope), ...EVERY, enabled: maySeeCases });
+  const cases = useQuery({
+    ...caseCountsQuery("", ticketScope, "", undefined, me.id),
+    ...EVERY,
+    enabled: maySeeCases,
+  });
   const tickets = useQuery({
     ...ticketCountsQuery("", ticketScope),
     ...EVERY,

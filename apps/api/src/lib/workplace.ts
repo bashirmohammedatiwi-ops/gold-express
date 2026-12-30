@@ -42,13 +42,33 @@ export async function workplaceOf(tx: Tx, branchId: number | null): Promise<Work
 export async function rulesIn(
   tx: Tx,
   branchIds: readonly number[],
-): Promise<(branchId: number) => WorkRules> {
+): Promise<(branchId: number | null) => WorkRules> {
   const rows = await tx
     .select({ branchId: workRules.branchId, rules: workRules.rules })
     .from(workRules)
     .where(or(isNull(workRules.branchId), inArray(workRules.branchId, [...branchIds])));
-  const at = (branchId: number | null) => rows.find((row) => row.branchId === branchId)?.rules;
-  return (branchId) => ({ ...INITIAL_WORK_RULES, ...at(null), ...at(branchId) });
+  const byBranch = new Map(rows.map(({ branchId, rules }) => [branchId, rules]));
+  const defaults = { ...INITIAL_WORK_RULES, ...byBranch.get(null) };
+  return (branchId) => ({
+    ...defaults,
+    ...(branchId === null ? undefined : byBranch.get(branchId)),
+  });
+}
+
+/** يشمل ملف الإدارة العامة (null) عند طلبه، ولا يجلب العطل لحسابات لا تحتاجها. */
+export async function rulesForBranches(
+  tx: Tx,
+  branchIds: readonly (number | null)[],
+): Promise<Map<number | null, WorkRules>> {
+  const result = new Map<number | null, WorkRules>();
+  if (!branchIds.length) return result;
+  const ids = [...new Set(branchIds)];
+  const at = await rulesIn(
+    tx,
+    ids.filter((id) => id !== null),
+  );
+  for (const id of ids) result.set(id, at(id));
+  return result;
 }
 
 /** متى تنتهي مهلة تبدأ الآن في هذا المكان */

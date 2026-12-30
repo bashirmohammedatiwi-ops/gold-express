@@ -413,3 +413,22 @@ test("موظفان رأيا القضية بلا صاحب، فيستلمها وا
     results[0].statusCode === 200 ? supportPerson.id : managerPerson.id,
   );
 });
+
+test("قراءة القضايا والأعداد تتحقق من الموظف دون توسيع النطاق", async () => {
+  for (const url of ["/api/cases?view=working", "/api/case-counts"]) {
+    const read = (id: string) =>
+      w.app.inject({
+        method: "GET",
+        url,
+        headers: { "x-expected-user-id": id },
+        cookies: { dahab_session: support },
+      });
+    const good = await read(supportPerson.id);
+    expect(good.statusCode).toBe(200);
+    expect(good.headers["cache-control"]).toBe("no-store");
+    const stale = await read(managerPerson.id);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "work_changed" });
+    expect((await read("bad")).statusCode).toBe(422);
+  }
+});

@@ -18,7 +18,7 @@ import { notFound } from "../../lib/errors.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf } from "../../lib/scope.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesForBranches } from "../../lib/workplace.ts";
 import { chargesWhere } from "../charges/charge-view.ts";
 import { chargeableOf } from "../charges/chargeable.ts";
 import { goodsOfCase } from "../company-goods/goods-view.ts";
@@ -171,16 +171,13 @@ async function chargeable(tx: Tx, actor: Actor, row: CaseRow): Promise<CaseDetai
 }
 
 async function knownOf(tx: Tx, found: { row: CaseRow }[]): Promise<Known> {
-  const rules: Known["rules"] = new Map();
-  for (const id of new Set(found.map(({ row }) => row.branchId))) {
-    rules.set(id, (await workplaceOf(tx, id)).rules);
-  }
+  const rows = found.map(({ row }) => row);
   return {
-    rules,
-    counters: await countersOf(
+    rules: await rulesForBranches(
       tx,
-      found.map(({ row }) => row),
+      rows.map((row) => row.branchId),
     ),
+    counters: await countersOf(tx, rows),
   };
 }
 

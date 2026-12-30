@@ -68,12 +68,14 @@ export const listQuery = <T, Cursor extends number | string = number>(
   name: string,
   filters: Filters,
   scope?: string,
+  expectedUserId?: string,
 ) =>
   infiniteQueryOptions({
     queryKey: scope === undefined ? [name, filters] : [name, filters, scope],
-    queryFn: ({ pageParam }) =>
+    queryFn: (context) =>
       api<Listed<T, Cursor>>(
-        `/${name}${queryString({ ...filters, cursor: pageParam as Cursor | null })}`,
+        `/${name}${queryString({ ...filters, cursor: context.pageParam as Cursor | null })}`,
+        expectedUserId ? { expectedUserId, signal: context.signal } : undefined,
       ),
     initialPageParam: null as Cursor | null,
     getNextPageParam: (page) => page.nextCursor,
@@ -229,17 +231,22 @@ export const manifestQuery = (id: number) =>
     queryFn: () => api<ManifestFile>(`/manifests/${id}`),
     ...LIVE,
   });
-export const casesQuery = (filters: Filters, scope: string) =>
-  listQuery<Case, string>("cases", filters, scope);
+export const casesQuery = (filters: Filters, scope: string, expectedUserId: string) =>
+  listQuery<Case, string>("cases", filters, scope, expectedUserId);
 export const caseCountsQuery = (
   branchId: string | number,
   scope: string,
   kind = "",
-  view?: "closed",
+  view: "closed" | undefined,
+  expectedUserId: string,
 ) =>
   queryOptions({
     queryKey: ["cases", "counts", branchId, kind, view, scope],
-    queryFn: () => api<CaseCounts>(`/case-counts${queryString({ branchId, kind, view })}`),
+    queryFn: ({ signal }) =>
+      api<CaseCounts>(`/case-counts${queryString({ branchId, kind, view })}`, {
+        expectedUserId,
+        signal,
+      }),
     // عدّ الأرشيف يواكب تحميل قائمته ولا يُعاد دورياً على كامل السنوات.
     ...(view === "closed" ? { refetchInterval: false as const } : LIVE),
   });
