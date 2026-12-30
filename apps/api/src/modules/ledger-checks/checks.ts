@@ -19,11 +19,31 @@ const movesSince = (since: Date) => sql`
   where l.at >= ${since.toISOString()} and l.entry_id > coalesce(c.last_entry_id, 0)
   group by l.account_id`;
 
-/** الرصيد في الدفتر أمام مجموع ما يفسره، لكل صاحب حساب من نوع واحد */
-const explained = (kind: string, owner: SQL, sums: SQL) => sql`
-  select ${OWNER} as label, coalesce(s.amount, 0) as expected, a.balance as actual
-  from accounts a left join (${sums}) s on s.owner is not distinct from ${owner}
-  where a.kind = ${kind} and a.balance <> coalesce(s.amount, 0)`;
+const owners = {
+  user: {
+    parts: sql`null, s.owner, null`,
+    label: sql`(select full_name from users where id = s.owner)`,
+  },
+  merchant: {
+    parts: sql`null, null, s.owner`,
+    label: sql`(select name from merchants where id = s.owner)`,
+  },
+  branch: {
+    parts: sql`s.owner, null, null`,
+    label: sql`(select name from branches where id = s.owner)`,
+  },
+};
+
+/**
+ * إذا غاب القيد الأول فلا حساب لصاحبه بعد. نطابق من الطرفين بمفتاح القيد نفسه
+ * حتى لا يغطّي رصيد حساب آخر النقص، ويبقى للإدارة حسابها وإن لم يكن لها فرع.
+ */
+const explained = (kind: string, owner: keyof typeof owners, sums: SQL) => sql`
+  select coalesce(${owners[owner].label}, ${OWNER}) as label,
+    coalesce(s.amount, 0) as expected, coalesce(a.balance, 0) as actual
+  from (select * from accounts where kind = ${kind}) a
+  full join (${sums}) s on a.owner_key = account_key(${kind}, ${owners[owner].parts})
+  where coalesce(a.balance, 0) <> coalesce(s.amount, 0)`;
 
 /**
  * رقمان يجب أن يتفقا لكل حساب، من مصدرين. rows فيها account_id وexpected وactual، وفي كل صف واحد منهما.
@@ -91,16 +111,16 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
   profit_sums: profitSums(isoDayOf(since)),
   courier_cash: explained(
     "courier_cash",
-    sql`a.user_id`,
+    "user",
     sql`select courier_id as owner, sum(cash) as amount from merchant_dues
-      where cash_at is null and void_at is null group by courier_id`,
+      where cash_at is null and void_at is null and courier_id is not null group by courier_id`,
   ),
   commissions: sql`
     select ${OWNER} as label, 0 as expected, a.balance as actual
     from accounts a where a.kind = 'courier_commission' and a.balance > 0`,
   merchant_dues: explained(
     "merchant_due",
-    sql`a.merchant_id`,
+    "merchant",
     sql`select merchant_id as owner, -sum(amount) as amount from merchant_dues
       where paid_at is null and void_at is null group by merchant_id`,
   ),
@@ -139,13 +159,12 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     where not d.is_proven or d.amount > coalesce(e.ceiling, 0)`,
   // أكبر حد وُضع يوماً، لأن إنزاله لا يمس ما صُرف قبله
   advances: sql`
-    select m.name as label, coalesce(s.amount, 0) as expected, a.balance as actual
-    from accounts a join merchants m on m.id = a.merchant_id
-      left join (
-        select merchant_id, sum(amount - repaid - written_off) as amount from advances
-        where status = 'open' group by merchant_id
-      ) s on s.merchant_id = a.merchant_id
-    where a.kind = 'merchant_advance' and a.balance <> coalesce(s.amount, 0)
+    ${explained(
+      "merchant_advance",
+      "merchant",
+      sql`select merchant_id as owner, sum(amount - repaid - written_off) as amount from advances
+        where status = 'open' group by merchant_id`,
+    )}
     union all
     select 'الشركة كلها', l.most, o.amount
     from (select coalesce(sum(amount - repaid - written_off), 0) as amount
@@ -154,19 +173,19 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     where o.amount > l.most`,
   differences: explained(
     "difference",
-    sql`a.user_id`,
+    "user",
     sql`select held_by_id as owner, sum(value) as amount from cases
       where kind = 'cash_shortage' and closed_at is null group by held_by_id`,
   ),
   employee_debts: explained(
     "employee_debt",
-    sql`a.user_id`,
+    "user",
     sql`select user_id as owner, sum(amount - relieved - paid) as amount from charges
       where owed_at is not null group by user_id`,
   ),
   deposits: explained(
     "customer_deposit",
-    sql`a.branch_id`,
+    "branch",
     sql`select branch_id as owner, -sum(value) as amount from cases
       where kind = 'cash_surplus' and closed_at is null group by branch_id`,
   ),
@@ -184,7 +203,7 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     where coalesce(c.amount, 0) <> coalesce(a.balance, 0)`,
   in_transit: explained(
     "cash_in_transit",
-    sql`a.user_id`,
+    "user",
     sql`select owner, sum(amount) as amount from (
         select sender_id as owner, sent as amount from cash_transfers where status = 'sent'
         union all
@@ -194,7 +213,7 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
   // لا يُكتب في هذا الحساب إلا من دفعة النقل، وما صُحح بعدها بموافقة
   openings: explained(
     "opening_balance",
-    sql`a.branch_id`,
+    "branch",
     sql`select owner, sum(amount) as amount from (
         select branch_id as owner, -balance as amount from openings where status = 'approved'
         union all
@@ -203,7 +222,7 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
   ),
   carriers: explained(
     "carrier_due",
-    sql`a.merchant_id`,
+    "merchant",
     sql`select carrier_id as owner, sum(amount) as amount from carrier_lines
       where settlement_id is null and void_at is null group by carrier_id`,
   ),
