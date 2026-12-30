@@ -23,6 +23,7 @@ export const isOffline = (error: unknown): boolean =>
   error instanceof RequestError && error.code === OFFLINE.code;
 
 export interface RequestOptions {
+  expectedUserId?: string;
   method?: string;
   signal?: AbortSignal;
   /** ملف يُرسل كما هو، وغيره JSON */
@@ -42,13 +43,14 @@ export const workAs = (coverId: number | null): void => {
 
 export async function request(
   path: string,
-  { method = "GET", body, signal }: RequestOptions = {},
+  { method = "GET", body, signal, expectedUserId }: RequestOptions = {},
 ): Promise<Response> {
   const sent = body === undefined ? undefined : encoded(body);
   try {
     return await fetch(`/api${path}`, {
       method,
       headers: {
+        ...(expectedUserId && { "x-expected-user-id": expectedUserId }),
         ...(work && { [WORK_HEADER]: work }),
         ...(sent && { "Content-Type": sent.type }),
       },

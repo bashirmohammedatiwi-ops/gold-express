@@ -74,6 +74,16 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
 
   await expect(page.getByText("الشحنة والاتصالات السابقة")).toBeVisible();
   await shot(page, "follow-details", true);
+  // عميل محدّث مع خادم أقدم يؤكّد الإرجاع دون إعادة حالة القائمة.
+  await page.route(
+    "**/api/follow-ups/release",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.fulfill({ response, json: { ok: true } });
+    },
+    { times: 1 },
+  );
   const mine = "**/api/follow-ups/mine";
   await page.route(mine, (route) => route.abort("connectionreset"));
   await say(page, "أعدها إلى القائمة");

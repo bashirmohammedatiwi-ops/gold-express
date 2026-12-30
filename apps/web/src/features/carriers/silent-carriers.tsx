@@ -6,12 +6,20 @@ import { Truck } from "lucide-react";
 import { ButtonLink, IconTile, Panel, Row, Rows } from "@/components/ui";
 import { carriersQuery } from "@/lib/carrier-queries";
 import { useMe, useModuleIsOn } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 
 /** شحنات عند شركة توصيل بلا خبر منذ يوم. المتابعة تسأل الشركة لا الزبون */
 export function SilentCarriers() {
   const isOn = useModuleIsOn("carriers");
   const mayAsk = can(useMe(), "shipments.follow_up");
-  const query = useQuery({ ...carriersQuery, enabled: isOn && mayAsk });
+  const scope = useTicketScope();
+  const enabled = !!scope && isOn && mayAsk;
+  const query = useQuery({
+    ...carriersQuery,
+    queryKey: [...carriersQuery.queryKey, scope],
+    enabled,
+  });
+  if (!enabled || !query.isSuccess) return null;
   const silent = (query.data?.items ?? []).filter((carrier) => carrier.silent > 0);
   if (silent.length === 0) return null;
   return (

@@ -95,11 +95,13 @@ export const followUpBoardQuery = (branchId: string) =>
     queryFn: () => api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`),
     ...LIVE,
   });
-export const myFollowUpQuery = queryOptions({
-  queryKey: ["follow-ups", "mine"],
-  queryFn: () => api<NextFollowUp>("/follow-ups/mine"),
-  ...LIVE,
-});
+export const myFollowUpQuery = (scope: string, expectedUserId: string) =>
+  queryOptions({
+    queryKey: ["follow-ups", "mine", scope],
+    gcTime: 0,
+    queryFn: ({ signal }) => api<NextFollowUp>("/follow-ups/mine", { signal, expectedUserId }),
+    ...LIVE,
+  });
 export const nextTicketQuery = queryOptions({
   queryKey: ["tickets", "next"],
   queryFn: () => api<NextTicket>("/tickets/next"),

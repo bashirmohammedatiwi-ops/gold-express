@@ -6,12 +6,16 @@ import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
 import { Notice, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { mapOf } from "@/lib/map";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { deliveryProofQuery } from "@/lib/work-queries";
 import { HelpCourier } from "./help-courier";
 
 /** كيف ثبت أنها وصلت صاحبها، ومساعدة المندوب إذا لم يصله الرمز وهو عند الباب */
 export function DeliveryProofPanel({ number }: { number: string }) {
-  const { data } = useQuery(deliveryProofQuery(number));
+  const scope = useTicketScope();
+  const base = deliveryProofQuery(number);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
+  const data = scope && query.isSuccess ? query.data : undefined;
   if (!data) return null;
   const { need, code, codes, photos, packed, delivered, mayHelp } = data;
   const used = codes.filter(({ usedAt }) => usedAt !== null);

@@ -27,7 +27,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { NOT_HELD } from "./follow-up-file.ts";
+import { heldBy, NOT_HELD, taskChanged } from "./follow-up-file.ts";
 
 const IS_FREE = or(isNull(followUps.heldUntil), lt(followUps.heldUntil, sql`now()`));
 export const IS_WAITING = and(
@@ -36,12 +36,9 @@ export const IS_WAITING = and(
   IS_FREE,
 );
 
-const heldBy = (actor: Actor): SQL | undefined =>
-  and(
-    isNull(followUps.closedAt),
-    eq(followUps.holderId, actor.id),
-    gte(followUps.heldUntil, sql`now()`),
-  );
+/** يمنع طلبين من تبويبين للموظف نفسه من حجز مهمتين مختلفتين. */
+const lockWorker = (tx: Tx, actor: Actor) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`follow-up:${actor.id}`}, 0))`);
 
 export class FollowUpQueue {
   readonly #db: Db;
@@ -58,6 +55,7 @@ export class FollowUpQueue {
   /** يأخذ الأهم ثم الأقدم. موظفان يطلبان معاً يأخذ كل منهما مهمة غير الآخر */
   next(actor: Actor, meta: RequestMeta): Promise<NextFollowUp> {
     return this.#db.asActor(actor, async (tx) => {
+      await lockWorker(tx, actor);
       const [held] = await tx.select({ id: followUps.id }).from(followUps).where(heldBy(actor));
       if (!held) await take(tx, actor, meta);
       return view(tx, actor);
@@ -65,9 +63,27 @@ export class FollowUpQueue {
   }
 
   /** يعيدها إلى القائمة بلا نتيجة */
-  release(actor: Actor): Promise<void> {
+  release(
+    actor: Actor,
+    expectedTaskId?: number,
+    expectedHeldUntil?: string,
+    includeState = false,
+  ): Promise<NextFollowUp | undefined> {
     return this.#db.asActor(actor, async (tx) => {
-      await tx.update(followUps).set(NOT_HELD).where(heldBy(actor));
+      await lockWorker(tx, actor);
+      const released = await tx
+        .update(followUps)
+        .set(NOT_HELD)
+        .where(
+          and(
+            heldBy(actor, expectedHeldUntil),
+            expectedTaskId === undefined ? undefined : eq(followUps.id, expectedTaskId),
+          ),
+        )
+        .returning({ id: followUps.id });
+      if ((expectedTaskId !== undefined || expectedHeldUntil !== undefined) && !released.length)
+        throw taskChanged();
+      return includeState ? view(tx, actor) : undefined;
     });
   }
 

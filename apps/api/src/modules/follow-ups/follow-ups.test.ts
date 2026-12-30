@@ -122,6 +122,122 @@ describe("ما يفتح المتابعة", () => {
 });
 
 describe("المهمة التالية", () => {
+  const userId = async (cookie: string) =>
+    (await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me")).user.id;
+
+  test("طلبان متزامنان من موظف واحد يحجزان مهمة واحدة ويكشفان رقماً واحداً", async () => {
+    const numbers = [await failed(), await failed()];
+    const body = { expectedUserId: await userId(support) };
+    const take = () => w.must<NextFollowUp>(support, "POST", "/api/follow-ups/next", body);
+    const [first, second] = await Promise.all([take(), take()]);
+    expect(first.task).not.toBeNull();
+    expect(second.task?.id).toBe(first.task?.id);
+    expect(await mine()).toMatchObject({ waiting: 1 });
+    const { rows } = await w.owner.query(
+      "select 1 from audit_log where action='shipment.phone_revealed' and entity_id=any($1::text[])",
+      [numbers],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test("تبدّل الحساب يمنع الحجز والكشف والتحرير وتسجيل الاتصال", async () => {
+    const number = await failed();
+    const expectedUserId = await userId(support2);
+    const wrong = { expectedUserId };
+    const denied = await w.call(support, "POST", "/api/follow-ups/next", wrong);
+    expect(denied.statusCode).toBe(409);
+    expect(denied.json()).toMatchObject({ code: "work_changed" });
+    expect((await mine()).task).toBeNull();
+    const { task } = await next();
+    const read = (id: string) =>
+      w.app.inject({
+        method: "GET",
+        url: "/api/follow-ups/mine",
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": id },
+      });
+    const valid = await read(await userId(support));
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    for (const response of [
+      await read(expectedUserId),
+      await w.call(support, "POST", "/api/follow-ups/release", { ...wrong, includeState: true }),
+      await call(number, "customer", "no_answer", wrong),
+    ]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "work_changed" });
+      expect(response.body).not.toContain("07701234567");
+    }
+    expect((await mine()).task).toMatchObject({ id: task?.id, calls: [] });
+  });
+
+  test("التحرير يطابق حجز الموظف ويرجع الحالة دون استلام مهمة أخرى", async () => {
+    const number = await failed();
+    const { id } = await taskOf(number);
+    const original = await next();
+    const path = "/api/follow-ups/release";
+    const params = {
+      expectedUserId: await userId(support),
+      expectedTaskId: id,
+      expectedHeldUntil: original.task?.heldUntil,
+      includeState: true,
+    };
+    for (const response of [
+      await w.call(support, "POST", path, { ...params, expectedTaskId: id + 1 }),
+      await w.call(najafSupport, "POST", path, { expectedTaskId: id }),
+      await call(number, "customer", "no_answer", { ...params, expectedTaskId: id + 1 }),
+      await call(number, "customer", "no_answer", { expectedTaskId: id }, support2),
+    ]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "task_changed" });
+    }
+    expect((await mine()).task?.id).toBe(id);
+    expect(await w.must(support, "POST", path, params)).toEqual({ ok: true, state: await mine() });
+    expect(await mine()).toMatchObject({ task: null, waiting: 1 });
+    expect((await call(number, "customer", "no_answer", params)).json()).toMatchObject({
+      code: "task_changed",
+    });
+    const renewed = await next();
+    expect(renewed.task?.id).toBe(id);
+    expect(renewed.task?.heldUntil).not.toBe(params.expectedHeldUntil);
+    for (const stale of [
+      await w.call(support, "POST", path, params),
+      await call(number, "customer", "no_answer", params),
+    ]) {
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "task_changed" });
+    }
+    expect((await mine()).task?.heldUntil).toBe(renewed.task?.heldUntil);
+    expect(await w.must(support, "POST", path)).toEqual({ ok: true });
+  });
+
+  test("الحجز المنتهي لا يسمح بحفظ جديد، أما إعادة الإرسال بعد الإغلاق فتنجح لصاحبها", async () => {
+    const number = await failed();
+    const { id } = await taskOf(number);
+    await next();
+    const body = {
+      requestId: randomUUID(),
+      expectedUserId: await userId(support),
+      expectedTaskId: id,
+      postponedTo: addDays(today, 2),
+    };
+    await w.owner.query("update follow_ups set held_until=now()-interval '1 minute' where id=$1", [
+      id,
+    ]);
+    const expired = await call(number, "customer", "date_set", body);
+    expect(expired.statusCode).toBe(409);
+    expect(expired.json()).toMatchObject({ code: "task_changed" });
+    const current = { ...body, expectedHeldUntil: (await next()).task?.heldUntil };
+    await mustCall(number, "customer", "date_set", current);
+    expect(await list()).toEqual([]);
+    await mustCall(number, "customer", "date_set", current);
+    const stale = await call(number, "customer", "date_set", {
+      ...body,
+      expectedUserId: await userId(support2),
+    });
+    expect(stale.json()).toMatchObject({ code: "work_changed" });
+  });
+
   test("الأهم أولاً، وموظفان لا يأخذان المهمة نفسها", async () => {
     const usual = await failed("refused");
     const big = await failed("no_answer", { codAmount: 3_000_000 });

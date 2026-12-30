@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Dot, type DotTone, More, Panel, PanelTitle } from "@/components/ui";
 import { formatDeadline, formatMoment, formatNumber } from "@/lib/format";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { shipmentAmountsQuery } from "@/lib/work-queries";
 import { AskAmountDialog } from "./ask-amount-dialog";
 import { CourierCode } from "./courier-code";
@@ -28,7 +29,10 @@ export function ShipmentAmountsPanel({
   withAsk?: boolean;
 }) {
   const [asking, setAsking] = useState(false);
-  const { data } = useQuery(shipmentAmountsQuery(number));
+  const scope = useTicketScope();
+  const base = shipmentAmountsQuery(number);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
+  const data = scope && query.isSuccess ? query.data : undefined;
   if (!data) return null;
   const { items, asks, confirms, givesCode } = data;
   const [last, ...past] = items;

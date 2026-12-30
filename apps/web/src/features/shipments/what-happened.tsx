@@ -14,6 +14,7 @@ import { AskChangeDialog } from "@/features/changes/ask-change-dialog";
 import { RecordCallDialog, RequestCallDialog } from "@/features/follow-ups/call-dialogs";
 import { OpenTicketDialog } from "@/features/tickets/open-ticket-dialog";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { shipmentAmountsQuery, shipmentChangesQuery } from "@/lib/work-queries";
 import { OperationDialog } from "./operation-dialog";
 
@@ -180,8 +181,15 @@ function callsOn(
 
 /** ما يطلبه التاجر أو الزبون، إذا كان منه ما يُقبل الآن */
 function useRequests(number: string): Option[] {
-  const { data: changes } = useQuery(shipmentChangesQuery(number));
-  const { data: amounts } = useQuery(shipmentAmountsQuery(number));
+  const scope = useTicketScope();
+  const me = useMe();
+  const enabled = !!scope && can(me, "shipments.read");
+  const c = shipmentChangesQuery(number);
+  const a = shipmentAmountsQuery(number);
+  const changeQuery = useQuery({ ...c, queryKey: [...c.queryKey, scope], enabled });
+  const amountQuery = useQuery({ ...a, queryKey: [...a.queryKey, scope], enabled });
+  const changes = enabled && changeQuery.isSuccess ? changeQuery.data : undefined;
+  const amounts = enabled && amountQuery.isSuccess ? amountQuery.data : undefined;
   const asks = amounts?.asks;
   const isAsked = amounts?.items[0]?.status === "waiting";
   const options: Option[] = [];

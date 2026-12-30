@@ -8,9 +8,14 @@ import {
   followUpListSchema,
   nextFollowUpSchema,
   numberParam,
+  releaseFollowUpBody,
+  takeFollowUpBody,
 } from "@dahab/shared";
+import type { FastifyRequest } from "fastify";
+import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { AppError } from "../../lib/errors.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { CallsService } from "./calls.service.ts";
 import { FollowUpBoards } from "./follow-up-board.service.ts";
@@ -18,6 +23,14 @@ import { followShipments } from "./follow-up-file.ts";
 import { FollowUpQueue } from "./follow-up-queue.service.ts";
 import { followUpExports } from "./follow-ups.exports.ts";
 import { followKeptLong } from "./kept-long.ts";
+
+function worker(request: FastifyRequest, expectedUserId?: string) {
+  const actor = actorOf(request);
+  if (expectedUserId !== undefined && expectedUserId !== actor.id) {
+    throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح المتابعة من جديد");
+  }
+  return actor;
+}
 
 const HOUR = 3_600_000;
 
@@ -51,24 +64,47 @@ export const followUpsModule: Module = {
       "/api/follow-ups/mine",
       {
         onRequest: allow("shipments.follow_up"),
-        schema: { response: { 200: nextFollowUpSchema } },
+        schema: {
+          headers: z.looseObject({ "x-expected-user-id": z.uuid().optional() }),
+          response: { 200: nextFollowUpSchema },
+        },
       },
-      async (request) => queue.mine(actorOf(request)),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return queue.mine(worker(request, request.headers["x-expected-user-id"]));
+      },
     );
     app.post(
       "/api/follow-ups/next",
       {
         onRequest: allow("shipments.follow_up"),
-        schema: { response: { 200: nextFollowUpSchema } },
+        schema: { body: takeFollowUpBody, response: { 200: nextFollowUpSchema } },
       },
-      async (request) => queue.next(actorOf(request), metaOf(request)),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return queue.next(worker(request, request.body?.expectedUserId), metaOf(request));
+      },
     );
     app.post(
       "/api/follow-ups/release",
-      { onRequest: allow("shipments.follow_up"), schema: { response: { 200: ok } } },
-      async (request) => {
-        await queue.release(actorOf(request));
-        return done;
+      {
+        onRequest: allow("shipments.follow_up"),
+        schema: {
+          body: releaseFollowUpBody,
+          response: { 200: ok.extend({ state: nextFollowUpSchema.optional() }) },
+        },
+      },
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const { expectedUserId, expectedTaskId, expectedHeldUntil, includeState } =
+          request.body ?? {};
+        const state = await queue.release(
+          worker(request, expectedUserId),
+          expectedTaskId,
+          expectedHeldUntil,
+          includeState,
+        );
+        return state ? { ...done, state } : done;
       },
     );
     app.post(
@@ -78,7 +114,11 @@ export const followUpsModule: Module = {
         schema: { params: numberParam, body: callBody, response: { 200: ok } },
       },
       async (request) => {
-        await calls.record(actorOf(request), request.params.number, request.body);
+        await calls.record(
+          worker(request, request.body.expectedUserId),
+          request.params.number,
+          request.body,
+        );
         return done;
       },
     );

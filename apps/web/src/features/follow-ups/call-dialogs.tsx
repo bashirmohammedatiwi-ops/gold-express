@@ -23,7 +23,7 @@ import {
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { isoDate } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 
 interface CallProps {
   number: string;
@@ -48,8 +48,10 @@ export function RecordCallDialog({ number, onClose }: CallProps) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [party, setParty] = useState<CallParty>("customer");
   const [result, setResult] = useState<CallResult>();
+  const me = useMe();
+  const [expectedUserId] = useState(me.id);
   const save = useSave((body: object) =>
-    api(`/shipments/${number}/calls`, { method: "POST", body }),
+    api(`/shipments/${number}/calls`, { method: "POST", body: { ...body, expectedUserId } }),
   );
   const errors = fieldErrors(save.error);
   const needs = result && callResult(result).needs;
