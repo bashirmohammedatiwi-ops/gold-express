@@ -3,6 +3,7 @@
 # الصور الأربع تُبنى قبله، ومخزن النسخ هنا يفهم S3 مثل الحقيقي. لا يُشغَّل على خادم فيه التشغيل الحقيقي.
 set -euo pipefail
 cd "$(dirname "$0")"
+bash ./check-backup.sh
 
 fail() {
   echo "FAILED: $*" >&2
@@ -136,6 +137,7 @@ compose exec -T api-a mv /data/photos /data/away
 compose exec -T api-a mkdir /data/photos
 ! ./production.sh backup </dev/null 2>refused || fail "the copy followed an empty folder"
 grep "error:" refused
+is "backup failure keeps the last success" "$(sql "select ok_at is not null and failing_since > ok_at from system_signs where key = 'backup'")" t
 compose exec -T api-a sh -c 'rmdir /data/photos && mv /data/away /data/photos'
 
 # يختار pgBackRest نسخة انتهت قبل ثانية الهدف حصراً. بعد الاستعادة قد تكون
@@ -151,6 +153,7 @@ backup_and_mark() {
 
 step "back to the minute before a mistake"
 backup_and_mark
+is "next success clears the failure" "$(sql "select failing_since is null from system_signs where key = 'backup'")" t
 sql "update users set full_name = 'Mistake'" >/dev/null
 compose exec -T api-a rm /data/photos/ab/ab-2
 ./production.sh backup </dev/null

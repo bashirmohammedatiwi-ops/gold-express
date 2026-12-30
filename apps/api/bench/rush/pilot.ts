@@ -192,8 +192,9 @@ async function verify(loads: Load[], start: Date, count: number) {
   console.log(JSON.stringify({ proofs, closed: rows.length, counted: saved.counted, failures }));
 }
 
-export async function runPilot(full: boolean) {
+export async function runPilot(full: boolean, afterSetup?: () => void) {
   const loads = await setup();
+  afterSetup?.();
   const each = full ? 1000 : PARCELS_EACH;
   const start = new Date();
   const begin = performance.now();

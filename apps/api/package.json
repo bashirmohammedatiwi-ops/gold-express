@@ -20,6 +20,7 @@
     "bench:years": "node bench/years.ts",
     "bench:reports": "node bench/reports.ts",
     "bench:rush": "node bench/rush.ts",
+    "bench:restore": "node bench/recovery.ts",
     "bench:pilot": "node bench/pilot.ts",
     "bench:day": "node bench/day.ts"
   },
