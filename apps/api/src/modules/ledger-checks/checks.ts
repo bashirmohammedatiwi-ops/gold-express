@@ -97,6 +97,14 @@ const profitSums = (from: string) => sql`
     ) both_sides group by branch_id, governorate, day having sum(expected) <> sum(actual)
   ) s left join branches b on b.id = s.branch_id`;
 
+// مثل deliveryStands، يبقى حق صُرف قبل الإلغاء في السجل ويعكسه سطر لاحق.
+// لا نأخذ آخر تسليم وحده، فقد يكون عندنا تسليمان بلا إلغاء بينهما.
+const liveDelivery = sql`d.kind = 'delivery' and d.void_at is null and not exists (
+  select from merchant_dues r where r.shipment_id = d.shipment_id
+    and r.kind in ('delivery_undone', 'delivery_cancelled') and r.id > d.id
+)`;
+const expectedDeliveries = sql`(s.status in ('delivered', 'partially_delivered'))::int`;
+
 export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
   zero_sum: sql`
     select 'الدفتر' as label, 0 as expected, sum(balance) as actual
@@ -124,15 +132,15 @@ export const checksSince = (since: Date): Record<LedgerCheckCode, SQL> => ({
     sql`select merchant_id as owner, -sum(amount) as amount from merchant_dues
       where paid_at is null and void_at is null group by merchant_id`,
   ),
+  // للشحنات التي تغيّرت نراجع المصروف أيضاً. للأقدم نحتفظ بفحص كل حق مفتوح.
   one_delivery: sql`
-    select s.number as label, 1 as expected, count(d.id) as actual
-    from shipments s left join merchant_dues d
-      on d.shipment_id = s.id and d.kind = 'delivery' and d.void_at is null
-    where s.status in ('delivered', 'partially_delivered') and s.status_changed_at >= ${since.toISOString()}
-    group by s.id having count(d.id) <> 1
+    select s.number as label, ${expectedDeliveries} as expected, count(d.id) as actual
+    from shipments s left join merchant_dues d on d.shipment_id = s.id and ${liveDelivery}
+    where s.status_changed_at >= ${since.toISOString()}
+    group by s.id having count(d.id) <> ${expectedDeliveries}
     union all
     select s.number, 0, count(*) from merchant_dues d join shipments s on s.id = d.shipment_id
-    where d.kind = 'delivery' and d.void_at is null and d.paid_at is null
+    where d.paid_at is null and ${liveDelivery} and s.status_changed_at < ${since.toISOString()}
       and s.status not in ('delivered', 'partially_delivered')
     group by s.id`,
   payout_lines: sql`

@@ -5,6 +5,7 @@ import { resetMoney } from "../../../test/money.ts";
 import { rowsRead } from "../../../test/rows-read.ts";
 import { actorOf, type Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
+import { checksSince } from "../ledger-checks/checks.ts";
 import { expectedOf, sumsOf } from "./balances.ts";
 import { readyOf } from "./dues.ts";
 import { countPayouts } from "./payout-list.ts";
@@ -134,6 +135,23 @@ describe("حساب التاجر", () => {
     expect(await balance()).toMatchObject(at({ due: 135_000, owes: 45_000 }));
     // رصيد الدفتر هو مجموع الأسطر نفسها
     expect(await ledger("merchant_due")).toBe(-135_000);
+  });
+
+  test("الفحص الليلي يحسب التسليم الساري وحده عند الإلغاء بعد الدفع ثم إعادة التسليم", async () => {
+    const [number = ""] = await deliver(1);
+    await bringCash(1);
+    const paid = await stepped(w.cookies.manager, await asked(), "approve");
+    await stepped(cashier, paid, "hand-over", HAND);
+    const check = async () => {
+      const result = await w.db.asSystem((tx) => tx.execute(checksSince(new Date(0)).one_delivery));
+      return result.rows.filter((row) => row.label === number);
+    };
+    expect(await check()).toEqual([]);
+    await undo(number);
+    expect(await check()).toEqual([]);
+    await w.goOut(w.people.courier2, number);
+    await w.mustAct(w.cookies.courier2, number, "deliver");
+    expect(await check()).toEqual([]);
   });
 
   test("إلغاء تسليم مدفوع بعد طلب جديد يُخصم من الطلب بلا موافقة جديدة", async () => {

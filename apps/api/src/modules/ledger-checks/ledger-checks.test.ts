@@ -155,6 +155,32 @@ describe("مطابقة أصحاب الحسابات من الطرفين", () => {
   });
 });
 
+test("تسليمان بلا إلغاء بينهما يظهران معاً في الفحص الليلي", async () => {
+  const results = await afterBreaking(
+    run(`
+    insert into merchant_dues (kind, merchant_id, branch_id, shipment_id, amount, cash, cash_at)
+    select 'delivery', merchant_id, branch_id, shipment_id, 0, 0, now()
+    from merchant_dues where kind = 'delivery' and void_at is null limit 1`),
+  );
+  expect(results.find((r) => r.code === "one_delivery")).toMatchObject({
+    failures: 1,
+    first: [{ expected: 1, actual: 2 }],
+  });
+});
+
+test("دفعة وصلت للتاجر لكن لا تسليم ولا إلغاء يفسرها", async () => {
+  const results = await afterBreaking(
+    run(`
+    insert into merchant_dues (kind, merchant_id, branch_id, shipment_id, amount, cash, cash_at, paid_at)
+    select 'delivery', merchant_id, current_branch_id, id, 45000, 50000, now(), now()
+    from shipments where status = 'at_warehouse' limit 1`),
+  );
+  expect(results.find((r) => r.code === "one_delivery")).toMatchObject({
+    failures: 1,
+    first: [{ expected: 0, actual: 1 }],
+  });
+});
+
 describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () => {
   test.each<[LedgerCheckCode[], string]>([
     [
