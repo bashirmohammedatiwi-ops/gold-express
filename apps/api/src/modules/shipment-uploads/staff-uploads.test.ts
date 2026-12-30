@@ -353,3 +353,58 @@ test("تبدّل الموظف بين دفعتين يوقف الإنشاء قبل
   expect(wrong.json()).toMatchObject({ code: "work_changed" });
   expect(await b.must(colleague, "POST", path, body)).toEqual({ created: 1, left: 0 });
 });
+
+test("تعديل عنوان سطر مشتبه فيه يبطل موافقة قديمة ولو لم تتغير الأعداد", async () => {
+  const cookie = b.cookies.najafStore;
+  const same = line();
+  const file = await upload(cookie, [same, same]);
+  const counts = { ready: 1, doubtful: 1, created: 0, refused: 0 };
+  expect(file).toMatchObject(counts);
+  expect(file.reviewVersion).toMatch(/^[0-9a-f]{64}$/);
+  const path = `${FILES}/${file.id}`;
+  const get = () => b.must<StaffUpload>(cookie, "GET", path);
+  expect((await get()).reviewVersion).toBe(file.reviewVersion);
+  const address = "قرب مكتبة النجف";
+  const edit = await fix(colleague, file.id, 3, { address });
+  expect(edit.statusCode).toBe(200);
+  const changed = edit.json<StaffUpload>();
+  expect(changed).toMatchObject(counts);
+  expect(changed.reviewVersion).not.toBe(file.reviewVersion);
+  const approve = (expectedReviewVersion: string) =>
+    b.call(cookie, "POST", `${path}/create`, { withDoubtful: true, expectedReviewVersion });
+  const refused = await approve(file.reviewVersion);
+  expect(refused.statusCode).toBe(409);
+  expect(refused.json()).toMatchObject({ code: "review_changed" });
+  expect(await get()).toMatchObject({ ...counts, reviewVersion: changed.reviewVersion });
+  expect((await lines(cookie, file.id)).items).toMatchObject([
+    { line: 2, state: "ready", number: null },
+    { line: 3, state: "doubtful", number: null, values: { address } },
+  ]);
+  expect((await approve(changed.reviewVersion)).json()).toEqual({ created: 2, left: 0 });
+  const [made] = (await lines(cookie, file.id, "?line=3")).items;
+  expect(await b.get(made?.number ?? "")).toMatchObject({ address });
+});
+
+test("تغيير تعيين الأعمدة يبطل المراجعة حتى عند تطابق محتوى العمودين", async () => {
+  const cookie = b.cookies.najafStore;
+  const same = line({ 1: "شارع السوق", 5: "شارع السوق" });
+  const file = await upload(cookie, [same, same]);
+  const columns = file.columns.map(({ field, column }) => ({
+    field,
+    column: field === "name" ? 5 : field === "address" ? 1 : column,
+  }));
+  const path = `${FILES}/${file.id}`;
+  const changed = await b.must<StaffUpload>(colleague, "PUT", `${path}/columns`, {
+    columns,
+    inThousands: file.inThousands,
+  });
+  expect(changed).toMatchObject({ ready: 1, doubtful: 1 });
+  expect(changed.reviewVersion).not.toBe(file.reviewVersion);
+  const result = await b.call(cookie, "POST", `${path}/create`, {
+    withDoubtful: true,
+    expectedReviewVersion: file.reviewVersion,
+  });
+  expect(result.statusCode).toBe(409);
+  expect(result.json()).toMatchObject({ code: "review_changed" });
+  expect(await create(cookie, file.id)).toEqual({ created: 1, left: 0 });
+});

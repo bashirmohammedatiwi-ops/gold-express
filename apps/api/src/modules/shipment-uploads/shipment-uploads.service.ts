@@ -144,7 +144,20 @@ export class ShipmentUploads {
         .set({ columns: chosen, inThousands })
         .where(eq(shipmentUploads.id, id))
         .returning();
-      if (upload) await readAgain(tx, upload);
+      if (upload) {
+        // لا تبقى الموافقة السابقة على سطر سيُقرأ من أعمدة أو بوحدة مبلغ مختلفة.
+        await tx
+          .update(shipmentUploadRows)
+          .set({ isApproved: false })
+          .where(
+            and(
+              eq(shipmentUploadRows.uploadId, id),
+              shipmentUploadRows.isApproved,
+              isNull(shipmentUploadRows.number),
+            ),
+          );
+        await readAgain(tx, upload);
+      }
       return viewUpload(tx, by, id);
     });
   }

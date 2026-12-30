@@ -13,7 +13,7 @@ import {
 } from "@dahab/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -40,6 +40,13 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
   const [picked, setPicked] = useState<UploadLineState>();
   const state = picked ?? UPLOAD_LINE_STATE_CODES.find((code) => upload[code] > 0) ?? "ready";
   const [lookup, setLookup] = useState("");
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    if (!lookup) return;
+    const timer = window.setTimeout(() => setSettled(lookup), 220);
+    return () => window.clearTimeout(timer);
+  }, [lookup]);
+  const typing = Boolean(lookup && lookup !== settled);
   const [corrected, setCorrected] = useState(false);
   const [chosen, setChosen] = useState("");
   const [saved, setSaved] = useState<number>();
@@ -51,24 +58,29 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
     upload.id,
     lookup ? { line: lookup } : { state, issue: issue ?? "", corrected: corrected ? "true" : "" },
   );
-  const query = useInfiniteQuery({ ...options, queryKey: [...options.queryKey, scope] });
-  const lines = query.data?.pages.flatMap(({ items }) => items) ?? [];
+  const query = useInfiniteQuery({
+    ...options,
+    enabled: !typing,
+    queryKey: [...options.queryKey, scope],
+  });
+  const lines = !typing && query.isSuccess ? query.data.pages.flatMap(({ items }) => items) : [];
   const [open, setOpen] = useState<number>();
   const clearFilters = () => {
     setOpen(undefined);
     setCorrected(false);
     setLookup("");
+    setSettled("");
     setChosen("");
     setSaved(undefined);
   };
   const findLine = (value: string) => {
+    const next = toLatinDigits(value)
+      .replace(/[^0-9]/g, "")
+      .replace(/^0+/, "")
+      .slice(0, 9);
+    if (next === lookup) return;
     clearFilters();
-    setLookup(
-      toLatinDigits(value)
-        .replace(/[^0-9]/g, "")
-        .replace(/^0+/, "")
-        .slice(0, 9),
-    );
+    setLookup(next);
   };
   const numbers = lines.flatMap(({ number }) => number ?? []);
   return (
@@ -145,50 +157,58 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
           </Button>
         </div>
       )}
-      {lines.length > 0 && (
-        <Table head={HEAD}>
-          {lines.map((line) =>
-            line.line === open ? (
-              <tr key={line.line}>
-                <td colSpan={HEAD.length} className="max-md:basis-full max-md:before:hidden">
-                  <LineForm
-                    uploadId={upload.id}
+      {typing ? (
+        <div role="status" className="p-4 text-sm text-muted">
+          البحث عن السطر {lookup}…
+        </div>
+      ) : (
+        <>
+          {lines.length > 0 && (
+            <Table head={HEAD}>
+              {lines.map((line) =>
+                line.line === open ? (
+                  <tr key={line.line}>
+                    <td colSpan={HEAD.length} className="max-md:basis-full max-md:before:hidden">
+                      <LineForm
+                        uploadId={upload.id}
+                        line={line}
+                        onClose={() => setOpen(undefined)}
+                        onSaved={() => {
+                          setOpen(undefined);
+                          setSaved(line.line);
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  <LineRow
+                    key={line.line}
                     line={line}
-                    onClose={() => setOpen(undefined)}
-                    onSaved={() => {
-                      setOpen(undefined);
-                      setSaved(line.line);
+                    read={read}
+                    showState={Boolean(lookup)}
+                    onFix={() => {
+                      setSaved(undefined);
+                      setOpen(line.line);
                     }}
                   />
-                </td>
-              </tr>
-            ) : (
-              <LineRow
-                key={line.line}
-                line={line}
-                read={read}
-                showState={Boolean(lookup)}
-                onFix={() => {
-                  setSaved(undefined);
-                  setOpen(line.line);
-                }}
-              />
-            ),
+                ),
+              )}
+            </Table>
           )}
-        </Table>
+          <ListState
+            query={query}
+            empty={lines.length === 0}
+            emptyText={
+              lookup
+                ? "لا يوجد سطر بهذا الرقم في الملف."
+                : corrected || issue
+                  ? "لا توجد أسطر بهذه التصفية."
+                  : EMPTY[state]
+            }
+          />
+          <LoadMore query={query} />
+        </>
       )}
-      <ListState
-        query={query}
-        empty={lines.length === 0}
-        emptyText={
-          lookup
-            ? "لا يوجد سطر بهذا الرقم في الملف."
-            : corrected || issue
-              ? "لا توجد أسطر بهذه التصفية."
-              : EMPTY[state]
-        }
-      />
-      <LoadMore query={query} />
     </Panel>
   );
 }

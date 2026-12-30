@@ -29,12 +29,18 @@ export function useCreate(id: number, onBlocked: () => void) {
     mutationKey,
     retry: false,
     networkMode: "always",
-    mutationFn: async (withDoubtful: boolean) => {
+    mutationFn: async (reviewVersion: string | false) => {
       let previous: Progress | undefined;
       while (active()) {
         const now: Progress = await api<Progress>(`/shipment-uploads/${id}/create`, {
           method: "POST",
-          body: { expectedUserId, withDoubtful: !previous && withDoubtful },
+          // الموافقة تخص النسخة المعروضة وحدها. الأسطر التي تصبح متشابهة أثناء الإنشاء تحتاج مراجعة أخرى.
+          body: {
+            expectedUserId,
+            ...(!previous && reviewVersion
+              ? { withDoubtful: true, expectedReviewVersion: reviewVersion }
+              : { withDoubtful: false }),
+          },
         });
         if (!active()) return;
         if (
@@ -73,8 +79,8 @@ export function useCreate(id: number, onBlocked: () => void) {
       });
     },
   });
-  const mutate = (withDoubtful: boolean) => {
-    if (active() && !client.isMutating({ mutationKey })) mutation.mutate(withDoubtful);
+  const mutate = (reviewVersion: string | false) => {
+    if (active() && !client.isMutating({ mutationKey })) mutation.mutate(reviewVersion);
   };
   return { create: { ...mutation, mutate }, progress };
 }

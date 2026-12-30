@@ -85,6 +85,22 @@ beforeAll(async () => {
 });
 afterAll(() => b.close());
 
+test("تقتصر معاينة كل فئة على أول مئة سطر وتبقى الأعداد كاملة", async () => {
+  const same = line();
+  const read = await upload(entry, [
+    same,
+    ...Array.from({ length: 102 }, () => [line({ 6: "" }), same]).flat(),
+  ]);
+  expect(read).toMatchObject({ rows: 205, ready: 1, refused: 102, doubtful: 102 });
+  expect(read.refusedRows.map(({ line }) => line)).toEqual(
+    Array.from({ length: 100 }, (_, i) => 3 + i * 2),
+  );
+  expect(read.doubtfulRows.map(({ line }) => line)).toEqual(
+    Array.from({ length: 100 }, (_, i) => 4 + i * 2),
+  );
+  expect(read.doubtfulRows.at(-1)).toMatchObject({ name: same[1], phone: same[2] });
+});
+
 test("الصحيح يُنشأ، والمرفوض يبقى بسببه ورقم سطره", async () => {
   const good = line({ 0: "A-1" });
   const read = await upload(entry, [good, line({ 2: "0770" }), line({ 6: "" })]);
@@ -161,7 +177,11 @@ test("ملف كبير يُنشأ على دفعات", async () => {
     entry,
     Array.from({ length: 130 }, () => line()),
   );
+  const before = await get(entry, id);
+  expect(before).toMatchObject({ ready: 130, readyAmount: 130 * 45_000 });
+  expect(before.readyRows).toHaveLength(10);
   expect(await create(entry, id)).toEqual({ created: 100, left: 30 });
+  expect(await get(entry, id)).toMatchObject({ created: 100, ready: 30, readyAmount: 30 * 45_000 });
   expect(await create(entry, id)).toEqual({ created: 130, left: 0 });
 });
 

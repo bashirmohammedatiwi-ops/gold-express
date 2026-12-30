@@ -13,6 +13,8 @@ async function setup(page: Page) {
     created: 0,
     ready: 2,
     doubtful: 1,
+    reviewVersion: "b".repeat(64),
+    doubtfulRows: [{ line: 4, name: null, phone: null, text: "يشبه طلباً سابقاً", values: [] }],
     readyAmount: 30000,
     rows: 3,
     refused: 0,

@@ -1,4 +1,5 @@
 /** الملف كما يراه من رفعه: ما الجاهز فيه، وما المرفوض وسببه. وسجل ملفات الفرع */
+import { createHash } from "node:crypto";
 import {
   looksInThousands,
   NEEDED_COLUMNS,
@@ -15,7 +16,20 @@ import {
   type uploadLinesQuery,
   type uploadLogQuery,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
@@ -190,16 +204,46 @@ function issuesOf(rows: readonly { problem: string | null }[]): StaffUpload["iss
   );
 }
 
+/** xmin لنسخة السطر في PostgreSQL، يتغير مع التصحيح والاعتماد والإنشاء. */
+const revisions = { line: shipmentUploadRows.line, revision: sql<string>`xmin::text` };
+
+/** الأعداد وحدها لا تكشف تبديل عنوان أو تصحيح مبلغ. تشمل المراجعة ما بعد أول مئة سطر. */
+function versionOf(
+  { id, merchantId, storeId, branchId, columns, inThousands }: Uploaded,
+  rows: readonly { line: number; revision: string }[],
+): string {
+  const hash = createHash("sha256");
+  hash.update(JSON.stringify([id, merchantId, storeId, branchId, columns, inThousands]));
+  for (const { line, revision } of rows) hash.update(`${line}:${revision};`);
+  return hash.digest("hex");
+}
+
+export async function currentReviewVersion(tx: Tx, upload: Uploaded) {
+  const rows = await tx
+    .select(revisions)
+    .from(shipmentUploadRows)
+    .where(eq(shipmentUploadRows.uploadId, upload.id))
+    .orderBy(asc(shipmentUploadRows.line));
+  return versionOf(upload, rows);
+}
+
 export async function viewUpload(
   tx: Tx,
   by: Pick<Uploader, "isHis">,
   id: number,
 ): Promise<StaffUpload> {
-  const { columns, headers, inThousands } = await findUpload(tx, by, id);
-  const [summary] = await summaries(tx, eq(shipmentUploads.id, id));
+  const upload = await findUpload(tx, by, id, "share");
+  const { columns, headers, inThousands } = upload;
+  const [summary] = await tx
+    .select(SUMMARY)
+    .from(shipmentUploads)
+    .innerJoin(merchants, eq(merchants.id, shipmentUploads.merchantId))
+    .leftJoin(merchantMembers, eq(merchantMembers.id, shipmentUploads.memberId))
+    .leftJoin(stores, eq(stores.id, shipmentUploads.storeId))
+    .where(eq(shipmentUploads.id, id));
   if (!summary) throw notFound("الملف");
   const rows = await tx
-    .select()
+    .select({ ...getTableColumns(shipmentUploadRows), revision: revisions.revision })
     .from(shipmentUploadRows)
     .where(eq(shipmentUploadRows.uploadId, id))
     .orderBy(asc(shipmentUploadRows.line));
@@ -207,39 +251,60 @@ export async function viewUpload(
     const column = columns[field];
     return column === undefined ? [] : [{ field, column }];
   });
-  const shown = (kind: "problem" | "doubt") =>
-    rows
-      .flatMap(({ line, cells, fixes, number, ...row }) => {
-        const text = kind === "doubt" && (number || row.problem) ? null : row[kind];
-        if (text === null) return [];
-        const written = (field: "name" | "phone") =>
-          uploadCell(cells, columns, fixes, field) || null;
-        const values = known.map(({ field }) => ({
-          field,
-          text: uploadCell(cells, columns, fixes, field),
-        }));
-        return [{ line, name: written("name"), phone: written("phone"), text, values }];
-      })
-      .slice(0, SHOWN);
-  const ready = rows.flatMap(({ line, fields, problem, doubt, number }) =>
-    fields && problem === null && doubt === null && number === null ? [{ line, ...fields }] : [],
-  );
-  const areaNames = await namesOfAreas(tx, ready.slice(0, READY_SHOWN));
+  const shown = (kind: "problem" | "doubt") => {
+    const preview: StaffUpload["refusedRows"] = [];
+    for (const row of rows) {
+      const text = row[kind];
+      if (text === null || (kind === "doubt" && (row.number || row.problem))) continue;
+      const { line, cells, fixes } = row;
+      const written = (field: "name" | "phone") => uploadCell(cells, columns, fixes, field) || null;
+      const values = known.map(({ field }) => ({
+        field,
+        text: uploadCell(cells, columns, fixes, field),
+      }));
+      preview.push({ line, name: written("name"), phone: written("phone"), text, values });
+      if (preview.length === SHOWN) break;
+    }
+    return preview;
+  };
+  // من القراءة نفسها التي بُنيت عليها نسخة المراجعة، حتى لا تتغير الأعداد بين استعلامين.
+  if (!rows.length) throw notFound("الملف");
+  const counts: UploadCounts = { ...NOTHING, rows: rows.length };
+  const ready: (UploadedFields & { line: number })[] = [];
+  let readyAmount = 0;
+  let withoutArea = 0;
+  for (const { line, fields, problem, doubt, number } of rows) {
+    if (problem !== null) counts.refused++;
+    if (number !== null) counts.created++;
+    if (!fields || problem !== null || number !== null) continue;
+    if (doubt !== null) {
+      counts.doubtful++;
+      continue;
+    }
+    counts.ready++;
+    readyAmount += fields.codAmount;
+    if (fields.areaId === null) withoutArea++;
+    if (ready.length < READY_SHOWN) ready.push({ line, ...fields });
+  }
+  const areaNames = await namesOfAreas(tx, ready);
   return {
     ...summary,
+    ...counts,
+    createdAt: summary.createdAt.toISOString(),
+    reviewVersion: versionOf(upload, rows),
     headers,
     columns: known,
     missing: missingIn(columns),
     inThousands,
     asksThousands: looksInThousands(rows, columns),
-    withoutArea: ready.filter(({ areaId }) => areaId === null).length,
-    readyAmount: ready.reduce((sum, { codAmount }) => sum + codAmount, 0),
-    readyRows: ready
-      .slice(0, READY_SHOWN)
-      .map(({ line, recipientName, recipientPhone, governorate, areaId, areaText, codAmount }) => ({
+    withoutArea,
+    readyAmount,
+    readyRows: ready.map(
+      ({ line, recipientName, recipientPhone, governorate, areaId, areaText, codAmount }) => ({
         ...{ line, name: recipientName, phone: recipientPhone, governorate, amount: codAmount },
         areaName: areaNames.get(areaId ?? 0) ?? areaText,
-      })),
+      }),
+    ),
     issues: issuesOf(rows),
     refusedRows: shown("problem"),
     doubtfulRows: shown("doubt"),

@@ -1,12 +1,13 @@
 "use client";
 
-import { canQuickEnter, counted, type StaffUpload } from "@dahab/shared";
-import { useIsMutating } from "@tanstack/react-query";
+import { canQuickEnter, counted, maskPhone, type StaffUpload } from "@dahab/shared";
+import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Dialog, FormError, Notice, Panel, PanelTitle, WorkPanel } from "@/components/ui";
 import { api, RequestError } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
+import { useUploadScope } from "@/lib/upload-queries";
 import { ColumnsForm } from "./columns-form";
 import { UploadLines } from "./upload-lines";
 import { useCreate } from "./use-create";
@@ -42,8 +43,18 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
   const { create, progress } = useCreate(upload.id, onBlocked);
   const { ready, doubtful, created, withoutArea, rows, readyAmount, refused } = upload;
   const [review, setReview] = useState<StaffUpload>();
-  const busy = useIsMutating() > 0;
-  const changed = review !== upload;
+  const scope = useUploadScope();
+  const checking = useIsFetching({ queryKey: ["shipment-upload", upload.id, scope] }) > 0;
+  const busy = useIsMutating() > 0 || checking;
+  const changed =
+    review?.reviewVersion !== upload.reviewVersion ||
+    review?.ready !== ready ||
+    review?.doubtful !== doubtful;
+  const stale = create.error instanceof RequestError && create.error.code === "review_changed";
+  const unavailable =
+    !upload.reviewVersion ||
+    !upload.doubtfulRows?.length ||
+    (stale && create.variables === upload.reviewVersion);
   const originError =
     create.error instanceof RequestError &&
     (create.error.code === "origin_changed" ||
@@ -113,7 +124,7 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
               <Button
                 variant="secondary"
                 size="main"
-                disabled={busy}
+                disabled={busy || unavailable}
                 aria-haspopup="dialog"
                 onClick={() => setReview(upload)}
               >
@@ -148,9 +159,11 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
       {create.error && (
         <Notice tone="bad">
           <p>{create.error.message}</p>
-          {originError
-            ? "راجع المنشأ قبل رفع الأسطر المتبقية وحدها."
-            : "راجع حالة الأسطر ثم أكمل من هذا الملف دون رفعه مجدداً."}
+          {stale
+            ? "أُلغيت الموافقة السابقة. راجع الأسطر المحدّثة قبل التأكيد مجدداً."
+            : originError
+              ? "راجع المنشأ قبل رفع الأسطر المتبقية وحدها."
+              : "راجع حالة الأسطر ثم أكمل من هذا الملف دون رفعه مجدداً."}
         </Notice>
       )}
       {!originError && <Thousands upload={upload} />}
@@ -158,6 +171,7 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
         <Notice tone="warn">
           {formatNumber(doubtful)} تشبه شحنات أُنشئت أو أسطراً قبلها. راجع «تشبه غيرها» قبل ضمّها.
           مبالغها خارج مبلغ الجاهزة.
+          {unavailable && <b className="block">حدّث الملف لعرض الأسطر قبل الموافقة.</b>}
         </Notice>
       )}
       {withoutArea > 0 && (
@@ -168,35 +182,38 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
       )}
       {review && (
         <Dialog title="تأكيد إنشاء المتشابهة" onClose={() => setReview(undefined)}>
-          <div className="grid gap-4">
-            {changed ? (
+          <div className="grid min-w-0 gap-3">
+            {changed || unavailable ? (
               <Notice tone="warn">تغيّرت بيانات الملف. ارجع وراجع الأسطر قبل التأكيد.</Notice>
             ) : (
               <>
-                <p className="font-semibold wrap-anywhere">
-                  <bdi>{upload.merchantName}</bdi> · <bdi>{upload.name}</bdi>
+                <p className="text-sm font-semibold wrap-anywhere">
+                  <bdi>{review.merchantName}</bdi> · <bdi>{review.name}</bdi>
                 </p>
                 <Notice tone="warn">
                   قد يتكرر طلب الزبون. تأكد أن الأسطر المتشابهة تخص طلبات مستقلة.
                 </Notice>
-                <p>
-                  سيتناول الإنشاء كامل الملف، مهما كانت التصفية. الجاهزة: {formatNumber(ready)}،
-                  والمتشابهة: {formatNumber(doubtful)}. المرفوضة والمنشأة سابقاً مستبعدة.
-                </p>
-                <p className="font-bold">المطلوب إنشاؤه: {formatNumber(ready + doubtful)}</p>
+                <ReviewRows upload={review} />
+                <div className="rounded-control bg-sand px-3 py-2">
+                  <p className="font-bold">المطلوب إنشاؤه: {formatNumber(ready + doubtful)}</p>
+                  <p className="text-sm text-muted">
+                    كل الجاهزة ({formatNumber(ready)}) وكل المتشابهة ({formatNumber(doubtful)}) في
+                    الملف، مهما كانت التصفية.
+                  </p>
+                </div>
               </>
             )}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setReview(undefined)}>
                 رجوع
               </Button>
-              {!changed && (
+              {!changed && !unavailable && (
                 <Button
                   disabled={busy}
                   onClick={() => {
-                    if (busy || changed) return;
+                    if (busy || changed || unavailable) return;
                     setReview(undefined);
-                    create.mutate(true);
+                    create.mutate(review.reviewVersion);
                   }}
                 >
                   أؤكد الإنشاء
@@ -207,6 +224,56 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
         </Dialog>
       )}
     </WorkPanel>
+  );
+}
+
+/** لا نعرض الرقم كاملاً، ولا نعيد تفسير المبلغ المكتوب قبل تطبيق خيار الآلاف. */
+function ReviewRows({ upload }: { upload: StaffUpload }) {
+  const { doubtfulRows: rows, doubtful } = upload;
+  return (
+    <div className="grid min-w-0 gap-2">
+      <p className="text-sm font-semibold">
+        الأسطر المتشابهة المعروضة: {formatNumber(rows.length)} من {formatNumber(doubtful)}
+      </p>
+      {rows.length < doubtful && (
+        <p className="text-sm text-muted">
+          هذه معاينة جزئية. ارجع إلى «تشبه غيرها» لمراجعة الباقي قبل الموافقة على الجميع.
+        </p>
+      )}
+      <ul
+        aria-label="معاينة المتشابهة"
+        className="max-h-[32dvh] divide-y divide-line overflow-y-auto rounded-control border border-line text-sm"
+      >
+        {rows.map((row) => {
+          const reference = row.values.find((v) => v.field === "reference")?.text;
+          return (
+            <li key={row.line} className="grid gap-1 px-3 py-2 wrap-anywhere">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <b className="text-link">السطر {formatNumber(row.line)}</b>
+                {reference && (
+                  <span>
+                    وصل <bdi>{reference}</bdi>
+                  </span>
+                )}
+                {row.phone && (
+                  <bdi className="ms-auto tabular-nums text-muted" dir="ltr">
+                    {maskPhone(row.phone)}
+                  </bdi>
+                )}
+              </div>
+              <p>
+                {row.name && (
+                  <>
+                    <bdi className="font-semibold">{row.name}</bdi> ·{" "}
+                  </>
+                )}
+                {row.text}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

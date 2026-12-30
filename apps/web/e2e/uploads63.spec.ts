@@ -24,7 +24,14 @@ const file = {
   missing: [],
   readyRows: [],
   refusedRows: [],
-  doubtfulRows: [],
+  reviewVersion: "a".repeat(64),
+  doubtfulRows: [8, 10].map((line) => ({
+    line,
+    name: "علي",
+    phone: null,
+    text: "يشبه طلباً سابقاً",
+    values: [],
+  })),
   asksThousands: false,
   inThousands: false,
 };

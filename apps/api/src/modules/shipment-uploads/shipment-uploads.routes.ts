@@ -2,6 +2,7 @@
 import {
   canQuickEnter,
   idParam,
+  staffUploadCreateBody,
   staffUploadSchema,
   staffUploadSentQuery,
   UPLOAD_LIMITS,
@@ -200,10 +201,7 @@ function sharedRoutes(
       onRequest: creates,
       schema: {
         params: idParam,
-        body:
-          base === "/api/shipment-uploads"
-            ? uploadCreateBody.extend({ expectedUserId: z.uuid().optional() })
-            : uploadCreateBody,
+        body: base === "/api/shipment-uploads" ? staffUploadCreateBody : uploadCreateBody,
         response: { 200: uploadProgressSchema },
       },
     },
@@ -220,6 +218,11 @@ function sharedRoutes(
         request.params.id,
         request.body.withDoubtful,
         metaOf(request),
+        base === "/api/shipment-uploads" &&
+          "expectedReviewVersion" in request.body &&
+          typeof request.body.expectedReviewVersion === "string"
+          ? request.body.expectedReviewVersion
+          : undefined,
       );
     },
   );

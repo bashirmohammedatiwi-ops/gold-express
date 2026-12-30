@@ -102,6 +102,11 @@ export const uploadCreateBody = z.object({
    */
   withDoubtful: z.boolean(),
 });
+const reviewVersion = z.string().regex(/^[0-9a-f]{64}$/);
+export const staffUploadCreateBody = uploadCreateBody.extend({
+  expectedUserId: z.uuid().optional(),
+  expectedReviewVersion: reviewVersion.optional(),
+});
 export const uploadProgressSchema = z.object({
   created: z.number().int(),
   left: z.number().int(),
@@ -181,6 +186,7 @@ export const uploadLogSchema = z.object({
 });
 export type UploadLog = z.infer<typeof uploadLogSchema>;
 export const staffUploadSchema = uploadSchema.extend({
+  reviewVersion,
   merchantId: id,
   merchantName: z.string(),
   /** جميع الأسطر المرفوضة، حتى ما بعد أول مئة سطر */
