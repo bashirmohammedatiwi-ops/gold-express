@@ -72,9 +72,22 @@ test("ترتيب بلا ملصق يطلب كل صفحة بفرزها ويمسح 
   });
   await expect(selected).toBeVisible();
   await page.getByRole("checkbox", { name: "حدد طلب مريم" }).check();
+  await page.evaluate(() => localStorage.setItem("label-paper", "a4"));
   await selected.click();
   const dialog = page.getByRole("dialog", { name: "طباعة الملصقات" });
   await expect(dialog.getByRole("link")).toHaveAttribute("href", /numbers=1000000018,1000000026&/);
+  const sizes = dialog.getByRole("radio");
+  await expect(sizes).toHaveCount(2);
+  await expect(dialog.getByRole("radio", { name: /10×15/ })).toBeChecked();
+  await expect(dialog.getByRole("link")).toHaveAttribute("href", /&paper=label$/);
+  await dialog.getByRole("radio", { name: /10×10/ }).check();
+  await expect(dialog.getByRole("link")).toHaveAttribute(
+    "href",
+    "/api/merchant-app/labels?numbers=1000000018,1000000026&paper=square",
+  );
+  await page.keyboard.press("Escape");
+  await selected.click();
+  await expect(dialog.getByRole("radio", { name: /10×10/ })).toBeChecked();
   await page.keyboard.press("Escape");
   await sort.selectOption("codAmount:desc");
   await expect(body.first()).toContainText("مريم");

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import 'label_sizes.dart';
 
 /// مشاركة ملف لا تعني أن الورق خرج من الطابعة.
 class PrintLabels extends ConsumerStatefulWidget {
@@ -23,7 +24,7 @@ class _PrintLabelsState extends ConsumerState<PrintLabels> with Submitting {
     final store = widget.storeName;
     final paper = await showSheet<LabelPaper>(
       context,
-      title: 'ورق الطباعة',
+      title: 'مقاس الملصق',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
@@ -31,19 +32,10 @@ class _PrintLabelsState extends ConsumerState<PrintLabels> with Submitting {
           if (store != null)
             Text('كل الشحنات الجاهزة في $store، بما فيها المطبوع سابقاً.', style: Texts.strong),
           const Text(
-            'اختر الورق ثم شارك ملف PDF مع الطابعة. فتح الملف لا يؤكد الطباعة.',
+            'اختر المقاس لتنزيل ملف PDF ومشاركته مع الطابعة. فتح الملف لا يؤكد الطباعة.',
             style: Texts.small,
           ),
-          AppButton(
-            'ملصقات 10 × 15 سم',
-            icon: LucideIcons.printer,
-            onPressed: () => Navigator.pop(context, LabelPaper.label),
-          ),
-          AppButton(
-            'ورق A4 · أربعة ملصقات',
-            kind: ButtonKind.plain,
-            onPressed: () => Navigator.pop(context, LabelPaper.a4),
-          ),
+          LabelSizes(onChoose: (paper) => Navigator.pop(context, paper)),
         ],
       ),
     );

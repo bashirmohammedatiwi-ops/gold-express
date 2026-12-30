@@ -12,7 +12,7 @@ import { amountProblem, OWN_NEED_CODES, valueProblem } from "../merchant-shipmen
 import { FAILURE_REASON_CODES, STATUSES } from "../shipment.ts";
 import { governorateNamed } from "../written-place.ts";
 import { id, optionalText, text } from "./fields.ts";
-import { shipmentCreateBody } from "./shipments.ts";
+import { labelsQuery, shipmentCreateBody } from "./shipments.ts";
 
 /** خطأ برمزه. النص بلغتيه من API_ERRORS */
 export const apiProblem = (code: ApiErrorCode, path: string[] = []) =>
@@ -249,6 +249,7 @@ export const apiTestStepBody = z.object({ step: z.enum(TEST_STEP_NAMES) });
 export const apiNumber = z.string().regex(/^[A-Z0-9-]{1,20}$/);
 /** numbers=A,B,C */
 export const apiLabelsQuery = z.object({
+  paper: labelsQuery.shape.paper,
   numbers: z
     .string()
     .transform((list) => [...new Set(list.split(","))])

@@ -28,6 +28,10 @@ for (const printOnly of [true, false]) {
       const close = bar.getByRole("button", { name: "ألغِ تحديدها كلها" });
       const link = bar.getByRole("link", { name: "الملصقات" });
       await expect(link).toBeInViewport({ ratio: 1 });
+      const size = bar.getByRole("combobox", { name: "مقاس الملصق بالسنتيمتر" });
+      await expect(size).toBeInViewport({ ratio: 1 });
+      await size.selectOption("square");
+      await expect(link).toHaveAttribute("href", /&paper=square$/);
       await expect(close).toBeInViewport({ ratio: 1 });
       const assign = bar.getByRole("button", { name: "أسندها إلى مندوب" });
       const more = bar.getByRole("button", { name: "المزيد" });

@@ -137,6 +137,25 @@ void main() {
     expect(api.requests, isEmpty);
   });
 
+  testWidgets('يبدأ الإصدار بالمقاس المستطيل ويغيّر المقاس دون إصدار دفعة أخرى', (tester) async {
+    await start(tester);
+    expect(find.textContaining('QR والباركود Code 128'), findsOneWidget);
+    for (final size in ['10 × 10', '10 × 15']) {
+      expect(tester.widget<Text>(find.text(size)).textDirection, TextDirection.ltr);
+    }
+    await _tap(tester, 'مراجعة الإصدار');
+    await _tap(tester, 'تأكيد الإصدار والتنزيل');
+    final request = api.requests.single;
+    expect(request.containsKey('paper'), isFalse);
+    final path = '$_path/${request['requestId']}';
+    expect(api.downloads.single, (path, 'label'));
+    await _tap(tester, '10 × 10');
+    await _tap(tester, 'إعادة تنزيل الملصقات');
+    expect(api.downloads.last, (path, 'square'));
+    expect(api.requests, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('تأكيد المتجر والعدد ثم إعادة الطلب نفسه وإعادة التنزيل فقط بعد الإصدار', (
     tester,
   ) async {
@@ -149,7 +168,7 @@ void main() {
     }
     await tester.enterText(find.byType(TextField), '٢');
     await tester.pumpAndSettle();
-    await _tap(tester, 'A4');
+    await _tap(tester, '10 × 10');
     await _tap(tester, 'مراجعة الإصدار');
     expect(api.requests, isEmpty);
     api.offline = true;
@@ -165,8 +184,8 @@ void main() {
     await _tap(tester, 'إعادة المحاولة');
     expect(api.requests, [request, request]);
     final path = '$_path/${request['requestId']}';
-    expect(api.downloads.single, (path, 'a4'));
-    await _tap(tester, '10 × 15 سم');
+    expect(api.downloads.single, (path, 'square'));
+    await _tap(tester, '10 × 15');
     await _tap(tester, 'إعادة تنزيل الملصقات');
     expect(api.downloads.last, (path, 'label'));
     expect(api.requests, hasLength(2));
@@ -218,12 +237,12 @@ void main() {
     expect(find.text('المتبقي 7'), findsOneWidget);
     expect(find.text('استُخدمت بالكامل'), findsOneWidget);
     expect(find.textContaining('تنزيل المتبقي'), findsOneWidget);
-    await _tap(tester, 'A4');
-    await _tap(tester, 'تنزيل المتبقي · A4');
-    expect(api.downloads.single, ('$_path/$id', 'a4'));
+    await _tap(tester, '10 × 10');
+    await _tap(tester, 'تنزيل المتبقي · مربّع');
+    expect(api.downloads.single, ('$_path/$id', 'square'));
     expect(find.text('تعذّر تحميل الملف'), findsOneWidget);
-    await _tap(tester, '10 × 15 سم');
-    await _tap(tester, 'تنزيل المتبقي · 10 × 15');
+    await _tap(tester, '10 × 15');
+    await _tap(tester, 'تنزيل المتبقي · مستطيل');
     expect(api.downloads.last, ('$_path/$id', 'label'));
     expect(api.requests, isEmpty);
     await _tap(tester, 'رجوع إلى الإصدار');
@@ -242,7 +261,7 @@ void main() {
     api.usedDuringDownload = true;
     await _tap(tester, 'دفعاتي السابقة');
     expect(api.queries.single, isEmpty);
-    await _tap(tester, 'تنزيل المتبقي · 10 × 15');
+    await _tap(tester, 'تنزيل المتبقي · مستطيل');
     expect(api.queries, hasLength(2));
     expect(find.text('المستعمل 10'), findsOneWidget);
     expect(find.textContaining('تنزيل المتبقي'), findsNothing);

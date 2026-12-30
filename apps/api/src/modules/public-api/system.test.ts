@@ -102,6 +102,12 @@ describe("ملصقات عدة شحنات في ملف واحد", () => {
     const { status, headers, res } = await call("GET", `labels?numbers=${numbers}`, undefined, key);
     expect([status, headers["content-type"]]).toEqual([200, "application/pdf"]);
     expect(res.body.startsWith("%PDF")).toBe(true);
+    for (const path of [`labels?numbers=${numbers}&`, `shipments/${numbers[0]}/label?`]) {
+      const square = await call("GET", `${path}paper=square`, undefined, key);
+      expect(square.status).toBe(200);
+      expect(square.res.body).toMatch(/\/MediaBox\s*\[0 0 283[.0-9]* 283[.0-9]*\]/);
+      expect((await call("GET", `${path}paper=a4`, undefined, key)).status).toBe(422);
+    }
     // المكرر مرة واحدة، والمجهول يُرفض الطلب كله فلا تُنسى شحنة بلا ملصق
     const [one] = numbers;
     expect((await call("GET", `labels?numbers=${one},${one}`, undefined, key)).status).toBe(200);

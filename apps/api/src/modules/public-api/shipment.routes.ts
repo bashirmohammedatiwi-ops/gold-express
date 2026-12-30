@@ -217,12 +217,16 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     "/shipments/:number/label",
     {
       onRequest: guard("shipments.create", "shipments.handover"),
-      schema: { params: numberParam, response: { 200: labelFile } },
+      schema: {
+        params: numberParam,
+        querystring: apiLabelsQuery.pick({ paper: true }),
+        response: { 200: labelFile },
+      },
     },
     async (request, reply) => {
       const auth = keyOf(request);
       const labels = await shipmentsOf(auth).labels(auth.member, [request.params.number]);
-      return sendLabels(reply, labels, "label", config);
+      return sendLabels(reply, labels, request.query.paper, config);
     },
   );
   v1.get(
@@ -234,7 +238,7 @@ export function shipmentRoutes(v1: App, guard: ApiGuard, { db, config, shipments
     async (request, reply) => {
       const auth = keyOf(request);
       const labels = await shipmentsOf(auth).labels(auth.member, request.query.numbers);
-      return sendLabels(reply, labels, "label", config);
+      return sendLabels(reply, labels, request.query.paper, config);
     },
   );
 }

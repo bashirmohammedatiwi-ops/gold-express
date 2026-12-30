@@ -37,6 +37,14 @@ test("شحنة في ثلاثة طرود: تُكتب مرة، ولكل طرد ر�
   await expect(page.getByText("طرد 1 من 3 من طلب واحد، والأجرة واحدة")).toBeVisible();
   await fitsPhone(page, "parcels-shipment");
   const labels = page.getByRole("link", { name: "ملصقاتها كلها" });
+  const sizes = page.getByRole("combobox", { name: "مقاس الملصق بالسنتيمتر" });
+  await expect(sizes).toHaveCount(2);
+  await sizes.first().selectOption("square");
+  await expect(sizes.last()).toHaveValue("square");
+  await expect(labels).toHaveAttribute("href", /&paper=square$/);
+  await sizes.last().selectOption("label");
+  await expect(sizes.first()).toHaveValue("label");
+  await expect(labels).toHaveAttribute("href", /&paper=label$/);
   const href = (await labels.getAttribute("href")) ?? "";
   expect(href.split(",")).toHaveLength(3);
   const pdf = await page.request.get(href);

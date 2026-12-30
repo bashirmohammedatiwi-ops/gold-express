@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 import { useMe } from "@/lib/queries";
+import { LabelSizeSelect, useLabelPaper } from "./label-paper";
 
 /** ملف الملصقات يبنيه السيرفر ويُفتح في نافذة منفصلة للطباعة */
 export function LabelsLink({
@@ -22,21 +23,26 @@ export function LabelsLink({
   children: ReactNode;
 }) {
   const me = useMe();
+  const paper = useLabelPaper();
   if (!can(me, source === "labels" ? "shipments.read" : "shipments.store")) return null;
   const selected = [...new Set(numbers)];
   if (!selected.length || selected.length > LABELS_BY_NUMBER || !selected.every(isShipmentNumber))
     return null;
   return (
-    <ButtonLink
-      variant={variant}
-      href={`/api/${source}?numbers=${selected.join(",")}`}
-      target="_blank"
-      rel="noreferrer"
-      prefetch={false}
-      onClick={onOpen}
-    >
-      <Printer aria-hidden className="size-4" />
-      {children}
-    </ButtonLink>
+    <div className="inline-flex min-w-0 max-w-full items-center gap-1">
+      <ButtonLink
+        className="min-w-0 shrink! text-center whitespace-normal! max-sm:px-2! max-sm:text-sm"
+        variant={variant}
+        href={`/api/${source}?numbers=${selected.join(",")}&paper=${paper}`}
+        target="_blank"
+        rel="noreferrer"
+        prefetch={false}
+        onClick={onOpen}
+      >
+        <Printer aria-hidden className="hidden size-4 shrink-0 sm:block" />
+        {children}
+      </ButtonLink>
+      <LabelSizeSelect paper={paper} />
+    </div>
   );
 }

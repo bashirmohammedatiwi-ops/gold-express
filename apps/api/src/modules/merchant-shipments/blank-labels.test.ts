@@ -28,13 +28,14 @@ test("دفعة واحدة عند تكرار الإصدار ولا تُنشأ ش�
   expect(first.numbers.every(isShipmentNumber)).toBe(true);
   expect(await m.counts()).toEqual(before);
   const url = `blank-labels/${requestId}?paper=`;
-  for (const paper of ["a4", "label"]) {
+  for (const paper of ["square", "label"]) {
     const file = await m.owner.call("GET", url + paper);
     expect(file.statusCode, file.statusCode === 200 ? "" : file.body).toBe(200);
     expect(file.rawPayload.subarray(0, 4).toString()).toBe("%PDF");
     expect(file.headers["cache-control"]).toBe("no-store");
   }
-  expect((await m.stranger.call("GET", `${url}a4`)).statusCode).toBe(404);
+  expect((await m.owner.call("GET", `${url}a4`)).statusCode).toBe(422);
+  expect((await m.stranger.call("GET", `${url}square`)).statusCode).toBe(404);
   expect(
     (await m.owner.call("POST", "blank-labels", { requestId, storeId: null, count: 3 })).statusCode,
   ).toBe(409);
@@ -189,7 +190,7 @@ test("مدير الموقع يصدر دفعة لمتجره ليربطها موظ
     m.body({ labelNumber, storeId, pieces: 2 }),
   );
   expect(made).toMatchObject({ number: labelNumber, storeId, pieces: 2, isPrinted: true });
-  const url = `blank-labels/${requestId}?paper=a4`;
+  const url = `blank-labels/${requestId}?paper=square`;
   expect((await clerk.call("GET", url)).statusCode).toBe(403);
   expect((await manager.call("GET", url)).statusCode).toBe(200);
   const remaining = await m.query(

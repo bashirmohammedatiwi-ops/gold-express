@@ -126,6 +126,13 @@ test("كاتب الشحنات يطبع الملصق دون إسناد أو إج�
   await expect(selection.getByRole("button")).toHaveCount(1);
   await expect(selection.getByRole("button")).toHaveAccessibleName("ألغِ تحديدها كلها");
   const link = selection.getByRole("link", { name: "الملصقات", exact: true });
+  const size = selection.getByRole("combobox", { name: "مقاس الملصق بالسنتيمتر" });
+  await expect(size).toHaveValue("label");
+  await expect(size.locator("option")).toHaveCount(2);
+  await expect(link).toHaveAttribute("href", /&paper=label$/);
+  await size.selectOption("square");
+  await expect(link).toHaveAttribute("href", /&paper=square$/);
+  await expect(size).toBeInViewport({ ratio: 1 });
   const file = await page.request.get((await link.getAttribute("href")) ?? "");
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toContain("application/pdf");

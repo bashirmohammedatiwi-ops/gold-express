@@ -51,12 +51,30 @@ void main() {
     expect(find.text('مؤجلة خارج العدد: 3'), findsOneWidget);
     await tap(tester, 'اطبعها كلها');
     expect(find.textContaining('كل الشحنات الجاهزة في الكرادة'), findsOneWidget);
-    expect(find.text('ملصقات 10 × 15 سم'), findsOneWidget);
-    expect(find.text('ورق A4 · أربعة ملصقات'), findsOneWidget);
+    expect(find.text('10 × 15'), findsOneWidget);
+    expect(find.text('10 × 10'), findsOneWidget);
+    expect(find.textContaining('QR يفتح رابط التتبّع'), findsOneWidget);
+    expect(find.textContaining('Code 128'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('10 × 15')).textDirection, TextDirection.ltr);
     expect(server.allTo('GET /labels'), isEmpty);
     expect(server.allTo('POST /labels/printed'), isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('طباعة الجاهز بمقاس 10 في 15 تحافظ على المتجر ولا تؤكد الطباعة', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'packing', powers: const []),
+      'GET /handover-work': (_) => handoverWork(places: [place()]),
+      'GET /labels': (_) => const Refusal(409, 'no_file', 'لم يجهز الملف'),
+    });
+    await open(tester, server);
+    await tap(tester, 'اطبعها كلها');
+    await tap(tester, '10 × 15');
+    expect(server.queries['GET /labels'], {'storeId': '1', 'paper': 'label'});
+    expect(server.allTo('POST /labels/printed'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('لا ينتقل الموعد إلى متجر آخر عند اختفاء الأول أو انتهاء فترة الحجز', (tester) async {
     final second = place(storeId: 2, name: 'المنصور', ready: 7);
     var places = [place(), second];

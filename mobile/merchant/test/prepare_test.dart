@@ -69,8 +69,8 @@ void main() {
     await tap(tester, 'سعد علي');
     await tap(tester, 'تجهيز المحدد (2)');
     await tap(tester, 'اطبع المحدد');
-    await tap(tester, 'ورق A4 · أربعة ملصقات');
-    expect(server.queries['GET /labels'], {'numbers': '260000001,260000003', 'paper': 'a4'});
+    await tap(tester, '10 × 10');
+    expect(server.queries['GET /labels'], {'numbers': '260000001,260000003', 'paper': 'square'});
     expect(find.text('لم يجهز الملف'), findsOneWidget);
     expect(server.allTo('POST /labels/printed'), isEmpty);
     await tap(tester, 'تأكيد الطباعة');

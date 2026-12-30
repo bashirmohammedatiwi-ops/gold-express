@@ -144,18 +144,11 @@ class _LabelHistoryState extends ConsumerState<_LabelHistory> with Submitting {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
                 children: [
-                  if (batches.any((batch) => batch.remaining > 0)) ...[
-                    ChoiceChips<LabelPaper>(
-                      options: const [(LabelPaper.label, '10 × 15 سم'), (LabelPaper.a4, 'A4')],
-                      chosen: _paper,
-                      wraps: true,
-                      onChoose: (paper) {
-                        if (!isBusy) setState(() => _paper = paper);
-                      },
+                  if (batches.any((batch) => batch.remaining > 0))
+                    LabelSizes(
+                      selected: _paper,
+                      onChoose: isBusy ? null : (paper) => setState(() => _paper = paper),
                     ),
-                    if (_paper == LabelPaper.a4)
-                      const Text('أربعة ملصقات في ورقة A4.', style: Texts.small),
-                  ],
                   for (final batch in batches) _card(context, batch),
                 ],
               );
@@ -212,7 +205,7 @@ class _LabelHistoryState extends ConsumerState<_LabelHistory> with Submitting {
         if (selected && failure != null) Notice(failure!.message, tone: Tone.bad),
         if (available)
           AppButton(
-            'تنزيل المتبقي · ${_paper == LabelPaper.a4 ? 'A4' : '10 × 15'}',
+            'تنزيل المتبقي · ${_paper == LabelPaper.square ? 'مربّع' : 'مستطيل'}',
             icon: LucideIcons.download,
             kind: ButtonKind.plain,
             isSmall: true,
