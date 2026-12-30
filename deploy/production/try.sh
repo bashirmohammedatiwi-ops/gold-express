@@ -22,6 +22,11 @@ cat >>../common.sh <<'SH'
 build() { :; }
 check_server() { :; }
 compose() {
+  # افحص إعداد البوابة الفعلي لحظة استبدال كل نسخة، ولو لم يصادفها طلب في تلك اللحظة.
+  if [[ ${CHECK_ROUTES:-} == yes && $1 == up && ${!#} == api-[ab] ]]; then
+    compose exec -T gateway wget -qO- http://localhost:2019/config/apps/http/servers/ |
+      grep -oE 'api-[ab]:4000' | sort -u >"before-${!#}"
+  fi
   docker compose --project-name "$PROJECT" --file compose.yml --file trial.yml --env-file .env "$@"
 }
 SH
@@ -111,9 +116,13 @@ docker exec dahab-trial-store sh -c '! grep -rlE "Before|7701234567" /store/copi
 step "an update while the screens are asked"
 (while [[ ! -e stop ]]; do get app.localhost /api/health | grep -q '"ok":true' || echo missed; sleep 0.1; done) >missed &
 sed -i 's/^APP_NEWEST=.*/APP_NEWEST=2/' .env
-./production.sh update
+CHECK_ROUTES=yes ./production.sh update
 touch stop && wait $!
 is "requests missed during the update" "$(grep -c missed missed || true)" 0
+is "traffic before replacing api-a" "$(cat before-api-a)" api-b:4000
+is "traffic before replacing api-b" "$(cat before-api-b)" api-a:4000
+routes=$(compose exec -T gateway wget -qO- http://localhost:2019/config/apps/http/servers/ | grep -oE 'api-[ab]:4000' | sort -u)
+is "both APIs after the update" "$routes" $'api-a:4000\napi-b:4000'
 [[ $(get app.localhost /api/health) == *'"newest":2'* ]] || fail "the update did not take the new settings"
 
 step "the server is lost, and a new one starts from the copy alone"

@@ -66,12 +66,46 @@ migrate() {
     compose run --rm --no-deps --env MIGRATION_DATABASE_URL tasks node src/cli/migrate.ts
 }
 
-# واحد بعد آخر، والآخر يخدم. من يعمل الآن لا يشعر بالتحديث
+up_one() {
+  compose up --detach --wait --wait-timeout 180 --no-deps "$1"
+}
+
+api_ready() {
+  compose exec -T gateway wget -q -T 3 -O /dev/null "http://$1:4000/api/health"
+}
+
+# بين فحصين قد يستقبل الخادم طلباً وهو يُغلق. حوّل الطلبات قبل إيقافه، حتى طلبات الكتابة التي لا يجوز تكرارها.
+serve_from() {
+  compose exec -T -e "API_SERVERS=$1:4000" gateway caddy reload --config /etc/caddy/Caddyfile
+}
+
+start_apis() (
+  local gateway first second
+  gateway=$(compose ps --status running --quiet gateway)
+  if [[ -n $gateway ]] && api_ready api-b; then
+    first=api-a
+    second=api-b
+  elif [[ -n $gateway ]] && api_ready api-a; then
+    first=api-b
+    second=api-a
+  else
+    # التنصيب والاستعادة من الصفر، أو لا توجد نسخة سليمة بعد.
+    up_one api-a
+    up_one api-b
+    return
+  fi
+  serve_from "$second"
+  # حتى لو فشل التحديث، لا تبقَ البوابة مربوطة بنسخة واحدة.
+  trap 'compose exec -T gateway caddy reload --config /etc/caddy/Caddyfile' EXIT
+  up_one "$first"
+  api_ready "$first"
+  serve_from "$first"
+  up_one "$second"
+)
+
 start() {
-  local service
-  for service in api-a api-b tasks; do
-    compose up --detach --wait --wait-timeout 180 --no-deps "$service"
-  done
+  start_apis
+  up_one tasks
   compose up --detach --wait --wait-timeout 180
   # ملف Caddy يُقرأ من جديد بلا قطع
   compose exec gateway caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
