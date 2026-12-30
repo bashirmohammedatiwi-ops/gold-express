@@ -458,6 +458,84 @@ describe("تبدّل الحساب وإسناد القضية", () => {
   });
 });
 
+describe("خطوات الملف من شاشة مفتوحة", () => {
+  test("كل خطوة متزامنة تُسجل مرة واحدة ولا تكتب ملاحظة من سجل قديم", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    let file = await get(id, support);
+    for (const [name, stage] of [
+      ["note", "open"],
+      ["wait", "waiting"],
+      ["resume", "investigating"],
+      ["ask_decision", "deciding"],
+    ] as const) {
+      expect(file.steps).toContain(name);
+      const version = {
+        expectedUserId: supportPerson.id,
+        expectedIsMine: true,
+        expectedEventId: file.events.at(-1)?.id ?? null,
+      };
+      const send = (note: string) =>
+        step(support, id, name, {
+          ...version,
+          note,
+          ...(name === "wait" && { waitingFor: "merchant" }),
+        });
+      const results = await Promise.all([send("النص الأول"), send("النص الثاني")]);
+      expect(results.map((result) => result.statusCode).sort()).toEqual([200, 409]);
+      expect(results.find((result) => result.statusCode === 409)?.json()).toMatchObject({
+        code: "case_changed",
+      });
+      const next = await get(id, support);
+      expect(next).toMatchObject({ stage, waitingFor: name === "wait" ? "merchant" : null });
+      expect(next.events).toHaveLength(file.events.length + 1);
+      expect(next.events.at(-1)).toMatchObject({
+        kind: name,
+        note: results[0].statusCode === 200 ? "النص الأول" : "النص الثاني",
+      });
+      const stale = await step(support, id, "note", version);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "case_changed" });
+      file = await get(id, support);
+      expect(file.events).toEqual(next.events);
+    }
+  });
+
+  test.each(["cases.work", "shipments.read"])(
+    "سحب %s يمنع الخطوات حتى مع رقم حدث صحيح",
+    async (permission) => {
+      const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+      const file = await get(id, support);
+      expect(file.steps).toContain("wait");
+      const { rows } = await w.owner.query("select permissions from roles where key='support'");
+      try {
+        await w.owner.query(
+          "update roles set permissions=array_remove(permissions,$1) where key='support'",
+          [permission],
+        );
+        const result = await step(support, id, "wait", {
+          expectedUserId: supportPerson.id,
+          expectedIsMine: true,
+          expectedEventId: file.events.at(-1)?.id ?? null,
+          waitingFor: "merchant",
+        });
+        expect(result.statusCode).toBe(403);
+        expect((await w.call(support, "GET", `/api/cases/${id}/colleagues`)).statusCode).toBe(403);
+        if (permission === "cases.work") expect((await get(id, support)).steps).toEqual([]);
+        else expect((await w.call(support, "GET", `/api/cases/${id}`)).statusCode).toBe(403);
+        expect(await get(id)).toMatchObject({ stage: "open", events: file.events });
+        await tick();
+        expect((await ownerOf(id)).owner_id).not.toBe(supportPerson.id);
+        const fresh = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+        expect((await ownerOf(fresh)).owner_id).not.toBe(supportPerson.id);
+      } finally {
+        await w.owner.query("update roles set permissions=$1 where key='support'", [
+          rows[0].permissions,
+        ]);
+      }
+    },
+  );
+});
+
 test("موظفان رأيا القضية بلا صاحب، فيستلمها واحد فقط ولو بقيت للآخر ليست له", async () => {
   const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
   await w.owner.query("update cases set owner_id=null,owner_name=null where id=$1", [id]);
@@ -581,6 +659,11 @@ describe("زملاء تحويل القضية", () => {
     expect(await people()).toContain(north.id);
     await mustStep(w.cookies.admin, id, "assign", { ownerId: north.id });
     expect((await get(id, await w.signIn(north))).isMine).toBe(true);
+    await tick();
+    expect((await ownerOf(id)).owner_id).toBe(north.id);
+    await w.owner.query("update cases set other_branch_id=null where id=$1", [id]);
+    await tick();
+    expect((await ownerOf(id)).owner_id).not.toBe(north.id);
   });
   test("يتطلب التحويل القراءة والعمل في الدور نفسه حتى عند التغطية، والخاصة للشركة وحدها", async () => {
     const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
@@ -617,5 +700,17 @@ describe("زملاء تحويل القضية", () => {
       expect((await step(admin, privateId, "assign", { ownerId })).statusCode).toBe(422);
     }
     await mustStep(admin, id, "assign", { ownerId: goodCover.id });
+    await tick();
+    expect((await ownerOf(id)).owner_id).toBe(goodCover.id);
+    // تظل القراءة بدوره الأصلي والعمل في تغطيته منفصلين، والخاصة لا تخرج من الإدارة.
+    await w.owner.query("update cases set owner_id=$1 where id=$2", [partialCover.id, id]);
+    await w.owner.query("update cases set owner_id=$1 where id=$2", [regionPerson.id, privateId]);
+    await tick();
+    expect((await ownerOf(id)).owner_id).not.toBe(partialCover.id);
+    const privateOwner = await ownerOf(privateId);
+    expect(privateOwner.level).toBe(3);
+    expect(
+      (await w.owner.query("select scope from users where id=$1", [privateOwner.owner_id])).rows,
+    ).toEqual([{ scope: "company" }]);
   });
 });

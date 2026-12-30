@@ -5,7 +5,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Tx } from "../db/client.ts";
 import { branches, roles, users } from "../db/schema/index.ts";
 import { worksInBranch } from "./covers.ts";
-import { holdersOf, roleHas } from "./roles.ts";
+import { roleHas } from "./roles.ts";
 
 export interface Post {
   /** كما في ESCALATION_LEVELS */
@@ -20,7 +20,7 @@ interface Wanted {
   level: number;
   permissionAt: (level: number) => Permission;
   /** يلزمه في كل درجة */
-  always?: Permission;
+  always?: readonly Permission[];
   except: readonly (string | null)[];
   /** كم عنده الآن */
   load: SQL;
@@ -38,7 +38,7 @@ export async function findOwner(tx: Tx, wanted: Wanted): Promise<Post> {
 async function ownerAt(tx: Tx, level: number, wanted: Wanted) {
   const { branchId, permissionAt, always, except, load } = wanted;
   const permission = permissionAt(level);
-  const works = worksOn(level, branchId, always ? [permission, always] : [permission]);
+  const works = worksOn(level, branchId, [permission, ...(always ?? [])]);
   if (!works) return undefined;
   const excluded = except.filter((id) => id !== null);
   const [owner] = await tx
@@ -73,16 +73,25 @@ function worksOn(
 }
 
 /** يعمل في هذا المكان أو فوقه، وما زال يملك الصلاحية */
-export const worksAt = (
+export function worksAt(
   ownerId: PgColumn,
-  permission: Permission,
-  [branchId, ...others]: [PgColumn, ...PgColumn[]],
-): SQL =>
-  sql`exists (select 1 from ${users} where ${users.id} = ${ownerId} and ${users.isActive}
-    and ((${holdersOf(permission)} and (${users.scope} = 'company'
-      or ${users.regionId} = (select ${branches.regionId} from ${branches}
-        where ${branches.id} = ${branchId})))
-      or ${sql.join(
-        [branchId, ...others].map((branch) => worksInBranch(branch, permission)),
-        sql` or `,
-      )}))`;
+  required: Permission | readonly [Permission, ...Permission[]],
+  places: [PgColumn, ...PgColumn[]],
+  isPrivate?: PgColumn,
+): SQL {
+  const permissions: [Permission, ...Permission[]] =
+    typeof required === "string" ? [required] : [...required];
+  const holds = roleHas(users.role, permissions);
+  // كل فرع طرف في الملف، وتُفحص صلاحيات التغطية مجتمعةً في دورها وحده.
+  const local = sql`((
+      ${users.scope} = 'region' and ${holds} and ${users.regionId} in (
+        select ${branches.regionId} from ${branches} where ${branches.id} in (${sql.join(places, sql`, `)})
+      ))
+    or ${sql.join(
+      places.map((branch) => worksInBranch(branch, ...permissions)),
+      sql` or `,
+    )})`;
+  return sql`exists (select 1 from ${users} where ${users.id} = ${ownerId} and ${users.isActive}
+    and ((${users.scope} = 'company' and ${holds})
+      or ${isPrivate ? sql`(not ${isPrivate} and ${local})` : local}))`;
+}

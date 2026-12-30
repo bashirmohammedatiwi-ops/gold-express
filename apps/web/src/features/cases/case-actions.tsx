@@ -17,11 +17,12 @@ import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
 import { ProposeDialog } from "@/features/compensations/propose-dialog";
 import { api, RequestError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
-import { CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
+import { CloseDialog, DecideDialog, StepDialog } from "./case-dialogs";
 import { LateCashDialog } from "./late-cash-dialog";
 
-type Asked = Exclude<CaseStep, "take" | "assign"> | "decide" | "propose" | "charge" | "late_cash";
-type Action = Asked | "take" | "assign";
+export type DraftStep = "wait" | "note" | "resume" | "ask_decision" | "assign";
+type Asked = Exclude<CaseStep, "take" | DraftStep> | "decide" | "propose" | "charge" | "late_cash";
+type Action = Asked | "take" | DraftStep;
 
 /** بعدها صار للقضية جواب، فإغلاقها هو الأقرب */
 const ANSWERED: readonly CaseEventKind[] = ["resume", "waited_long", "decided"];
@@ -82,7 +83,11 @@ function actionsOf(item: CaseDetail, me: ReturnType<typeof useMe>) {
 /** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها. isSecond: كلها عند الطلب */
 export function useCaseActions(
   item: CaseDetail,
-  { withGold, isSecond, onAssign }: { withGold: boolean; isSecond: boolean; onAssign: () => void },
+  {
+    withGold,
+    isSecond,
+    onDraft,
+  }: { withGold: boolean; isSecond: boolean; onDraft: (step: DraftStep) => void },
 ) {
   const [asked, setAsked] = useState<Asked>();
   const me = useMe();
@@ -119,13 +124,22 @@ export function useCaseActions(
       size={size}
       variant={isMain ? "gold" : "secondary"}
       busy={take.isPending}
-      onClick={() =>
-        action === "take"
-          ? take.mutate(undefined)
-          : action === "assign"
-            ? onAssign()
-            : setAsked(action)
-      }
+      onClick={() => {
+        switch (action) {
+          case "take":
+            take.mutate(undefined);
+            break;
+          case "assign":
+          case "note":
+          case "wait":
+          case "resume":
+          case "ask_decision":
+            onDraft(action);
+            break;
+          default:
+            setAsked(action);
+        }
+      }}
     >
       {labelOf(action, item)}
     </Button>
@@ -170,8 +184,6 @@ function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose
     case "late_cash":
       return <LateCashDialog {...props} />;
 
-    case "wait":
-      return <WaitDialog {...props} />;
     case "close":
       return <CloseDialog {...props} />;
     default:

@@ -330,7 +330,7 @@ const Totals = ({ counts: { views, late } }: { counts: CaseCounts }) => (
 
 /** القضية كاملة بجانب القائمة. صفحتها وحدها لمن يريد رابطها */
 function ChosenCase({ id }: { id: number }) {
-  const { query, item, enabled, scope } = useCaseDetail(id);
+  const { query, item, enabled, scope, writing } = useCaseDetail(id);
   if (!enabled) return null;
   if (!item) {
     return (
@@ -347,7 +347,7 @@ function ChosenCase({ id }: { id: number }) {
           القضية {id} وحدها
         </Link>
       </div>
-      <CaseContent key={scope} item={item} isBesideList />
+      <CaseContent key={scope} item={item} writing={writing} isBesideList />
     </>
   );
 }

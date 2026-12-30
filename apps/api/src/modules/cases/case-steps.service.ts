@@ -35,7 +35,7 @@ import {
   saveCase,
 } from "./case-file.ts";
 import { postFor } from "./case-owner.ts";
-import { casesInScope, mayAssign, stepsFor } from "./case-rules.ts";
+import { CASE_ACCESS, canWorkOnCase, casesInScope, mayAssign, stepsFor } from "./case-rules.ts";
 import { priorReport, rememberReport } from "./report-request.ts";
 import { openCasesOf, openShipmentCase } from "./shipment-cases.ts";
 
@@ -79,6 +79,7 @@ export class CaseStepsService {
 
   step(actor: Actor, id: number, input: CaseStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
+      if (!canWorkOnCase(actor)) throw forbidden();
       const { row, lastEventId } = await lockVisible(
         tx,
         actor,
@@ -93,7 +94,10 @@ export class CaseStepsService {
         throw new AppError(409, "case_changed", "تغيّر إسناد القضية. راجعها قبل المتابعة.");
       if (expectedEventId !== undefined && expectedEventId !== lastEventId)
         throw new AppError(409, "case_changed", "تغيّر سجل القضية. راجعه قبل المتابعة.");
-      const allowed = stepsFor(actor, row, await claimsOf(tx, id));
+      // نقرأ التعويضات فقط لما يعتمد عليها، وبدونها لا تُتاح خطوتا الإغلاق وإعادة الفتح.
+      const claims =
+        body.step === "close" || body.step === "reopen" ? await claimsOf(tx, id) : null;
+      const allowed = stepsFor(actor, row, claims);
       if (!allowed.includes(body.step)) {
         if (row.closedAt) throw caseClosed();
         throw forbidden("هذه الخطوة ليست لك في هذه القضية");
@@ -115,6 +119,7 @@ export class CaseStepsService {
   /** من يصلح أن تُحوّل إليه: من يعمل على القضايا في مكانها */
   colleagues(actor: Actor, id: number, q?: string, selectedId?: string): Promise<CasePerson[]> {
     return this.#db.asActor(actor, async (tx) => {
+      if (!canWorkOnCase(actor)) throw forbidden();
       const [row] = await tx
         .select()
         .from(cases)
@@ -156,7 +161,7 @@ const AUDITED: Partial<Record<CaseStepBody["step"], AuditAction>> = {
 };
 
 // فتح ملف القضية يتطلب القراءة والعمل عليها يتطلب صلاحية القضايا في الدور نفسه.
-const CASE_ACCESS = ["cases.work", "shipments.read"] as const;
+
 /** من ترى قاعدته القضية أيضاً، حتى لا تُحوّل إلى من لا يفتحها */
 const canOwn = (actor: Actor, { branchId, otherBranchId, isPrivate, heldById, ownerId }: CaseRow) =>
   and(

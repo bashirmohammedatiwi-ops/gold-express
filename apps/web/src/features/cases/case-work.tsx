@@ -2,7 +2,7 @@
 
 import { CASE_KIND_LABELS, type CaseDetail, type CompensationStep, problemOf } from "@dahab/shared";
 import Link from "next/link";
-import { useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
@@ -14,11 +14,12 @@ import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-check
 import { CaseOpeningPanel, isAboutOpening } from "@/features/old-balances/case-opening-panel";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
-import { useCaseActions } from "./case-actions";
+import { type DraftStep, useCaseActions } from "./case-actions";
 import { AssignDialog } from "./case-dialogs";
 import { CaseEvents, CaseFacts } from "./case-facts";
 import { CaseSummary } from "./case-summary";
-import { useCaseDetail } from "./use-case-detail";
+import { CaseWriting } from "./case-writing";
+import { type CaseWritingState, useCaseDetail } from "./use-case-detail";
 
 const BACK = { href: "/cases", label: "رجوع إلى القضايا" };
 /** ما ينتظر هذا المستخدم الآن. الاعتراض وحده ممكن، لا منتظر */
@@ -26,7 +27,7 @@ const PRESSING: readonly CompensationStep[] = ["approve", "accept", "take_back",
 
 /** قضية واحدة: ما المشكلة وموعدها وما يُفعل الآن. والتفاصيل عند الطلب */
 export function CaseWork({ id }: { id: number }) {
-  const { query, item, enabled, scope } = useCaseDetail(id);
+  const { query, item, enabled, scope, writing } = useCaseDetail(id);
   if (!item) {
     return (
       <Page narrow title={`القضية ${id}`} back={BACK}>
@@ -50,7 +51,7 @@ export function CaseWork({ id }: { id: number }) {
       back={BACK}
       download={{ name: "case", filters: { id } }}
     >
-      <CaseContent item={item} />
+      <CaseContent item={item} writing={writing} />
     </Page>
   );
 }
@@ -59,9 +60,11 @@ export function CaseWork({ id }: { id: number }) {
 export function CaseContent({
   item,
   isBesideList = false,
+  writing,
 }: {
   item: CaseDetail;
   isBesideList?: boolean;
+  writing: CaseWritingState;
 }) {
   const me = useMe();
   const scope = useTicketScope();
@@ -77,7 +80,9 @@ export function CaseContent({
       {claimFirst && claims}
       {/* لا يتبنّى الحوار المفتوح نسخة جديدة من الإسناد دون مراجعة الموظف. */}
       <CaseActionsPanel
-        key={JSON.stringify([scope, item.id, item.isMine, item.steps.includes("assign")])}
+        writing={writing}
+        scope={scope}
+        key={JSON.stringify([scope, item.id, item.isMine])}
         item={item}
         withGold={!isAboutOpening(item.kind)}
         isSecond={claimFirst}
@@ -100,30 +105,59 @@ interface PanelProps {
   isSecond: boolean;
   folds: boolean;
 }
-function CaseActionsPanel(props: PanelProps) {
+function CaseActionsPanel({
+  writing,
+  scope,
+  ...props
+}: PanelProps & { writing: CaseWritingState; scope: string }) {
   const [assigning, setAssigning] = useState(false);
+  const { item } = props;
+  const allowed = item.steps.includes("assign");
+  useEffect(() => {
+    if (!allowed) setAssigning(false);
+  }, [allowed]);
+  const { setDraft } = writing;
+  const open = useCallback(
+    (step: DraftStep) => {
+      if (step === "assign") setAssigning(true);
+      else
+        setDraft({
+          id: item.id,
+          scope,
+          isMine: item.isMine,
+          step,
+          reviewed: item.events.at(-1)?.id ?? null,
+          text: "",
+          waitingFor: "",
+        });
+    },
+    [item, scope, setDraft],
+  );
   return (
     <>
-      <CasePanel
-        {...props}
-        key={props.item.events.at(-1)?.id}
-        onAssign={() => setAssigning(true)}
-      />
-      {assigning && props.item.steps.includes("assign") && (
-        <AssignDialog item={props.item} onClose={() => setAssigning(false)} />
+      <CasePanel {...props} key={item.events.at(-1)?.id} onDraft={open} />
+      {allowed && assigning && <AssignDialog item={item} onClose={() => setAssigning(false)} />}
+      {writing.draft && (
+        <CaseWriting
+          key={writing.draft.step}
+          draft={writing.draft}
+          item={item}
+          setDraft={writing.setDraft}
+        />
       )}
     </>
   );
 }
-function CasePanel({
+/** لا تعيد رسم الأدلة وسجل الأحداث مع كل حرف في المسودة. */
+const CasePanel = memo(function CasePanel({
   item,
   withGold,
   isSecond,
   folds,
-  onAssign,
-}: PanelProps & { onAssign: () => void }) {
+  onDraft,
+}: PanelProps & { onDraft: (step: DraftStep) => void }) {
   const { closedAt } = item;
-  const { main, more, dialog } = useCaseActions(item, { withGold, isSecond, onAssign });
+  const { main, more, dialog } = useCaseActions(item, { withGold, isSecond, onDraft });
   return (
     <Beside
       label="الأدلة وما حدث"
@@ -157,4 +191,4 @@ function CasePanel({
       )}
     </Beside>
   );
-}
+});

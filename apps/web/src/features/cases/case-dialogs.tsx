@@ -13,12 +13,11 @@ import {
   CLOSING_OUTCOMES,
   can,
   mayBePartial,
-  WAITING_FOR,
 } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
 import { AssigneeField, useAssignee } from "@/components/assignee-field";
-import { ChooseOption, LabelOptions } from "@/components/choices";
+import { ChooseOption } from "@/components/choices";
 import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
 import {
   Button,
@@ -43,15 +42,7 @@ interface Props {
 }
 const titleOf = ({ id, kind }: CaseDetail) => `القضية ${id}، ${CASE_KIND_LABELS[kind]}`;
 
-/** سؤال كل خطوة تكفيها كتابة */
-const QUESTIONS: Record<"note" | "resume" | "ask_decision" | "reopen", string> = {
-  note: "ماذا عرفت أو فعلت؟",
-  resume: "ما الجواب؟",
-  ask_decision: "ما الذي ثبت، وماذا تقترح؟",
-  reopen: "ما الجديد؟",
-};
-
-export const StepDialog = ({ item, step, onClose }: Props & { step: keyof typeof QUESTIONS }) => (
+export const StepDialog = ({ item, step, onClose }: Props & { step: "reopen" }) => (
   <NoteDialog
     path={`/cases/${item.id}/steps`}
     body={{
@@ -62,7 +53,7 @@ export const StepDialog = ({ item, step, onClose }: Props & { step: keyof typeof
     }}
     title={CASE_STEPS[step]}
     description={titleOf(item)}
-    label={QUESTIONS[step]}
+    label="ما الجديد؟"
     action="احفظ"
     onClose={onClose}
   />
@@ -87,29 +78,6 @@ const ChoiceDialog = ({
   />
 );
 type Fixed = "path" | "body" | "title" | "description";
-
-export const WaitDialog = (props: Props) => (
-  <ChoiceDialog
-    {...props}
-    step="wait"
-    effect="تتوقف مهلتها حتى يصل الجواب. بعد 48 ساعة تعود إليك لتُحسم بما فيها."
-    question="ماذا ننتظر منه؟"
-    action="ننتظره"
-  >
-    {(errors) => (
-      <SelectField
-        label="من ننتظر؟"
-        name="waitingFor"
-        required
-        defaultValue=""
-        error={errors.waitingFor}
-      >
-        <ChooseOption />
-        <LabelOptions labels={WAITING_FOR} />
-      </SelectField>
-    )}
-  </ChoiceDialog>
-);
 
 export function AssignDialog({ item, onClose }: Props) {
   const me = useMe();
