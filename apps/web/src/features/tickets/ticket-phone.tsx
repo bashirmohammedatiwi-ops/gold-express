@@ -1,6 +1,13 @@
 "use client";
 
-import { can, maskPhone, normalizeIraqiMobile, onlyReads, type TicketDetail } from "@dahab/shared";
+import {
+  can,
+  maskPhone,
+  normalizeIraqiMobile,
+  onlyReads,
+  type TicketDetail,
+  type TicketExpectations,
+} from "@dahab/shared";
 import { EyeOff, Phone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui";
@@ -73,7 +80,10 @@ function Reveal({ ticket, userId }: { ticket: TicketDetail; userId: string }) {
       const answer = await api<{ phone: string }>(`/tickets/${ticket.id}/phone`, {
         method: "POST",
         signal: controller.signal,
-        body: { expectedUserId: userId, expectedIsMine: ticket.isMine },
+        body: {
+          expectedUserId: userId,
+          expectedIsMine: ticket.isMine,
+        } satisfies TicketExpectations,
       });
       if (controller.signal.aborted || document.hidden) return;
       const mobile = normalizeIraqiMobile(answer.phone);

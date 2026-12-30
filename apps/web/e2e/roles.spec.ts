@@ -222,6 +222,24 @@ test("الإدارة العليا تتابع كل شيء على الحاسوب �
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const found: Record<string, string[]> = { list: await buttonsOf(page) };
   await shotAll(page, "executive-list");
+  // قراءة الشحنة تتيح ملف الملصقات وحده، ولا تُطبع شحنة انتهت.
+  await page.goto("/shipments?open=true");
+  await page.getByRole("button", { name: "حدد للطباعة", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: /^تحديد / })
+    .first()
+    .check();
+  const selection = page.getByRole("group", { name: "إجراءات الشحنات المحددة" });
+  const labels = selection.getByRole("link", { name: "الملصقات", exact: true });
+  await expect(labels).toHaveAttribute("href", /^\/api\/labels\?numbers=\d+$/);
+  await expect(selection.getByRole("button")).toHaveCount(1);
+  await expect(selection.getByRole("button")).toHaveAccessibleName("ألغِ تحديدها كلها");
+  await expect(page.getByRole("button", { name: /شحنات المخزن/ })).toHaveCount(0);
+  const file = await page.request.get((await labels.getAttribute("href")) ?? "");
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toContain("application/pdf");
+  await page.getByRole("button", { name: "ألغِ التحديد", exact: true }).click();
+  await expect(selection).toHaveCount(0);
   await page.locator("tbody tr a").first().click();
   await expect(page.getByRole("region", { name: "أين هي ومالها" })).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -238,10 +256,11 @@ test("الإدارة العليا تتابع كل شيء على الحاسوب �
   await page.waitForLoadState("networkidle");
   found.branch = await buttonsOf(page);
   await shotAll(page, "executive-branch");
-  expect(found).toEqual({ list: [], shipment: [], merchant: [], branch: [] });
+  expect(found).toEqual({ list: ["حدد للطباعة"], shipment: [], merchant: [], branch: [] });
   expect(writes).toEqual([]);
 
   await openEveryScreen(page);
+  expect(writes).toEqual([]);
   // والهاتف: القائمة نفسها تحت الإبهام، ولا شاشة أعرض منه
   await page.setViewportSize({ width: 360, height: 780 });
   for (const href of [

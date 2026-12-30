@@ -220,6 +220,8 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/notices": "تنبيهات تُحذف بعد شهرين، وما يدل عليه كل منها في ملفه",
   "/api/courier-app/notices": "تنبيهات تُحذف بعد شهرين، وما تدل عليه في يومه وكشوفه",
   "/api/merchants/{id}/merge": "ما سيتغير قبل ضم حسابين، ويُكتب في السجل بعد الضم",
+  "/api/shipments/entries/receipt":
+    "استعلام للتحقق من رقم الوصل يعيد رقم الشحنة وحده، وبياناتها في ملف shipment",
   "/api/shipments/entries":
     "كم أدخل بيده اليوم وآخرها. والشحنات نفسها في ملف القائمة بفلتر «أدخلتها أنا»",
   "/api/shipments/asked": "ما يُسأل عنه من يضيف شحنة الآن، والأرقام نفسها في ملف work-rules",

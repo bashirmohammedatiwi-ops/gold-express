@@ -295,6 +295,7 @@ export const OFF_MENU_TABS: readonly Tab[] = [
     href: "/carriers/new",
     label: "شركة توصيل جديدة",
     needsAny: ["partners.write"],
+    isCompanyWide: true,
     module: "carriers",
   },
   { href: "/files", label: "ملفاتي", needsAny: ["dashboard.use"] },
