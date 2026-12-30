@@ -23,7 +23,7 @@ check_server() { :; }
 compose() {
   # افحص إعداد البوابة الفعلي لحظة استبدال كل نسخة، ولو لم يصادفها طلب في تلك اللحظة.
   if [[ ${CHECK_ROUTES:-} == yes && $1 == up && ${!#} == api-[ab] ]]; then
-    compose exec -T gateway wget -qO- http://localhost:2019/config/apps/http/servers/ |
+    compose exec -T gateway wget -qO- http://127.0.0.1:2019/config/apps/http/servers |
       grep -oE 'api-[ab]:4000' | sort -u >"before-${!#}"
   fi
   docker compose --project-name "$PROJECT" --file compose.yml --file trial.yml --env-file .env "$@"
@@ -120,7 +120,7 @@ touch stop && wait $!
 is "requests missed during the update" "$(grep -c missed missed || true)" 0
 is "traffic before replacing api-a" "$(cat before-api-a)" api-b:4000
 is "traffic before replacing api-b" "$(cat before-api-b)" api-a:4000
-routes=$(compose exec -T gateway wget -qO- http://localhost:2019/config/apps/http/servers/ | grep -oE 'api-[ab]:4000' | sort -u)
+routes=$(compose exec -T gateway wget -qO- http://127.0.0.1:2019/config/apps/http/servers | grep -oE 'api-[ab]:4000' | sort -u)
 is "both APIs after the update" "$routes" $'api-a:4000\napi-b:4000'
 [[ $(get app.localhost /api/health) == *'"newest":2'* ]] || fail "the update did not take the new settings"
 
