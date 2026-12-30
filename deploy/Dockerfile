@@ -24,7 +24,10 @@ CMD ["node", "src/main.ts"]
 
 FROM workspace AS web-build
 RUN pnpm install --frozen-lockfile --filter "@dahab/web..."
-COPY apps/web apps/web
+# اختبارات Playwright تعتمد على تجهيزات الخادم وتُفحص في المستودع الكامل.
+COPY apps/web/next.config.ts apps/web/postcss.config.mjs apps/web/tsconfig.json apps/web/
+COPY apps/web/src apps/web/src
+COPY apps/web/public apps/web/public
 RUN pnpm --filter @dahab/web build
 
 FROM workspace AS web
