@@ -75,6 +75,26 @@ void main() {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   });
 
+  testWidgets('ليلاً تبقى أسماء التبويبات غير المختارة واضحة بعد فتح المحفظة', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.runAsync(loadFonts);
+    await tester.pumpWidget(FakeServer({'GET /me': (_) => me()}).app);
+    await tester.pumpAndSettle();
+    for (final name in ['المحفظة', 'الرئيسية']) {
+      final tab = find.descendant(of: find.byType(AppTabBar), matching: find.text(name));
+      expect(tester.widget<Text>(tab).style?.fontWeight, FontWeight.w700);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('إنشاء شحنة'), findsOneWidget);
+  });
+
   testWidgets('لا ينكسر اسم التبويب عند تكبير الخط وتبقى شارة التنبيهات مقروءة', (tester) async {
     await open(tester, large: true, unread: 124);
     expect(tester.getSize(find.byType(AppTabBar)).height, lessThanOrEqualTo(85));

@@ -10,7 +10,15 @@ import 'dahab_kit.dart';
 Future<void> loadFonts() async {
   for (final (family, files) in const [
     ('Alexandria', ['Alexandria']),
-    ('IBM Plex Sans Arabic', ['IBMPlexSansArabic-Regular', 'IBMPlexSansArabic-Bold']),
+    (
+      'IBM Plex Sans Arabic',
+      [
+        'IBMPlexSansArabic-Regular',
+        'IBMPlexSansArabic-Medium',
+        'IBMPlexSansArabic-SemiBold',
+        'IBMPlexSansArabic-Bold',
+      ],
+    ),
   ]) {
     final loader = FontLoader('packages/dahab_kit/$family');
     for (final file in files) {

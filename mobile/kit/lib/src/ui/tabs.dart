@@ -12,7 +12,7 @@ class AppTab {
   final int waiting;
 }
 
-/// التنقل بين الشاشات الأولى، ثابت أسفل الشاشة. المعيّن الذهبي تحت المفتوحة
+/// التنقل ثابت أسفل الشاشة. يشير الخط القصير إلى القسم المفتوح.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
@@ -168,11 +168,25 @@ class _TabButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.only(top: 9, bottom: 10),
+            padding: const EdgeInsets.only(bottom: 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 2,
               children: [
+                // يبقى الاسم واضحاً بوزن واحد، ويُعرف القسم المفتوح من العلامة أيضاً.
+                SizedBox(
+                  height: 7,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: isShown
+                        ? Container(
+                            width: 24,
+                            height: 3,
+                            decoration: BoxDecoration(color: color, borderRadius: Shape.pill),
+                          )
+                        : null,
+                  ),
+                ),
                 Badge(
                   label: Text('${tab.waiting}', style: Texts.small.copyWith(height: 1.3)),
                   // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه
@@ -191,10 +205,7 @@ class _TabButton extends StatelessWidget {
                     child: Text(
                       tab.label,
                       maxLines: 1,
-                      style: Texts.small.copyWith(
-                        color: color,
-                        fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
-                      ),
+                      style: Texts.small.copyWith(color: color, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
