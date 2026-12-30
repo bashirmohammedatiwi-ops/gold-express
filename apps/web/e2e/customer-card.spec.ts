@@ -37,11 +37,29 @@ test("الإدارة توقف البطاقة عن تاجر وتعيدها، وت
   await page.goto("/settings/modules");
   await page.getByText("حدود البحث").click();
   const limit = page.getByLabel("عناوين زبائن غيره بلا شحنة في اليوم");
-  await limit.fill("12");
+  const path = "/api/customer-card/settings";
+  const original = await page.request.get(path);
+  expect(original.ok()).toBe(true);
+  const settings = await original.json();
+  const next = settings.unsavedPerDay === 12 ? "13" : "12";
+  await limit.fill(next);
   await shot(page, "card-settings");
   const form = page.locator("form").filter({ has: limit });
+  const saved = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === path && response.request().method() === "PUT",
+  );
   await form.getByRole("button", { name: "احفظ" }).click();
-  await page.reload();
-  await page.getByText("حدود البحث").click();
-  await expect(limit).toHaveValue("12");
+  expect((await saved).ok()).toBe(true);
+  try {
+    await page.reload();
+    await page.getByText("حدود البحث").click();
+    await expect(limit).toHaveValue(next);
+  } finally {
+    const restored = await page.request.put(path, {
+      headers: { origin: new URL(page.url()).origin },
+      data: settings,
+    });
+    expect(restored.ok()).toBe(true);
+  }
 });

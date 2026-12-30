@@ -27,10 +27,22 @@ test("الشريك يجد تاجره، ويقرأ أين طلباته وكم ل�
   await expect(page.getByRole("heading", { level: 1, name: "عطور الياسمين" })).toBeVisible();
   await shotAll(page, "partner-shop");
   const places = page.getByRole("navigation", { name: "أين الطلبات" });
+  const withCourier = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      /^\/api\/merchant-app\/partner\/merchants\/\d+\/shipments$/.test(url.pathname) &&
+      url.searchParams.get("place") === "courier"
+    );
+  });
   await places.getByRole("link", { name: /مع المندوب/ }).click();
+  const loaded = await withCourier;
+  expect(loaded.ok()).toBe(true);
+  const { items }: OwnShipmentList = await loaded.json();
+  const order = items[0];
+  if (!order) throw new Error("لا يوجد طلب مع المندوب لتاجر الشريك");
   // القائمة السابقة تبقى حتى تصل هذه
   await expect(page.locator("tbody tr", { hasText: "عند الشركة" })).toHaveCount(0);
-  await page.locator("tbody a").first().click();
+  await page.locator(`tbody a[href$="/${order.number}"]`).first().click();
   await expect(page.getByText(/^خرج به/)).toBeVisible();
   await expect(page.getByText("الصافي له")).toBeVisible();
   // يقرأ ولا يغيّر
@@ -72,7 +84,9 @@ test("يضيف تاجراً جديداً فيعمل فوراً، ومن له ح�
   await page.goto("/partner");
   await page.getByRole("button", { name: "أضف تاجراً" }).click();
   await page.getByLabel("اسم متجره").fill("ساعات دجلة");
-  await page.getByLabel("هاتف صاحبه").fill("0782 900 0044");
+  // لا يصادف رقماً سبق ربطه بتاجر آخر في اختبارات الإدارة.
+  const phone = `0784${String(Date.now()).slice(-7)}`;
+  await page.getByLabel("هاتف صاحبه").fill(phone);
   await page.getByLabel("المحافظة").selectOption("najaf");
   await page.getByLabel("المنطقة").selectOption("حي السلام");
   await page.getByLabel("أين نستلم منه؟").fill("شارع السوق، قرب المصرف");

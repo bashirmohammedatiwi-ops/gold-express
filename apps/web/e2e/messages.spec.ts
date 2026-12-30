@@ -130,6 +130,8 @@ test("رسائل الهاتف: مطفأة، ثم تعمل، ويوقفها ال�
   await expect(dialog).toHaveCount(0);
 
   // وهي مطفأة لا يُكتب للزبون شيء
+  const phone = "07705551234";
+  const baseline = sentTo(phone).length;
   await createShipment(entry);
   await page.goto("/messages");
   await expect(page.getByText("لا رسالة بعد. يبقى السجل هنا شهراً.")).toBeVisible();
@@ -144,12 +146,15 @@ test("رسائل الهاتف: مطفأة، ثم تعمل، ويوقفها ال�
   await expect(module.getByText("يعمل في الشركة كلها")).toBeVisible();
 
   const number = await createShipment(entry);
-  const phone = "07705551234";
-  await expect.poll(() => sentTo(phone).length, { timeout: 20_000 }).toBeGreaterThan(0);
-  const text = sentTo(phone).at(-1) ?? "";
-  expect(text).toContain(number);
-  // المبلغ والعنوان لا يخرجان
-  expect(text).not.toMatch(/45|المدرسة/);
+  const { trackingToken }: Shipment = await (
+    await page.request.get(`/api/shipments/${number}`)
+  ).json();
+  // قد يظهر 45 في رقم الشحنة أو رمز المتابعة نفسه. نطابق الرسالة كاملة،
+  // حتى لا يتسرّب أي مبلغ أو عنوان ولا تُحسب رسالة قديمة لنفس الهاتف.
+  const link = new URL(`/t/${trackingToken}`, page.url());
+  await expect
+    .poll(() => sentTo(phone).slice(baseline), { timeout: 20_000 })
+    .toEqual([`[message to ${phone}] سجّل المتجر طلبك ${number}. تابعه: ${link}`]);
 
   await page.goto("/messages");
   await page.getByRole("searchbox", { name: "هاتف كامل أو رقم شحنة" }).fill(number);
@@ -158,9 +163,6 @@ test("رسائل الهاتف: مطفأة، ثم تعمل، ويوقفها ال�
   await expect(page.getByText(phone)).toHaveCount(0);
 
   // الزبون يوقفها من الرابط الذي وصله
-  const { trackingToken }: Shipment = await (
-    await page.request.get(`/api/shipments/${number}`)
-  ).json();
   const customer = await browser.newContext({
     ...{ viewport: { width: 360, height: 780 }, storageState: { cookies: [], origins: [] } },
   });
@@ -171,10 +173,12 @@ test("رسائل الهاتف: مطفأة، ثم تعمل، ويوقفها ال�
   await expect(his.getByText("لا نرسل إليك رسائل")).toBeVisible();
   await customer.close();
   const before = sentTo(phone).length;
-  await createShipment(entry);
+  const stopped = await createShipment(entry);
   await expect(async () => {
     await page.goto("/messages");
-    await expect(page.getByText("صاحب الرقم أوقف رسائلنا").first()).toBeVisible();
+    await page.getByRole("searchbox", { name: "هاتف كامل أو رقم شحنة" }).fill(stopped);
+    const row = page.locator("tbody tr").filter({ hasText: stopped });
+    await expect(row).toContainText("صاحب الرقم أوقف رسائلنا");
   }).toPass({ timeout: 30_000 });
   expect(sentTo(phone)).toHaveLength(before);
   await page.getByText(/^أرقام أوقفت رسائلنا/).click();

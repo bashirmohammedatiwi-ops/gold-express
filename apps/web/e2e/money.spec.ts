@@ -1,6 +1,6 @@
-import { type CashClosing, type CourierDay, type DeskRow, notesOf } from "@dahab/shared";
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shot, shotAll } from "./helpers.ts";
+import { type CashClosing, type DeskRow, notesOf } from "@dahab/shared";
+import { type Browser, expect, type Page, type PlaywrightWorkerArgs, test } from "@playwright/test";
+import { ADMIN, CASHIER, MANAGER, shot, shotAll, signedIn, storeShipment } from "./helpers.ts";
 
 test.use({ storageState: CASHIER.session });
 
@@ -21,62 +21,78 @@ async function writeNotes(page: Page, amount: number): Promise<void> {
   }
 }
 
-/**
- * ما معه عند رجوعه يختلف باختلاف الساعة التي بدأت فيها بيانات التجربة: بلا نتيجة صباحاً،
- * وتنتظر المسح مساءً. فيُسلَّم ما لا يحتاج إثباتاً، ويُمسح الباقي كما يفعل الشاهد
- */
-async function closeDay({ request }: Page, courierId: string): Promise<void> {
-  const post = (path: string, data: object) => request.post(`/api${path}`, { data });
-  const held = async (needs: string): Promise<CourierDay["held"]> => {
-    const day: CourierDay = await (await request.get(`/api/couriers/${courierId}/day`)).json();
-    // لم يوافق على قائمته بعد
-    if (day.state !== "working") return [];
-    return day.held.filter((row) => row.needs === needs);
+/** لهذا العدّ مندوب بشحنة واحدة. لا نغلق يوم مندوب الشريك أو نغيّر مبالغ تجار التجربة. */
+async function waitingCourier(
+  cashier: Page,
+  manager: Page,
+  playwright: PlaywrightWorkerArgs["playwright"],
+): Promise<DeskRow> {
+  const headers = { origin: new URL(manager.url()).origin };
+  const post = async (path: string, data: object) => {
+    const response = await manager.request.post(`/api${path}`, { headers, data });
+    expect(response.ok(), response.ok() ? path : `${path}: ${await response.text()}`).toBe(true);
+    return response;
   };
-  for (const { number } of await held("result")) {
-    const record = (operation: string) => {
-      const data = { requestId: crypto.randomUUID(), operation, courierId };
-      return post(`/shipments/${number}/operations`, data);
-    };
-    const delivered = await record("deliver");
-    if (!delivered.ok()) await record("not_reached");
+  const phone = `0773${String(Date.now()).slice(-7)}`;
+  const hired = await post("/users", {
+    fullName: "مندوب تجربة العد",
+    phone,
+    scope: "branch",
+    branchId: NAJAF,
+    stationId: null,
+    regionId: null,
+    role: "courier",
+  });
+  const {
+    user: { id: courierId },
+    temporaryPassword,
+  }: { user: { id: string }; temporaryPassword: string } = await hired.json();
+  const number = await storeShipment(manager);
+  const path = `/api/shipments/${number}/operations`;
+  await post(`/shipments/${number}/operations`, {
+    requestId: crypto.randomUUID(),
+    operation: "go_out",
+    courierId,
+  });
+  // تأكيد العهدة والتسليم من حساب مندوب الاختبار وحده.
+  const storageState = await signedIn(playwright, headers.origin, {
+    phone,
+    password: temporaryPassword,
+  });
+  const courier = await playwright.request.newContext({
+    baseURL: headers.origin,
+    extraHTTPHeaders: headers,
+    storageState,
+  });
+  try {
+    const accepted = await courier.post(`/api/couriers/${courierId}/day/accept`, {
+      data: { count: 1, amount: 45_000 },
+    });
+    expect(accepted.ok(), await accepted.text()).toBe(true);
+    const delivered = await courier.post(path, {
+      data: { requestId: crypto.randomUUID(), operation: "deliver" },
+    });
+    expect(delivered.ok(), await delivered.text()).toBe(true);
+  } finally {
+    await courier.dispose();
   }
-  for (const [needs, kind] of [
-    ["return", "back"],
-    ["scan", "keep"],
-  ] as const) {
-    const parcels = await held(needs);
-    if (parcels.length === 0) continue;
-    const opened = await post("/scan-sessions", { kind, branchId: NAJAF, courierId });
-    const { id } = await opened.json();
-    for (const { number: code } of parcels) {
-      await post(`/scan-sessions/${id}/scans`, { requestId: crypto.randomUUID(), code });
-    }
-  }
-  const day: CourierDay = await (await request.get(`/api/couriers/${courierId}/day`)).json();
-  const kept = day.held.filter(({ isKept }) => isKept).length;
-  await post(`/couriers/${courierId}/day/close`, { note: null, kept });
-}
-
-/** مندوب أُكدت شحناته وينتظر عدّ نقده. إن لم يوجد تنتهي الأيام واحداً بعد واحد حتى يوجد */
-async function waitingCourier(cashier: Page, manager: Page): Promise<DeskRow> {
-  const desk = async (): Promise<DeskRow[]> =>
-    (await cashier.request.get(`/api/cash-desk?branchId=${NAJAF}`)).json();
-  const waiting = async () => (await desk()).find(({ state }) => state === "waiting");
-  let row = await waiting();
-  for (const { courierId, state } of await desk()) {
-    if (row) break;
-    if (state !== "out") continue;
-    await closeDay(manager, courierId);
-    row = await waiting();
-  }
-  if (!row) throw new Error("no courier brought cash");
+  await post(`/couriers/${courierId}/day/close`, { note: null, kept: 0 });
+  const desk: DeskRow[] = await (
+    await cashier.request.get(`/api/cash-desk?branchId=${NAJAF}`)
+  ).json();
+  const row = desk.find((item) => item.courierId === courierId);
+  if (!row) throw new Error("لم يظهر مندوب تجربة العد في صندوق الفرع");
+  expect(row.state).toBe("waiting");
   return row;
 }
 
-test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُحسم بحضور المدير", async ({ page, browser }) => {
+test("المحاسب يعدّ قبل أن يرى المطلوب، والفرق يُحسم بحضور المدير", async ({
+  page,
+  browser,
+  playwright,
+}) => {
   const manager = await openAs(browser, MANAGER.session, "/");
-  const { courierId, courierName } = await waitingCourier(page, manager);
+  const { courierId, courierName } = await waitingCourier(page, manager, playwright);
   await page.goto(`/cash?courierId=${courierId}`);
   await expect(page.getByRole("heading", { level: 2, name: courierName })).toBeVisible();
   await expect(page.getByText("المطلوب منه")).toHaveCount(0);

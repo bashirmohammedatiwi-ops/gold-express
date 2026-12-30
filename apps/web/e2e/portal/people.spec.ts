@@ -2,10 +2,10 @@
  * من يعمل عند التاجر غير صاحبه: موظفوه يعملون على طلب واحد كل من مكانه، ومبرمجه من موقعه.
  * راجع docs/people.md
  */
-import type { ApiShipment, OwnShipmentList } from "@dahab/shared";
+import type { ApiShipment, OwnShipmentList, Team } from "@dahab/shared";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { shotAll } from "../helpers.ts";
-import { ACCOUNTANT, OWNER, openSection, own, PACKING, signIn } from "./merchant.ts";
+import { ACCOUNTANT, OWNER, openSection, own, ownMake, PACKING, signIn } from "./merchant.ts";
 
 const ENTRY_PHONE = "07700000022";
 const SERVICE_PHONE = "07700000025";
@@ -45,31 +45,45 @@ test("فريق التاجر: يُكتب الطلب، ثم يُطبع ويُجه�
   await expect(packing.getByRole("heading", { level: 1, name: "للمندوب" })).toBeVisible();
 
   // خدمة الزبائن في متجره الثاني: اتصل زبون، فيجده بهاتفه، ويكتب لنا عما لا يعرفه
-  const service = await open(browser);
-  await signIn(service, SERVICE_PHONE);
-  const { items } = await own<OwnShipmentList>(service, "/shipments");
-  const [asked] = items;
-  if (!asked) throw new Error("no order in the second store");
-  await openSection(service, "الطلبات");
-  await service.getByLabel("اسم الزبون أو هاتفه أو رقم الطلب").fill(asked.recipientPhone);
-  await service
-    .getByRole("link", { name: asked.recipientName ?? asked.number })
-    .first()
-    .click();
-  await expect(service.getByRole("list", { name: "طريق الطلب" })).toBeVisible();
-  // طلب المتجر الأول ليس له، ولو عرف رقمه
-  await service.goto(`/orders/${number}`);
-  await expect(service.getByRole("list", { name: "طريق الطلب" })).toHaveCount(0);
-  await expect(service.getByText(phone)).toHaveCount(0);
-  await openSection(service, "المساعدة");
-  await service.getByRole("button", { name: "اكتب لنا" }).click();
-  const asking = service.getByRole("dialog");
-  await asking.getByRole("radio").first().check();
-  await asking.getByLabel("اكتب ما تريد").fill("هل توصلون يوم الجمعة إلى حي السلام؟");
-  await asking.getByRole("button", { name: "أرسل" }).click();
-  await service.waitForURL(/\/help\/\d+$/);
-  await expect(service.getByText("هل توصلون يوم الجمعة إلى حي السلام؟")).toBeVisible();
-  await shotAll(service, "people-service");
+  // يوقفه اختبار الدعم في مشروع الموظفين. يعيده صاحبه لهذه المهمة فقط.
+  const owner = await open(browser, OWNER.session);
+  await owner.goto("/team");
+  const team = await own<Team>(owner, "/team");
+  const worker = team.members.find((member) => member.phone === SERVICE_PHONE);
+  if (!worker) throw new Error("موظف خدمة الزبائن غير موجود ضمن فريق التاجر");
+  expect(worker.job).toBe("customer_service");
+  const stopped = worker.state === "stopped";
+  if (stopped) await ownMake(owner, `/team/${worker.id}/resume`, {});
+  try {
+    const service = await open(browser);
+    await signIn(service, SERVICE_PHONE);
+    const { items } = await own<OwnShipmentList>(service, "/shipments");
+    const [asked] = items;
+    if (!asked) throw new Error("no order in the second store");
+    await openSection(service, "الطلبات");
+    await service.getByLabel("اسم الزبون أو هاتفه أو رقم الطلب").fill(asked.recipientPhone);
+    await service
+      .getByRole("link", { name: asked.recipientName ?? asked.number })
+      .first()
+      .click();
+    await expect(service.getByRole("list", { name: "طريق الطلب" })).toBeVisible();
+    // طلب المتجر الأول ليس له، ولو عرف رقمه
+    await service.goto(`/orders/${number}`);
+    await expect(service.getByRole("list", { name: "طريق الطلب" })).toHaveCount(0);
+    await expect(service.getByText(phone)).toHaveCount(0);
+    await openSection(service, "المساعدة");
+    await service.getByRole("button", { name: "اكتب لنا" }).click();
+    const asking = service.getByRole("dialog");
+    await asking.getByRole("radio").first().check();
+    await asking.getByLabel("اكتب ما تريد").fill("هل توصلون يوم الجمعة إلى حي السلام؟");
+    await asking.getByRole("button", { name: "أرسل" }).click();
+    await service.waitForURL(/\/help\/\d+$/);
+    await expect(service.getByText("هل توصلون يوم الجمعة إلى حي السلام؟")).toBeVisible();
+    await shotAll(service, "people-service");
+  } finally {
+    if (stopped) await ownMake(owner, `/team/${worker.id}/stop`, {});
+    await owner.context().close();
+  }
 
   // المحاسب: يقرأ مال المتجر، ولا يضيف طلباً
   const accountant = await open(browser, ACCOUNTANT.session);

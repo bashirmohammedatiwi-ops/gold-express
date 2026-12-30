@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { enterPassword, MANAGER, SUPPORT_PHONE, shot } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
@@ -33,7 +33,9 @@ test.describe("موظف الدعم", () => {
   });
 
   test("يسجل مكالمة ويقول موعد الرد، ثم يجيب عن الأعجل أولاً", async ({ page }) => {
+    const courier = await urgentTicket(page, "courier_waiting");
     await page.goto("/support");
+    await expect(page.getByText(`«${courier.text}»`, { exact: true })).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 1, name: "المندوب عند الزبون الآن" }),
     ).toBeVisible();
@@ -54,7 +56,15 @@ test.describe("موظف الدعم", () => {
     await page.getByRole("button", { name: /أظهر رقمه/ }).click();
     await expect(page.getByRole("link", { name: /اتصل/ })).toHaveAttribute("href", /^tel:07\d{9}$/);
     await page.getByLabel("الجواب الذي قلته له").fill("المبلغ في الوصل هو الصحيح، وأكده التاجر");
+    const answer = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        [`/api/tickets/${courier.id}/steps`, `/api/tickets/${courier.id}/reading`].includes(
+          new URL(response.url()).pathname,
+        ),
+    );
     await page.getByRole("button", { name: "أجبته" }).click();
+    expect((await answer).ok()).toBe(true);
     await expect(page.getByRole("status")).toContainText("هذه التذكرة التالية");
   });
 
@@ -84,6 +94,7 @@ test.describe("موظف الدعم", () => {
   });
 
   test("ما فيه خسارة لا يُجاب عنه، ويصير قضية", async ({ page }) => {
+    await urgentTicket(page, "change");
     await page.goto("/support");
     // العاجل أولاً: تغيير تعذر، والمخزن ينتظر جواب التاجر
     await expect(page.getByRole("heading", { level: 1, name: "تغيير في شحنة" })).toBeVisible();
@@ -121,3 +132,25 @@ test.describe("المدير", () => {
     await expect(page.getByRole("button", { name: "نظرت في التقييم" })).toHaveCount(0);
   });
 });
+
+// يرفع مؤقت الخادم التذكرة العاجلة بعد 15 دقيقة عمل، وقد تطول الجولة الكاملة.
+// يستلم موظف الدعم تذكرة العرض نفسها إن صُعّدت، من دون تغيير المهلة أو ترتيب الدور.
+async function urgentTicket(page: Page, topic: "courier_waiting" | "change") {
+  const response = await page.request.get(`/api/tickets?view=open&topic=${topic}`);
+  expect(response.ok()).toBe(true);
+  const { items }: { items: import("@dahab/shared").Ticket[] } = await response.json();
+  const ticket = items.find(
+    (one) =>
+      one.priority === "urgent" &&
+      (topic === "courier_waiting" ? one.asker === "customer" : one.asker === "merchant"),
+  );
+  if (!ticket) throw new Error(`لا توجد تذكرة عرض عاجلة من نوع ${topic}`);
+  if (!ticket.isMine) {
+    const taken = await page.request.post(`/api/tickets/${ticket.id}/steps`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: { step: "take", expectedIsMine: false },
+    });
+    expect(taken.ok(), await taken.text()).toBe(true);
+  }
+  return ticket;
+}
