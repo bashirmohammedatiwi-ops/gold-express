@@ -57,6 +57,7 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
   const [merchant, setMerchant] = useState<Merchant>();
   const [person, setPerson] = useState<CasePerson>();
   const about = kind && problemOf(kind).about;
+  const linked = number !== "" || about === "shipment";
   const save = useMutation({
     retry: false,
     networkMode: "always",
@@ -99,12 +100,13 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
   const locked = save.isPending || uncertain || save.isSuccess;
   const errors = fieldErrors(save.error);
   const asksBranch =
+    !linked &&
     me.branchId === null &&
     (about === "none" || (about === "courier" && !!errors.branchId && me.scope === "region")) &&
     can(me, "branches.read");
   const choices = REPORTABLE_KINDS.filter((code) => {
     const target = problemOf(code).about;
-    if (number) return target === "shipment";
+    if (number) return target === "shipment" || code === "other";
     if (target === "merchant") return can(me, "merchants.read");
     if (target === "none" && me.scope === "region") return can(me, "branches.read");
     return true;
@@ -129,15 +131,13 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
               kind,
               requestId,
               expectedUserId: me.id,
-              number:
-                about === "shipment"
-                  ? toLatinDigits((number || fields.number || "").trim()).replace(/\s+/g, "") ||
-                    null
-                  : null,
+              number: linked
+                ? toLatinDigits((number || fields.number || "").trim()).replace(/\s+/g, "") || null
+                : null,
               courierId: about === "courier" ? (person?.id ?? null) : null,
               merchantId: about === "merchant" ? (merchant?.id ?? null) : null,
               branchId: asksBranch ? numberOrNull(fields.branchId) : null,
-              value: about === "shipment" ? 0 : Number(fields.value || 0),
+              value: linked ? 0 : Number(fields.value || 0),
               note: fields.note?.trim(),
             },
             { onSuccess: confirmed },
@@ -174,7 +174,7 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
             ))}
           </SelectField>
           {kind && <Notice tone="neutral">{problemOf(kind).guide}</Notice>}
-          {(about === "shipment" || number !== "") && (
+          {linked && (
             <TextField
               label="رقم الشحنة"
               name="number"
@@ -211,13 +211,13 @@ function ReportForm({ number = "", scope, onDone, onClose }: Props & { scope: st
               {errors.branchId}
             </p>
           )}
-          {asksBranch && number === "" && (
+          {asksBranch && (
             <BranchField
               {...(me.scope === "company" && { every: "الإدارة العامة" })}
               error={errors.branchId}
             />
           )}
-          {kind && about !== "shipment" && number === "" && (
+          {kind && !linked && (
             <TextField
               label="القيمة، د.ع (اختياري)"
               key={kind}

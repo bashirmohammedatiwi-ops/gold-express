@@ -125,6 +125,8 @@ function CaseActionsPanel({
           id: item.id,
           scope,
           isMine: item.isMine,
+          ownerName: item.ownerName,
+          assignmentId: item.events.findLast((event) => event.kind === "assigned")?.id ?? null,
           step,
           reviewed: item.events.at(-1)?.id ?? null,
           text: "",

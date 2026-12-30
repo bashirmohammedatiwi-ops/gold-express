@@ -223,13 +223,14 @@ export async function openReported(
   const { about, label } = problemOf(kind);
   // تحويل التذكرة يحتفظ بسياقها، أما البلاغ اليدوي فلا نتجاهل اختياراً صريحاً فيه.
   if (source === "manual") {
-    if (number !== null && about !== "shipment")
+    // «مشكلة أخرى» قد تكون عامة أو تخص شحنة بعينها وتمنع بيع بضاعتها.
+    if (number !== null && about !== "shipment" && kind !== "other")
       throw invalidField("number", "نوع المشكلة لا يتطلب شحنة");
     if (body.courierId !== null && about !== "courier")
       throw invalidField("courierId", "نوع المشكلة لا يخص شخصاً");
     if (body.merchantId !== null && about !== "merchant")
       throw invalidField("merchantId", "نوع المشكلة لا يخص تاجراً");
-    if (about === "shipment" && value !== 0) throw invalidField("value", "تُحسب القيمة من الشحنة");
+    if (number !== null && value !== 0) throw invalidField("value", "تُحسب القيمة من الشحنة");
   }
   if (number) {
     const row = await lockShipment(tx, actor, number);

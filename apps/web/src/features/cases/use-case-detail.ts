@@ -11,6 +11,8 @@ interface CaseDraft {
   id: number;
   scope: string;
   isMine: boolean;
+  ownerName: string | null;
+  assignmentId: number | null;
   step: Exclude<DraftStep, "assign">;
   reviewed: number | null;
   text: string;
@@ -36,7 +38,13 @@ export function useCaseDetail(id: number) {
     draft.id === id &&
     draft.scope === scope &&
     can(me, "cases.work") &&
-    (item ? item.isMine === draft.isMine && item.steps.includes(draft.step) : transient);
+    (item
+      ? item.isMine === draft.isMine &&
+        item.ownerName === draft.ownerName &&
+        (item.events.findLast((event) => event.kind === "assigned")?.id ?? null) ===
+          draft.assignmentId &&
+        item.steps.includes(draft.step)
+      : transient);
   useEffect(() => {
     if (draft && !keep) setDraft(undefined);
   }, [draft, keep]);

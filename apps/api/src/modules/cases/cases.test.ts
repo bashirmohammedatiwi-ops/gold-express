@@ -87,6 +87,29 @@ describe("حدود البلاغ اليدوي", () => {
     ]);
   });
 
+  test("مشكلة أخرى تقبل شحنة داخل النطاق أو بلاغاً عاماً، دون خلط الحالتين", async () => {
+    const number = await w.stored();
+    const body = { number, requestId: randomUUID() };
+    expect((await report(w.cookies.mosulManager, "other", body)).statusCode).toBe(404);
+    const linked = await open(support, "other", body);
+    expect(await get(linked, support)).toMatchObject({
+      kind: "other",
+      number,
+      shipment: { number },
+    });
+    expect(await open(support, "other", body)).toBe(linked);
+    expect((await report(support, "other", { number })).json()).toMatchObject({
+      code: "already_reported",
+    });
+    const general = await open(support, "other", { value: 1000 });
+    expect(await get(general, support)).toMatchObject({
+      kind: "other",
+      number: null,
+      shipment: null,
+      value: 1000,
+    });
+  });
+
   test("لا تطغى الشحنة على المشكو عليه أو التاجر ولا تُهمل الحقول المتعارضة", async () => {
     const number = await w.stored();
     const courierId = managerPerson.id;
@@ -94,7 +117,10 @@ describe("حدود البلاغ اليدوي", () => {
     for (const [kind, fields] of [
       ["complaint", { number, courierId }],
       ["merchant_fraud", { number, merchantId }],
-      ["other", { number }],
+      ["road_closed", { number }],
+      ["other", { number, value: 1000 }],
+      ["other", { number, courierId }],
+      ["other", { number, merchantId }],
       ["other", { courierId }],
       ["other", { merchantId }],
       ["damaged", { number, value: 1000 }],
