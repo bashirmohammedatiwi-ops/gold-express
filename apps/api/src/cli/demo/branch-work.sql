@@ -85,6 +85,11 @@ with days as (
   from kept k join users u on u.id = k.courier_id
   where not exists (select 1 from lists l join days d on d.day = l.day and not d.is_past)
   order by u.branch_id, k.courier_id
+), awaiting_count as (
+  -- في money-history.sql يحمل الثالث والرابع في النجف نقد أمس. نتركهما للعدّ قبل بدء يوم جديد.
+  select u.id from users u join branches b on b.id = u.branch_id
+  where u.role = 'courier' and b.code = 'NJF'
+  order by u.id offset 2 limit 2
 ), witnesses as (
   select distinct on (branch_id) branch_id, id, full_name
   from users where role = 'accountant' order by branch_id, id
@@ -103,7 +108,7 @@ left join kept k on k.courier_id = u.id
 cross join lateral (
   select d.is_past and u.id not in (select courier_id from pending) as ended
 ) e
-where case when d.is_past then w.id is not null else l.n % 5 > 0 end;
+where case when d.is_past then w.id is not null else l.n % 5 > 0 and u.id not in (select id from awaiting_count) end;
 -- ما مع هؤلاء لم يُمسح بعد
 update shipments s set kept_at = null
 from courier_days d
