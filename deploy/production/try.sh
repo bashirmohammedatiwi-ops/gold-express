@@ -39,6 +39,9 @@ x-app: &app
   environment: { NODE_EXTRA_CA_CERTS: /trial/cert.pem }
   volumes: ["./cert:/trial:ro"]
 services:
+  gateway:
+    # المنافذ داخل البوابة كما هي، ويختار Docker لها منافذ شاغرة على جهاز الفحص.
+    ports: !override ["80", "443", "443/udp"]
   db: *trust
   backup: *trust
   api-a: *app
@@ -72,8 +75,14 @@ trap finish EXIT
 sql() {
   compose exec -T db psql --username postgres --dbname dahab --tuples-only --no-align --command "$1"
 }
+gateway_port() {
+  local address
+  address=$(compose port gateway 443)
+  [[ ${address##*:} =~ ^[0-9]+$ ]] || fail "no HTTPS port for the gateway"
+  https_port=${address##*:}
+}
 get() {
-  curl --silent --insecure --max-time 10 --resolve "$1:443:127.0.0.1" "https://$1$2"
+  curl --silent --insecure --max-time 10 --connect-to "$1:443:127.0.0.1:$https_port" "https://$1$2"
 }
 step() {
   echo "== $*"
@@ -90,6 +99,7 @@ docker run --detach --name dahab-trial-store --network dahab-trial --network-ali
   versity/versitygw --port :443 --cert /cert/cert.pem --key /cert/key.pem posix /store >/dev/null
 docker exec dahab-trial-store mkdir -p /store/copies /store/pictures
 ./production.sh install
+gateway_port
 [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || fail "the dashboard's server does not answer"
 [[ $(get app.localhost /) == *'<html'* ]] || fail "the dashboard does not answer"
 [[ $(get portal.localhost /login) == *'بوابة التاجر'* ]] || fail "the merchant portal does not answer"
@@ -129,6 +139,7 @@ sql "update users set full_name = 'After the backup' where phone like '%77012345
 sleep 75
 compose down --volumes >/dev/null 2>&1
 ./production.sh restore
+gateway_port
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"
 is "the photos" "$(on_disk)" "$photos"
 compose exec -T api-a mkdir -p /data/files/new || fail "the server cannot write on its new disk"
