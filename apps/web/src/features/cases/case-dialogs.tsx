@@ -2,6 +2,7 @@
 
 import {
   CASE_DECISION_LABELS,
+  CASE_EVENTS,
   CASE_KIND_LABELS,
   CASE_OUTCOMES,
   CASE_STEPS,
@@ -10,14 +11,17 @@ import {
   type CaseKind,
   type CaseStep,
   CLOSING_OUTCOMES,
+  can,
   mayBePartial,
   WAITING_FOR,
 } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
+import { AssigneeField, useAssignee } from "@/components/assignee-field";
 import { ChooseOption, LabelOptions } from "@/components/choices";
 import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
 import {
+  Button,
   Dialog,
   FormActions,
   fieldErrors,
@@ -26,12 +30,12 @@ import {
   TextArea,
   TextField,
 } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
-import { useTicketScope } from "@/lib/ticket-scope";
-import { caseColleaguesQuery } from "@/lib/work-queries";
+import { forgetSaved } from "@/lib/unsaved";
+import { isLate, stateOf } from "./case-state";
 
 interface Props {
   item: CaseDetail;
@@ -107,37 +111,118 @@ export const WaitDialog = (props: Props) => (
   </ChoiceDialog>
 );
 
-export function AssignDialog(props: Props) {
-  const scope = useTicketScope();
-  const base = caseColleaguesQuery(props.item.id);
-  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
-  const people = scope && query.isSuccess ? query.data : [];
+export function AssignDialog({ item, onClose }: Props) {
+  const me = useMe();
+  const client = useQueryClient();
+  const [selected, setSelected] = useState("");
+  const field = useAssignee("case", item.id, selected, setSelected);
+  const latest = item.events.at(-1)?.id ?? null;
+  const [reviewed, setReviewed] = useState(latest);
+  const changed = latest !== reviewed;
+  const refresh = (includePeople = true) =>
+    Promise.all([
+      client.invalidateQueries({
+        queryKey: ["case", item.id],
+        predicate: (q) => includePeople || q.queryKey[2] !== "colleagues",
+      }),
+      client.invalidateQueries({ queryKey: ["cases"] }),
+      client.invalidateQueries({ queryKey: ["overview"] }),
+    ]);
+  const save = useMutation({
+    retry: false,
+    mutationFn: (note: string) =>
+      api(`/cases/${item.id}/steps`, {
+        method: "POST",
+        body: {
+          step: "assign",
+          ownerId: selected,
+          note,
+          expectedUserId: me.id,
+          expectedEventId: reviewed,
+          expectedIsMine: item.isMine,
+        },
+      }),
+    onSuccess: () => {
+      void refresh(false);
+    },
+    onError: async (error) => {
+      if (error instanceof RequestError && [403, 404, 409, 422].includes(error.status))
+        await refresh();
+    },
+  });
+  if (!can(me, "cases.work") || !item.steps.includes("assign")) return null;
+  const blocked = changed || !field.eligible || save.isPending || save.isSuccess;
+  const since = item.events.findIndex((e) => e.id === reviewed);
   return (
-    <ChoiceDialog
-      {...props}
-      step="assign"
-      effect="يصير صاحبها، وموعدها لا يتغير."
-      question="لماذا هو؟"
-      action="حوّلها"
+    <Dialog
+      title={CASE_STEPS.assign}
+      description={titleOf(item)}
+      dismissable={!save.isPending}
+      onClose={onClose}
     >
-      {(errors) => (
-        <SelectField
-          key={people.length}
-          label="إلى من؟"
-          name="ownerId"
-          required
-          defaultValue=""
-          error={errors.ownerId}
-        >
-          <ChooseOption />
-          {people.map(({ id, name, role }) => (
-            <option key={id} value={id}>
-              {name}، {role}
-            </option>
-          ))}
-        </SelectField>
-      )}
-    </ChoiceDialog>
+      <form
+        className="grid gap-4"
+        onSubmit={(event) => {
+          const { note } = formObject(event);
+          if (!blocked && note)
+            save.mutate(note.trim(), {
+              onSuccess: () => {
+                forgetSaved();
+                onClose();
+              },
+            });
+        }}
+      >
+        <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
+          <AssigneeField
+            field={field}
+            item={item}
+            label="إلى من؟"
+            status={stateOf(item)}
+            late={isLate(item)}
+            error={fieldErrors(save.error).ownerId}
+          />
+          <TextArea
+            label="لماذا هو؟"
+            name="note"
+            hint="تنتقل المسؤولية ويبقى موعد القضية كما هو."
+            required
+            minLength={3}
+            maxLength={1000}
+            error={fieldErrors(save.error).note}
+          />
+          {changed && (
+            <div
+              className="grid gap-2 rounded-control bg-sand p-3 text-sm wrap-anywhere"
+              role="alert"
+            >
+              <b>تغيّر سجل القضية. راجع ما حدث قبل التحويل.</b>
+              {item.events.slice(since + 1).map((e) => (
+                <p key={e.id}>
+                  {CASE_EVENTS[e.kind]} · {e.actorName ?? "النظام"} {e.note}
+                </p>
+              ))}
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setReviewed(latest);
+                  save.reset();
+                }}
+              >
+                راجعت التحديث
+              </Button>
+            </div>
+          )}
+        </fieldset>
+        <FormActions
+          save={save}
+          disabled={blocked}
+          label="حوّلها"
+          {...(!save.isPending && { onCancel: onClose })}
+        />
+      </form>
+    </Dialog>
   );
 }
 

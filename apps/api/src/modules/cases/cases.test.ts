@@ -449,3 +449,119 @@ test("قراءة القضايا والأعداد تتحقق من الموظف د
     expect((await read("bad")).statusCode).toBe(422);
   }
 });
+
+describe("زملاء تحويل القضية", () => {
+  test("القائمة لمن يستطيع التحويل الآن، ولا يتخطى الاختيار المسجل النطاق أو تعارض المسؤول", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const url = `/api/cases/${id}/colleagues`;
+    const read = (expectedUserId: string) =>
+      w.app.inject({
+        method: "GET",
+        url,
+        cookies: { dahab_session: manager },
+        headers: { "x-expected-user-id": expectedUserId },
+      });
+    const result = await read(managerPerson.id);
+    expect(result.statusCode).toBe(200);
+    expect(result.headers["cache-control"]).toContain("no-store");
+    for (const ownerId of [supportPerson.id, managerPerson.id]) {
+      expect(result.json()).not.toContainEqual(expect.objectContaining({ id: ownerId }));
+      expect((await step(manager, id, "assign", { ownerId })).statusCode).toBe(422);
+    }
+    expect((await read("bad")).statusCode).toBe(422);
+    const changed = await read(supportPerson.id);
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({ code: "work_changed" });
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode).toBe(404);
+    await mustStep(manager, id, "take");
+    expect((await w.call(support, "GET", url)).statusCode).toBe(403);
+    await mustStep(manager, id, "close", { outcome: "solved" });
+    expect((await read(managerPerson.id)).statusCode).toBe(403);
+  });
+
+  test("الاسم والدور قبل الحد، والتحديد لا يعيد غير المؤهل أو غير المطابق", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const url = `/api/cases/${id}/colleagues`;
+    const choices = (q: string, selectedId?: string) =>
+      w.must<CasePerson[]>(
+        support,
+        "GET",
+        `${url}?q=${encodeURIComponent(q)}${selectedId ? `&selectedId=${selectedId}` : ""}`,
+      );
+    const { rows } = await w.owner.query<{ id: string }>(
+      `insert into users(full_name,phone,role,scope,branch_id)
+        select case when n=41 then 'ZZ أحمـد %_ ۳' else 'AA '||n end,'0788'||lpad(n::text,7,'0'),'support','branch',$1
+        from generate_series(1,41) n returning id`,
+      [w.basra.id],
+    );
+    try {
+      expect((await w.must<CasePerson[]>(support, "GET", url)).length).toBeGreaterThan(31);
+      expect(await choices("")).toHaveLength(31);
+      const matches = await choices("دَعْم احمد ٣ %_");
+      expect(matches).toHaveLength(1);
+      const [hit] = matches;
+      if (!hit) throw new Error("لم يظهر الزميل");
+      expect((await choices("", hit.id))[0]).toEqual(hit);
+      expect(await choices("AA", hit.id)).toEqual(await choices("AA"));
+      expect((await w.call(support, "GET", `${url}?selectedId=bad`)).statusCode).toBe(422);
+      expect((await w.call(support, "GET", `${url}?q=${"a".repeat(101)}`)).statusCode).toBe(422);
+      await w.owner.query("update users set is_active=false where id=$1", [hit.id]);
+      expect(await choices("احمد", hit.id)).toEqual([]);
+      expect((await step(support, id, "assign", { ownerId: hit.id })).statusCode).toBe(422);
+    } finally {
+      await w.owner.query("delete from users where id=any($1::uuid[])", [
+        rows.map((row) => row.id),
+      ]);
+    }
+  });
+
+  test("يستلم مدير إقليم الفرع الثاني عند دخوله في نطاق القضية", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const north = await w.addPerson("region_manager", "region", { regionId: w.north.id });
+    const people = async () =>
+      (await w.must<CasePerson[]>(w.cookies.admin, "GET", `/api/cases/${id}/colleagues`)).map(
+        (person) => person.id,
+      );
+    expect(await people()).not.toContain(north.id);
+    await w.owner.query("update cases set other_branch_id=$1 where id=$2", [w.mosul.id, id]);
+    expect(await people()).toContain(north.id);
+    await mustStep(w.cookies.admin, id, "assign", { ownerId: north.id });
+    expect((await get(id, await w.signIn(north))).isMine).toBe(true);
+  });
+  test("يتطلب التحويل القراءة والعمل في الدور نفسه حتى عند التغطية، والخاصة للشركة وحدها", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const privateId = await open(support, "complaint", { courierId: managerPerson.id });
+    const admin = w.cookies.admin;
+    await w.owner.query(`insert into roles(key,label,hint,permissions,grants,requires_mfa)
+      values ('cases_only83','قضايا دون قراءة','',array['cases.work'],'{}',false);
+      insert into role_scopes(role,scope) values ('cases_only83','branch'),('cases_only83','company')`);
+    const missing = await w.addPerson("cases_only83", "branch", { branchId: w.basra.id });
+    const hq = await w.addPerson("cases_only83", "company");
+    const alternate = await w.addPerson("support", "branch", { branchId: w.najaf.id });
+    const partialCover = await w.addPerson("support", "branch", { branchId: w.mosul.id });
+    const goodCover = await w.addPerson("support", "branch", { branchId: w.mosul.id });
+    await w.owner.query(
+      `insert into branch_covers(user_id,role,branch_id,starts_on,ends_on,reason,given_by,given_by_name)
+       select id,case when id=$1 then 'cases_only83' else 'support' end,$3,current_date-1,current_date+1,'تغطية الاختبار',$4,'مدير'
+       from users where id in ($1,$2)`,
+      [partialCover.id, goodCover.id, w.basra.id, managerPerson.id],
+    );
+    const list = async (caseId: number) =>
+      (await w.must<CasePerson[]>(admin, "GET", `/api/cases/${caseId}/colleagues`)).map(
+        (person) => person.id,
+      );
+    const eligible = await list(id);
+    expect(eligible).toContain(alternate.id);
+    expect(eligible).toContain(goodCover.id);
+    for (const ownerId of [missing.id, hq.id, partialCover.id]) {
+      expect(eligible).not.toContain(ownerId);
+      expect((await step(admin, id, "assign", { ownerId })).statusCode).toBe(422);
+    }
+    const special = await list(privateId);
+    for (const ownerId of [hq.id, alternate.id, goodCover.id]) {
+      expect(special).not.toContain(ownerId);
+      expect((await step(admin, privateId, "assign", { ownerId })).statusCode).toBe(422);
+    }
+    await mustStep(admin, id, "assign", { ownerId: goodCover.id });
+  });
+});

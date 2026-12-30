@@ -16,6 +16,7 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { colleaguesQuery } from "../../lib/colleagues.ts";
 import { AppError } from "../../lib/errors.ts";
 import { CompensationsService } from "../compensations/compensations.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
@@ -125,9 +126,22 @@ export const casesModule: Module = {
       "/api/cases/:id/colleagues",
       {
         onRequest: allow("cases.work"),
-        schema: { params: idParam, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          params: idParam,
+          headers: readHeaders,
+          querystring: colleaguesQuery,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.colleagues(actorOf(request), request.params.id),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return steps.colleagues(
+          reader(request),
+          request.params.id,
+          request.query.q,
+          request.query.selectedId,
+        );
+      },
     );
     app.post(
       "/api/cases/:id/steps",

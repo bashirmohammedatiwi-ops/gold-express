@@ -13,10 +13,11 @@ import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { branches, caseEvents, cases, merchants, roles, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { colleaguesWhere } from "../../lib/colleagues.ts";
 import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
-import { holdersOf } from "../../lib/roles.ts";
+import { roleHas } from "../../lib/roles.ts";
 import { escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { branchName } from "../organization/branches.service.ts";
@@ -33,7 +34,7 @@ import {
   saveCase,
 } from "./case-file.ts";
 import { postFor } from "./case-owner.ts";
-import { casesInScope, stepsFor } from "./case-rules.ts";
+import { casesInScope, mayAssign, stepsFor } from "./case-rules.ts";
 import { openCasesOf, openShipmentCase } from "./shipment-cases.ts";
 
 type Report = z.output<typeof caseReportBody>;
@@ -95,14 +96,15 @@ export class CaseStepsService {
   }
 
   /** من يصلح أن تُحوّل إليه: من يعمل على القضايا في مكانها */
-  colleagues(actor: Actor, id: number): Promise<CasePerson[]> {
+  colleagues(actor: Actor, id: number, q?: string, selectedId?: string): Promise<CasePerson[]> {
     return this.#db.asActor(actor, async (tx) => {
       const [row] = await tx
         .select()
         .from(cases)
         .where(and(eq(cases.id, id), casesInScope(actor)));
       if (!row) throw notFound("القضية");
-      return peopleWhere(tx, actor, canOwn(row), MOST_COLLEAGUES);
+      if (!mayAssign(actor, row)) throw forbidden("لا يمكنك تحويل هذه القضية الآن");
+      return colleaguesWhere(tx, canOwn(actor, row), q, selectedId);
     });
   }
 
@@ -119,7 +121,6 @@ export class CaseStepsService {
   }
 }
 
-const MOST_COLLEAGUES = 200;
 const MOST_FOUND = 8;
 const peopleWhere = (tx: Tx, actor: Actor, where: SQL | undefined, limit: number) =>
   tx
@@ -137,22 +138,30 @@ const AUDITED: Partial<Record<CaseStepBody["step"], AuditAction>> = {
   reopen: "case.reopened",
 };
 
+// فتح ملف القضية يتطلب القراءة والعمل عليها يتطلب صلاحية القضايا في الدور نفسه.
+const CASE_ACCESS = ["cases.work", "shipments.read"] as const;
 /** من ترى قاعدته القضية أيضاً، حتى لا تُحوّل إلى من لا يفتحها */
-const canOwn = ({ branchId, otherBranchId, isPrivate, heldById }: CaseRow) =>
+const canOwn = (actor: Actor, { branchId, otherBranchId, isPrivate, heldById, ownerId }: CaseRow) =>
   and(
+    colleaguesInScope(actor),
     users.isActive,
+    ne(users.id, actor.id),
+    ownerId === null ? undefined : ne(users.id, ownerId),
     heldById === null ? undefined : ne(users.id, heldById),
     or(
-      and(eq(users.scope, "company"), holdersOf("cases.work")),
-      isPrivate || branchId === null ? undefined : worksInBranch(branchId, "cases.work"),
-      isPrivate || otherBranchId === null ? undefined : worksInBranch(otherBranchId, "cases.work"),
-      isPrivate || branchId === null
+      and(eq(users.scope, "company"), roleHas(users.role, CASE_ACCESS)),
+      isPrivate || branchId === null ? undefined : worksInBranch(branchId, ...CASE_ACCESS),
+      isPrivate || otherBranchId === null
+        ? undefined
+        : worksInBranch(otherBranchId, ...CASE_ACCESS),
+      isPrivate || (branchId === null && otherBranchId === null)
         ? undefined
         : and(
-            holdersOf("cases.work"),
+            eq(users.scope, "region"),
+            roleHas(users.role, CASE_ACCESS),
             inArray(
               users.regionId,
-              sql`(select ${branches.regionId} from ${branches} where ${branches.id} = ${branchId})`,
+              sql`(select ${branches.regionId} from ${branches} where ${branches.id} in (${branchId}::int,${otherBranchId}::int))`,
             ),
           ),
     ),
@@ -284,7 +293,7 @@ async function assign(tx: Tx, actor: Actor, row: CaseRow, { ownerId, note }: Ste
   const [owner] = await tx
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
-    .where(and(eq(users.id, ownerId), colleaguesInScope(actor), canOwn(row)));
+    .where(and(eq(users.id, ownerId), canOwn(actor, row)));
   if (!owner) throw invalidField("ownerId", "اختر من يعمل على القضايا في هذا الفرع");
   await saveCase(tx, row.id, {
     ownerId: owner.id,

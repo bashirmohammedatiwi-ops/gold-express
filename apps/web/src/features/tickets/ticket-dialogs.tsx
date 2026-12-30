@@ -15,17 +15,13 @@ import {
   type TicketStep,
   topicOf,
 } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useEffect } from "react";
-import { ChooseOption, LabelOptions } from "@/components/choices";
-import { Button, Notice, SelectField } from "@/components/ui";
-import { PersonPicker } from "@/features/cases/person-picker";
-import { useSearchText } from "@/lib/filters";
-import { useMe } from "@/lib/queries";
-import { useTicketScope } from "@/lib/ticket-scope";
-import { ticketColleaguesQuery } from "@/lib/work-queries";
-import { AssigneeField } from "./assignee-field";
 
+import type { ComponentProps } from "react";
+import { AssigneeField, useAssignee } from "@/components/assignee-field";
+import { ChooseOption, LabelOptions } from "@/components/choices";
+import { Notice, SelectField } from "@/components/ui";
+import { PersonPicker } from "@/features/cases/person-picker";
+import { isLate, stateOf } from "./ticket-text";
 import { type Writing, WrittenDialog } from "./written-ticket";
 export type TicketQuestion = Exclude<TicketStep, "solve" | "take">;
 interface Props {
@@ -116,51 +112,26 @@ function selection({ writing: { draft, set } }: Props) {
   };
 }
 function AssignDialog(props: Props) {
-  const scope = useTicketScope();
   const { value, pick } = selection(props);
-  const search = useSearchText();
-  const current = !!scope && search.text.trim() === search.settled;
-  const base = ticketColleaguesQuery(props.ticket.id, useMe().id, search.settled, value);
-  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: current });
-  const ready = current && query.isSuccess && !query.isPlaceholderData;
-  const people = ready ? query.data.slice(0, 30) : [];
-  const eligible = people.some((p) => p.id === value);
-  const { draft, set } = props.writing;
-  useEffect(() => {
-    if (draft && value && ready && !eligible && !query.isFetching) set({ ...draft, choice: "" });
-  }, [draft, value, ready, eligible, query.isFetching, set]);
+  const field = useAssignee("ticket", props.ticket.id, value, pick);
   return (
     <Choice
       {...props}
       title="أعطها لغيرك"
       body={{ ownerId: value }}
-      disabled={!eligible || query.isFetching}
+      disabled={!field.eligible}
       question="ماذا يحتاج أن يعرف؟"
       action="أعطها له"
     >
       {(errors) => (
-        <>
-          <AssigneeField
-            ticket={props.ticket}
-            people={people}
-            selected={value}
-            onSelect={pick}
-            error={errors.ownerId}
-            search={search.text}
-            onSearch={search.setText}
-            loading={!current || query.isPending}
-            failed={current && query.isError}
-            more={ready && query.data.length > 30}
-          />
-          {current && query.isError && (
-            <div role="alert" className="grid gap-2">
-              تعذّر تحديث قائمة الموظفين
-              <Button type="button" busy={query.isFetching} onClick={() => void query.refetch()}>
-                أعد تحميل الموظفين
-              </Button>
-            </div>
-          )}
-        </>
+        <AssigneeField
+          field={field}
+          label="لمن؟"
+          item={props.ticket}
+          late={isLate(props.ticket)}
+          status={stateOf(props.ticket)}
+          error={errors.ownerId}
+        />
       )}
     </Choice>
   );

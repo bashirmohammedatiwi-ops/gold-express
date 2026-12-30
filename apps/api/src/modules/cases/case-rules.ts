@@ -50,6 +50,14 @@ export function lateCashLeft(actor: Actor, row: CaseRow): number | null {
   return wasSettled && receives && left > 0 ? left : null;
 }
 
+/** التحويل لا يحتاج إلى قراءة تعويضات القضية، بخلاف الإغلاق وإعادة الفتح. */
+export const mayAssign = (actor: Actor, row: CaseRow): boolean =>
+  can(actor, "cases.work") &&
+  row.closedAt === null &&
+  actor.id !== row.heldById &&
+  !isBeingCharged(row) &&
+  (actor.id === row.ownerId || can(actor, "cases.decide"));
+
 export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[] {
   if (!can(actor, "cases.work")) return [];
   const isSubject = actor.id === row.heldById;
@@ -71,7 +79,7 @@ export function stepsFor(actor: Actor, row: CaseRow, claims: Claims): CaseStep[]
     ["wait", works && row.stage !== "waiting"],
     ["resume", works && row.stage === "waiting"],
     ["ask_decision", isMine && row.stage !== "deciding"],
-    ["assign", works],
+    ["assign", mayAssign(actor, row)],
     ["close", mayClose && isClosable && !claims.pending],
   ];
   return steps.filter(([, allowed]) => allowed).map(([step]) => step);

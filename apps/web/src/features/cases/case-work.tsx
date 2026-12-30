@@ -1,8 +1,8 @@
 "use client";
 
 import { CASE_KIND_LABELS, type CaseDetail, type CompensationStep, problemOf } from "@dahab/shared";
-
 import Link from "next/link";
+import { useState } from "react";
 import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
@@ -13,7 +13,9 @@ import { CaseReports } from "@/features/couriers/courier-reports";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
 import { CaseOpeningPanel, isAboutOpening } from "@/features/old-balances/case-opening-panel";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { useCaseActions } from "./case-actions";
+import { AssignDialog } from "./case-dialogs";
 import { CaseEvents, CaseFacts } from "./case-facts";
 import { CaseSummary } from "./case-summary";
 import { useCaseDetail } from "./use-case-detail";
@@ -62,6 +64,7 @@ export function CaseContent({
   isBesideList?: boolean;
 }) {
   const me = useMe();
+  const scope = useTicketScope();
   const claims = item.compensations.map((compensation) => (
     <CompensationWork key={compensation.id} compensation={compensation} />
   ));
@@ -73,8 +76,8 @@ export function CaseContent({
     <>
       {claimFirst && claims}
       {/* لا يتبنّى الحوار المفتوح نسخة جديدة من الإسناد دون مراجعة الموظف. */}
-      <CasePanel
-        key={JSON.stringify([item.id, item.isMine, item.events.at(-1)?.id])}
+      <CaseActionsPanel
+        key={JSON.stringify([scope, item.id, item.isMine, item.steps.includes("assign")])}
         item={item}
         withGold={!isAboutOpening(item.kind)}
         isSecond={claimFirst}
@@ -91,20 +94,36 @@ export function CaseContent({
   );
 }
 
+interface PanelProps {
+  item: CaseDetail;
+  withGold: boolean;
+  isSecond: boolean;
+  folds: boolean;
+}
+function CaseActionsPanel(props: PanelProps) {
+  const [assigning, setAssigning] = useState(false);
+  return (
+    <>
+      <CasePanel
+        {...props}
+        key={props.item.events.at(-1)?.id}
+        onAssign={() => setAssigning(true)}
+      />
+      {assigning && props.item.steps.includes("assign") && (
+        <AssignDialog item={props.item} onClose={() => setAssigning(false)} />
+      )}
+    </>
+  );
+}
 function CasePanel({
   item,
   withGold,
   isSecond,
   folds,
-}: {
-  item: CaseDetail;
-  withGold: boolean;
-  /** تعويضها ينتظر المستخدم فوقها: زراه وحدهما ظاهران، وأفعال القضية كلها عند الطلب */
-  isSecond: boolean;
-  folds: boolean;
-}) {
+  onAssign,
+}: PanelProps & { onAssign: () => void }) {
   const { closedAt } = item;
-  const { main, more, dialog } = useCaseActions(item, { withGold, isSecond });
+  const { main, more, dialog } = useCaseActions(item, { withGold, isSecond, onAssign });
   return (
     <Beside
       label="الأدلة وما حدث"

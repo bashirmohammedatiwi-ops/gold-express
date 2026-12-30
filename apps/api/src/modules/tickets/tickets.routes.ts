@@ -17,6 +17,7 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { colleaguesQuery } from "../../lib/colleagues.ts";
 import { AppError } from "../../lib/errors.ts";
 import { ticketClock } from "./ticket-clock.ts";
 import { ticketReader, ticketReadHeaders } from "./ticket-read.ts";
@@ -94,10 +95,7 @@ export const ticketsModule: Module = {
         schema: {
           headers: ticketReadHeaders,
           params: idParam,
-          querystring: z.object({
-            q: z.string().trim().max(100).optional(),
-            selectedId: z.uuid().optional(),
-          }),
+          querystring: colleaguesQuery,
           response: { 200: z.array(casePersonSchema) },
         },
       },

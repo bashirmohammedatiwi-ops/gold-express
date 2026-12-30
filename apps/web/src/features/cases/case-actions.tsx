@@ -17,11 +17,11 @@ import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
 import { ProposeDialog } from "@/features/compensations/propose-dialog";
 import { api, RequestError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
-import { AssignDialog, CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
+import { CloseDialog, DecideDialog, StepDialog, WaitDialog } from "./case-dialogs";
 import { LateCashDialog } from "./late-cash-dialog";
 
-type Asked = Exclude<CaseStep, "take"> | "decide" | "propose" | "charge" | "late_cash";
-type Action = Asked | "take";
+type Asked = Exclude<CaseStep, "take" | "assign"> | "decide" | "propose" | "charge" | "late_cash";
+type Action = Asked | "take" | "assign";
 
 /** بعدها صار للقضية جواب، فإغلاقها هو الأقرب */
 const ANSWERED: readonly CaseEventKind[] = ["resume", "waited_long", "decided"];
@@ -82,7 +82,7 @@ function actionsOf(item: CaseDetail, me: ReturnType<typeof useMe>) {
 /** أزرار القضية: زران لأسفل البطاقة، والبقية عند الطلب، والنافذة المفتوحة منها. isSecond: كلها عند الطلب */
 export function useCaseActions(
   item: CaseDetail,
-  { withGold, isSecond }: { withGold: boolean; isSecond: boolean },
+  { withGold, isSecond, onAssign }: { withGold: boolean; isSecond: boolean; onAssign: () => void },
 ) {
   const [asked, setAsked] = useState<Asked>();
   const me = useMe();
@@ -119,7 +119,13 @@ export function useCaseActions(
       size={size}
       variant={isMain ? "gold" : "secondary"}
       busy={take.isPending}
-      onClick={() => (action === "take" ? take.mutate(undefined) : setAsked(action))}
+      onClick={() =>
+        action === "take"
+          ? take.mutate(undefined)
+          : action === "assign"
+            ? onAssign()
+            : setAsked(action)
+      }
     >
       {labelOf(action, item)}
     </Button>
@@ -163,8 +169,7 @@ function Asking({ action, ...props }: { action: Asked; item: CaseDetail; onClose
       return <OpenChargeDialog {...props} />;
     case "late_cash":
       return <LateCashDialog {...props} />;
-    case "assign":
-      return <AssignDialog {...props} />;
+
     case "wait":
       return <WaitDialog {...props} />;
     case "close":
