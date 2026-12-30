@@ -4,6 +4,7 @@ import {
   type ApiShipment,
   type ApiWarningCode,
   isDelivered,
+  isoDayOf,
   memberCan,
   type ShipmentEventType,
   type WorkRules,
@@ -71,7 +72,9 @@ export function tellTest(
   } satisfies ApiEventShipment);
 }
 
-export const testLabel = ({ number, shipment }: TestRow): Label => ({
+export const testLabel = ({ number, shipment, createdAt }: TestRow): Label => ({
+  storeName: null,
+  createdDay: isoDayOf(createdAt),
   ...{ number, merchantName: "شحنة تجريبية، لا تُسلَّم", destinationCode: "تجربة" },
   ...{ reference: shipment.reference, recipientName: shipment.name },
   secondPhone: null,

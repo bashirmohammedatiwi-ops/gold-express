@@ -133,9 +133,22 @@ test.describe("الفرع", () => {
     await shot(page, "carrier-batch", true);
     await expect(page.getByRole("button", { name: "علّم ما أكدته الشركة" })).toBeDisabled();
     await page.getByRole("button", { name: "علّم الكل" }).click();
+    const current = page
+      .getByRole("list", { name: "من يحمل العهدة" })
+      .locator('[aria-current="step"]');
+    await expect(current).toContainText("تؤكد الشركة العدد");
     await page.getByRole("button", { name: "أكدت الشركة شحنة واحدة" }).click();
+    // أبطئ طلب التأكيد نفسه. عبارة «صارت بعهدتها» ظاهرة في شريط الخطوات حتى قبل الإرسال.
+    await page.route("**/api/carrier-batches/*/confirm", async (route) => {
+      await new Promise((done) => setTimeout(done, 350));
+      await route.continue();
+    });
+    const confirmed = page.waitForResponse("**/api/carrier-batches/*/confirm");
     await page.getByRole("button", { name: "صارت بعهدتها" }).click();
-    await expect(page.getByText("صارت بعهدتها").last()).toBeVisible();
+    const result = await confirmed;
+    expect(result.ok(), await result.text()).toBe(true);
+    await expect(page.getByRole("dialog", { name: "أكدت الشركة شحنة واحدة" })).toBeHidden();
+    await expect(current).toContainText("صارت بعهدتها");
     await page.goto(`/shipments/${number}`);
     await expect(page.getByText(`شركة ${BLUE}`)).toBeVisible();
     await shot(page, "carrier-shipment", true);

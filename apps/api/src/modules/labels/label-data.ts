@@ -6,6 +6,7 @@
 import {
   FINAL_STATUSES,
   GOVERNORATES,
+  isoDayOf,
   type ParcelPlace,
   parcelHandling,
   parcelOf,
@@ -20,6 +21,8 @@ import { workplaceOf } from "../../lib/workplace.ts";
 export interface Label {
   number: string;
   merchantName: string;
+  storeName: string | null;
+  createdDay: string | null;
   reference: string | null;
   recipientName: string | null;
   secondPhone: string | null;
@@ -59,6 +62,8 @@ export async function readLabels(tx: Tx, where: SQL | undefined, most: number): 
   return rows.map(({ row, areaName, destinationCode }) => ({
     number: row.number,
     merchantName: row.merchantName,
+    storeName: row.storeName,
+    createdDay: isoDayOf(row.createdAt),
     reference: row.reference,
     recipientName: row.recipientName,
     secondPhone: printsPhone.has(row.originBranchId) ? row.recipientPhone2 : null,

@@ -19,11 +19,14 @@ const printed = (label: Label, trackingBase: string) => ({
   governorate: label.governorate,
   area: label.areaName ?? "تحتاج تحديد منطقة",
   ...codes(label.number, `${trackingBase}${label.trackingToken}`),
-  amount: label.codAmount === 0 ? "مدفوعة، لا تقبض" : `${formatNumber(label.codAmount)} د.ع`,
-  recipient: label.recipientName ?? "",
+  amount: label.codAmount === 0 ? null : formatNumber(label.codAmount),
+  recipient: label.recipientName,
   phone2: label.secondPhone,
   address: label.address,
-  from: label.reference ? `${label.merchantName} · وصل ${label.reference}` : label.merchantName,
+  sender: label.merchantName,
+  store: label.storeName === label.merchantName ? null : label.storeName,
+  day: label.createdDay,
+  reference: label.reference,
   goods: label.goods,
   notes: label.notes,
   pieces: String(label.pieces),
@@ -47,16 +50,14 @@ export const printLabels = ({ labels, paper, trackingBase, isTraining }: LabelSh
 
 export interface BlankSheet {
   numbers: string[];
-  shop: string;
   paper: LabelPaper;
   isTraining: boolean;
 }
 
-export function printBlankLabels({ numbers, shop, paper, isTraining }: BlankSheet) {
+export function printBlankLabels({ numbers, paper, isTraining }: BlankSheet) {
   return compileTypst(new URL("./blank-labels.typ", import.meta.url), {
     paper,
-    shop,
-    notice: isTraining ? "تدريب، لا تُوصّل" : null,
+    isTraining,
     labels: numbers.map((number) => codes(number, number)),
   });
 }

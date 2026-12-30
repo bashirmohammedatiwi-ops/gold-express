@@ -102,14 +102,12 @@ export async function sheetOf(tx: Tx, member: Member, batch: string) {
   requireIssuer(member);
   const rows = await batchRows(tx, member, batch);
   if (!rows[0]) throw notFound("دفعة الملصقات");
-  const sender = await fromStore(tx, member, rows[0].storeId);
+  // تبقى صلاحية المتجر مطلوبة حتى لو لم يُكتب اسمه على الملصق.
+  await fromStore(tx, member, rows[0].storeId);
   // لا نخرج ورقة ثانية لرقم صار على طرد.
   const unused = rows.filter((row) => row.usedAt === null);
   if (!unused.length) throw new AppError(409, "empty_batch", "استُعملت جميع ملصقات هذه الدفعة");
-  return {
-    numbers: unused.map((row) => row.number),
-    shop: sender.storeName ?? sender.merchantName,
-  };
+  return { numbers: unused.map((row) => row.number) };
 }
 
 export async function checkLabel(

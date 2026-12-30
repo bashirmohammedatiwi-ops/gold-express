@@ -8,7 +8,7 @@ import type {
   FollowUp,
   ShipmentAmounts,
 } from "@dahab/shared";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { fakeCompany, giveTo, startCarrier } from "../../../test/carrier.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
@@ -208,7 +208,16 @@ test("ما رجع لا يظهر في فروق الليل: لا مبلغ له ع�
   const number = await delivered();
   await b.owner.query("delete from carrier_differences");
   await b.owner.query("delete from carrier_checks");
-  await b.app.background.runNow("carrier_night");
+  // المهمة لا تبدأ قبل الثانية بتوقيت بغداد. نختبر موعدها ومطابقة الراجع في أي ساعة تشغيل.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2099-03-01T01:59:59+03:00") });
+  try {
+    await b.app.background.runNow("carrier_night");
+    expect((await file()).check).toBeNull();
+    vi.setSystemTime(new Date("2099-03-01T02:00:00+03:00"));
+    await b.app.background.runNow("carrier_night");
+  } finally {
+    vi.useRealTimers();
+  }
   const { check } = await file();
   expect(check?.matched).toBeGreaterThan(0);
   expect(check?.differences.map((one) => one.number)).not.toContain(partOf(number));

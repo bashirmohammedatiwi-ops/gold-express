@@ -30,3 +30,13 @@
   }
   render(letters.slice(0, low).join() + "…")
 }
+
+// نسخة شعار الشركة نفسها بلون واحد للطابعة الحرارية.
+#let mark = read("wordmark.svg").replace("#12163A", "#000000").replace("#F2B01E", "#000000")
+#let brand(width) = drawing(mark, width: width)
+
+#let barcode(it, width, height, size, gap) = align(center, stack(
+  spacing: gap,
+  drawing(it.barcode, width: width, height: height, fit: "stretch"),
+  text(size, tracking: if it.number.len() > 12 { 0.25mm } else { 0.75mm }, latin(it.number)),
+))

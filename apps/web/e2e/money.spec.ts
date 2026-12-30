@@ -1,6 +1,6 @@
 import { type CashClosing, type DeskRow, notesOf } from "@dahab/shared";
 import { type Browser, expect, type Page, type PlaywrightWorkerArgs, test } from "@playwright/test";
-import { ADMIN, CASHIER, MANAGER, shot, shotAll, signedIn, storeShipment } from "./helpers.ts";
+import { ADMIN, CASHIER, freshCourier, MANAGER, shot, shotAll, storeShipment } from "./helpers.ts";
 
 test.use({ storageState: CASHIER.session });
 
@@ -33,20 +33,11 @@ async function waitingCourier(
     expect(response.ok(), response.ok() ? path : `${path}: ${await response.text()}`).toBe(true);
     return response;
   };
-  const phone = `0773${String(Date.now()).slice(-7)}`;
-  const hired = await post("/users", {
-    fullName: "مندوب تجربة العد",
-    phone,
-    scope: "branch",
-    branchId: NAJAF,
-    stationId: null,
-    regionId: null,
-    role: "courier",
-  });
-  const {
-    user: { id: courierId },
-    temporaryPassword,
-  }: { user: { id: string }; temporaryPassword: string } = await hired.json();
+  const { id: courierId, storageState } = await freshCourier(
+    playwright,
+    headers.origin,
+    "مندوب تجربة العد",
+  );
   const number = await storeShipment(manager);
   const path = `/api/shipments/${number}/operations`;
   await post(`/shipments/${number}/operations`, {
@@ -55,10 +46,6 @@ async function waitingCourier(
     courierId,
   });
   // تأكيد العهدة والتسليم من حساب مندوب الاختبار وحده.
-  const storageState = await signedIn(playwright, headers.origin, {
-    phone,
-    password: temporaryPassword,
-  });
   const courier = await playwright.request.newContext({
     baseURL: headers.origin,
     extraHTTPHeaders: headers,
