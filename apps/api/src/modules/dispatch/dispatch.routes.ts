@@ -28,6 +28,7 @@ import { CouriersService } from "../courier-days/couriers.service.ts";
 import { areaCouriers, setAreaCouriers } from "./area-couriers.ts";
 import { pick } from "./assign-picked.ts";
 import { DispatchService } from "./dispatch.service.ts";
+import { pickStatus, pickStatusBody } from "./pick-status.ts";
 import { assertNotPast, isWorking, loadOf } from "./plan-rules.ts";
 import { selectionOwner, verifySelectionOwner } from "./selection-owner.ts";
 
@@ -172,6 +173,21 @@ export const dispatchModule: Module = {
           assigned: loadOf(row),
           load: row.load,
         }));
+      },
+    );
+
+    app.post(
+      "/api/dispatch/pick-status",
+      {
+        onRequest: supervise,
+        schema: {
+          body: pickStatusBody,
+          response: { 200: z.object({ confirmed: z.array(z.string()) }) },
+        },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        return db.asActor(actor, (tx) => pickStatus(tx, actor, request.body));
       },
     );
 

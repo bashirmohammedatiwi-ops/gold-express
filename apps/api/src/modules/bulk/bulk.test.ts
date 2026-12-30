@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BulkResult } from "@dahab/shared";
+import { ASSIGN_QUESTIONS, type BulkResult } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
 
@@ -92,13 +92,28 @@ test("حد النقد يُسأل عنه كما كان قبل القائمة، ف
   const pay = { commission: null, takesAtClosing: true };
   const big = await w.stored({ codAmount: 900_000 });
   const body = { action: "assign", courierId: id, items: listed([big]) };
-  await w.must(manager, "PUT", url, { ...pay, cashLimit: 200_000 });
-  expect(outcomes(await bulk(supervisor, PREVIEW, body))).toEqual(["changes"]);
-  await w.must(manager, "PUT", url, { ...pay, cashLimit: 0 });
-  const full = await bulk(supervisor, PREVIEW, body);
-  expect(outcomes(full)).toEqual(["cash_full"]);
-  expect(JSON.stringify(full)).not.toContain("900");
-  await w.must(manager, "PUT", url, { ...pay, cashLimit: null });
+  try {
+    await w.must(manager, "PUT", url, { ...pay, cashLimit: 200_000 });
+    const initial = await bulk(supervisor, PREVIEW, body);
+    expect(outcomes(initial)).toEqual(["changes"]);
+    await w.must(manager, "PUT", url, { ...pay, cashLimit: 0 });
+    const full = await bulk(supervisor, PREVIEW, body);
+    // قد يظهر 900 داخل المعرّف العشوائي. نتحقق من الحقول والرسالة والحمولة نفسها.
+    expect(full).toEqual({
+      items: [
+        { number: big, outcome: "waits", code: "cash_full", message: ASSIGN_QUESTIONS.cash_full },
+      ],
+      courier: {
+        courierId: id,
+        courierName: initial.courier?.courierName,
+        load: initial.courier?.load,
+        before: initial.courier?.before,
+        after: initial.courier?.before,
+      },
+    });
+  } finally {
+    await w.must(manager, "PUT", url, { ...pay, cashLimit: null });
+  }
 });
 
 test("المجاز والمتوقف لا يُسند إليهما، ولا يوزع من ليس من عمله ولا من فرع آخر", async () => {
@@ -273,4 +288,76 @@ test("تبديل الموظف في الفرع نفسه يوقف المسح وا�
   expect(await bulk(supervisor, EXECUTE, body)).toEqual(preview);
   for (const { number } of body.items) expect(await plannedFor(number)).toBe(courier.id);
   expect((await w.call(manager, "POST", EXECUTE, body)).statusCode).toBe(409);
+});
+
+test("التحقق بعد انقطاع الرد يعيد أرقام الإسناد المنفذ فقط وبترتيب الاختيار دون إعادة التنفيذ", async () => {
+  const path = "/api/dispatch/pick-status";
+  const userId = async (cookie: string) =>
+    (await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me")).user.id;
+  const expectedUserId = await userId(supervisor);
+  const courier = await w.addPerson("courier", "branch", { branchId: w.basra.id });
+  await setUp(courier.id, 5);
+  const a = { number: await w.stored(), requestId: randomUUID() };
+  const b = { number: await w.stored(), requestId: randomUUID() };
+  const skipped = { number: await w.stored(), requestId: randomUUID() };
+  const body = { expectedUserId, courierId: courier.id, day: inDays(0), items: [b, skipped, a] };
+  const assign = { ...body, action: "assign", items: [a, b] };
+  const status = (over: object = {}, cookie = supervisor) =>
+    w.must(cookie, "POST", path, { ...body, ...over });
+  expect(outcomes(await bulk(supervisor, PREVIEW, assign))).toEqual(["changes", "changes"]);
+  expect(await status()).toEqual({ confirmed: [] });
+  expect(outcomes(await bulk(supervisor, EXECUTE, assign))).toEqual(["changes", "changes"]);
+  expect(await status()).toEqual({ confirmed: [b.number, a.number] });
+  expect(
+    await status({
+      items: [
+        { ...a, requestId: b.requestId },
+        { ...b, requestId: a.requestId },
+      ],
+    }),
+  ).toEqual({ confirmed: [] });
+  expect(await status({ expectedUserId: await userId(manager) }, manager)).toEqual({
+    confirmed: [],
+  });
+  expect(await status({ courierId: w.people.courier.id })).toEqual({ confirmed: [] });
+  expect(await plannedFor(skipped.number)).toBeNull();
+  const otherId = randomUUID();
+  await w.owner.query(
+    "insert into processed_requests (id, actor_id, operation, shipment_id) select $1, $2, 'create', id from shipments where number=$3",
+    [otherId, expectedUserId, a.number],
+  );
+  expect(await status({ items: [{ ...a, requestId: otherId }] })).toEqual({ confirmed: [] });
+  const audit = await w.owner.query(
+    "select 1 from audit_log where action = 'courier.assigned' and after->>'shipment' = any($1::text[])",
+    [[a.number, b.number, skipped.number]],
+  );
+  expect(audit.rows).toHaveLength(2);
+
+  const switched = await w.call(manager, "POST", path, body);
+  expect(switched.statusCode).toBe(409);
+  expect(switched.json()).toMatchObject({ code: "work_changed" });
+  expect((await w.call(w.cookies.store, "POST", path, body)).statusCode).toBe(403);
+  const code = async (over: object) =>
+    (await w.call(supervisor, "POST", path, { ...body, ...over })).statusCode;
+  expect(await code({ courierId: w.people.najafDriver.id })).toBe(404);
+  expect(await code({ expectedUserId: undefined })).toBe(422);
+  expect(await code({ day: inDays(-1) })).toBe(422);
+  expect(await code({ items: [a, a] })).toBe(422);
+  expect(await code({ items: [a, { ...b, requestId: a.requestId.toUpperCase() }] })).toBe(422);
+  expect(await code({ items: listed(Array.from({ length: 101 }, (_, i) => String(i))) })).toBe(422);
+
+  const moved = await bulk(supervisor, EXECUTE, {
+    action: "assign",
+    courierId: w.people.courier.id,
+    items: listed([a.number]),
+    accepted: ["planned_elsewhere", "over_load"],
+  });
+  expect(outcomes(moved)).toEqual(["changes"]);
+  expect(await status()).toEqual({ confirmed: [b.number] });
+  // الوجهة ما زالت في فرع المشرف، لكن الشحنة لم تعد عنده.
+  await w.owner.query("update shipments set current_branch_id=$1 where number=$2", [
+    w.najaf.id,
+    b.number,
+  ]);
+  expect(await status()).toEqual({ confirmed: [] });
 });

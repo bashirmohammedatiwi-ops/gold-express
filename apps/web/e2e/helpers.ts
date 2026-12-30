@@ -126,6 +126,17 @@ export async function createShipment(page: Page): Promise<string> {
   return page.url().slice(-10);
 }
 
+/** لا نعتمد على ما تركته الاختبارات السابقة في أول صفحة من شحنات الفرع */
+export async function storeShipment(page: Page) {
+  const number = await createShipment(page);
+  const stored = await page.request.post(`/api/shipments/${number}/operations`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { requestId: crypto.randomUUID(), operation: "warehouse_in" },
+  });
+  expect(stored.ok(), await stored.text()).toBe(true);
+  return number;
+}
+
 type StoredSession = Awaited<ReturnType<APIRequestContext["storageState"]>>;
 
 /**

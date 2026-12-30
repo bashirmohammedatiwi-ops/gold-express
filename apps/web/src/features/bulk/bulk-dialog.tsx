@@ -11,7 +11,7 @@ import {
   isoDayOf,
   onlyReads,
 } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
   Button,
@@ -24,7 +24,8 @@ import {
 } from "@/components/ui";
 import { api, isOffline, RequestError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
-import { meQuery, useMe, useSave } from "@/lib/queries";
+import { meQuery, useMe } from "@/lib/queries";
+import { forgetSaved } from "@/lib/unsaved";
 import { BulkAnswer } from "./bulk-answer";
 import { groupsOf } from "./bulk-groups";
 import { CourierChoice, useCourierOptions } from "./courier-choice";
@@ -45,6 +46,8 @@ export function BulkDialog({
   currentNumbers,
   expectedUserId,
   onBlocked,
+  onAttempt,
+  onResolved,
   onDone,
   onClose,
 }: {
@@ -57,6 +60,8 @@ export function BulkDialog({
   disabled?: boolean;
   expectedUserId?: string;
   onBlocked?: () => void;
+  onAttempt?: (items: { number: string; requestId: string }[]) => void;
+  onResolved?: (items: { number: string; requestId: string }[]) => boolean;
   currentNumbers?: readonly string[];
   onDone: (changed: string[]) => void;
   onClose: () => void;
@@ -125,11 +130,30 @@ export function BulkDialog({
       throw error;
     }
   };
-  const save = useSave(async (input: Submission) => {
-    const result = await request("/shipments/bulk", input);
-    // نحذف الناجح من قائمة المسح قبل تحديث القراءات، فقد يغلق التحديث النافذة.
-    onDone(result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number));
-    return result;
+  const client = useQueryClient();
+  const save = useMutation({
+    retry: false,
+    mutationFn: async (input: Submission) => {
+      onAttempt?.(input.items);
+      const result = await request("/shipments/bulk", input);
+      // لا نزيل نجاحاً متأخراً من قائمة أخرى فتحت بعد مغادرة شاشة المسح.
+      if (!onResolved || onResolved(input.items)) {
+        onDone(
+          result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number),
+        );
+      }
+      return result;
+    },
+    onSuccess: async () => {
+      forgetSaved();
+      if (!chosenBefore) return client.invalidateQueries();
+      // تتغيّر حمولة المندوب، أما القوائم غير المعروضة فتُقرأ عند الرجوع إليها.
+      await client.invalidateQueries({
+        refetchType: "none",
+        predicate: ({ queryKey }) => queryKey[0] !== "me",
+      });
+      await client.refetchQueries({ type: "active", queryKey: ["dispatch-available"] });
+    },
   });
   const done = save.data;
   // التحديث الخلفي قد يخرج شحنة من نتائج البحث أثناء فتح المعاينة.
@@ -171,6 +195,7 @@ export function BulkDialog({
           error.status === 429
         )
           setUncertain(true);
+        else if (!uncertain) onResolved?.(input.items);
       },
     });
   };
@@ -262,18 +287,24 @@ export function BulkDialog({
         {!done && uncertain && (
           <>
             <p role="alert">
-              لم نتأكد من نتيجة التنفيذ. قد تكون بعض الشحنات تغيّرت. أعد إرسال نفس الطلب هنا قبل
-              إغلاق النافذة.
+              لم نتأكد من نتيجة التنفيذ. قد تكون بعض الشحنات تغيّرت.{" "}
+              {onAttempt
+                ? "تحقّق مما أُسند دون إعادة التنفيذ."
+                : "أعد إرسال نفس الطلب هنا قبل إغلاق النافذة."}
             </p>
             <FormError error={save.error} />
-            <Button
-              disabled={disabled || save.isPending}
-              onClick={() => {
-                if (save.variables) send(save.variables);
-              }}
-            >
-              إعادة إرسال نفس الطلب
-            </Button>
+            {onAttempt ? (
+              <Button onClick={onClose}>افتح شاشة الاستعادة</Button>
+            ) : (
+              <Button
+                disabled={disabled || save.isPending}
+                onClick={() => {
+                  if (save.variables) send(save.variables);
+                }}
+              >
+                إعادة إرسال نفس الطلب
+              </Button>
+            )}
           </>
         )}
         {mayPreview && ready > 0 && (

@@ -1,19 +1,8 @@
 import type { CourierRow } from "@dahab/shared";
-import { expect, type Page, test } from "@playwright/test";
-import { createShipment, MANAGER, shotAll } from "./helpers.ts";
+import { expect, test } from "@playwright/test";
+import { MANAGER, shotAll, storeShipment } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
-
-/** لا نعتمد على ما تركته الاختبارات السابقة في أول صفحة من شحنات الفرع */
-async function storeShipment(page: Page) {
-  const number = await createShipment(page);
-  const stored = await page.request.post(`/api/shipments/${number}/operations`, {
-    headers: { origin: new URL(page.url()).origin },
-    data: { requestId: crypto.randomUUID(), operation: "warehouse_in" },
-  });
-  expect(stored.ok(), await stored.text()).toBe(true);
-  return number;
-}
 
 test("يحدد شحنات، ويرى ما سيتغير وما لا ولماذا، ثم يسندها مرة واحدة", async ({ page }) => {
   const ready = await storeShipment(page);
