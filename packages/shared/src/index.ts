@@ -112,6 +112,7 @@ export * from "./contracts/public-api-work.ts";
 export * from "./contracts/quick-entry.ts";
 export * from "./contracts/reasons.ts";
 export * from "./contracts/reconciliation.ts";
+export * from "./contracts/recovery.ts";
 export * from "./contracts/reports.ts";
 export * from "./contracts/returns.ts";
 export * from "./contracts/roles.ts";

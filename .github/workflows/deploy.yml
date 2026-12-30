@@ -2,7 +2,21 @@ name: Deploy
 on:
   push:
     branches: [main, "step-*"]
-    paths: ["deploy/**", ".github/workflows/deploy.yml"]
+    # مدخلات صور Docker وفحص الاستعادة. تشترك طلبات الدمج والدفع في القائمة نفسها.
+    paths: &image-inputs
+      - ".github/workflows/deploy.yml"
+      - ".dockerignore"
+      - "deploy/**"
+      - "apps/**"
+      - "packages/**"
+      - "mobile/**"
+      - "integrations/woocommerce/dahab-express/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "tsconfig.base.json"
+  pull_request:
+    paths: *image-inputs
 
 concurrency:
   group: deploy-${{ github.ref }}

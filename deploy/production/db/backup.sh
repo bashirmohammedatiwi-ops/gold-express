@@ -4,20 +4,9 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-readonly DRILL=/drill
 # ما حُذف من الصور يبقى هنا هذه الأيام، ثم يزول. حذف بالخطأ يُسترجع، وما انتهت مدته لا يبقى للأبد
 readonly KEEP_DAYS=30
 readonly RETRY_AFTER=3600
-
-export RCLONE_CONFIG_COPY_PASSWORD
-RCLONE_CONFIG_COPY_PASSWORD=$(rclone obscure "$BACKUP_PASSWORD")
-# الصور عندنا: مخزن خارجي إذا كُتب عنوانه، وإلا مجلد السيرفر
-photos=/data/photos
-if [[ -n ${BUCKET_URL:-} ]]; then
-  address=${BUCKET_URL#*://}
-  export RCLONE_CONFIG_LIVE_ENDPOINT=${BUCKET_URL%%://*}://${address%%/*}
-  photos=live:${address#*/}/photos
-fi
 
 # واحد في كل وقت، ولو من حاوية أخرى: من طلب نسخة والليلية تعمل ينتظرها
 alone() {
@@ -42,7 +31,21 @@ ask() {
 
 sign() {
   ask "insert into system_signs (key, ok_at) values ('$1', now())
-       on conflict (key) do update set ok_at = excluded.ok_at"
+       on conflict (key) do update set ok_at = excluded.ok_at, failing_since = null"
+}
+
+# لا يمحو الفشل آخر نجاح، ولا تعيد المحاولة التالية كتابة بداية الفشل.
+finish_attempt() {
+  local status=$1
+  trap - EXIT
+  if ((status != 0)); then
+    ask "insert into system_signs (key, failing_since) values ('$attempt', now())
+         on conflict (key) do update set failing_since = coalesce(system_signs.failing_since, excluded.failing_since)" ||
+      echo "could not record failed $attempt" >&2
+  fi
+  if [[ ${drill_open:-} == yes ]]; then drop_drill; fi
+  if [[ -n ${inventory:-} ]]; then rm -rf -- "$inventory"; fi
+  exit "$status"
 }
 
 older_than() {
@@ -69,17 +72,24 @@ names() {
 # ما نحذفه نحن بعد مدته قليل كل ليلة. إذا اختفى أكثر فالأغلب أن الأصل ضاع أو تغير مكانه، والنسخة هي الباقية
 refuse_big_loss() {
   local had lost
-  had=$(names copy:now | wc -l)
-  lost=$(comm -13 <(names "$photos") <(names copy:now) | wc -l)
+  # ننتظر نجاح القائمتين قبل المقارنة، فالأنبوب داخل <(...) قد يفشل ويبقى comm ناجحاً.
+  names copy:now >"$inventory/previous"
+  had=$(wc -l <"$inventory/previous")
+  lost=$(comm -13 "$inventory/current" "$inventory/previous" | wc -l)
   ((had == 0 || (lost < had && lost <= had / 10 + 20))) ||
     fail "$lost of $had photos are gone from the server. If that is right: ./production.sh backup accept-removed"
 }
 
 save_photos() {
-  # خادم جديد لم تصله صورة بعد
-  [[ $photos == live:* || -d $photos ]] || return 0
+  inventory=$(mktemp -d "$DRILL/photos.XXXXXXXX")
+  if [[ $photos == live:* || -d $photos ]]; then
+    names "$photos" >"$inventory/current"
+  else
+    : >"$inventory/current"
+  fi
   [[ ${1:-} == accept-removed ]] || refuse_big_loss
-  (($(names "$photos" | wc -l) > 0)) || return 0
+  # لا نمحو آخر نسخة إذا كان المجلد فارغاً، ولو كان الخادم جديداً.
+  [[ -s $inventory/current ]] || return 0
   rclone sync "$photos" copy:now --backup-dir "copy:removed/$(date +%F)"
   local day oldest
   oldest=$(date --date="$KEEP_DAYS days ago" +%F)
@@ -109,12 +119,13 @@ restore_test() {
 
   drop_drill
   install --directory --owner postgres --mode 700 "$DRILL/data"
-  trap drop_drill EXIT
+  drill_open=yes
   local began=$SECONDS took
   as_db pgbackrest --stanza=dahab --pg1-path="$DRILL/data" --archive-mode=off restore
   as_db pg_ctl --pgdata "$DRILL/data" --wait --timeout 7200 --log "$DRILL/data/log" --options \
     "-c listen_addresses= -c unix_socket_directories=$DRILL/data -c shared_buffers=128MB" start >/dev/null ||
     { tail -20 "$DRILL/data/log" >&2 && fail "the restored database did not start"; }
+  wait_for_restore "$((began + 7200))"
   # هذا هو زمن رجوع القاعدة إذا ضاع الخادم. راجع «خطة الطوارئ» في docs/deployment.md
   took=$((SECONDS - began))
 
@@ -125,10 +136,36 @@ restore_test() {
     fail "the restored ledger is shorter than ours"
   [[ $(ask "select coalesce(sum(balance), 0) = 0 from accounts" "${copy[@]}") == t ]] ||
     fail "the restored ledger does not balance"
+  verify_restored
   check_photos
+  drop_drill
+  drill_open=no
   sign restore_test
   echo "restore test passed: $lines ledger lines, and the mark of $mark came back"
   echo "the database came back in $((took / 60))m $((took % 60))s"
+}
+
+# قد يُعلن pg_ctl بدء الخادم قبل قبول الاتصال أو قبل الانتهاء من تطبيق السجل.
+# لا نفحص العلامة حتى ترد النسخة نفسها بأنها خرجت من الاسترجاع.
+wait_for_restore() {
+  local deadline=$1 ready
+  while ((SECONDS < deadline)); do
+    if ready=$(ask "select not pg_is_in_recovery()" --host "$DRILL/data" 2>/dev/null) && [[ $ready == t ]]; then
+      return 0
+    fi
+    as_db pg_ctl --pgdata "$DRILL/data" status >/dev/null ||
+      fail "the restored database stopped during recovery"
+    sleep 1
+  done
+  fail "the restored database did not finish recovery in time"
+}
+
+# على مقبس النسخة فقط. قد يبقى مجموع الدفتر صفراً رغم اختلاف حسابين أو سقوط تسليم.
+verify_restored() {
+  local query counts
+  query=$(cat "$(dirname "${BASH_SOURCE[0]}")/verify-restored.sql")
+  counts=$(ask "$query" --host "$DRILL/data" --command "set default_transaction_read_only = on")
+  [[ $counts == '0|0|0' ]] || fail "restored copy disagrees (accounts|entries|deliveries): $counts"
 }
 
 # جزء من 256 من الصور يُقرأ من النسخة كاملاً ويُقارن بالأصل. يومان، فما حُذف أو أُضيف الليلة لا يُحسب فرقاً
@@ -140,7 +177,7 @@ check_photos() {
 
 drop_drill() {
   [[ ! -f $DRILL/data/postmaster.pid ]] ||
-    as_db pg_ctl --pgdata "$DRILL/data" --mode immediate stop >/dev/null || true
+    as_db pg_ctl --pgdata "$DRILL/data" --mode immediate stop >/dev/null || fail "could not stop the restored copy"
   rm -rf "$DRILL/data"
 }
 
@@ -217,10 +254,35 @@ watch() {
   done
 }
 
+# الاختبار المعزول يحمّل الدوال وحدها، بلا اتصال بالقاعدة أو المخزن.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+readonly DRILL=/drill
+inventory=
+drill_open=no
+case ${1:-} in
+  save|restore-test)
+    alone
+    attempt=backup
+    if [[ $1 == restore-test ]]; then attempt=restore_test; fi
+    trap 'finish_attempt "$?"' EXIT
+    ;;
+esac
+
+export RCLONE_CONFIG_COPY_PASSWORD
+RCLONE_CONFIG_COPY_PASSWORD=$(rclone obscure "$BACKUP_PASSWORD")
+# الصور عندنا: مخزن خارجي إذا كُتب عنوانه، وإلا مجلد السيرفر
+photos=/data/photos
+if [[ -n ${BUCKET_URL:-} ]]; then
+  address=${BUCKET_URL#*://}
+  export RCLONE_CONFIG_LIVE_ENDPOINT=${BUCKET_URL%%://*}://${address%%/*}
+  photos=live:${address#*/}/photos
+fi
+
 case ${1:-} in
   watch) watch ;;
-  save) alone && save "${2:-}" ;;
-  restore-test) alone && restore_test ;;
+  save) save "${2:-}" ;;
+  restore-test) restore_test ;;
   move-photos) alone && move_photos "${2:-}" ;;
   check-time) check_time "$2" ;;
   restore) restore "${2:-}" ;;
