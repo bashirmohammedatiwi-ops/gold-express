@@ -31,7 +31,7 @@ export async function sendLabels(
 
 export async function sendBlankLabels(
   reply: FastifyReply,
-  sheet: { numbers: string[]; shop: string },
+  sheet: { numbers: string[] },
   paper: LabelPaper,
   config: Config,
 ) {
@@ -44,7 +44,12 @@ export async function sendBlankLabels(
   );
   return reply
     .type("application/pdf")
-    .header("Content-Disposition", 'inline; filename="blank-labels.pdf"')
+    .header(
+      "Content-Disposition",
+      config.TRAINING
+        ? 'inline; filename="training-blank-labels.pdf"'
+        : 'inline; filename="blank-labels.pdf"',
+    )
     .header("Cache-Control", "no-store")
     .send(file);
 }

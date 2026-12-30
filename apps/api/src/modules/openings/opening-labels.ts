@@ -77,6 +77,8 @@ async function labelsOf(tx: Tx, opening: OpeningRecord, pieces: Piece[]): Promis
     const one = known.get(piece);
     return {
       ...{ number, trackingToken, reference: null, recipientName: fields.name, secondPhone: null },
+      storeName: null,
+      createdDay: null,
       merchantName: one?.merchant.name ?? `التاجر ${fields.merchant}`,
       governorate: GOVERNORATES[fields.province],
       ...{ areaName: placeOf(one)?.name ?? null, destinationCode: placeOf(one)?.code ?? null },

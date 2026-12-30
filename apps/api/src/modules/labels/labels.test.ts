@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { OwnShipment } from "@dahab/shared";
+import type { OwnShipment, OwnStoreAdded } from "@dahab/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -45,7 +45,7 @@ test("شحنة تاجر آخر لا تُطبع، ولا رقم من الهاتف
   expect((await owner.call("GET", `labels?numbers=${theirs}`)).statusCode).toBe(404);
   const { number } = await create();
   const [label] = await b.db.asSystem((tx) => readLabels(tx, eq(shipments.number, number), 1));
-  expect(label).toMatchObject({ number });
+  expect(label).toMatchObject({ number, storeName: null });
   expect(JSON.stringify(label)).not.toContain("0121");
 });
 
@@ -74,4 +74,20 @@ test("الهاتف الثاني يُطبع إذا اختار الفرع ذلك،
   expect(isPdf(await owner.call("GET", `labels?numbers=${number}`))).toBe(true);
   await prints(0);
   expect((await read())?.secondPhone).toBeNull();
+});
+
+test("اسم المتجر وقت إنشاء الشحنة ويومها بتوقيت بغداد حتى بعد تغيير اسم المتجر", async () => {
+  const name = "فرع المنصور";
+  const address = "المنصور";
+  const { stores } = await owner.must<OwnStoreAdded>("POST", "stores", { name, address });
+  const store = stores.find((one) => one.name === name);
+  if (!store) throw new Error("لم يُضف المتجر");
+  const { number } = await create({ storeId: store.id });
+  await owner.must("PUT", `stores/${store.id}`, { name: "فرع جديد", address, isActive: true });
+  await b.owner.query("update shipments set created_at = $2 where number = $1", [
+    number,
+    "2026-12-31T21:05:00Z",
+  ]);
+  const [label] = await b.db.asSystem((tx) => readLabels(tx, eq(shipments.number, number), 1));
+  expect(label).toMatchObject({ number, storeName: name, createdDay: "2027-01-01" });
 });
