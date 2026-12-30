@@ -120,10 +120,94 @@ describe("مكالمة تصير تذكرة", () => {
     expect((await rowOf(id)).branch_id).toBe(rows[0].d);
   });
 
+  test("عند إعادة المكالمة لا نخلط الأسماء أو الهاتف أو موعد الرد بمهلة الحل", async () => {
+    const body = {
+      requestId: randomUUID(),
+      asker: "customer",
+      name: "سالم علي",
+      phone: "07700000811",
+      merchantId: null,
+      topic: "other",
+    };
+    const id = await open(body);
+    expect((await call(support, { ...body, name: "علي حسن" })).statusCode).toBe(409);
+    await mustStep(support, id, "reply");
+    expect((await call(support, body)).json()).toMatchObject({ id, reviewStatus: true });
+    const requestId = randomUUID();
+    await open({ requestId, phone: "07700000811" });
+    expect((await call(support, { requestId })).statusCode).toBe(409);
+  });
   test("الإرسال مرتين تذكرة واحدة", async () => {
     const requestId = randomUUID();
     expect(await open({ requestId })).toBe(await open({ requestId }));
     expect((await call(admin, { requestId })).statusCode).toBe(409);
+  });
+
+  test("هوية الموظف تُفحص قبل البحث والإعادة، ولا تفتح الإعادة المتزامنة إلا تذكرة واحدة", async () => {
+    const body = { requestId: randomUUID(), expectedUserId: supportPerson.id };
+    for (const over of [body, { ...body, merchantId: null }]) {
+      const switched = await call(manager, over);
+      expect(switched.statusCode).toBe(409);
+      expect(switched.json()).toMatchObject({ code: "work_changed" });
+      expect(switched.json()).not.toHaveProperty("id");
+    }
+    expect((await call(support, { ...body, expectedUserId: "bad" })).statusCode).toBe(422);
+    expect((await call(w.cookies.courier, body)).statusCode).toBe(403);
+    const [id, again] = await Promise.all([open(body), open(body)]);
+    expect(again).toBe(id);
+    const switched = await call(manager, body);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.json()).not.toHaveProperty("id");
+    for (const over of [
+      { text: "موضوع مختلف تماماً" },
+      { phone: "07700000111" },
+      { number: await w.stored(), merchantId: null },
+    ]) {
+      const clash = await call(support, { ...body, ...over });
+      expect(clash.statusCode).toBe(409);
+      expect(clash.json()).toMatchObject({ code: "request_reused" });
+      expect(clash.json()).not.toHaveProperty("id");
+    }
+    expect((await get(id)).events.filter((e) => e.kind === "opened")).toHaveLength(1);
+    const { rows } = await w.owner.query(
+      "select 1 from audit_log where action='ticket.opened' and entity_id=$1",
+      [String(id)],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test("شحنة المتصل التاجر تطابق اختياره، ويُفحص نطاق الشحنة قبل المقارنة", async () => {
+    const number = await w.stored();
+    const body = { requestId: randomUUID(), number, topic: "where_is" };
+    const mismatch = await call(support, body);
+    expect(mismatch.statusCode).toBe(422);
+    expect(mismatch.json().fields).toHaveProperty("number");
+    expect(mismatch.body).not.toContain("متجر ليان");
+    const outside = await call(w.cookies.mosulManager, body);
+    expect(outside.statusCode).toBe(422);
+    expect(outside.json().fields).toHaveProperty("number");
+    expect(outside.body).not.toContain("يطابق");
+    const id = await open({ ...body, merchantId: w.shop });
+    expect(await rowOf(id)).toMatchObject({ merchant_id: w.shop, branch_id: w.najaf.id });
+    expect(await open({ ...body, merchantId: null })).toBe(id);
+  });
+
+  test("إذا انتقل التاجر بعد الحفظ لا تكشف الإعادة تذكرة من مصدر لم يعد متاحاً", async () => {
+    const body = { requestId: randomUUID(), expectedUserId: supportPerson.id };
+    const id = await open(body);
+    const move = (branchId: number) =>
+      w.owner.query("update merchants set branch_id=$1 where id=$2", [branchId, merchantId]);
+    try {
+      await move(w.najaf.id);
+      const stale = await call(support, body);
+      expect(stale.statusCode).toBe(422);
+      expect(stale.json().fields).toHaveProperty("merchantId");
+      expect(stale.json()).not.toHaveProperty("id");
+    } finally {
+      await move(w.basra.id);
+    }
+    expect(await open(body)).toBe(id);
   });
 
   test("ما لا يُفهم بلا شحنة أو بلا هاتف يُرفض", async () => {

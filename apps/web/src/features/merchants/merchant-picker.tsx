@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { Picked } from "@/components/picked";
 import { Button, TextField } from "@/components/ui";
 import { useSearchText } from "@/lib/filters";
-import { merchantsQuery } from "@/lib/queries";
+import { merchantsQuery, useMe } from "@/lib/queries";
 
 const ON_PHONE = 4;
 
@@ -28,7 +28,7 @@ export function MerchantPicker({
   autoFocus?: boolean;
 }) {
   const search = useSearchText();
-  const options = merchantsQuery({ q: search.settled, status: "active" });
+  const options = merchantsQuery({ q: search.settled, status: "active" }, useMe().id);
   const query = useInfiniteQuery({
     ...options,
     queryKey: scope ? [...options.queryKey, scope] : options.queryKey,

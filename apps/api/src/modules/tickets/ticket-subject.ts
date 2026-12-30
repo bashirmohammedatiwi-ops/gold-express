@@ -49,6 +49,9 @@ async function ofShipment(
     .from(shipments)
     .where(and(eq(shipments.number, number), shipmentsInScope(actor)));
   if (!row) throw invalidField("number", "لا توجد شحنة بهذا الرقم في فروعك");
+  // لا نبحث عن التاجر المُدخل خارج نطاق الموظف. إن اختاره فالشحنة وحدها تثبت المطابقة.
+  if (body.asker === "merchant" && body.merchantId !== null && body.merchantId !== row.merchantId)
+    throw invalidField("number", "رقم الشحنة لا يطابق التاجر المختار. راجع الرقم أو اختيار التاجر");
   return aboutShipment(tx, row, body);
 }
 

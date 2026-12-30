@@ -170,6 +170,23 @@ describe("الشكوى والبلاغ السري", () => {
     expect(await get(id, region)).toMatchObject({ heldByName: expect.any(String) });
   });
 
+  test("بحث الأسماء والتجار يطابق الحساب المفتوح ولا يُخزن", async () => {
+    for (const url of ["/api/case-people?q=ab", "/api/merchants?q=ab"]) {
+      const read = (expected: string) =>
+        w.app.inject({
+          url,
+          method: "GET",
+          headers: { "x-expected-user-id": expected },
+          cookies: { dahab_session: manager },
+        });
+      const found = await read(managerPerson.id);
+      expect(found.statusCode).toBe(200);
+      expect(found.headers["cache-control"]).toContain("no-store");
+      const stale = await read(supportPerson.id);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: "work_changed" });
+    }
+  });
   test("يختار من تخصه باسمه، من فرعه وحده", async () => {
     const find = (cookie: string, q: string) =>
       w.must<CasePerson[]>(cookie, "GET", `/api/case-people?q=${encodeURIComponent(q)}`);

@@ -297,11 +297,14 @@ export const savedSearchesQuery = queryOptions({
   queryFn: () => api<SavedSearch[]>("/saved-searches"),
   staleTime: 300_000,
 });
-export const merchantsQuery = (filters: Filters) =>
+export const merchantsQuery = (filters: Filters, expectedUserId?: string) =>
   infiniteQueryOptions({
     queryKey: ["merchants", filters],
-    queryFn: ({ pageParam }) =>
-      api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`),
+    queryFn: ({ pageParam, signal }) =>
+      api<MerchantList>(`/merchants${queryString({ ...filters, cursor: pageParam })}`, {
+        signal,
+        ...(expectedUserId && { expectedUserId }),
+      }),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.nextCursor,
   });

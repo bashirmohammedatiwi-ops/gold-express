@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Picked } from "@/components/picked";
 import { Button, TextField } from "@/components/ui";
 import { useSearchText } from "@/lib/filters";
+import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { casePeopleQuery } from "@/lib/work-queries";
 
 /** مندوب أو موظف، بالاسم */
@@ -22,7 +24,11 @@ export function PersonPicker({
   error?: string | undefined;
 }) {
   const search = useSearchText();
-  const found = useQuery(casePeopleQuery(search.settled)).data;
+  const scope = useTicketScope();
+  const ready =
+    !!scope && !value && search.text.trim() === search.settled && search.settled.length > 1;
+  const query = useQuery({ ...casePeopleQuery(search.settled, scope, useMe().id), enabled: ready });
+  const found = ready && query.isSuccess ? query.data : undefined;
   if (value) {
     return <Picked name={value.name} detail={value.role} onChange={() => onChange(undefined)} />;
   }
@@ -32,12 +38,23 @@ export function PersonPicker({
         label={label}
         hint={hint}
         type="search"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
         placeholder="اسم المندوب أو الموظف"
         value={search.text}
         onChange={(event) => search.setText(event.target.value)}
         error={error}
       />
       <ul className="flex flex-wrap gap-2">
+        {ready && query.isError && (
+          <li role="alert">
+            تعذّر البحث{" "}
+            <Button type="button" onClick={() => void query.refetch()}>
+              أعد المحاولة
+            </Button>
+          </li>
+        )}
         {found?.map((person) => (
           <li key={person.id}>
             <Button variant="secondary" onClick={() => onChange(person)}>

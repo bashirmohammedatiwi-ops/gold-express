@@ -22,6 +22,7 @@ const priority = z.enum(TICKET_PRIORITY_CODES);
 
 /** مكالمة يسجلها موظف. بقية القنوات تصل من تطبيقاتها */
 export const ticketBody = z.object({
+  expectedUserId: z.uuid().optional(),
   /** يولده التطبيق، فإذا أُرسل مرتين لا تُفتح تذكرتان */
   requestId: z.uuid(),
   asker: z.enum(TICKET_ASKER_CODES),
@@ -43,6 +44,7 @@ export const ticketOpenedSchema = z.object({
   priority,
   /** يُقال لصاحبها */
   respondBy: z.string(),
+  reviewStatus: z.boolean().optional(),
 });
 export type TicketOpened = z.infer<typeof ticketOpenedSchema>;
 

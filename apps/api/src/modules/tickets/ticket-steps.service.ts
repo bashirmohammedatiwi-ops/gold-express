@@ -39,7 +39,7 @@ import {
   toFollowUp,
 } from "./ticket-moves.ts";
 import { canOwn, stepsFor, ticketsInScope } from "./ticket-rules.ts";
-import { subjectOf } from "./ticket-subject.ts";
+import { type Subject, subjectOf } from "./ticket-subject.ts";
 
 const MOST_COLLEAGUES = 200;
 
@@ -59,6 +59,9 @@ export class TicketStepsService {
   /** مكالمة سجلها موظف */
   open(actor: Actor, body: TicketBody, meta: RequestMeta): Promise<TicketOpened> {
     return this.#db.asActor(actor, async (tx) => {
+      if (body.expectedUserId !== undefined && body.expectedUserId !== actor.id)
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح نموذج المكالمة من جديد.");
+      // حتى عند الإعادة لا نرجع تذكرة إن خرج مصدر المكالمة من نطاق الموظف.
       const subject = await subjectOf(tx, actor, body);
       const { requestId, asker, topic, text, priority: chosen } = body;
       const person = body.aboutId
@@ -70,7 +73,7 @@ export class TicketStepsService {
         channel: "phone",
         openedBy: actor,
       });
-      if (!opened) return this.#openedBefore(tx, actor, requestId);
+      if (!opened) return this.#openedBefore(tx, actor, body, subject);
       await noticeRepeated(tx, opened);
       await writeAudit(tx, meta, {
         actor,
@@ -162,13 +165,39 @@ export class TicketStepsService {
     });
   }
 
-  async #openedBefore(tx: Tx, actor: Actor, requestId: string): Promise<TicketOpened> {
+  async #openedBefore(
+    tx: Tx,
+    actor: Actor,
+    body: TicketBody,
+    subject: Subject,
+  ): Promise<TicketOpened> {
     const [row] = await tx
       .select()
       .from(tickets)
-      .where(and(eq(tickets.requestId, requestId), eq(tickets.openedBy, actor.id)));
-    if (!row) throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
-    return openedOf(row);
+      .where(
+        and(
+          eq(tickets.requestId, body.requestId),
+          eq(tickets.openedBy, actor.id),
+          eq(tickets.channel, "phone"),
+          ticketsInScope(actor),
+        ),
+      );
+    // الموضوع والأولوية قد يعدلهما الفريق لاحقاً، فنطابق بيانات المكالمة الثابتة.
+    if (
+      !row ||
+      row.asker !== body.asker ||
+      row.merchantId !== subject.merchantId ||
+      row.shipmentId !== subject.shipmentId ||
+      row.text !== body.text ||
+      row.phone !== subject.phone ||
+      row.askerName !== subject.askerName ||
+      row.branchId !== subject.branchId
+    )
+      throw new AppError(409, "request_reused", "رقم العملية مستعمل لعملية أخرى");
+    return {
+      ...openedOf(row),
+      ...(row.repliedAt || row.status !== "open" ? { reviewStatus: true } : {}),
+    };
   }
 }
 

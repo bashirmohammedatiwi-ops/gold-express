@@ -95,9 +95,16 @@ export const casesModule: Module = {
       "/api/case-people",
       {
         onRequest: allow("cases.work", "tickets.work"),
-        schema: { querystring: casePeopleQuery, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          headers: readHeaders,
+          querystring: casePeopleQuery,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.people(actorOf(request), request.query.q),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return steps.people(reader(request), request.query.q);
+      },
     );
     app.get(
       "/api/cases/:id",

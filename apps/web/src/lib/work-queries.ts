@@ -270,10 +270,12 @@ export const caseColleaguesQuery = (id: number) =>
     queryKey: ["case", id, "colleagues"],
     queryFn: () => api<CasePerson[]>(`/cases/${id}/colleagues`),
   });
-export const casePeopleQuery = (q: string) =>
+export const casePeopleQuery = (q: string, scope: string, expectedUserId: string) =>
   queryOptions({
-    queryKey: ["case-people", q],
-    queryFn: () => api<CasePerson[]>(`/case-people${queryString({ q })}`),
+    queryKey: ["case-people", q, scope],
+    queryFn: ({ signal }) =>
+      api<CasePerson[]>(`/case-people${queryString({ q })}`, { signal, expectedUserId }),
+    gcTime: 0,
     enabled: q.length > 1,
   });
 export const chargesQuery = (filters: Filters) => listQuery<Charge>("charges", filters);
