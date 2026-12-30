@@ -8,7 +8,7 @@ import {
   problemOf,
   TOP_LEVEL,
 } from "@dahab/shared";
-import { and, asc, eq, ilike, inArray, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { branches, caseEvents, cases, merchants, roles, users } from "../../db/schema/index.ts";
@@ -130,28 +130,27 @@ export class CaseStepsService {
     });
   }
 
-  /** من تخصه الشكوى أو الحادث، بالاسم */
-  people(actor: Actor, q: string): Promise<CasePerson[]> {
+  /** البلاغ مقيد بنطاق الشخص الأصلي كما في personOf. التحميل يشمل التغطية ويستثني صاحبه. */
+  people(actor: Actor, q: string, purpose?: "charge"): Promise<CasePerson[]> {
+    if (purpose === "charge" && !can(actor, "differences.decide")) throw forbidden();
+    const eligible =
+      purpose === "charge"
+        ? and(colleaguesInScope(actor), ne(users.id, actor.id))
+        : usersInScope(actor);
+    const name = escapeLike(q);
     return this.#db.asActor(actor, (tx) =>
-      peopleWhere(
-        tx,
-        actor,
-        and(users.isActive, ilike(users.fullName, `%${escapeLike(q)}%`)),
-        MOST_FOUND,
-      ),
+      tx
+        .select({ id: users.id, name: users.fullName, role: roles.label })
+        .from(users)
+        .innerJoin(roles, eq(roles.key, users.role))
+        .where(and(eligible, users.isActive, ilike(users.fullName, `%${name}%`)))
+        .orderBy(desc(ilike(users.fullName, name)), asc(users.fullName), asc(users.id))
+        .limit(MOST_FOUND),
     );
   }
 }
 
 const MOST_FOUND = 8;
-const peopleWhere = (tx: Tx, actor: Actor, where: SQL | undefined, limit: number) =>
-  tx
-    .select({ id: users.id, name: users.fullName, role: roles.label })
-    .from(users)
-    .innerJoin(roles, eq(roles.key, users.role))
-    .where(and(colleaguesInScope(actor), where))
-    .orderBy(asc(users.fullName))
-    .limit(limit);
 
 /** ما يدخل سجل التغييرات. البقية في سجل القضية وحده */
 const AUDITED: Partial<Record<CaseStepBody["step"], AuditAction>> = {

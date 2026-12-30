@@ -61,7 +61,10 @@ function actionsOf(item: CaseDetail, me: ReturnType<typeof useMe>) {
         case "propose":
           return can(me, "compensations.propose");
         case "charge":
-          return can(me, "differences.decide");
+          return (
+            can(me, "differences.decide") &&
+            (kind === "cash_shortage" || can(me, "cases.work") || can(me, "tickets.work"))
+          );
         case "late_cash":
           return can(me, "cash.receive");
         default:

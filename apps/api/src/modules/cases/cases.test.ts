@@ -375,6 +375,36 @@ describe("الشكوى والبلاغ السري", () => {
     expect(await find(support, "%%")).toEqual([]);
   });
 
+  test("يتقدّم الاسم المطابق على أكثر من ثماني نتائج ولا يندمج شخصان بالاسم والدور نفسيهما", async () => {
+    const { rows } = await w.owner.query<{ id: string; full_name: string }>(
+      `insert into users(full_name,phone,role,scope,branch_id)
+        select case when n>10 then 'Zed%_88' else 'AA '||n||' Zed%_88' end,
+          '0787'||lpad(n::text,7,'0'),'operations','branch',$1
+        from generate_series(1,12) n returning id,full_name`,
+      [w.basra.id],
+    );
+    try {
+      const exact = rows
+        .filter((row) => row.full_name === "Zed%_88")
+        .map((row) => row.id)
+        .sort();
+      const find = () =>
+        w.must<CasePerson[]>(support, "GET", `/api/case-people?q=${encodeURIComponent("zed%_88")}`);
+      const found = await find();
+      expect(found).toHaveLength(8);
+      expect(found.slice(0, 2).map((row) => row.id)).toEqual(exact);
+      expect(await find()).toEqual(found);
+      await w.owner.query("update users set is_active=false where id=$1", [exact[0]]);
+      expect((await find()).filter((row) => row.name === "Zed%_88").map((row) => row.id)).toEqual(
+        exact.slice(1),
+      );
+    } finally {
+      await w.owner.query("delete from users where id=any($1::uuid[])", [
+        rows.map((row) => row.id),
+      ]);
+    }
+  });
+
   test("على المدير: للإدارة وحدها، ولا يراها فرعه", async () => {
     const id = await open(support, "complaint", { courierId: managerPerson.id });
     for (const cookie of [support, manager, region]) {
@@ -844,4 +874,51 @@ describe("زملاء تحويل القضية", () => {
       (await w.owner.query("select scope from users where id=$1", [privateOwner.owner_id])).rows,
     ).toEqual([{ scope: "company" }]);
   });
+});
+
+test("التغطية تسمح بالتحويل ولا تضيف شخصاً خارج النطاق إلى منتقي الشكوى", async () => {
+  const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+  const covering = await w.addPerson("support", "branch", { branchId: w.mosul.id });
+  await w.owner.query(
+    `insert into branch_covers(user_id,role,branch_id,starts_on,ends_on,reason,given_by,given_by_name)
+     values ($1,'support',$2,current_date-1,current_date+1,'تغطية البصرة',$3,'مدير')`,
+    [covering.id, w.basra.id, managerPerson.id],
+  );
+  const find = (cookie: string) =>
+    w.must<CasePerson[]>(cookie, "GET", `/api/case-people?q=${covering.phone}`);
+  expect(await find(support)).toEqual([]);
+  expect(await find(region)).toEqual([]);
+  expect(await find(w.cookies.admin)).toMatchObject([{ id: covering.id }]);
+  const forCharge = (phone: string) => `/api/case-people?purpose=charge&q=${phone}`;
+  expect((await w.call(support, "GET", forCharge(covering.phone))).statusCode).toBe(403);
+  expect(
+    (await w.call(manager, "GET", `/api/case-people?purpose=other&q=${covering.phone}`)).statusCode,
+  ).toBe(422);
+  expect(await find(manager)).toEqual([]);
+  expect(await w.must(manager, "GET", forCharge(covering.phone))).toMatchObject([
+    { id: covering.id },
+  ]);
+  expect(await w.must(region, "GET", forCharge(covering.phone))).toMatchObject([
+    { id: covering.id },
+  ]);
+  expect(await w.must(manager, "GET", forCharge(managerPerson.phone))).toEqual([]);
+  expect(await w.must(manager, "GET", forCharge(w.people.najafDriver.phone))).toEqual([]);
+  expect((await report(support, "complaint", { courierId: covering.id })).statusCode).toBe(422);
+  const choices = await w.must<CasePerson[]>(
+    manager,
+    "GET",
+    `/api/cases/${id}/colleagues?q=${covering.phone}`,
+  );
+  expect(choices).toMatchObject([{ id: covering.id }]);
+});
+
+test("توقف الموظف يخفيه من البحث ولا يمنع تسجيل بلاغ سابق بمعرّفه داخل النطاق", async () => {
+  const past = await w.addPerson(
+    "operations",
+    "branch",
+    { branchId: w.basra.id },
+    { isActive: false },
+  );
+  expect(await w.must(support, "GET", `/api/case-people?q=${past.phone}`)).toEqual([]);
+  expect((await report(support, "complaint", { courierId: past.id })).statusCode).toBe(201);
 });

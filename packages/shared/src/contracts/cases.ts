@@ -295,4 +295,7 @@ export type CaseCounts = z.infer<typeof caseCountsSchema>;
 /** موظف يُحوّل إليه، أو تخصه المشكلة */
 export const casePersonSchema = z.object({ id: z.uuid(), name: z.string(), role: z.string() });
 export type CasePerson = z.infer<typeof casePersonSchema>;
-export const casePeopleQuery = z.object({ q: text(100, 2) });
+export const casePeopleQuery = z.object({
+  q: text(100, 2),
+  purpose: z.literal("charge").optional(),
+});

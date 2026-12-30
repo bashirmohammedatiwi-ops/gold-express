@@ -107,7 +107,7 @@ export const casesModule: Module = {
       },
       async (request, reply) => {
         reply.header("Cache-Control", "no-store");
-        return steps.people(reader(request), request.query.q);
+        return steps.people(reader(request), request.query.q, request.query.purpose);
       },
     );
     app.get(

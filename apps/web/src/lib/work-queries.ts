@@ -275,11 +275,16 @@ export const caseQuery = (id: number, scope: string, expectedUserId: string) =>
     queryFn: ({ signal }) => api<CaseDetail>(`/cases/${id}`, { signal, expectedUserId }),
     ...LIVE,
   });
-export const casePeopleQuery = (q: string, scope: string, expectedUserId: string) =>
+export const casePeopleQuery = (
+  q: string,
+  scope: string,
+  expectedUserId: string,
+  purpose?: "charge",
+) =>
   queryOptions({
-    queryKey: ["case-people", q, scope],
+    queryKey: ["case-people", q, scope, purpose ?? "report"],
     queryFn: ({ signal }) =>
-      api<CasePerson[]>(`/case-people${queryString({ q })}`, { signal, expectedUserId }),
+      api<CasePerson[]>(`/case-people${queryString({ q, purpose })}`, { signal, expectedUserId }),
     gcTime: 0,
     enabled: q.length > 1,
   });
