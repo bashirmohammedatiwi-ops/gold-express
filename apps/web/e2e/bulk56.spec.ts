@@ -65,7 +65,7 @@ test("لا يعتمد معاينة المندوب السابق ويستعيد ا
   fail = false;
   await dialog.getByRole("button", { name: "إعادة المعاينة" }).click();
   await expect(dialog.getByText(/تدخل قائمة سالم/)).toBeVisible();
-  await expect(dialog.getByText(/يعيد النظام فحص كل المحدد/)).toBeVisible();
+  await expect(dialog.getByText(/يعيد النظام فحص الشحنات الجاهزة/)).toBeVisible();
   await expect(submit).toBeEnabled();
   await submit.evaluate((button: HTMLButtonElement) => {
     button.form?.requestSubmit();

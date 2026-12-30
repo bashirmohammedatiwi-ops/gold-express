@@ -9,7 +9,7 @@ const url = `/dispatch/scan?courierId=${courierId}&day=${day}`;
 const courierName = "حسن علي";
 const numbers = [shipmentNumber(670), shipmentNumber(671)];
 
-async function interrupted(page: Page, partial: boolean) {
+async function interrupted(page: Page, partial: boolean, skipped = false) {
   const writes: Record<string, unknown>[] = [];
   const checks: Record<string, unknown>[] = [];
   await page.route("**/api/dispatch/available?*", (r) =>
@@ -28,7 +28,11 @@ async function interrupted(page: Page, partial: boolean) {
   await page.route("**/api/shipments/bulk/preview", (r) =>
     r.fulfill({
       json: {
-        items: numbers.map((number) => ({ number, outcome: "changes", message: null, code: null })),
+        items: numbers.map((number, i) =>
+          skipped && i === 1
+            ? { number, outcome: "waits", message: "تنتظر موافقة", code: "over_load" }
+            : { number, outcome: "changes", message: null, code: null },
+        ),
         courier: { courierId, courierName, before: 2, after: 4, load: 30 },
       },
     }),
@@ -39,7 +43,7 @@ async function interrupted(page: Page, partial: boolean) {
   });
   await page.route("**/api/dispatch/pick-status", (r) => {
     checks.push(r.request().postDataJSON());
-    return r.fulfill({ json: { confirmed: partial ? numbers.slice(0, 1) : numbers } });
+    return r.fulfill({ json: { confirmed: partial || skipped ? numbers.slice(0, 1) : numbers } });
   });
   await page.goto(url);
   const scanner = page.getByLabel("الماسح", { exact: true });
@@ -142,4 +146,18 @@ test("مراجعة الدفعة العالقة تخص يومها وحده ولا
   await expect(page.getByRole("heading", { name: "استعادة دفعة الإسناد" })).toBeVisible();
   expect(writes).toHaveLength(1);
   expect(checks).toHaveLength(1);
+});
+
+test("استعادة جميع الشحنات المرسلة تبقي المستبعدة من المعاينة في قائمة المسح", async ({ page }) => {
+  const { writes, checks } = await interrupted(page, false, true);
+  expect(writes[0]?.items).toEqual([expect.objectContaining({ number: numbers[0] })]);
+  expect(checks[0]?.items).toEqual(writes[0]?.items);
+  await expect(page.getByText("تأكّد إسناد كل الشحنات المرسلة")).toBeVisible();
+  await page.getByRole("button", { name: "إنهاء الاستعادة" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "القائمة 1" }).click();
+  const list = page.getByRole("dialog");
+  await expect(list).toContainText(shipmentNumber(671));
+  await expect(list).not.toContainText(shipmentNumber(670));
+  expect(writes).toHaveLength(1);
 });

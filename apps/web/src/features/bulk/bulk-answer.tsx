@@ -60,18 +60,36 @@ const Because = ({ reason: { message, numbers } }: { reason: Reason }) => (
 export function BulkAnswer({
   result,
   isDone,
+  skipped = [],
   effect,
   accepted,
   onAccept,
 }: {
   result: BulkResult;
   isDone: boolean;
+  skipped?: readonly string[];
   /** ماذا يعني التغيير لمن تغيرت */
   effect: ReactNode;
   accepted: readonly AssignQuestion[];
   onAccept: (question: AssignQuestion, on: boolean) => void;
 }) {
-  const { changes, questions, answers, refused, failed } = groupsOf(result.items);
+  const omitted = new Set(isDone ? skipped : []);
+  const sent = result.items.filter(({ number }) => !omitted.has(number));
+  const { changes, questions, answers, refused, failed } = groupsOf(sent);
+  const previous = new Map<string, Reason>();
+  for (const { number, code, message, outcome } of result.items) {
+    if (!omitted.has(number)) continue;
+    const reason =
+      message ||
+      (outcome === "failed"
+        ? "تعذّر فحص الشحنة"
+        : outcome === "waits"
+          ? "بانتظار جواب"
+          : "غير جاهزة");
+    const group = previous.get(reason);
+    if (group) group.numbers.push(number);
+    else previous.set(reason, { code: code ?? "", message: reason, numbers: [number] });
+  }
   const agreed = accepted.filter((code) => !questions.some((question) => question.code === code));
   const decisions = questions.reduce((sum, { numbers }) => sum + numbers.length, answers.length);
   const refusals = refused.reduce((sum, { numbers }) => sum + numbers.length, 0);
@@ -79,6 +97,11 @@ export function BulkAnswer({
   return (
     <div className="grid gap-3" aria-live="polite">
       <section aria-label={isDone ? "حصيلة التنفيذ" : "ملخص المعاينة"} className="grid gap-2">
+        {omitted.size > 0 && (
+          <b>
+            أُرسلت للتنفيذ {formatNumber(sent.length)} من {formatNumber(result.items.length)}
+          </b>
+        )}
         <div aria-hidden className="flex h-2 overflow-hidden rounded-full">
           <span className="bg-good" style={{ flexGrow: changes.length }} />
           <span className="bg-gold" style={{ flexGrow: decisions }} />
@@ -95,6 +118,9 @@ export function BulkAnswer({
             متعذر <b>{formatNumber(stopped)}</b>
           </span>
         </div>
+        {!isDone && changes.length > 0 && changes.length < result.items.length && (
+          <p className="text-sm font-semibold">سيُرسل الجاهز فقط. تبقى بقية الشحنات للمراجعة.</p>
+        )}
       </section>
       {(changes.length > 0 || isDone) && (
         <Notice tone={changes.length > 0 ? "good" : "neutral"}>
@@ -111,6 +137,9 @@ export function BulkAnswer({
             </>
           )}
         </Notice>
+      )}
+      {isDone && decisions + stopped > 0 && (
+        <b>أُرسلت ولم تتغيّر: {formatNumber(decisions + stopped)}</b>
       )}
       {(decisions > 0 || agreed.length > 0) && (
         <Notice tone="warn">
@@ -164,6 +193,21 @@ export function BulkAnswer({
           <span className="text-ink">لم تتغير. أعد المحاولة عليها</span>
           <Numbers numbers={failed} />
         </Notice>
+      )}
+      {previous.size > 0 && (
+        <section aria-label="لم تُرسل للتنفيذ">
+          <Notice tone="neutral">
+            <b className="block text-base">لم تُرسل للتنفيذ: {formatNumber(omitted.size)}</b>
+            <p className="text-sm">
+              الأسباب من المعاينة السابقة. أعد معاينة الباقي للتحقّق من حالتها الآن.
+            </p>
+            <ul className="grid gap-1.5">
+              {Array.from(previous.values(), (reason) => (
+                <Because key={reason.message} reason={reason} />
+              ))}
+            </ul>
+          </Notice>
+        </section>
       )}
     </div>
   );

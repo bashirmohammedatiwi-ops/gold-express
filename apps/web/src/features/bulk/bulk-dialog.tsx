@@ -94,7 +94,7 @@ export function BulkDialog({
   const [targetDay] = useState(() => day ?? isoDayOf(new Date()));
   const [uncertain, setUncertain] = useState(false);
   const sending = useRef(false);
-  // العقد الحالي يعيد فحص الكل. حصر التنفيذ بالجاهز يحتاج قائمة موافقة يتحقق منها الخادم.
+  // المعاينة تشمل التحديد كله. نحتفظ بأرقام العمليات نفسها عند إرسال الجاهز فقط.
   const body = {
     action,
     items,
@@ -102,22 +102,25 @@ export function BulkDialog({
     expectedUserId: expectedUserId ?? me.id,
     ...(courierId && { courierId, day: targetDay }),
   };
-  const checked = (result: BulkResult) => {
+  const checked = (result: BulkResult, selection: typeof items) => {
     if (
       !Array.isArray(result?.items) ||
-      result.items.length !== items.length ||
+      result.items.length !== selection.length ||
       result.items.some(
-        (item, i) => item?.number !== items[i]?.number || !BULK_OUTCOMES.includes(item.outcome),
+        (item, i) => item?.number !== selection[i]?.number || !BULK_OUTCOMES.includes(item.outcome),
       ) ||
       (result.courier?.courierId ?? "") !== courierId
     )
       throw new Error("لم تتطابق النتيجة مع الاختيار");
     return result;
   };
-  type Submission = typeof body & { note: string };
+  type Submission = { payload: typeof body & { note: string }; reviewed: BulkResult["items"] };
   const request = async (path: string, input: typeof body, signal?: AbortSignal) => {
     try {
-      return checked(await api<BulkResult>(path, { method: "POST", body: input, signal }));
+      return checked(
+        await api<BulkResult>(path, { method: "POST", body: input, signal }),
+        input.items,
+      );
     } catch (error) {
       if (
         !signal?.aborted &&
@@ -133,7 +136,7 @@ export function BulkDialog({
   const client = useQueryClient();
   const save = useMutation({
     retry: false,
-    mutationFn: async (input: Submission) => {
+    mutationFn: async ({ payload: input, reviewed }: Submission) => {
       onAttempt?.(input.items);
       const result = await request("/shipments/bulk", input);
       // لا نزيل نجاحاً متأخراً من قائمة أخرى فتحت بعد مغادرة شاشة المسح.
@@ -142,7 +145,11 @@ export function BulkDialog({
           result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number),
         );
       }
-      return result;
+      const received = new Map(result.items.map((item) => [item.number, item]));
+      return {
+        result: { ...result, items: reviewed.map((item) => received.get(item.number) ?? item) },
+        skipped: reviewed.filter((item) => !received.has(item.number)).map((item) => item.number),
+      };
     },
     onSuccess: async () => {
       forgetSaved();
@@ -155,7 +162,7 @@ export function BulkDialog({
       await client.refetchQueries({ type: "active", queryKey: ["dispatch-available"] });
     },
   });
-  const done = save.data;
+  const done = save.data?.result;
   // التحديث الخلفي قد يخرج شحنة من نتائج البحث أثناء فتح المعاينة.
   // احتفظ بنتيجة ما نُفّذ وبهوية الطلب الذي ضاع ردّه إلى أن تُحسم النتيجة.
   const stale =
@@ -195,7 +202,7 @@ export function BulkDialog({
           error.status === 429
         )
           setUncertain(true);
-        else if (!uncertain) onResolved?.(input.items);
+        else if (!uncertain) onResolved?.(input.payload.items);
       },
     });
   };
@@ -230,7 +237,12 @@ export function BulkDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (!mayPreview || !ready || (action !== "assign" && !note.trim())) return;
-          send({ ...body, note: note.trim() });
+          if (!result) return;
+          const selected = items.filter((_, index) => result.items[index]?.outcome === "changes");
+          send({
+            payload: { ...body, items: selected, note: note.trim() },
+            reviewed: result.items,
+          });
         }}
       >
         <fieldset className="grid min-w-0 gap-4" disabled={!editing && !done}>
@@ -262,6 +274,7 @@ export function BulkDialog({
             <BulkAnswer
               result={result}
               isDone={done !== undefined}
+              skipped={save.data?.skipped}
               effect={
                 action === "assign" ? <LoadAfter courier={result.courier} /> : EFFECTS[action]
               }
@@ -310,14 +323,13 @@ export function BulkDialog({
         {mayPreview && ready > 0 && (
           <>
             <p className="text-sm text-muted">
-              يعيد النظام فحص كل المحدد عند التنفيذ ({formatNumber(items.length)}). قد تتغيّر شحنة
-              متعذرة الآن إذا أصبحت مؤهلة.
+              يعيد النظام فحص الشحنات الجاهزة عند التنفيذ، وقد تتغيّر أهليتها.
             </p>
             {errors.courierId && <p role="alert">{errors.courierId}</p>}
             <FormActions
               save={save}
               disabled={action !== "assign" && !note.trim()}
-              label={`نفّذ على المحدد (${formatNumber(items.length)})`}
+              label={`نفّذ على الجاهز فقط (${formatNumber(ready)})`}
               onCancel={onClose}
             />
           </>

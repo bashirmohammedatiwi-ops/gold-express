@@ -361,3 +361,51 @@ test("التحقق بعد انقطاع الرد يعيد أرقام الإسنا
   ]);
   expect(await status()).toEqual({ confirmed: [] });
 });
+
+test("تنفيذ الجاهز وحده يستبعد ما أصبح مؤهلاً لاحقاً ويعيد فحص ما تغيّر قبل الاعتماد", async () => {
+  const branch = { branchId: w.basra.id };
+  const target = await w.addPerson("courier", "branch", branch);
+  const other = await w.addPerson("courier", "branch", branch);
+  await setUp(target.id, 2);
+  const stable = await w.stored();
+  const changed = await w.stored();
+  const excluded = await w.stored();
+  const body = {
+    action: "assign",
+    courierId: target.id,
+    items: listed([stable, changed, excluded]),
+  };
+  const preview = await bulk(supervisor, PREVIEW, body);
+  expect(outcomes(preview)).toEqual(["changes", "changes", "over_load"]);
+  const ready = body.items.filter((_, index) => preview.items[index]?.outcome === "changes");
+  expect(ready.map(({ number }) => number)).toEqual([stable, changed]);
+
+  // زادت الحمولة، وأسند زميله الشحنة الثانية إلى مندوب آخر أثناء قراءة المعاينة.
+  await setUp(target.id, 3);
+  const moved = await bulk(manager, EXECUTE, {
+    action: "assign",
+    courierId: other.id,
+    items: listed([changed]),
+  });
+  expect(outcomes(moved)).toEqual(["changes"]);
+  expect(outcomes(await bulk(supervisor, PREVIEW, body))).toEqual([
+    "changes",
+    "planned_elsewhere",
+    "changes",
+  ]);
+
+  const result = await bulk(supervisor, EXECUTE, { ...body, items: ready });
+  expect(result.items).toMatchObject([
+    { number: stable, outcome: "changes" },
+    { number: changed, outcome: "waits", code: "planned_elsewhere" },
+  ]);
+  expect(result.courier).toMatchObject({ before: 0, after: 1, load: 3 });
+  expect(await plannedFor(stable)).toBe(target.id);
+  expect(await plannedFor(changed)).toBe(other.id);
+  expect(await plannedFor(excluded)).toBeNull();
+  const { rows } = await w.owner.query(
+    "select id from processed_requests where id = any($1::uuid[])",
+    [body.items.map(({ requestId }) => requestId)],
+  );
+  expect(rows).toEqual([{ id: body.items[0]?.requestId }]);
+});

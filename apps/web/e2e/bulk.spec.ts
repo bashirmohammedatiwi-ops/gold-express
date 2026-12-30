@@ -42,6 +42,7 @@ test("يحدد شحنات، ويرى ما سيتغير وما لا ولماذا�
   await shotAll(page, "bulk-bar");
   await page.getByRole("button", { name: "أسندها إلى مندوب" }).click();
   const dialog = page.getByRole("dialog");
+  const firstPreview = page.waitForRequest("**/api/shipments/bulk/preview");
   await dialog.getByLabel("المندوب").selectOption(courier.courierId);
   await expect(dialog.getByText(/^لا تتغير/)).toBeVisible();
   await expect(dialog.getByText(/موزعة عليه من قبل/)).toBeVisible();
@@ -65,19 +66,19 @@ test("يحدد شحنات، ويرى ما سيتغير وما لا ولماذا�
   const saved = page.waitForResponse("**/api/shipments/bulk");
   await dialog.getByRole("button", { name: /^نفّذ على/ }).click();
   const response = await saved;
-  expect((await response.json()).items).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ number: ready, outcome: "changes" }),
-      expect.objectContaining({ number: assigned, outcome: "refused", code: "already_his" }),
-    ]),
-  );
+  expect(response.request().postDataJSON().items).toEqual([
+    expect.objectContaining({ number: ready }),
+  ]);
+  expect((await response.json()).items).toEqual([
+    expect.objectContaining({ number: ready, outcome: "changes" }),
+  ]);
   await expect(dialog.getByText(/^تغيرت/)).toBeVisible();
   await shotAll(page, "bulk-done");
   await expect(dialog.getByRole("region", { name: "حصيلة التنفيذ" })).toContainText("تم التنفيذ");
   await expect(dialog.getByRole("button", { name: "انسخ أرقام الباقي" })).toBeVisible();
   const retry = page.waitForRequest("**/api/shipments/bulk/preview");
   await dialog.getByRole("button", { name: /^أعد المحاولة على الباقي/ }).click();
-  const original = response.request().postDataJSON().items;
+  const original = (await firstPreview).postDataJSON().items;
   expect((await retry).postDataJSON()).toMatchObject({
     items: [original.find((item: { number: string }) => item.number === assigned)],
     accepted: [],
