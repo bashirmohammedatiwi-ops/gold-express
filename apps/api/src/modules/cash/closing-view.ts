@@ -54,8 +54,10 @@ export async function viewClosing(tx: Tx, actor: Actor, id: number): Promise<Cas
       and(
         eq(cashClosings.id, id),
         inBranches(actor, cashClosings.branchId),
-        // المندوب يرى إقفاله هو
-        can(actor, "branches.read") ? undefined : eq(cashClosings.courierId, actor.id),
+        // رؤية دليل الفروع وحدها لا تسمح للمندوب بفتح محضر غيره.
+        can(actor, "money.read") || can(actor, "couriers.supervise") || can(actor, "cash.receive")
+          ? undefined
+          : eq(cashClosings.courierId, actor.id),
       ),
     );
   if (!found) throw notFound("استلام النقد");

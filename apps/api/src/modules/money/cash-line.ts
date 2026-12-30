@@ -11,16 +11,18 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } fro
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { accounts, users } from "../../db/schema/index.ts";
+import { accounts, branches, users } from "../../db/schema/index.ts";
 import { type Column, sheet } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import { named } from "../../exports/filters.ts";
-import { actorOf, allow } from "../../http/guards.ts";
+import { allow } from "../../http/guards.ts";
 import type { App } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
+import { notFound } from "../../lib/errors.ts";
 import { countsCash, receivesCash } from "../../lib/hidden-cash.ts";
-import { branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
+import { branchesInScope, branchNameOf, inBranches, qualified } from "../../lib/scope.ts";
 import { uncountedBoxes } from "../money-reports/own-box.ts";
+import { moneyHeaders, moneyReader } from "./money-reader.ts";
 
 /** ما يظهر من أصحاب كل محطة */
 const SHOWN = 10;
@@ -68,9 +70,14 @@ const cashLine = (
   branchId: number | undefined,
   size = SHOWN,
 ): Promise<CashStop[]> =>
-  db.asActor(actor, (tx) =>
+  db.asActor(actor, async (tx) => {
+    if (
+      branchId !== undefined &&
+      !(await tx.$count(branches, and(eq(branches.id, branchId), branchesInScope(actor))))
+    )
+      throw notFound("الفرع");
     // الحسابات تُقرأ بصلاحية الدفتر، فالنطاق شرط مكتوب هنا
-    elevated(tx, async () => {
+    return elevated(tx, async () => {
       const inPlace = (place: PgColumn) =>
         and(inBranches(actor, place), branchId ? eq(place, branchId) : undefined);
       const seen = CASH_STOP_CODES.filter(
@@ -90,8 +97,8 @@ const cashLine = (
         if (willCount(actor, stop.code)) return withoutAmounts(stop);
         return isOwnIn(stop.code) ? withoutAmounts(stop, actor.id) : stop;
       });
-    }),
-  );
+    });
+  });
 
 /**
  * ما سيعدّه من يسأل. مدير الفرع يشهد على إقفال المندوب، والإدارة لا تقف أمامه.
@@ -174,9 +181,13 @@ export function cashLineRoutes(app: App, exporter: Exporter, db: Db): void {
     "/api/cash-line",
     {
       onRequest: allow("money.read"),
-      schema: { querystring: cashLineQuery, response: { 200: z.array(cashStopSchema) } },
+      schema: {
+        headers: moneyHeaders,
+        querystring: cashLineQuery,
+        response: { 200: z.array(cashStopSchema) },
+      },
     },
-    async (request) => cashLine(db, actorOf(request), request.query.branchId),
+    async (request, reply) => cashLine(db, moneyReader(request, reply), request.query.branchId),
   );
   exporter.route(app, {
     name: "cash-line",
@@ -191,7 +202,8 @@ export function cashLineRoutes(app: App, exporter: Exporter, db: Db): void {
       return {
         title: "أين النقد الآن",
         sheets: [sheet("أصحاب النقد", HOLDERS, rows.slice(0, maxRows))],
-        complete: stops.every(({ count, holders }) => count === holders.length),
+        complete:
+          rows.length <= maxRows && stops.every(({ count, holders }) => count === holders.length),
       };
     },
   });

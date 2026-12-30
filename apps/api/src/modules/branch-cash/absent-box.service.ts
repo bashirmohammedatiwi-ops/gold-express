@@ -25,6 +25,7 @@ import {
   checksWhere,
   countBox,
   counterOf,
+  countersOf,
   settleCheck,
   viewCheck,
 } from "./box-checks.service.ts";
@@ -57,8 +58,11 @@ export class AbsentBoxService {
         const waiting = (await checksWhere(tx, actor, here)).filter(
           ({ waitsFor, ownerId }) => waitsFor === "witness" && ownerId !== actor.id,
         );
-        const counters = await Promise.all(waiting.map(({ id }) => counterOf(tx, id)));
-        return waiting.filter((_, index) => counters[index] !== actor.id);
+        const counters = await countersOf(
+          tx,
+          waiting.map(({ id }) => id),
+        );
+        return waiting.filter(({ id }) => counters.get(id) !== actor.id);
       }),
     );
   }

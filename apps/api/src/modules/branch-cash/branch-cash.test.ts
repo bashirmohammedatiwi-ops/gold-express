@@ -53,6 +53,30 @@ async function deliver(): Promise<string> {
   return number;
 }
 
+test("يوم الفرع وسجل الأيام يتحققان من الحساب الحالي ونطاق الفرع", async () => {
+  await putInBox(w, cashier.id, w.basra.id, 300_000);
+  for (const path of ["/api/branch-day", "/api/branch-days"]) {
+    const read = (id: string, branchId = w.basra.id) =>
+      w.app.inject({
+        method: "GET",
+        url: `${path}?branchId=${branchId}`,
+        headers: { "x-expected-user-id": id },
+        cookies: { dahab_session: cashierCookie },
+      });
+    const valid = await read(cashier.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    const changed = await read(treasurer.id);
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({ code: "work_changed" });
+    expect(changed.body).not.toContain(cashier.id);
+    expect((await read("bad")).statusCode).toBe(422);
+    const foreign = await read(cashier.id, w.mosul.id);
+    if (path === "/api/branch-day") expect(foreign.statusCode).toBe(422);
+    else expect(foreign.json()).toMatchObject({ items: [] });
+  }
+});
+
 describe("جرد الصندوق", () => {
   test("المطابق يُقفل في خطوة، والفرق ينتظر إعادة العدّ أو تثبيته", async () => {
     await putInBox(w, cashier.id, w.basra.id, 300_000);
@@ -297,6 +321,41 @@ describe("صندوق صاحبه غائب", () => {
   const boxOf = async ({ id }: Person) => (await now()).boxes.find(({ ownerId }) => ownerId === id);
   const waiting = (cookie: string) => w.must<BoxCheck[]>(cookie, "GET", "/api/box-witness");
 
+  test("يتبع كل صندوق آخر من عدّه دون خلط صناديق لها الاسم نفسه", async () => {
+    const first = await w.addPerson(
+      "accountant",
+      "branch",
+      { branchId: w.basra.id },
+      { fullName: "موظف الصندوق" },
+    );
+    const second = await w.addPerson(
+      "accountant",
+      "branch",
+      { branchId: w.basra.id },
+      { fullName: "موظف الصندوق" },
+    );
+    await putInBox(w, first.id, w.basra.id, 100_000);
+    await putInBox(w, second.id, w.basra.id, 200_000);
+    const a = (await countFor(manager, 90_000, first.id)).json<BoxCheck>();
+    const b = (await countFor(manager, 190_000, second.id)).json<BoxCheck>();
+    expect((await waiting(w.cookies.supervisor)).map((row) => row.id)).toEqual([a.id, b.id]);
+    expect(await waiting(manager)).toEqual([]);
+    const firstAgain = await check(95_000, await w.signIn(first));
+    expect(firstAgain.id).toBe(a.id);
+    expect(firstAgain.counts.map((row) => row.total)).toEqual([90_000, 95_000]);
+    expect(await waiting(w.cookies.supervisor)).toMatchObject([
+      { id: b.id, counts: [{ total: 190_000 }] },
+    ]);
+    const state = await now();
+    expect(state.boxes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ownerId: first.id, state: "difference", counted: null }),
+        expect.objectContaining({ ownerId: second.id, state: "witness", counted: null }),
+      ]),
+    );
+    expect(state.canClose).toBe(false);
+  });
+
   test("يعدّه المدير ويشهد غيره، فيُقفل الفرع والفرق باسم صاحبه", async () => {
     await check(0);
     const gone = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
@@ -350,4 +409,78 @@ describe("صندوق صاحبه غائب", () => {
     await putInBox(w, cashier.id, w.basra.id, 1000);
     expect((await witness(w.cookies.supervisor, id, false)).json().code).toBe("box_moved");
   });
+});
+
+test("تغيّر الحساب يوقف أوامر الغياب والإقفال وقراءات لوحة المحاسب", async () => {
+  const changed = async (path: string, payload?: Record<string, unknown>) => {
+    const response = await w.app.inject({
+      url: `/api/${path}`,
+      method: payload ? "POST" : "GET",
+      ...(payload ? { payload } : {}),
+      headers: { "x-expected-user-id": courier.id },
+      cookies: { dahab_session: payload ? manager : w.cookies.admin },
+    });
+    expect(response.json().code, path).toBe("work_changed");
+    expect(response.statusCode, path).toBe(409);
+  };
+  const branchId = w.basra.id;
+  await changed("branch-days", { branchId, note: null });
+  await changed("absent-boxes", { ownerId: cashier.id, branchId, notes: notesOf(5000) });
+  await changed(`couriers/${courier.id}/absence`, { note: "تعذّر الاتصال بالمندوب" });
+  for (const path of [
+    `remit-plan?branchId=${branchId}`,
+    "remit-branches",
+    "box-flags?open=true",
+    "box-checks",
+    "old-cash",
+    `box-moves?branchId=${branchId}`,
+    "cash-transfers?kind=remit&open=true",
+    `payout-counts?branchId=${branchId}`,
+    "official-fees",
+    "reports/position",
+    "reports/profits?from=2026-01-01&to=2026-01-02&by=branch",
+    "reports/settlements?from=2026-01-01&to=2026-01-02",
+  ])
+    await changed(path);
+});
+
+test("تطابق الحساب يسبق فتح دفعة أو توريد أو اتخاذ قرار في جلسة أخرى", async () => {
+  for (const [method, path] of [
+    ["GET", "cash-transfers/1"],
+    ["GET", "payouts/1"],
+    ["GET", "payouts?view=approve"],
+    ["POST", "payouts/1/approve"],
+    ["POST", "box-flags/1/clear"],
+    ["POST", `old-cash/${cashier.id}/merge`],
+    ["POST", "cash-transfers/1/witness"],
+  ] as const) {
+    const response = await w.app.inject({
+      method,
+      url: `/api/${path}`,
+      headers: { "x-expected-user-id": courier.id },
+      cookies: { dahab_session: manager },
+    });
+    expect(response.statusCode, path).toBe(409);
+    expect(response.json().code, path).toBe("work_changed");
+  }
+});
+
+test("الجلسة المتغيرة لا تكتب جرداً أو توضيحاً أو تأشيراً على حركة", async () => {
+  for (const [path, payload, cookie] of [
+    ["box-checks", { notes: notesOf(5000) }, cashierCookie],
+    ["box-checks/1/accept", { note: "راجعت المبلغ" }, cashierCookie],
+    ["box-checks/1/undo", { note: null }, cashierCookie],
+    ["box-flags", { entryId: 1, reason: "حركة للمراجعة" }, manager],
+    ["box-flags/1/explain", { explanation: "تمويل الصباح" }, cashierCookie],
+  ] as const) {
+    const res = await w.app.inject({
+      method: "POST",
+      url: `/api/${path}`,
+      payload,
+      headers: { "x-expected-user-id": courier.id },
+      cookies: { dahab_session: cookie },
+    });
+    expect(res.statusCode, path).toBe(409);
+    expect(res.json().code, path).toBe("work_changed");
+  }
 });

@@ -107,8 +107,21 @@ export const cashCountBody = z.object({
   oldSystem: oldSystemCountBody.nullable().optional(),
 });
 export type CountInput = z.output<typeof cashCountBody>;
+/** null لأول عدّ. إصدارات الهاتف الأقدم لا ترسل صورة المحضر التي رأتها. */
+const closingReview = z.object({
+  id,
+  counts: z.number().int().positive(),
+  answer: z.enum(CLOSING_ANSWERS).nullable(),
+});
+export const courierCountBody = cashCountBody.extend({
+  review: closingReview.nullable().optional(),
+});
+export type CourierCountInput = z.output<typeof courierCountBody>;
 export const closingAnswerBody = z.object({ answer: z.enum(CLOSING_ANSWERS) });
-export const closingWitnessBody = z.object({ note: optionalText(400) });
+export const closingWitnessBody = z.object({
+  note: optionalText(400),
+  review: closingReview.optional(),
+});
 
 export const closingListQuery = z.object({
   branchId: idText.optional(),

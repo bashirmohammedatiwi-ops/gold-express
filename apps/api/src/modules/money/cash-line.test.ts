@@ -56,8 +56,8 @@ test("الفرع يرى نقده وحده، ولا يرى صندوق الإدا�
     ["couriers", 50_000],
     ...boxes,
   ]);
-  const other = await line(w.cookies.manager, `?branchId=${w.najaf.id}`);
-  expect(other.every(({ amount, holders }) => amount === 0 && holders.length === 0)).toBe(true);
+  const empty = await line(w.cookies.admin, `?branchId=${w.najaf.id}`);
+  expect(empty.every(({ amount, holders }) => amount === 0 && holders.length === 0)).toBe(true);
 });
 
 test("من يشهد على الإقفال يعرف من يحمل نقداً، لا كم يحمل", async () => {
@@ -73,4 +73,45 @@ test("من يشهد على الإقفال يعرف من يحمل نقداً، ل
 test("من يعدّ النقد لا يراه", async () => {
   const cookie = await w.signIn(cashier);
   expect((await w.call(cookie, "GET", "/api/cash-line")).statusCode).toBe(403);
+});
+
+test("الفرع خارج النطاق ليس صفراً، حتى في التصدير ومن حساب الإقليم", async () => {
+  const person = await w.addPerson("region_manager", "region", { regionId: w.south.id });
+  const region = await w.signIn(person);
+  expect(amounts(await line(region, `?branchId=${w.basra.id}`))).toContainEqual([
+    "branches",
+    300_000,
+  ]);
+  for (const path of ["/api/cash-line?", "/api/exports/cash-line?format=xlsx&"]) {
+    for (const [cookie, branchId] of [
+      [w.cookies.manager, w.najaf.id],
+      [region, w.mosul.id],
+      [w.cookies.admin, 2147483647],
+    ] as const) {
+      const res = await w.call(cookie, "GET", `${path}branchId=${branchId}`);
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ code: "not_found" });
+      expect(res.body).not.toContain(cashier.id);
+    }
+  }
+});
+test("خط النقد يتأكد من الموظف ولا يُخزّن", async () => {
+  const cookie = w.cookies.manager;
+  const { user } = await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me");
+  const read = (id: string) =>
+    w.app.inject({
+      method: "GET",
+      url: "/api/cash-line",
+      headers: { "x-expected-user-id": id },
+      cookies: { dahab_session: cookie },
+    });
+  const valid = await read(user.id);
+  expect(valid.statusCode).toBe(200);
+  expect(valid.headers["cache-control"]).toContain("no-store");
+  expect(valid.json()).toEqual(await line(cookie));
+  const changed = await read(cashier.id);
+  expect(changed.statusCode).toBe(409);
+  expect(changed.json()).toMatchObject({ code: "work_changed" });
+  expect(changed.body).not.toContain(w.people.courier.id);
+  expect((await read("bad")).statusCode).toBe(422);
 });

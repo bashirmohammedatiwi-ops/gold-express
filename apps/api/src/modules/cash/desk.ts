@@ -18,15 +18,16 @@ export const cashDesk = (db: Db, actor: Actor, branchId: number): Promise<DeskRo
 
 export async function deskOf(tx: Tx, branchId: number): Promise<DeskRow[]> {
   const couriers = await couriersOfBranch(tx, branchId);
-  const closings = await latestClosings(tx, branchId);
+  const closings = new Map((await latestClosings(tx, branchId)).map((row) => [row.courierId, row]));
   const waiting = await withCash(tx, branchId);
   const out = await teamStillOut(
     tx,
     and(isNotNull(courierSetups.mainCourierId), eq(users.branchId, branchId)),
   );
+  const byMain = Map.groupBy(out, (member) => member.mainId);
   const rows = couriers.flatMap((courier) => {
-    const closing = closings.find(({ courierId }) => courierId === courier.id);
-    const member = out.find(({ mainId }) => mainId === courier.id);
+    const closing = closings.get(courier.id);
+    const member = byMain.get(courier.id)?.[0];
     const row = rowOf(courier, closing, { hasCash: waiting.has(courier.id), member });
     return row ? [row] : [];
   });
@@ -68,7 +69,7 @@ function rowOf(
 
 const latestClosings = (tx: Tx, branchId: number): Promise<ClosingRecord[]> =>
   tx
-    .select()
+    .selectDistinctOn([cashClosings.courierId])
     .from(cashClosings)
     .where(
       and(
@@ -82,7 +83,7 @@ const latestClosings = (tx: Tx, branchId: number): Promise<ClosingRecord[]> =>
         ),
       ),
     )
-    .orderBy(desc(cashClosings.id));
+    .orderBy(cashClosings.courierId, desc(cashClosings.id));
 
 /** من عليه نقد شحنات لم يُعدّ بعد */
 async function withCash(tx: Tx, branchId: number): Promise<Set<string | null>> {

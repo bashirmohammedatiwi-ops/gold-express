@@ -14,6 +14,7 @@ import { z } from "zod";
 import { type Column, sheet } from "../../exports/document.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { moneyHeaders, moneyReader } from "../money/money-reader.ts";
 import { OfficialFeesService } from "./official-fees.service.ts";
 
 const SEES: [Permission, ...Permission[]] = ["money.read", "cash.receive"];
@@ -50,8 +51,11 @@ export const officialFeesModule: Module = {
 
     app.get(
       "/api/official-fees",
-      { onRequest: allow(...SEES), schema: { response: { 200: officialFeesSchema } } },
-      async (request) => fees.read(actorOf(request)),
+      {
+        onRequest: allow(...SEES),
+        schema: { headers: moneyHeaders, response: { 200: officialFeesSchema } },
+      },
+      async (request, reply) => fees.read(moneyReader(request, reply)),
     );
     exporter.route(app, {
       name: "official-fees",

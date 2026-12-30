@@ -101,14 +101,16 @@ async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtW
     .select()
     .from(courierLeaves)
     .where(and(mine(courierLeaves.courierId), sql`${courierLeaves.to} >= ${place.today}`));
+  const daysByCourier = Map.groupBy(days, (day) => day.courierId);
+  const leavesByCourier = Map.groupBy(leaves, (leave) => leave.courierId);
   return rows.map(({ branchId, mainId, mainName, ...user }) => {
-    const mineOf = days.filter((day) => day.courierId === user.id);
+    const mineOf = daysByCourier.get(user.id) ?? [];
     const day = mineOf.find((row) => row.closedAt === null) ?? mineOf.at(-1) ?? null;
     return {
       ...user,
       branchId: branchId ?? 0,
       main: mainId && mainName ? { id: mainId, name: mainName } : null,
-      leaves: leaves.filter((leave) => leave.courierId === user.id),
+      leaves: leavesByCourier.get(user.id) ?? [],
       day,
       place: { ...place, today: day?.day ?? place.today },
     };
