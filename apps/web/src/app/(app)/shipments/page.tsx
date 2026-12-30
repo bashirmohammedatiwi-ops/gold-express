@@ -194,7 +194,7 @@ function Results({
         <div className="flex flex-wrap gap-2.5 max-sm:w-full max-sm:gap-2 max-sm:*:grow max-sm:*:px-3">
           <AddCondition filters={filters} onChange={change} />
           <ColumnsButton columns={columns} onChange={setColumns} />
-          {(selected || shipments.length > 0) && (
+          {!onlyReads(me) && (selected || shipments.length > 0) && (
             <Button
               variant="secondary"
               aria-pressed={selected !== null}
@@ -202,7 +202,11 @@ function Results({
               onClick={() => (selected ? clear() : setSelected(new Set()))}
             >
               <ListChecks aria-hidden className="size-4.5" />
-              {selected ? "ألغِ التحديد" : onlyReads(me) ? "حدد للطباعة" : "حدد"}
+              {selected
+                ? "ألغِ التحديد"
+                : Object.values(BULK_ACTIONS).some(({ permission }) => can(me, permission))
+                  ? "حدد"
+                  : "حدد للطباعة"}
             </Button>
           )}
         </div>

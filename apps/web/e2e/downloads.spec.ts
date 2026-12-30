@@ -19,7 +19,14 @@ test.describe("الإدارة", () => {
   });
 
   test("الهواتف الكاملة لا تخرج بلا سبب مكتوب", async ({ page }) => {
-    await page.goto("/shipments?q=0770");
+    // نختار رقم شحنة موجودة فعلاً، فالبحث بجزء من الهاتف لا يطابق رقماً كاملاً.
+    const response = await page.request.get("/api/shipments");
+    expect(response.ok()).toBe(true);
+    const { items } = await response.json();
+    const number = items[0]?.number;
+    expect(number).toMatch(/^\d+$/);
+    await page.goto(`/shipments?q=${encodeURIComponent(number)}`);
+    await expect(page.locator("tbody")).toContainText(number);
     await page.getByRole("button", { name: "تنزيل Excel أو PDF" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/هواتف الزبائن كاملة/).check();

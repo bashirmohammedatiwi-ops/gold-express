@@ -3,21 +3,23 @@ import { MANAGER } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session, viewport: { width: 360, height: 780 } });
 
-for (const reader of [true, false]) {
+for (const printOnly of [true, false]) {
   test(
-    reader
-      ? "الطباعة والعدد والإلغاء في صف واحد على الهاتف"
+    printOnly
+      ? "للكاتب الطباعة والعدد والإلغاء في صف واحد على الهاتف"
       : "أوامر المدير ظاهرة في صفين على الهاتف",
     async ({ page }) => {
-      if (reader)
+      if (printOnly)
         await page.route("**/api/auth/me", async (route) => {
           const response = await route.fetch();
           const me = await response.json();
-          me.user.permissions = ["dashboard.use", "shipments.read"];
+          me.user.permissions = ["dashboard.use", "shipments.read", "shipments.write"];
           await route.fulfill({ response, json: me });
         });
       await page.goto("/shipments");
-      await page.getByRole("button", { name: reader ? "حدد للطباعة" : "حدد", exact: true }).click();
+      await page
+        .getByRole("button", { name: printOnly ? "حدد للطباعة" : "حدد", exact: true })
+        .click();
       await page
         .getByRole("checkbox", { name: /^تحديد / })
         .first()
@@ -29,7 +31,7 @@ for (const reader of [true, false]) {
       await expect(close).toBeInViewport({ ratio: 1 });
       const assign = bar.getByRole("button", { name: "أسندها إلى مندوب" });
       const more = bar.getByRole("button", { name: "المزيد" });
-      if (reader) {
+      if (printOnly) {
         await expect(assign).toHaveCount(0);
         await expect(more).toHaveCount(0);
       } else {
@@ -38,16 +40,16 @@ for (const reader of [true, false]) {
       }
       await page.evaluate(() => document.fonts.ready.then(() => true));
       expect(await bar.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(
-        reader ? 52 : 104,
+        printOnly ? 52 : 104,
       );
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         360,
       );
       if (process.env.PREVIEW57)
         await page.screenshot({
-          path: `${process.env.PREVIEW57}/${reader ? "print" : "manager"}57.png`,
+          path: `${process.env.PREVIEW57}/${printOnly ? "print" : "manager"}57.png`,
         });
-      if (!reader) {
+      if (!printOnly) {
         await more.click();
         await expect(page.getByRole("menuitem").first()).toBeVisible();
         await page.keyboard.press("Escape");

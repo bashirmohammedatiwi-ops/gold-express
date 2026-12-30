@@ -82,7 +82,20 @@ test("خطأ المجموع له إعادة محاولة ولا يعرض عين�
   await expect(page.getByText(/9,988/)).toHaveCount(0);
   expect(count).toBe(2);
 });
-test("المشاهدة تسمح بطباعة ملصق دون إسناد أو إجراء كتابي", async ({ page }) => {
+test("المشاهدة وحدها لا تعرض تحديد الطلبات أو إجراءاتها", async ({ page }) => {
+  await page.route("**/api/auth/me", async (route) => {
+    const response = await route.fetch();
+    const me = await response.json();
+    me.user.permissions = ["dashboard.use", "shipments.read"];
+    await route.fulfill({ response, json: me });
+  });
+  await page.goto("/shipments");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^حدد/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /^تحديد / })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "إجراءات الشحنات المحددة" })).toHaveCount(0);
+});
+test("كاتب الشحنات يطبع الملصق دون إسناد أو إجراء جماعي", async ({ page }) => {
   await page.route("**/api/auth/me", async (route) => {
     const response = await route.fetch(),
       me = await response.json();
@@ -90,12 +103,16 @@ test("المشاهدة تسمح بطباعة ملصق دون إسناد أو إ�
       response,
       json: {
         ...me,
-        user: { ...me.user, role: "reader", permissions: ["dashboard.use", "shipments.read"] },
+        user: {
+          ...me.user,
+          role: "entry",
+          permissions: ["dashboard.use", "shipments.read", "shipments.write"],
+        },
       },
     });
   });
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto("/shipments");
+  await page.goto("/shipments?open=true");
   await page.getByRole("button", { name: "حدد للطباعة" }).click();
   await page
     .getByRole("checkbox", { name: /^تحديد / })
@@ -105,12 +122,21 @@ test("المشاهدة تسمح بطباعة ملصق دون إسناد أو إ�
     "href",
     /\/api\/labels\?numbers=\d+/,
   );
+  const selection = page.getByRole("group", { name: "إجراءات الشحنات المحددة" });
+  await expect(selection.getByRole("button")).toHaveCount(1);
+  await expect(selection.getByRole("button")).toHaveAccessibleName("ألغِ تحديدها كلها");
+  const link = selection.getByRole("link", { name: "الملصقات", exact: true });
+  const file = await page.request.get((await link.getAttribute("href")) ?? "");
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toContain("application/pdf");
   await expect(page.getByRole("button", { name: /أسندها إلى مندوب|حدد شحنات المخزن/ })).toHaveCount(
     0,
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   if (process.env.PREVIEW56)
     await page.screenshot({ path: `${process.env.PREVIEW56}/phone56.png` });
+  await page.getByRole("button", { name: "ألغِ التحديد", exact: true }).click();
+  await expect(selection).toHaveCount(0);
 });
 test("اختفاء شحنة عند التحديث يوقف المعاينة المفتوحة", async ({ page }) => {
   const source = await (await page.request.get("/api/shipments")).json();
