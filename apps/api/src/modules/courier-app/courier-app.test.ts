@@ -145,6 +145,43 @@ describe("نتائج تصل بعد انقطاع", () => {
     expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
   });
 
+  test("إعادة استعمال رقم النتيجة لشحنة أخرى لا تغيّر جواب التسليم الأصلي أو تعطل اليوم", async () => {
+    const [first, next] = (await out(2)) as [string, string];
+    const delivered = record({ number: first });
+    const mixed = { ...delivered, number: next };
+    const saved = await send([delivered]);
+    expect(outcomes(saved)).toEqual(["saved"]);
+    const conflict = await send([mixed]);
+    const replay = await send([delivered]);
+    expect(outcomes(conflict)).toEqual(["again"]);
+    expect(replay).toEqual(saved);
+    expect(await stopOf(next)).toMatchObject({ state: "to_visit" });
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
+    expect((await w.owner.query("select id from unplaced_results")).rows).toEqual([]);
+    expect(outcomes(await send([record({ number: next })]))).toEqual(["saved"]);
+    expect(await balances(w)).toMatchObject({ courier_cash: 100_000 });
+  });
+
+  test("تسليم صالح وآخر للمشرف بالمعرّف نفسه لا يحجزان سجلين مهما كان ترتيب وصولهما", async () => {
+    const [back, active] = (await out(2)) as [string, string];
+    await w.mustAct(w.cookies.courier, back, "not_reached");
+    await w.scanAll(w.cookies.store, "back", [back], { courierId: courier.id });
+    const returned = record({ number: back });
+    const valid = { ...returned, number: active };
+    const run = () => Promise.all([send([returned]), send([valid])]);
+    const answers = await run();
+    const results = answers.map(outcomes);
+    expect([
+      [["supervisor"], ["again"]],
+      [["again"], ["saved"]],
+    ]).toContainEqual(results);
+    expect(await run()).toEqual(answers);
+    const kept = results[0]?.[0] === "supervisor";
+    expect((await balances(w)).courier_cash ?? 0).toBe(kept ? 0 : 50_000);
+    const { rows } = await w.owner.query("select request_id from unplaced_results");
+    expect(rows).toEqual(kept ? [{ request_id: returned.requestId }] : []);
+  });
+
   test("يُكتب متى حدثت فعلاً، ولو كانت ساعة الهاتف خطأ", async () => {
     const number = await one();
     const clock = -3 * 60;
@@ -224,7 +261,52 @@ describe("ما لا تقبله حال الشحنة", () => {
     );
     await w.must(w.cookies.supervisor, "POST", url, { note: "ضغط على شحنة أخرى بالخطأ" });
     expect((await witnessDay(w.cookies.supervisor)).unplaced).toEqual([]);
+    expect(await send([result])).toEqual(answers);
     expect((await w.closeDay(courier)).statusCode).toBe(200);
+  });
+
+  test("جواب المشرف يخص مندوبه وشحنته ونوع نتيجته فقط", async () => {
+    const { result, answers } = await deliveredElsewhere();
+    const others = [
+      await send([result], { cookie: w.cookies.courier2 }),
+      await send([{ ...result, number: "1000000008" }]),
+      await send([
+        record({ number: result.number, requestId: result.requestId, result: "not_reached" }),
+      ]),
+    ];
+    expect(others.map(outcomes)).toEqual([["again"], ["again"], ["again"]]);
+    expect(await send([result])).toEqual(answers);
+    expect((await witnessDay(w.cookies.supervisor)).unplaced).toHaveLength(1);
+  });
+
+  test("تزامن فرعين على رقم نتيجة لا يوهم مندوباً بإحالة لم تُحفظ ولا يسمح بتسليم آخر", async () => {
+    const { result, answers } = await deliveredElsewhere();
+    const driver = await w.addPerson("courier", "branch", { branchId: w.mosul.id });
+    const cookie = await w.signIn(driver);
+    const remote = () => w.stored({ governorate: "nineveh", areaId: w.areas.mosul }, w.mosul);
+    const [back, active] = [await remote(), await remote()];
+    const subject = { courierId: driver.id };
+    await w.scanAll(w.cookies.mosulManager, "go_out", [back, active], subject, w.mosul);
+    await w.must(cookie, "POST", `/api/couriers/${driver.id}/day/accept`, {
+      count: 2,
+      amount: 100_000,
+    });
+    await w.mustAct(cookie, back, "not_reached");
+    await w.scanAll(w.cookies.mosulManager, "back", [back], subject, w.mosul);
+    const id = randomUUID();
+    const both = () =>
+      Promise.all([
+        send([{ ...result, requestId: id }]),
+        send([record({ number: back, requestId: id })], { cookie }),
+      ]);
+    const race = await both();
+    expect(race.flatMap(outcomes).sort()).toEqual(["again", "supervisor"]);
+    expect(await both()).toEqual(race);
+    const conflict = await send([{ ...result, number: active }], { cookie });
+    expect(outcomes(conflict)).toEqual(["again"]);
+    expect(conflict[0]?.message).not.toEqual(answers[0]?.message);
+    expect((await balances(w)).courier_cash ?? 0).toBe(0);
+    expect((await w.owner.query("select id from unplaced_results")).rows).toHaveLength(2);
   });
 
   test("من يعدّ نقده لا يرى ما قبضه، حتى هنا", async () => {

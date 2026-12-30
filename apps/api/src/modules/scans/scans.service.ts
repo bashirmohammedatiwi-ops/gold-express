@@ -39,6 +39,27 @@ import {
   waitingItems,
 } from "./session.ts";
 
+const reused = () => new AppError(409, "request_reused", "رقم الطلب مستعمل لمسحة أخرى");
+
+/** المسحات قبل الترقية سجّلت رقم الشحنة النهائي فقط، ولو قُرئ وصل التاجر أو الملصق القديم. */
+async function legacyMatch(tx: Tx, row: typeof scans.$inferSelect, code: string) {
+  if (code === row.code || code === OUR_NUMBER + row.code) return true;
+  if (row.shipmentId === null || row.refusal || code.startsWith(OUR_NUMBER)) return false;
+  return (
+    (await tx.$count(
+      shipments,
+      and(
+        eq(shipments.id, row.shipmentId),
+        or(
+          eq(shipments.reference, code),
+          eq(shipments.oldNumber, code),
+          eq(shipments.carrierNumber, code),
+        ),
+      ),
+    )) === 1
+  );
+}
+
 /** آخر ما يظهر على شاشة المسح، وما يُعرض من الناقص */
 const LAST_SCANS = 50;
 const WAITING_SHOWN = 200;
@@ -118,27 +139,41 @@ export class ScansService {
   scan(actor: Actor, id: number, input: z.output<typeof scanBody>): Promise<ScanResult> {
     return this.#db.asActor(actor, async (tx) => {
       const session = await lockSession(tx, actor, id);
+      const code = normalizeCode(input.code);
       const [before] = await tx.select().from(scans).where(eq(scans.requestId, input.requestId));
       if (before) {
-        if (before.sessionId !== id) {
-          throw new AppError(409, "request_reused", "رقم الطلب مستعمل لمسحة أخرى");
+        if (
+          before.sessionId !== id ||
+          before.actorId !== actor.id ||
+          before.typedReason !== (input.typedReason ?? null)
+        )
+          throw reused();
+        if (before.requestCode === null) {
+          if (!(await legacyMatch(tx, before, code))) throw reused();
+        } else if (
+          before.requestCode !== code ||
+          before.confirmedTripId !== (input.otherTripId ?? null)
+        ) {
+          throw reused();
         }
         return { scan: toScan(before), counters: await countersOf(tx, session) };
       }
-      const code = normalizeCode(input.code);
       const { choices, otherTrip, ...result } = await this.#try(tx, actor, session, code, input);
-      const saved = onlyRow(
-        await tx
-          .insert(scans)
-          .values({
-            ...result,
-            sessionId: id,
-            requestId: input.requestId,
-            typedReason: input.typedReason ?? null,
-            actorId: actor.id,
-          })
-          .returning(),
-      );
+      // إذا سبقتنا جلسة أخرى، يتراجع أثر المسحة مع المعاملة كلها.
+      const [saved] = await tx
+        .insert(scans)
+        .values({
+          ...result,
+          sessionId: id,
+          requestId: input.requestId,
+          requestCode: code,
+          confirmedTripId: input.otherTripId ?? null,
+          typedReason: input.typedReason ?? null,
+          actorId: actor.id,
+        })
+        .onConflictDoNothing({ target: scans.requestId })
+        .returning();
+      if (!saved) throw reused();
       const after = onlyRow(
         await tx
           .update(scanSessions)

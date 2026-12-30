@@ -1,6 +1,7 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { prove } from "../bench/rush/proof.ts";
+import { pilotMode } from "../bench/rush/pilot-mode.ts";
+import { prove, proveCustody } from "../bench/rush/proof.ts";
 import { OWNER_URL } from "./env.ts";
 
 const owner = new Client({ connectionString: OWNER_URL });
@@ -65,4 +66,60 @@ test("يكشف تبديل المبالغ بين شحنتين مع بقاء مج�
     [2, 0],
     [2_500_000_000, 2_500_000_000],
   ]);
+});
+
+const plan = [
+  { number: "A", courierId: "00000000-0000-4000-8000-000000000001", branchId: 1 },
+  { number: "B", courierId: "00000000-0000-4000-8000-000000000002", branchId: 2 },
+];
+
+test("نطابق كل خروج وتسليم وإقفال حتى عند تبادل عهدتين بالثمن نفسه", async () => {
+  await owner.query("begin");
+  try {
+    await owner.query(`
+      alter table pg_temp.shipment_events add column actor_id uuid, add column branch_id int;
+      alter table pg_temp.merchant_dues add column courier_id uuid, add column branch_id int,
+        add column closing_id int, add column cash_at timestamptz;
+      create temp table cash_closings(id int,courier_id uuid,branch_id int,closed_at timestamptz);`);
+    for (const p of plan) {
+      await owner.query("insert into pg_temp.cash_closings values($1, $2, $1, now())", [
+        p.branchId,
+        p.courierId,
+      ]);
+      await owner.query(
+        `
+        insert into pg_temp.shipment_events select $1,now(),kind,$2,$1
+        from (values ('go_out'),('deliver')) steps(kind)`,
+        [p.branchId, p.courierId],
+      );
+      await owner.query(
+        `
+        update pg_temp.merchant_dues set courier_id=$2,branch_id=$1,closing_id=$1,cash_at=now(), cash=10000
+        where shipment_id=$1`,
+        [p.branchId, p.courierId],
+      );
+    }
+    const counts = async () => (await proveCustody(owner, plan)).map((p) => p.found);
+    expect(await counts()).toEqual([2, 2]);
+    await owner.query("update pg_temp.merchant_dues set closing_id=3-closing_id");
+    expect(await counts()).toEqual([2, 0]);
+    await owner.query(`update pg_temp.merchant_dues set closing_id=3-closing_id;
+      update pg_temp.shipment_events set shipment_id=3-shipment_id where type='deliver'`);
+    expect(await counts()).toEqual([0, 2]);
+    await owner.query(`update pg_temp.shipment_events set shipment_id=3-shipment_id where type='deliver';
+      insert into pg_temp.shipment_events select * from pg_temp.shipment_events where shipment_id=1 and type='go_out';
+      update pg_temp.cash_closings set closed_at=null where id=2`);
+    expect(await counts()).toEqual([1, 1]);
+  } finally {
+    await owner.query("rollback");
+  }
+});
+
+test("لا تُحسب التجربة المصغّرة تسليماً شاملاً بسبب خيار مكتوب خطأ", () => {
+  for (const command of ["pilot", "restore"] as const) {
+    expect(pilotMode(command, [])).toBeUndefined();
+    for (const mode of ["--full", "--all-delivered"]) expect(pilotMode(command, [mode])).toBe(mode);
+    expect(() => pilotMode(command, ["--all-deliver"])).toThrow(`bench:${command}`);
+    expect(() => pilotMode(command, ["--all-delivered", "--full"])).toThrow(`bench:${command}`);
+  }
 });

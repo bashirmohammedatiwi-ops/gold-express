@@ -316,6 +316,74 @@ describe("التمويل وتسليم الصندوق", () => {
     await w.owner.query("update branches set is_active = true where id = $1", [w.mosul.id]);
   });
 
+  test("إعادة حفظ الطرد نفسه لا تمحو شهادة سبقت الطلب أو تزامنت معه", async () => {
+    await putInBox(w, cashier.id, w.basra.id, 1_500_000);
+    const { id } = await approveRemit();
+    await count(as.cashier, id, 1_000_000);
+    const path = `cash-transfers/${id}`;
+    await post(as.cashier, `${path}/parcel`, parcel());
+    await post(as.stock, `${path}/witness`);
+    const first = await get(as.cashier, id);
+    const confirmed = first.witnesses.find(({ id }) => id === stock.id)?.confirmedAt;
+    expect(confirmed).toBeTruthy();
+    const retry = await post(as.cashier, `${path}/parcel`, parcel());
+    expect(retry.json().witnesses).toEqual(first.witnesses);
+    expect(retry.json().actions).not.toContain("send");
+
+    const both = await Promise.all([
+      post(as.supervisor, `${path}/witness`),
+      post(as.cashier, `${path}/parcel`, { ...parcel(), witnessIds: [supervisor.id, stock.id] }),
+    ]);
+    expect(both.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+    const ready = await get(as.cashier, id);
+    expect(ready.witnesses.find(({ id }) => id === stock.id)?.confirmedAt).toBe(confirmed);
+    expect(ready.actions).toContain("send");
+    expect((await post(as.cashier, `${path}/send`)).statusCode).toBe(200);
+    expect(await balances(w)).toMatchObject({ cash_box: 500_000, cash_in_transit: 1_000_000 });
+    expect((await receive(as.treasurer, id, 1_000_000)).status).toBe("received");
+    const after = await balances(w);
+    expect(after.cash_box).toBe(1_500_000);
+    expect(after.cash_in_transit).toBeUndefined();
+  });
+
+  test.each(["الختم", "الحامل", "أحد الشاهدين"])(
+    "تبديل %s وحده يبطل الشهادتين ويمنع خروج النقد",
+    async (field) => {
+      await putInBox(w, cashier.id, w.basra.id, 1_500_000);
+      const { id } = await approveRemit();
+      await count(as.cashier, id, 1_000_000);
+      const path = `cash-transfers/${id}`;
+      await post(as.cashier, `${path}/parcel`, parcel());
+      await post(as.stock, `${path}/witness`);
+      await post(as.supervisor, `${path}/witness`);
+      expect((await get(as.cashier, id)).actions).toContain("send");
+      const updated = parcel();
+      if (field === "الختم") updated.seal = "S-1043";
+      if (field === "الحامل") updated.carrierId = w.people.courier2.id;
+      if (field === "أحد الشاهدين") {
+        const other = await w.addPerson("operations", "branch", { branchId: w.basra.id });
+        updated.witnessIds = [stock.id, other.id];
+      }
+      const changed = await w.must<TransferDetail>(
+        as.cashier,
+        "POST",
+        `/api/${path}/parcel`,
+        updated,
+      );
+      expect(changed).toMatchObject({
+        seal: updated.seal,
+        carrierName: changed.carriers.find((person) => person.id === updated.carrierId)?.name,
+        witnesses: expect.arrayContaining(
+          updated.witnessIds.map((id) => expect.objectContaining({ id, confirmedAt: null })),
+        ),
+      });
+      expect((await post(as.cashier, `${path}/send`)).statusCode).toBe(403);
+      const after = await balances(w);
+      expect(after.cash_box).toBe(1_500_000);
+      expect(after.cash_in_transit).toBeUndefined();
+    },
+  );
+
   test("ضغطتان معاً ترسلان مرة واحدة", async () => {
     await putInBox(w, cashier.id, w.basra.id, 1_500_000);
     const { id } = await approveRemit();

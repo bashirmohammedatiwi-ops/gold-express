@@ -17,9 +17,9 @@ import {
 import { setTimeout as pause } from "node:timers/promises";
 import { Client } from "pg";
 import { migrateDatabase } from "../src/db/migrate.ts";
+import { pilotMode } from "./rush/pilot-mode.ts";
 
-const full = process.argv[2] === "--full";
-if (process.argv.length > (full ? 3 : 2)) throw new Error("bench:restore [--full]");
+const mode = pilotMode("restore");
 // لا نرث عنوان قاعدة أو إعداد مستودع نسخ عبر بيئة المشغّل.
 for (const key of Object.keys(process.env)) {
   if (key.startsWith("PG") || key.startsWith("BENCH_")) delete process.env[key];
@@ -147,7 +147,7 @@ async function exercise() {
   const { owner, closeAll } = await import("./harness.ts");
   try {
     const { runPilot } = await import("./rush/pilot.ts");
-    await runPilot(full, () => backup("--type=full", "backup"));
+    await runPilot(mode, () => backup("--type=full", "backup"));
     await owner.query(
       "insert into system_signs(key,ok_at) values ('restore_mark',clock_timestamp())",
     );

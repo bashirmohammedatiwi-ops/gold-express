@@ -71,3 +71,49 @@ export const ledgerFailures = (db: Db, day: string): Promise<number> =>
   db.asSystem(async (tx) =>
     (await checkLedger(tx, day)).reduce((sum, { failures }) => sum + failures, 0),
   );
+
+/** في تجربة الفروع نعرف مسبقاً صاحب كل عهدة. قد تتبدل شحنتان لهما المبلغ نفسه بين مندوبين. */
+export async function proveCustody(
+  owner: Client,
+  planned: { number: string; courierId: string; branchId: number }[],
+): Promise<Proof[]> {
+  const { rows } = await owner.query<{ dispatched: number; counted: number }>(
+    `with planned as (
+       select s.id, p.courier, p.branch
+       from unnest($1::text[], $2::uuid[], $3::int[]) p(number, courier, branch)
+       join shipments s on s.number = p.number
+     ), road as (
+       select p.id
+       from planned p join shipment_events e on e.shipment_id = p.id
+       where e.type in ('go_out','deliver')
+       group by p.id
+       having count(*) = 2 and count(*) filter (where e.type = 'go_out' and e.branch_id = p.branch) = 1
+         and count(*) filter (where e.type = 'deliver' and e.actor_id = p.courier and e.branch_id = p.branch) = 1
+     ), collected as (
+       select p.id
+       from planned p join merchant_dues d on d.shipment_id = p.id
+       join cash_closings c on c.id = d.closing_id
+       where d.kind = 'delivery' and d.void_at is null and d.cash_at is not null
+         and c.closed_at is not null and d.courier_id = p.courier and c.courier_id = p.courier
+         and d.branch_id = p.branch and c.branch_id = p.branch
+       group by p.id having count(*) = 1
+     )
+     select (select count(*)::int from road) as dispatched,
+       (select count(*)::int from collected) as counted`,
+    [planned.map((p) => p.number), planned.map((p) => p.courierId), planned.map((p) => p.branchId)],
+  );
+  const row = rows[0];
+  if (!row) throw new Error("لم تكتمل مطابقة العهدة");
+  return [
+    {
+      what: "خروج وتسليم واحد للمندوب المعيّن في الفرع",
+      expected: planned.length,
+      found: row.dispatched,
+    },
+    {
+      what: "نقد وصل إلى إقفال المندوب نفسه في الفرع",
+      expected: planned.length,
+      found: row.counted,
+    },
+  ];
+}
