@@ -14,8 +14,6 @@ import { MessageNotSent } from "../../lib/otpiq.ts";
 import { sendMessages } from "./sender.ts";
 
 const PHONE = "07701234567";
-/** ليل اليوم في بغداد */
-const NIGHT = new Date(`${inDays(0)}T23:00:00+03:00`);
 let w: BranchWork;
 let support: string;
 let sent: { phone: string; text: string }[] = [];
@@ -171,15 +169,21 @@ describe("تعمل", () => {
   test("في الليل تنتظر ساعة الإرسال، ومن الأمس لا تُرسل", async () => {
     await hours(9, 21);
     const number = await goesOut();
-    expect(await run(fake, NIGHT)).toEqual([]);
+    // أُنشئت في الثامنة صباحاً بتوقيت بغداد. نختبر الموعد نفسه الذي حدّده المرسل،
+    // بلا سباق بين ميكروثواني now() في القاعدة وملّي ثواني ساعة التطبيق.
+    const today = inDays(0);
+    const morning = new Date(`${inDays(1)}T09:00:00+03:00`);
+    const [message] = await log(`q=${number}`);
+    await w.owner.query("update phone_messages set next_at = $1, created_at = $1 where id = $2", [
+      `${today}T08:00:00+03:00`,
+      message?.id,
+    ]);
+    expect(await run(fake, new Date(`${today}T23:00:00+03:00`))).toEqual([]);
     await hours(0, 24);
-    const [row] = await log(`q=${number}`);
-    expect(row).toMatchObject({ status: "waiting", nextAt: `${inDays(1)}T06:00:00.000Z` });
-    await w.owner.query(
-      "update phone_messages set next_at = now(), created_at = now() - interval '25 hours' where id = $1",
-      [row?.id],
-    );
-    expect(await run()).toEqual([]);
+    expect(await log(`q=${number}`)).toMatchObject([
+      { status: "waiting", nextAt: morning.toISOString() },
+    ]);
+    expect(await run(fake, morning)).toEqual([]);
     expect(await log(`q=${number}`)).toMatchObject([{ status: "skipped", reason: "late" }]);
   });
 
