@@ -1,13 +1,14 @@
-import type { CourierRow, CourierStop } from "@dahab/shared";
+import type { CourierStop } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
 import {
-  createShipment,
   enterPassword,
+  freshCourier,
   MANAGER,
   openSection,
   phoneOf,
   SUPPORT_PHONE,
   shot,
+  storeShipment,
   WAITING_COURIER_PHONE,
   whatHappened,
 } from "./helpers.ts";
@@ -16,22 +17,6 @@ import {
 test.describe.configure({ mode: "serial" });
 
 const say = (page: Page, answer: string) => page.getByRole("button", { name: answer }).click();
-/** معه شحنات مشاهد التجربة في كل ساعة */
-const CARRIER = "جعفر ستار الزيدي";
-
-/** أدخلها المخزن وخرجت مع مندوب، بلا شاشات المسح */
-async function sendOut(page: Page, number: string, courierName: string): Promise<void> {
-  const headers = { origin: new URL(page.url()).origin };
-  const read = async (path: string) => (await page.request.get(`/api${path}`)).json();
-  const { user } = await read("/auth/me");
-  const couriers: CourierRow[] = await read(`/couriers?branchId=${user.branchId}`);
-  const courierId = couriers.find((row) => row.courierName === courierName)?.courierId;
-  for (const step of [{ operation: "warehouse_in" }, { operation: "go_out", courierId }]) {
-    const data = { requestId: crypto.randomUUID(), ...step };
-    const sent = await page.request.post(`/api/shipments/${number}/operations`, { headers, data });
-    expect(sent.ok(), await sent.text()).toBe(true);
-  }
-}
 async function callNow(page: Page) {
   const call = page.getByRole("link", { name: /^اتصل/ }).first();
   await expect(call).toHaveAttribute("href", /^tel:/);
@@ -97,15 +82,21 @@ test("المتابعة: المندوب الواقف أولاً، وكل نتيج
 test.describe("المدير", () => {
   test.use({ storageState: MANAGER.session });
 
-  test("يرى ما ينتظر ومن يعمل، ويطلب اتصالاً من صفحة الشحنة", async ({ page }) => {
+  test("يرى ما ينتظر ومن يعمل، ويطلب اتصالاً من صفحة الشحنة", async ({ page, playwright }) => {
     await page.goto("/");
     await openSection(page, "المتابعة والقضايا");
     await page.getByRole("link", { name: "مهام المتابعة" }).click();
     await expect(page.getByRole("heading", { name: "الموظفون اليوم" })).toBeVisible();
     await shot(page, "follow-board", true);
 
-    const number = await createShipment(page);
-    await sendOut(page, number, CARRIER);
+    const number = await storeShipment(page);
+    const origin = new URL(page.url()).origin;
+    const courier = await freshCourier(playwright, origin, "مندوب تجربة الاتصال");
+    const sent = await page.request.post(`/api/shipments/${number}/operations`, {
+      headers: { origin },
+      data: { requestId: crypto.randomUUID(), operation: "go_out", courierId: courier.id },
+    });
+    expect(sent.ok(), await sent.text()).toBe(true);
     await page.reload();
     await whatHappened(page, "اطلب اتصالاً عاجلاً");
     await page.getByLabel("ماذا يحتاج المندوب؟").fill("الباب مقفل ولا يرد");
