@@ -147,6 +147,24 @@ describe("المسحة", () => {
     expect(first).toBe(true);
   });
 
+  test("ضياع سؤال الوصل وتغيّر الاختيارات لا ينفّذ الاستلام بدل الموظف", async () => {
+    const number = await w.create({ reference: "INV-111" });
+    const second = await w.create({ reference: "INV-111", merchantId: w.shop2 });
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const requestId = randomUUID();
+    const repeat = () => w.scan(najafStore, id, "INV-111", { requestId });
+    const first = await repeat();
+    expect(first.choices).toHaveLength(2);
+    await w.owner.query("update shipments set reference=null where number=$1", [second]);
+    const again = await repeat();
+    expect(again.choices).toBeUndefined();
+    expect(again.scan.id).toBe(first.scan.id);
+    expect(again.scan.message).toContain("امسح");
+    expect(again.counters).toEqual(first.counters);
+    expect((await w.get(number)).status).toBe("new");
+    expect((await w.scan(najafStore, id, number)).scan.ok).toBe(true);
+  });
+
   test("تقبل أرقاماً عربية ورقم وصل التاجر، وترفض ما لا تعرفه وتقول أين هو", async () => {
     const id = await w.openSession(najafStore, "receive", {}, w.najaf);
     const arabic = (await w.create()).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d);
@@ -155,7 +173,9 @@ describe("المسحة", () => {
     expect((await w.scan(najafStore, id, "inv-7")).scan.ok).toBe(true);
     await w.create({ reference: "INV-8" });
     await w.create({ reference: "INV-8", merchantId: w.shop2 });
-    const both = await w.scan(najafStore, id, "INV-8");
+    const requestId = randomUUID();
+    const both = await w.scan(najafStore, id, "INV-8", { requestId });
+    expect.soft(await w.scan(najafStore, id, "inv-٨", { requestId })).toEqual(both);
     expect(both).toMatchObject({ scan: { reason: "choose_parcel" }, choices: [{}, {}] });
     expect((await w.scan(najafStore, id, "999")).scan.reason).toBe("unknown_code");
 
@@ -229,7 +249,10 @@ describe("المسحة", () => {
     let asked = 0;
     for (const stage of ["alongside", "handover"]) {
       await setStage(stage);
-      const { scan, choices, counters } = await w.scan(najafStore, id, "8842");
+      const requestId = randomUUID();
+      const first = await w.scan(najafStore, id, "8842", { requestId });
+      expect.soft(await w.scan(najafStore, id, "8842", { requestId })).toEqual(first);
+      const { scan, choices, counters } = first;
       asked = counters.extra;
       expect(scan).toMatchObject({ ok: false, reason: "is_it_this" });
       expect(choices).toEqual([
@@ -261,7 +284,8 @@ describe("المسحة", () => {
       w.mosul.id,
     ]);
     const id = await w.openSession(mosul, "receive", {}, w.mosul);
-    const asked = await w.scan(mosul, id, away);
+    const requestId = randomUUID();
+    const asked = await w.scan(mosul, id, away, { requestId });
     expect(asked.scan.reason).toBe("choose_parcel");
     expect(asked.choices).toEqual([
       expect.objectContaining({ number: twin, branchName: null }),
@@ -270,6 +294,17 @@ describe("المسحة", () => {
         ...{ recipientName: null, merchantName: null },
       },
     ]);
+    expect(await w.scan(mosul, id, away, { requestId })).toEqual(asked);
+    // خرجت الشحنة الأخرى من نطاقه بين الجوابين. لا تبقى أسماء الأمس في سؤال اليوم.
+    await w.owner.query("update shipments set destination_branch_id = $2 where number = $1", [
+      twin,
+      w.basra.id,
+    ]);
+    const now = await w.scan(mosul, id, away, { requestId });
+    expect(now.choices).toHaveLength(2);
+    for (const choice of now.choices ?? []) {
+      expect(choice).toMatchObject({ recipientName: null, merchantName: null });
+    }
     const picked = await w.scan(mosul, id, `=${away}`);
     expect(picked.scan).toMatchObject({ reason: "other_branch", code: away });
   });

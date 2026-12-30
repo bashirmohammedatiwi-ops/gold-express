@@ -25,7 +25,7 @@ import { PAGE } from "../../lib/page.ts";
 import { CourierDaysService } from "../courier-days/courier-days.service.ts";
 import { sendReturns } from "../handovers/handover-file.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
-import { type Accepted, effectOf } from "./scan-effects.ts";
+import { type Accepted, effectOf, replayScan } from "./scan-effects.ts";
 import { countRefusals, listScans } from "./scan-log.ts";
 import { listSessions, readSession, toScan, viewSession } from "./scan-view.ts";
 import {
@@ -156,7 +156,10 @@ export class ScansService {
         ) {
           throw reused();
         }
-        return { scan: toScan(before), counters: await countersOf(tx, session) };
+        return {
+          ...(await replayScan(tx, actor, session, code, toScan(before))),
+          counters: await countersOf(tx, session),
+        };
       }
       const { choices, otherTrip, ...result } = await this.#try(tx, actor, session, code, input);
       // إذا سبقتنا جلسة أخرى، يتراجع أثر المسحة مع المعاملة كلها.

@@ -1,5 +1,5 @@
 /** ما تفعله كل مسحة حسب العمل المفتوح. الرفض خطأ AppError، وتحفظه الخدمة مع المسحة */
-import { counted, isBagCode, type Scan, targetBranch } from "@dahab/shared";
+import { counted, isBagCode, type Scan, type ScanResult, targetBranch } from "@dahab/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
@@ -36,6 +36,40 @@ export interface Scanning {
   days: CourierDaysService;
   /** رحلة أخرى وافق من يمسح أن يستلم منها */
   otherTripId: number | undefined;
+}
+
+/** عند ضياع جواب سؤال لا تكفي رسالته وحدها. نقرأ الخيارات بصلاحية الموظف الآن
+ * دون تخزين أسماء إضافية أو إعادة تنفيذ الاستلام ولو صار الرقم يطابق شحنة واحدة. */
+export async function replayScan(
+  tx: Tx,
+  actor: Actor,
+  session: SessionRow,
+  code: string,
+  scan: Scan,
+): Promise<Omit<ScanResult, "counters">> {
+  const { reason } = scan;
+  if (reason !== "choose_parcel" && reason !== "is_it_this" && reason !== "other_trip")
+    return { scan };
+
+  try {
+    if (isBagCode(code)) {
+      const bag = await lockBag(tx, code);
+      if (session.kind === "arrive" && bag.status === "on_trip" && bag.tripId !== null)
+        await receivedFrom(tx, session, bag.tripId, undefined);
+    } else {
+      const row = await findParcel(tx, actor, code);
+      if (session.kind === "arrive" && reason === "other_trip" && row.tripId !== null)
+        await receivedFrom(tx, session, row.tripId, undefined);
+    }
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    if (error.code === reason) {
+      if (error.choices) return { scan, choices: error.choices };
+      if (error.otherTrip && error.message === scan.message)
+        return { scan, otherTrip: error.otherTrip };
+    }
+  }
+  return { scan: { ...scan, message: "تغيّرت حالة الشحنة أو الكيس. امسح الملصق من جديد" } };
 }
 
 export async function effectOf(

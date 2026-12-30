@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ScanSession, TripDetail } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -35,7 +36,9 @@ test("ما وصل في رحلة أخرى إلى الفرع نفسه سؤال، �
   const [first, second] = [await sent([mine]), await sent([other])];
   const arriving = await w.openSession(store, "arrive", { tripId: first });
 
-  const asked = await w.scan(store, arriving, other);
+  const requestId = randomUUID();
+  const asked = await w.scan(store, arriving, other, { requestId });
+  expect.soft(await w.scan(store, arriving, other, { requestId })).toEqual(asked);
   expect(asked.scan).toMatchObject({ ok: false, reason: "other_trip" });
   expect(asked.otherTrip).toMatchObject({
     id: second,
@@ -92,9 +95,15 @@ test("كيس من رحلة أخرى سؤال أيضاً، ولا يُفتح قب
   });
   const [first, second] = [await sent([mine]), await sent([bagged], w.basra, [bag.code])];
   const arriving = await w.openSession(store, "arrive", { tripId: first });
-  expect((await w.scan(store, arriving, bag.code)).scan.reason).toBe("other_trip");
+  const requestId = randomUUID();
+  const before = await w.scan(store, arriving, bag.code, { requestId });
+  expect(before.scan.reason).toBe("other_trip");
+  expect.soft(await w.scan(store, arriving, bag.code, { requestId })).toEqual(before);
   const opened = await w.scan(store, arriving, bag.code, { otherTripId: second });
   expect(opened.scan).toMatchObject({ ok: true, count: 0 });
+  const after = await w.scan(store, arriving, bag.code, { requestId });
+  expect(after.otherTrip).toBeUndefined();
+  expect(after.counters).toEqual(opened.counters);
 });
 
 test("ما ليس منها تنبيه يقول أين هو، ولا يغيّر حالته", async () => {
