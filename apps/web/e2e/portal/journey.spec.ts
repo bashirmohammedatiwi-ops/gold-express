@@ -1,12 +1,10 @@
 import type { Handover, MemberMe, OwnMoney, OwnShipmentList, PickupList } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { phoneOf, shotAll } from "../helpers.ts";
+import { freshCourier, phoneOf, shotAll } from "../helpers.ts";
 import { firstTime, openSection, own, ownMake } from "./merchant.ts";
 
 /** تاجر في النجف لم يدخل من قبل */
 const MERCHANT = { phone: "07821000032", name: "عطور الشرق النجف" };
-/** مندوب آخر في النجف، بلا قائمة مفتوحة */
-const COURIER = "07790009001";
 const STORE_WORKER = "07700000009";
 const staffSite = (baseURL: string | undefined) => (baseURL ?? "").replace("portal.", "");
 
@@ -35,9 +33,17 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
 }) => {
   test.setTimeout(150_000);
   const staff = staffSite(baseURL);
-  const courier = await phoneOf(playwright, staff, COURIER);
+  const { id: courierId, storageState } = await freshCourier(
+    playwright,
+    staff,
+    "مندوب رحلة التاجر",
+  );
+  const courier = await playwright.request.newContext({
+    baseURL: staff,
+    extraHTTPHeaders: { origin: staff },
+    storageState,
+  });
   const store = await phoneOf(playwright, staff, STORE_WORKER);
-  const { user } = await asked<{ user: { id: string } }>(courier, "/auth/me");
   const act = (who: APIRequestContext, operation: string, courierId?: string) =>
     asked(who, `/shipments/${number}/operations`, {
       ...{ requestId: crypto.randomUUID(), operation, courierId },
@@ -132,12 +138,15 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
   await page.goto(`/orders/${number}`);
   await expect(road.locator("[aria-current]")).toContainText("عند الشركة");
   await act(store, "warehouse_in");
-  await act(store, "go_out", user.id);
+  await act(store, "go_out", courierId);
+  await asked(courier, `/couriers/${courierId}/day/accept`, { count: 1, amount: 45_000 });
   await page.goto("/orders?place=courier");
   await page.getByRole("link", { name: "هدى سامي" }).click();
   await expect(road.locator("[aria-current]")).toContainText("مع المندوب");
   await shotAll(page, "journey-courier");
   await act(courier, "deliver");
+  await courier.dispose();
+  await store.dispose();
   await page.reload();
   await expect(page.getByText(/^وصل|^سُلّم/).first()).toBeVisible();
   await shotAll(page, "journey-arrived");
