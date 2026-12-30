@@ -94,9 +94,10 @@ class _AreaSearchState extends ConsumerState<_AreaSearch> {
         hint: 'اسم المنطقة أو المحافظة',
         autofocus: true,
         onSearch: (text) => setState(() {
-          _terms = foldArabic(
-            text,
-          ).split(RegExp(r'[،,\s]+')).where((word) => word.isNotEmpty).toList();
+          _terms = foldArabic(text)
+              .split(RegExp(r'[،,\s]+'))
+              .where((word) => word.isNotEmpty)
+              .toList();
         }),
       ),
       Loaded(
