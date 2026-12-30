@@ -298,4 +298,5 @@ export type CasePerson = z.infer<typeof casePersonSchema>;
 export const casePeopleQuery = z.object({
   q: text(100, 2),
   purpose: z.literal("charge").optional(),
+  offset: z.coerce.number().int().nonnegative().max(2_147_483_647).optional(),
 });

@@ -405,6 +405,52 @@ describe("الشكوى والبلاغ السري", () => {
     }
   });
 
+  test("الأسماء المتطابقة تمتد لعدة صفحات بالترتيب نفسه داخل النطاق والغرض", async () => {
+    const { rows } = await w.owner.query<{ id: string; full_name: string; branch_id: number }>(
+      `insert into users(full_name, phone, role, scope, branch_id)
+       select case when n<=20 then 'ZS_90% كريم' else 'AA ZS_90% كريم' end,
+         '0786'||lpad(n::text,7,'0'),'operations','branch',case when n<=2 then $2::int else $1::int end
+         from generate_series(1,23) n returning id,full_name,branch_id`,
+      [w.basra.id, w.mosul.id],
+    );
+    try {
+      const path = `/api/case-people?q=${encodeURIComponent("zs_90% كريم")}`;
+      const page = (cookie: string, offset: number, charge = false) =>
+        w.must<CasePerson[]>(
+          cookie,
+          "GET",
+          `${path}&offset=${offset}${charge ? "&purpose=charge" : ""}`,
+        );
+      const expected = (name: string) =>
+        rows
+          .filter((row) => row.branch_id === w.basra.id && row.full_name === name)
+          .map((row) => row.id)
+          .sort();
+      const exact = expected("ZS_90% كريم");
+      const first = await page(support, 0);
+      expect(first).toEqual(await w.must(support, "GET", path));
+      const second = await page(support, 8);
+      const last = await page(support, 16);
+      expect([first.length, second.length, last.length]).toEqual([8, 8, 5]);
+      expect([...first, ...second, ...last].map((row) => row.id)).toEqual([
+        ...exact,
+        ...expected("AA ZS_90% كريم"),
+      ]);
+      expect(await page(manager, 8, true)).toEqual(second);
+      expect(await page(region, 16)).toEqual(last);
+      expect(await page(support, 24)).toEqual([]);
+      expect((await w.call(support, "GET", `${path}&offset=8&purpose=charge`)).statusCode).toBe(
+        403,
+      );
+      for (const invalid of ["-1", "1.5", "bad", "2147483648"])
+        expect((await w.call(support, "GET", `${path}&offset=${invalid}`)).statusCode).toBe(422);
+    } finally {
+      await w.owner.query("delete from users where id=any($1::uuid[])", [
+        rows.map((row) => row.id),
+      ]);
+    }
+  });
+
   test("على المدير: للإدارة وحدها، ولا يراها فرعه", async () => {
     const id = await open(support, "complaint", { courierId: managerPerson.id });
     for (const cookie of [support, manager, region]) {

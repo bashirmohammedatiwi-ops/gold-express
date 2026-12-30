@@ -280,12 +280,18 @@ export const casePeopleQuery = (
   scope: string,
   expectedUserId: string,
   purpose?: "charge",
+  offset = 0,
 ) =>
   queryOptions({
-    queryKey: ["case-people", q, scope, purpose ?? "report"],
+    queryKey: ["case-people", q, scope, purpose ?? "report", expectedUserId, offset],
     queryFn: ({ signal }) =>
-      api<CasePerson[]>(`/case-people${queryString({ q, purpose })}`, { signal, expectedUserId }),
+      api<CasePerson[]>(`/case-people${queryString({ q, purpose, offset: offset || undefined })}`, {
+        signal,
+        expectedUserId,
+      }),
     gcTime: 0,
+    staleTime: 0,
+    retry: false,
     enabled: q.length > 1,
   });
 export const chargesQuery = (filters: Filters) => listQuery<Charge>("charges", filters);

@@ -131,7 +131,7 @@ export class CaseStepsService {
   }
 
   /** البلاغ مقيد بنطاق الشخص الأصلي كما في personOf. التحميل يشمل التغطية ويستثني صاحبه. */
-  people(actor: Actor, q: string, purpose?: "charge"): Promise<CasePerson[]> {
+  people(actor: Actor, q: string, purpose?: "charge", offset = 0): Promise<CasePerson[]> {
     if (purpose === "charge" && !can(actor, "differences.decide")) throw forbidden();
     const eligible =
       purpose === "charge"
@@ -144,8 +144,14 @@ export class CaseStepsService {
         .from(users)
         .innerJoin(roles, eq(roles.key, users.role))
         .where(and(eligible, users.isActive, ilike(users.fullName, `%${name}%`)))
-        .orderBy(desc(ilike(users.fullName, name)), asc(users.fullName), asc(users.id))
-        .limit(MOST_FOUND),
+        // الاسم الحرفي أولاً، ثم المعرّف يفصل الأسماء المتماثلة بين الصفحات.
+        .orderBy(
+          desc(sql`lower(${users.fullName}) = lower(${q})`),
+          asc(users.fullName),
+          asc(users.id),
+        )
+        .limit(MOST_FOUND)
+        .offset(offset),
     );
   }
 }
