@@ -139,7 +139,7 @@ class AppField extends StatelessWidget {
                   : error == null
                   ? palette.muted
                   : palette.bad,
-              fontWeight: isOnHero && error != null ? FontWeight.w700 : null,
+              fontWeight: error != null ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
       ],
