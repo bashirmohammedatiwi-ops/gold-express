@@ -576,7 +576,7 @@ describe("البحث والهاتف والملصق", () => {
     const search = (q: string) =>
       w.db.asActor(admin, (tx) =>
         rowsRead(tx, "shipments", () =>
-          tx.execute(matching(admin, q, { depth: 20, before: undefined })),
+          tx.execute(matching(admin, q, { depth: 20, where: undefined })),
         ),
       );
     expect(await search(one.number)).toBe(1);

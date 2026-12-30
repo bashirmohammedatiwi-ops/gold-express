@@ -1,7 +1,6 @@
 /** الطرق إلى الشحنات: كل طريق له فهرسه، ونجمعها بـ union، لأن or يدفع القاعدة إلى المرور على ملايين الشحنات */
 import {
   addDays,
-  COUNTED_SHIPMENTS,
   dayOfText,
   isShipmentNumber,
   type MoneyFilter,
@@ -20,20 +19,14 @@ import { isEntryOf, onDays } from "./shipment-filters.ts";
 
 export type Filters = Omit<ShipmentFilters, "q">;
 
-/**
- * مع فلتر آخر قد تسقط أحدث الشحنات، فنأخذ من كل طريق أكثر مما يُعرض.
- * بقدر ما يعدّه المجموع، فلا يقول واحدة والقائمة فارغة.
- */
-export const FILTERED_DEPTH = COUNTED_SHIPMENTS + 1;
-
-/** كم نأخذ من كل طريق بحث، وقبل أي شحنة */
+/** نقيّد كل مسار بالنطاق والشروط والمؤشر قبل الحد كي لا تضيع المطابقات الأقدم. */
 interface Slice {
   depth: number;
-  before: number | undefined;
+  where: SQL | undefined;
 }
-const latestFirst = ({ depth, before }: Slice, id: SQL) => ({
-  where: before === undefined ? sql`true` : sql`${id} < ${before}`,
-  end: sql`order by ${id} desc limit ${depth}`,
+const latestFirst = ({ depth, where }: Slice) => ({
+  where: where ?? sql`true`,
+  end: sql`order by ${shipments.id} desc limit ${depth}`,
 });
 
 /** الشحنة برقمها عندنا، أو في النظام القديم، أو رقم وصل تاجرها */
@@ -58,7 +51,7 @@ export function matching(actor: Actor, q: string, slice: Slice): SQL {
   const phone = normalizeIraqiMobile(q);
   const paths = numbered(q);
   if (phone) {
-    const { where, end } = latestFirst(slice, sql`id`);
+    const { where, end } = latestFirst(slice);
     for (const column of [sql`recipient_phone`, sql`recipient_phone2`]) {
       paths.push(sql`(select id from shipments where ${column} = ${phone} and ${where} ${end})`);
     }
@@ -74,20 +67,20 @@ export function matching(actor: Actor, q: string, slice: Slice): SQL {
  * وإلا مررنا على كل شحنات التاجر في الفروع الأخرى بحثاً عن القليل الذي يراه.
  */
 function ofMerchantNamed(actor: Actor, name: string, slice: Slice): SQL[] {
-  const { where: inSlice, end } = latestFirst(slice, sql`s.id`);
+  const { where: inSlice, end } = latestFirst(slice);
   const latest = (merchantIds: SQL, where: SQL) => sql`select recent.id
     from (${merchantIds}) as m(id)
-    cross join lateral (select s.id from shipments s
-      where s.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
+    cross join lateral (select shipments.id from shipments
+      where shipments.merchant_id = m.id and ${where} and ${inSlice} ${end}) recent`;
   const named = sql`select * from merchant_ids_named(${name})`;
   if (actor.scope === "company") return [latest(named, sql`true`)];
   const mine = sql`select id from merchants where name ilike ${name} order by id desc limit 100`;
   const branchIds = sql`any ((select app_branch_ids())::integer[])`;
   return [
-    latest(mine, sql`s.origin_branch_id = ${branchIds}`),
-    latest(named, sql`s.destination_branch_id = ${branchIds}`),
-    sql`select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
-      and merchant_id in (${named})`,
+    latest(mine, sql`shipments.origin_branch_id = ${branchIds}`),
+    latest(named, sql`shipments.destination_branch_id = ${branchIds}`),
+    sql`(select id from shipments where current_branch_id = ${branchIds} and ${IS_OPEN}
+      and merchant_id in (${named}) and ${inSlice} ${end})`,
   ];
 }
 

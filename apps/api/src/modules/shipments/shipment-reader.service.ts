@@ -21,7 +21,6 @@ import { listedRows } from "./listed-rows.ts";
 import { numbersOfDays, wanted } from "./shipment-filters.ts";
 import {
   enoughAt,
-  FILTERED_DEPTH,
   isBroad,
   latestAt,
   matching,
@@ -121,15 +120,9 @@ async function found(
     ...(await numbersOfDays(tx, filters)),
     cursor === undefined ? undefined : lt(shipments.id, cursor),
   );
-  const isFiltered = Object.values(filters).some((value) => value !== undefined);
-  // ملف Excel يطلب أكثر مما يُعد، فلا يقف عنده
-  const slice = {
-    depth: isFiltered ? Math.max(FILTERED_DEPTH, depth) : depth,
-    before: cursor,
-  };
   const places = isBroad(filters) ? placesOf(actor, filters) : [];
   const ids = q
-    ? matching(actor, q, slice)
+    ? matching(actor, q, { depth, where })
     : path
       ? path.latest(where, depth)
       : at(places, where, depth);

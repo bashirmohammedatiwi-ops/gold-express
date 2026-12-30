@@ -314,20 +314,26 @@ test("طال بقاؤها مع المندوب: من ساعة خروجها ولو
 
 test("ملف البحث باسم متجر مع فلتر يصل كاملاً ولو زاد على ما يعدّه المجموع", async () => {
   const many = COUNTED_SHIPMENTS + 5;
-  const number = await w.stored();
+  const recipientPhone = "07707770558";
+  const mosul = await w.stored(
+    { recipientPhone, governorate: "nineveh", areaId: w.areas.mosul, codAmount: 67_000 },
+    w.mosul,
+  );
+  const number = await w.stored({ recipientPhone });
   await w.owner.query(
     `insert into shipments overriding system value
      select r.* from shipments s, generate_series(1, $2::int) n,
        jsonb_populate_record(null::shipments, to_jsonb(s) || jsonb_build_object('id', 1000000 + n,
          'number', 'many' || n, 'tracking_token', 'many' || n,
-         'created_at', case when n <= $3::int then '2020-03-01 12:00+03'
+         'created_at', case when n <= 2 then '2020-02-29 12:00+03'
+                            when n <= $3::int then '2020-03-01 12:00+03'
                             when n = $3::int + 1 then '2020-03-02 12:00+03'
                             else '2020-03-03 12:00+03' end)) r
      where s.number = $1`,
     [number, many, COUNTED_SHIPMENTS],
   );
-  const exact = "createdFrom=2020-03-01&createdTo=2020-03-01";
-  const above = "createdFrom=2020-03-01&createdTo=2020-03-02";
+  const exact = "createdFrom=2020-02-29&createdTo=2020-03-01";
+  const above = "createdFrom=2020-02-29&createdTo=2020-03-02";
   const expected = {
     count: COUNTED_SHIPMENTS,
     isMore: false,
@@ -353,6 +359,36 @@ test("ملف البحث باسم متجر مع فلتر يصل كاملاً ول
   );
   const admin = actorOf("hq_admin", w.people.courier.id, { scope: "company" });
   const query = { q: rows[0]?.name, status: "at_warehouse" as const };
-  const { items } = await new ShipmentReader(w.db).list(admin, query, many * 2);
+  const reader = new ShipmentReader(w.db);
+  const { items } = await reader.list(admin, query, many * 2);
   expect(items.length).toBeGreaterThanOrEqual(many);
+
+  // لا تطابق اليوم إلا أقدم شحنتين، وبينهما وبين آخر القائمة أكثر من حدّ العد.
+  const name = rows[0]?.name;
+  if (!name) throw new Error("missing merchant");
+  for (const q of [name, recipientPhone]) {
+    const day = "2020-02-29";
+    const filters = { q, createdFrom: day, createdTo: day };
+    const search = `q=${encodeURIComponent(q)}&createdFrom=${day}&createdTo=${day}`;
+    const both = { count: 2, amount: 100_000, hidden: 0, isMore: false };
+    expect(await reader.totals(admin, filters)).toEqual(both);
+    expect(await totals(search, w.cookies.manager)).toEqual(both);
+    expect(await listed(search, w.cookies.manager)).toEqual(["many2", "many1"]);
+    expect(await listed(search, w.cookies.mosulManager)).toEqual([]);
+    const first = await reader.list(admin, filters, 1);
+    expect(first.items.map((item) => item.number)).toEqual(["many2"]);
+    expect(first.nextCursor).toBe(1_000_002);
+    if (first.nextCursor === null) throw new Error("missing cursor");
+    const last = await reader.list(admin, { ...filters, cursor: first.nextCursor }, 1);
+    expect(last.items.map((item) => item.number)).toEqual(["many1"]);
+    expect(last.nextCursor).toBeNull();
+  }
+  // لا تحجب شحنات البصرة الأحدث شحنة الموصل الوحيدة عند البحث بالهاتف وحده.
+  expect(await listed(`q=${recipientPhone}`, w.cookies.mosulManager)).toEqual([mosul]);
+  expect(await totals(`q=${recipientPhone}`, w.cookies.mosulManager)).toEqual({
+    count: 1,
+    amount: 67_000,
+    hidden: 0,
+    isMore: false,
+  });
 });

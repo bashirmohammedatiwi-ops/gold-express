@@ -16,7 +16,7 @@ import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/com
 import { BulkBar } from "@/features/bulk/bulk-bar";
 import { ColumnsButton } from "@/features/shipments/columns-dialog";
 import { useShipmentFilters } from "@/features/shipments/list-filters";
-import { AddCondition, ListSentence } from "@/features/shipments/list-sentence";
+import { AddCondition, EmptySearch, ListSentence } from "@/features/shipments/list-sentence";
 import { ListTotals } from "@/features/shipments/list-totals";
 import { SaveSearch, SearchTabs } from "@/features/shipments/saved-searches";
 import { ShipmentTable } from "@/features/shipments/shipment-table";
@@ -270,6 +270,8 @@ function Results({
           <p className="p-4" role="alert">
             بانتظار الاتصال لتحديث الشحنات.
           </p>
+        ) : ready && shipments.length === 0 && !query.hasNextPage ? (
+          <EmptySearch filters={filters} onChange={change} replace={replace} />
         ) : (
           <ListState
             query={{
@@ -278,7 +280,7 @@ function Results({
               refetch: query.refetch,
             }}
             empty={shipments.length === 0}
-            emptyText="لا توجد شحنة بهذه الشروط. ألغِ واحداً منها."
+            emptyText="لا توجد شحنات في هذه الصفحة."
           />
         )}
         {ready && !picking && <LoadMore query={query} />}
