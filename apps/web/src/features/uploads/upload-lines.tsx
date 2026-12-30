@@ -58,13 +58,14 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
     upload.id,
     lookup ? { line: lookup } : { state, issue: issue ?? "", corrected: corrected ? "true" : "" },
   );
+  const [open, setOpen] = useState<UploadLine>();
   const query = useInfiniteQuery({
     ...options,
-    enabled: !typing,
+    enabled: !typing && !open,
     queryKey: [...options.queryKey, scope],
   });
   const lines = !typing && query.isSuccess ? query.data.pages.flatMap(({ items }) => items) : [];
-  const [open, setOpen] = useState<number>();
+
   const clearFilters = () => {
     setOpen(undefined);
     setCorrected(false);
@@ -82,6 +83,20 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
     clearFilters();
     setLookup(next);
   };
+  if (open)
+    return (
+      <Panel>
+        <LineForm
+          uploadId={upload.id}
+          line={open}
+          onClose={() => setOpen(undefined)}
+          onSaved={() => {
+            setSaved(open.line);
+            setOpen(undefined);
+          }}
+        />
+      </Panel>
+    );
   const numbers = lines.flatMap(({ number }) => number ?? []);
   return (
     <Panel>
@@ -165,34 +180,18 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
         <>
           {lines.length > 0 && (
             <Table head={HEAD}>
-              {lines.map((line) =>
-                line.line === open ? (
-                  <tr key={line.line}>
-                    <td colSpan={HEAD.length} className="max-md:basis-full max-md:before:hidden">
-                      <LineForm
-                        uploadId={upload.id}
-                        line={line}
-                        onClose={() => setOpen(undefined)}
-                        onSaved={() => {
-                          setOpen(undefined);
-                          setSaved(line.line);
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  <LineRow
-                    key={line.line}
-                    line={line}
-                    read={read}
-                    showState={Boolean(lookup)}
-                    onFix={() => {
-                      setSaved(undefined);
-                      setOpen(line.line);
-                    }}
-                  />
-                ),
-              )}
+              {lines.map((line) => (
+                <LineRow
+                  key={line.line}
+                  line={line}
+                  read={read}
+                  showState={Boolean(lookup)}
+                  onFix={() => {
+                    setSaved(undefined);
+                    setOpen(line);
+                  }}
+                />
+              ))}
             </Table>
           )}
           <ListState

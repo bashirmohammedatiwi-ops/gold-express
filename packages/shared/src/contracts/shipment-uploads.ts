@@ -103,10 +103,12 @@ export const uploadCreateBody = z.object({
   withDoubtful: z.boolean(),
 });
 const reviewVersion = z.string().regex(/^[0-9a-f]{64}$/);
-export const staffUploadCreateBody = uploadCreateBody.extend({
+const staffReview = {
   expectedUserId: z.uuid().optional(),
   expectedReviewVersion: reviewVersion.optional(),
-});
+};
+export const staffUploadCreateBody = uploadCreateBody.extend(staffReview);
+export const staffUploadColumnsBody = uploadColumnsBody.extend(staffReview);
 export const uploadProgressSchema = z.object({
   created: z.number().int(),
   left: z.number().int(),
@@ -142,6 +144,7 @@ const uploadValues = z.partialRecord(
 );
 /** السطر كما يُقرأ الآن: ما في الملف، وفوقه ما صُحح على الشاشة */
 export const uploadLineSchema = z.object({
+  lineVersion: reviewVersion,
   line: z.number().int(),
   state: z.enum(UPLOAD_LINE_STATE_CODES),
   /** سبب الرفض أو الشك */
@@ -159,9 +162,17 @@ export const uploadLinesSchema = z.object({
   nextCursor: id.nullable(),
 });
 export type UploadLines = z.infer<typeof uploadLinesSchema>;
+export const memberUploadLinesSchema = uploadLinesSchema.extend({
+  items: z.array(uploadLineSchema.omit({ lineVersion: true })),
+});
+export type MemberUploadLines = z.infer<typeof memberUploadLinesSchema>;
 
 /** تصحيح سطر في مكانه. ما لم يُرسل يبقى كما هو */
 export const uploadLineBody = z.object({ values: uploadValues });
+export const staffUploadLineBody = uploadLineBody.extend({
+  expectedUserId: z.uuid().optional(),
+  expectedLineVersion: reviewVersion.optional(),
+});
 export const uploadLineParam = z.object({ id: idText, line: idText });
 
 /** سجل ملفات الفرع. أسطر الملف تُحذف بعد أيام، ويبقى من رفعه ومتى وكم أُنشئ منه */

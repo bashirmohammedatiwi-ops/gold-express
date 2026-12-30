@@ -2,15 +2,16 @@
 
 import { canQuickEnter, counted, maskPhone, type StaffUpload } from "@dahab/shared";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Button, Dialog, FormError, Notice, Panel, PanelTitle, WorkPanel } from "@/components/ui";
-import { api, RequestError } from "@/lib/api";
+import { RequestError } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/format";
-import { useMe, useSave } from "@/lib/queries";
+import { useMe } from "@/lib/queries";
 import { useUploadScope } from "@/lib/upload-queries";
 import { ColumnsForm } from "./columns-form";
 import { UploadLines } from "./upload-lines";
 import { useCreate } from "./use-create";
+import { UploadEditing, useUploadEdit } from "./use-upload-edit";
 
 type FileProps = { upload: StaffUpload; onBlocked: () => void };
 
@@ -45,7 +46,8 @@ function CreatePanel({ upload, onBlocked }: FileProps) {
   const [review, setReview] = useState<StaffUpload>();
   const scope = useUploadScope();
   const checking = useIsFetching({ queryKey: ["shipment-upload", upload.id, scope] }) > 0;
-  const busy = useIsMutating() > 0 || checking;
+  const editing = useContext(UploadEditing)?.editing;
+  const busy = useIsMutating() > 0 || checking || editing;
   const changed =
     review?.reviewVersion !== upload.reviewVersion ||
     review?.ready !== ready ||
@@ -279,22 +281,47 @@ function ReviewRows({ upload }: { upload: StaffUpload }) {
 
 /** كتب 45 وقصد 45,000: يُسأل مرة، ولا نخمن */
 function Thousands({ upload }: { upload: StaffUpload }) {
-  const save = useSave(() =>
-    api(`/shipment-uploads/${upload.id}/columns`, {
-      method: "PUT",
-      body: { columns: upload.columns, inThousands: true },
-    }),
-  );
+  const save = useUploadEdit(upload.id, false);
+  const editing = useContext(UploadEditing)?.editing;
+  const pending = useIsMutating() > 0;
+  const stale = save.error instanceof RequestError && save.error.code === "review_changed";
   if (!upload.asksThousands || upload.inThousands || upload.created > 0) return null;
   return (
     <Notice tone="warn">
       <div className="flex flex-wrap items-center justify-between gap-3">
         كل المبالغ في الملف أقل من 1,000. هل كُتبت بالألف؟
-        <Button variant="secondary" busy={save.isPending} onClick={() => save.mutate(undefined)}>
+        <Button
+          variant="secondary"
+          busy={save.isPending}
+          disabled={editing || pending || !upload.reviewVersion || stale}
+          onClick={() =>
+            save.mutate({
+              path: `/shipment-uploads/${upload.id}/columns`,
+              method: "PUT",
+              body: {
+                columns: upload.columns,
+                inThousands: true,
+                expectedReviewVersion: upload.reviewVersion,
+              },
+            })
+          }
+        >
           نعم، 45 تعني 45,000
         </Button>
       </div>
       <FormError error={save.error} />
+      {stale && (
+        <Button
+          variant="secondary"
+          disabled={editing || pending}
+          busy={save.isPending}
+          onClick={async () => {
+            if (await save.reload()) save.reset();
+          }}
+        >
+          حدّث بيانات الملف
+        </Button>
+      )}
     </Notice>
   );
 }
@@ -303,10 +330,16 @@ function Thousands({ upload }: { upload: StaffUpload }) {
 export function ColumnsButton({ upload }: { upload: StaffUpload }) {
   const [open, setOpen] = useState(false);
   const creating = useIsMutating({ mutationKey: ["upload-create", upload.id] }) > 0;
+  const editing = useContext(UploadEditing)?.editing;
+  const saving = useIsMutating({ mutationKey: ["upload-edit", upload.id] }) > 0;
   if (upload.missing.length > 0 || upload.created > 0) return null;
   return (
     <>
-      <Button disabled={creating} variant="secondary" onClick={() => setOpen(true)}>
+      <Button
+        disabled={creating || editing || saving}
+        variant="secondary"
+        onClick={() => setOpen(true)}
+      >
         أعمدة الملف
       </Button>
       {open && (

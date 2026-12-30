@@ -2,7 +2,10 @@
 import {
   canQuickEnter,
   idParam,
+  memberUploadLinesSchema,
+  staffUploadColumnsBody,
   staffUploadCreateBody,
+  staffUploadLineBody,
   staffUploadSchema,
   staffUploadSentQuery,
   UPLOAD_LIMITS,
@@ -158,6 +161,7 @@ function sharedRoutes(
   app: App,
   { base, uploads, renderer, byOf, reads: onRequest, creates, schema }: Side,
 ): void {
+  const staff = base === "/api/shipment-uploads";
   app.get(`${base}/template`, { onRequest, schema: {} }, async (_request, reply) => {
     const { bytes } = await renderer.render(uploadTemplate, "xlsx");
     return sendFile(reply, { bytes, fileName: "نموذج-شحنات.xlsx" });
@@ -174,7 +178,7 @@ function sharedRoutes(
       schema: {
         params: idParam,
         querystring: uploadLinesQuery,
-        response: { 200: uploadLinesSchema },
+        response: { 200: staff ? uploadLinesSchema : memberUploadLinesSchema },
       },
     },
     async (request) => uploads.lines(byOf(request), request.params.id, request.query),
@@ -183,7 +187,11 @@ function sharedRoutes(
     `${base}/:id/columns`,
     {
       onRequest,
-      schema: { params: idParam, body: uploadColumnsBody, response: { 200: schema } },
+      schema: {
+        params: idParam,
+        body: staff ? staffUploadColumnsBody : uploadColumnsBody,
+        response: { 200: schema },
+      },
     },
     async (request) => uploads.setColumns(byOf(request), request.params.id, request.body),
   );
@@ -191,7 +199,11 @@ function sharedRoutes(
     `${base}/:id/lines/:line`,
     {
       onRequest,
-      schema: { params: uploadLineParam, body: uploadLineBody, response: { 200: schema } },
+      schema: {
+        params: uploadLineParam,
+        body: staff ? staffUploadLineBody : uploadLineBody,
+        response: { 200: schema },
+      },
     },
     async (request) => uploads.fixLine(byOf(request), request.params, request.body),
   );
@@ -201,13 +213,13 @@ function sharedRoutes(
       onRequest: creates,
       schema: {
         params: idParam,
-        body: base === "/api/shipment-uploads" ? staffUploadCreateBody : uploadCreateBody,
+        body: staff ? staffUploadCreateBody : uploadCreateBody,
         response: { 200: uploadProgressSchema },
       },
     },
     async (request) => {
       if (
-        base === "/api/shipment-uploads" &&
+        staff &&
         "expectedUserId" in request.body &&
         request.body.expectedUserId !== undefined &&
         request.body.expectedUserId !== actorOf(request).id
@@ -218,7 +230,7 @@ function sharedRoutes(
         request.params.id,
         request.body.withDoubtful,
         metaOf(request),
-        base === "/api/shipment-uploads" &&
+        staff &&
           "expectedReviewVersion" in request.body &&
           typeof request.body.expectedReviewVersion === "string"
           ? request.body.expectedReviewVersion

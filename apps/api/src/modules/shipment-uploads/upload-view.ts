@@ -337,7 +337,7 @@ export async function linesOf(
   id: number,
   { state, cursor, line, issue, corrected }: z.output<typeof uploadLinesQuery>,
 ): Promise<UploadLines> {
-  const { columns } = await findUpload(tx, by, id);
+  const upload = await findUpload(tx, by, id, "share");
   // نرشح قبل تقسيم الصفحات. نقرأ نصوص الأخطاء وحدها ولا نجلب بيانات الزبائن لبقية الملف.
   const matching =
     issue &&
@@ -363,19 +363,29 @@ export async function linesOf(
     .orderBy(asc(shipmentUploadRows.line))
     .limit(PAGE + 1);
   const page = pageOf(rows, ({ line }) => line);
-  return { ...page, items: page.items.map((row) => lineOf(row, columns)) };
+  return { ...page, items: page.items.map((row) => lineOf(row, upload)) };
 }
 
-function lineOf(
-  { line, cells, fixes, ...row }: typeof shipmentUploadRows.$inferSelect,
-  columns: UploadColumns,
-): UploadLine {
+/** إعادة قراءة الملف بعد تصحيح زميل تغيّر xmin لكل الأسطر. نعتمد مصدر هذا السطر وحده. */
+export function lineVersionOf(
+  { id, columns, inThousands }: Uploaded,
+  { line, cells, fixes }: typeof shipmentUploadRows.$inferSelect,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify([id, columns, inThousands, line, cells, fixes]))
+    .digest("hex");
+}
+
+function lineOf(row: typeof shipmentUploadRows.$inferSelect, upload: Uploaded): UploadLine {
+  const { line, cells, fixes } = row;
+  const { columns } = upload;
   const values = UPLOAD_FIELD_CODES.flatMap((field) => {
     const value = uploadCell(cells, columns, fixes, field);
     return value === "" ? [] : [[field, value] as const];
   });
   return {
     line,
+    lineVersion: lineVersionOf(upload, row),
     state: row.number ? "created" : row.problem ? "refused" : row.doubt ? "doubtful" : "ready",
     text: row.number ? null : (row.problem ?? row.doubt),
     number: row.number,

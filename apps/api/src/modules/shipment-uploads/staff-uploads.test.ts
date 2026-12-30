@@ -197,6 +197,9 @@ describe("من يرفع ومن يرى", () => {
     expect((await b.call(b.cookies.najafStore, "GET", `${FILES}/${id}`)).statusCode).toBe(404);
     const his = await owner.must<{ id: number }[]>("GET", "shipment-uploads");
     expect(his.map((file) => file.id)).toEqual([id]);
+    const own = await owner.must<{ items: object[] }>("GET", `shipment-uploads/${id}/lines`);
+    expect(own.items).toHaveLength(2);
+    for (const item of own.items) expect(item).not.toHaveProperty("lineVersion");
     expect((await owner.call("GET", `shipment-uploads/${ours.id}`)).statusCode).toBe(404);
   });
 });
@@ -407,4 +410,93 @@ test("تغيير تعيين الأعمدة يبطل المراجعة حتى عن
   expect(result.statusCode).toBe(409);
   expect(result.json()).toMatchObject({ code: "review_changed" });
   expect(await create(cookie, file.id)).toEqual({ created: 1, left: 0 });
+});
+
+const staffId = async (cookie: string) =>
+  (await b.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me")).user.id;
+
+test("يحفظ تصحيح سطر بعد تعديل سطر آخر ويرفض الكتابة فوق تصحيح أحدث للسطر نفسه", async () => {
+  const cookie = b.cookies.najafStore;
+  const expectedUserId = await staffId(cookie);
+  const file = await upload(cookie, [line(), line()]);
+  const [first, second] = (await lines(cookie, file.id)).items;
+  if (!first || !second) throw new Error("missing rows");
+  expect(first.lineVersion).toMatch(/^[a-f0-9]{64}$/);
+  const path = `${FILES}/${file.id}/lines/2`;
+  const body = {
+    expectedUserId,
+    expectedLineVersion: first.lineVersion,
+    values: { amount: "38000" },
+  };
+  const switched = await b.call(colleague, "PATCH", path, body);
+  expect(switched.statusCode).toBe(409);
+  expect(switched.json()).toMatchObject({ code: "work_changed" });
+  expect((await fix(colleague, file.id, 3, { name: "عبير" })).statusCode).toBe(200);
+  const [same, edited] = (await lines(cookie, file.id)).items;
+  expect(same?.lineVersion).toBe(first.lineVersion);
+  expect(edited?.lineVersion).not.toBe(second.lineVersion);
+  expect((await b.call(cookie, "PATCH", path, body)).statusCode).toBe(200);
+  const stale = await b.call(cookie, "PATCH", path, { ...body, values: { amount: "49000" } });
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json()).toMatchObject({ code: "review_changed" });
+  expect((await lines(cookie, file.id)).items).toMatchObject([
+    { values: { amount: "38000" } },
+    { values: { name: "عبير" } },
+  ]);
+});
+
+test("لا يُحفظ تصحيحان متزامنان لنسخة السطر نفسها", async () => {
+  const cookie = b.cookies.najafStore;
+  const file = await upload(cookie, [line()]);
+  const [row] = (await lines(cookie, file.id)).items;
+  if (!row) throw new Error("missing row");
+  const edit = (who: string, amount: string) =>
+    b.call(who, "PATCH", `${FILES}/${file.id}/lines/2`, {
+      expectedLineVersion: row.lineVersion,
+      values: { amount },
+    });
+  const [one, two] = await Promise.all([edit(cookie, "23000"), edit(colleague, "27000")]);
+  expect([one.statusCode, two.statusCode].sort()).toEqual([200, 409]);
+  expect((one.statusCode === 409 ? one : two).json()).toMatchObject({ code: "review_changed" });
+  const [saved] = (await lines(cookie, file.id)).items;
+  expect(saved?.values.amount).toBe(one.statusCode === 200 ? "23000" : "27000");
+});
+
+test("تغيير الأعمدة يتحقق من حساب المراجع ونسخة الملف ويبطل نموذج السطر القديم", async () => {
+  const cookie = b.cookies.najafStore;
+  const file = await upload(cookie, [line(), line()]);
+  const path = `${FILES}/${file.id}`;
+  const columns = file.columns.map(({ field, column }) => ({
+    field,
+    column: field === "address" ? 1 : field === "name" ? 5 : column,
+  }));
+  const body = {
+    columns,
+    inThousands: false,
+    expectedUserId: await staffId(cookie),
+    expectedReviewVersion: file.reviewVersion,
+  };
+  const put = (who: string, values = body) => b.call(who, "PUT", `${path}/columns`, values);
+  const switched = await put(colleague);
+  expect(switched.statusCode).toBe(409);
+  expect(switched.json()).toMatchObject({ code: "work_changed" });
+  const edited = (await fix(colleague, file.id, 3, { amount: "40000" })).json<StaffUpload>();
+  const stale = await put(cookie);
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json()).toMatchObject({ code: "review_changed" });
+  const [before] = (await lines(cookie, file.id)).items;
+  if (!before) throw new Error("missing row");
+  expect(
+    (await put(cookie, { ...body, expectedReviewVersion: edited.reviewVersion })).statusCode,
+  ).toBe(200);
+  const after = await lines(cookie, file.id);
+  expect(after.items[0]?.lineVersion).not.toBe(before.lineVersion);
+  const patch = await b.call(cookie, "PATCH", `${path}/lines/2`, {
+    expectedLineVersion: before.lineVersion,
+    expectedUserId: body.expectedUserId,
+    values: { address: "المنصور" },
+  });
+  expect(patch.statusCode).toBe(409);
+  expect(patch.json()).toMatchObject({ code: "review_changed" });
+  expect(await lines(cookie, file.id)).toEqual(after);
 });

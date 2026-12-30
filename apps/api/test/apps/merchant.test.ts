@@ -2,12 +2,12 @@
 import { randomUUID } from "node:crypto";
 import type {
   Intake,
+  MemberUploadLines,
   MerchantRules,
   NewKey,
   OwnCompensationList,
   OwnHandoverWork,
   Upload,
-  UploadLines,
   Webhook,
 } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -93,9 +93,9 @@ test("أسطر الملف صفحة بعد صفحة، وحسب ما ينقصها"
   });
   const { id } = sent.json<Upload>();
   const lines = async (query = "") =>
-    (await m.owner.must<UploadLines>("GET", `shipment-uploads/${id}/lines${query}`)).items.map(
-      (one) => [one.line, one.state],
-    );
+    (
+      await m.owner.must<MemberUploadLines>("GET", `shipment-uploads/${id}/lines${query}`)
+    ).items.map((one) => [one.line, one.state]);
   const all = [
     [2, "ready"],
     [3, "refused"],
