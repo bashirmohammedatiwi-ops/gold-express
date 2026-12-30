@@ -18,6 +18,7 @@ import { openCases } from "@/features/cases/case-state";
 import { formatNumber } from "@/lib/format";
 import { ledgerChecksQuery } from "@/lib/money-queries";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { caseCountsQuery, followUpBoardQuery, ticketCountsQuery } from "@/lib/work-queries";
 
 interface Board {
@@ -95,10 +96,12 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
     enabled: mayFollow,
   }).data;
   const cases = useQuery({ ...caseCountsQuery(branchId), enabled: mayRead }).data;
-  const tickets = useQuery({
-    ...ticketCountsQuery(branchId),
-    enabled: maySupport,
-  }).data;
+  const ticketScope = useTicketScope();
+  const support = useQuery({
+    ...ticketCountsQuery(branchId, ticketScope),
+    enabled: maySupport && !!ticketScope,
+  });
+  const tickets = support.isSuccess ? support.data : undefined;
   const nights = useQuery({ ...ledgerChecksQuery, enabled: mayAudit }).data;
   const boards: (Board | false | undefined)[] = [
     mayFollow &&

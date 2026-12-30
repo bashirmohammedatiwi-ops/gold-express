@@ -26,7 +26,12 @@ import { stepsFor, ticketsInScope } from "./ticket-rules.ts";
 type Query = z.output<typeof ticketListQuery>;
 const RATED_DAYS = 30;
 
-const IS_LATE = and(eq(tickets.status, "open"), lt(tickets.dueAt, sql`now()`));
+// شرط الإغلاق الصريح يتيح فهرس التذاكر الحية عند تحديد الفرع.
+const IS_LATE = and(
+  isNull(tickets.closedAt),
+  eq(tickets.status, "open"),
+  lt(tickets.dueAt, sql`now()`),
+);
 /** تنتظره هو، والأقرب موعداً أولاً */
 const waitsFor = (actor: Actor) => and(eq(tickets.ownerId, actor.id), eq(tickets.status, "open"));
 

@@ -109,9 +109,9 @@ export const ticketsQuery = (filters: Filters) => ({
   ...listQuery<Ticket, string>("tickets", filters),
   ...LIVE,
 });
-export const ticketCountsQuery = (branchId: string | number) =>
+export const ticketCountsQuery = (branchId: string | number, scope: string) =>
   queryOptions({
-    queryKey: ["tickets", "counts", branchId],
+    queryKey: ["tickets", "counts", branchId, scope],
     queryFn: () => api<TicketCounts>(`/ticket-counts${queryString({ branchId })}`),
     ...LIVE,
   });

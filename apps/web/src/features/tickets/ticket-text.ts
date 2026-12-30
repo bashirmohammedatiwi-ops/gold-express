@@ -9,8 +9,8 @@ import {
 import type { DotTone } from "@/components/ui";
 import { formatDate, formatDeadline, formatMoment } from "@/lib/format";
 
-export const isLate = ({ dueAt }: Ticket): boolean =>
-  dueAt !== null && new Date(dueAt) < new Date();
+export const isLate = ({ dueAt, closedAt, status }: Ticket): boolean =>
+  status === "open" && !closedAt && dueAt !== null && new Date(dueAt) < new Date();
 
 export function toneOf(ticket: Ticket): DotTone {
   if (ticket.closedAt) return ticket.rating === "bad" ? "bad" : "good";

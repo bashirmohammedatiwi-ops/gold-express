@@ -7,6 +7,7 @@ import type {
   TicketCounts,
   TicketDetail,
 } from "@dahab/shared";
+import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { resetMoney } from "../../../test/money.ts";
@@ -170,6 +171,57 @@ describe("الأولوية والمهلة", () => {
     expect(second.getTime()).toBeGreaterThan(first.getTime());
     await mustStep(support, id, "reply");
     expect((await rowOf(id)).due_at).toEqual(second);
+  });
+
+  test("المتأخرة وحدها تطابق عدّاد الفرع وتصدير الموضوع ولا تشمل المغلقة أو المنتظرة", async () => {
+    const late = await open({ text: "دفعة البصرة المتأخرة" });
+    const statement = await open({ topic: "statement", text: "اعتراض على سطر الكشف" });
+    const early = await open({ text: "دفعة لم يحن موعدها" });
+    const elsewhere = await open({ merchantId: w.shop, text: "دفعة النجف المتأخرة" }, admin);
+    const waiting = await open({ text: "دفعة تنتظر رداً" });
+    await mustStep(support, waiting, "ask");
+    const closed = await open({ text: "دفعة تم حلها" });
+    await mustStep(support, closed, "solve");
+    await mustStep(support, closed, "confirm", { rating: "good" });
+    for (const id of [late, elsewhere, waiting, closed]) await ago(id, "due_at", "1 hour");
+    await ago(statement, "due_at", "2 hours");
+    const ids = async (query = "", cookie = support) => {
+      const result = await w.must<{ items: { id: number }[] }>(
+        cookie,
+        "GET",
+        `/api/tickets${query}`,
+      );
+      return result.items.map(({ id }) => id);
+    };
+    const branch = `branchId=${w.basra.id}`;
+    const filtered = `?late=true&${branch}&topic=payout`;
+    expect(await ids()).toEqual([statement, late, early]);
+    expect(await ids("?late=false")).toEqual(await ids());
+    expect(await ids("?late=true")).toEqual([statement, late]);
+    expect(await ids("?view=mine&late=true")).toEqual([statement, late]);
+    expect(await ids("?view=waiting&late=true")).toEqual([]);
+    expect(await ids("?view=closed&late=true")).toEqual([]);
+    expect(await ids(filtered, admin)).toEqual([late]);
+    const outside = `?late=true&branchId=${w.najaf.id}`;
+    expect(await ids(outside)).toEqual([]);
+    expect(await ids(outside, admin)).toEqual([elsewhere]);
+    const counts = await w.must<TicketCounts>(admin, "GET", `/api/ticket-counts?${branch}`);
+    expect(counts).toMatchObject({ late: 2, views: { open: 3, waiting: 1, closed: 1 } });
+
+    const file = await w.call(admin, "GET", `/api/exports/tickets${filtered}&format=xlsx`);
+    expect(file.statusCode).toBe(200);
+    const [sheet] = await readXlsx(file.rawPayload);
+    const text = sheet?.data.flat();
+    expect(text).toContain("دفعة البصرة المتأخرة");
+    for (const hidden of [
+      "اعتراض على سطر الكشف",
+      "دفعة لم يحن موعدها",
+      "دفعة النجف المتأخرة",
+      "دفعة تنتظر رداً",
+      "دفعة تم حلها",
+    ]) {
+      expect(text).not.toContain(hidden);
+    }
   });
 
   test("تجاوزت مهلتها فتصعد حتى الإدارة، وما ينتظر صاحبها لا يصعد", async () => {
