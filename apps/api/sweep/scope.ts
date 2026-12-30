@@ -1,5 +1,6 @@
 /** من ليس المكان مكانه: فرع آخر، وإقليم آخر، وتاجر آخر، ومن كان هنا ثم توقف */
 import { fieldsOf } from "./bodies.ts";
+import { comparisonLines } from "./comparison-lines.ts";
 import { absentLike, idNamed, isSecret, isSecretWord, ownNamed, urlsOf } from "./ids.ts";
 import { leaksIn, textOf } from "./leaks.ts";
 import { type Asked, ask, type Visitor } from "./logins.ts";
@@ -223,25 +224,18 @@ async function compared(operation: Operation, place: Place, visitor: Visitor): P
       return ownNamed(name) ?? (isSecret(name) ? null : idNamed(name));
     };
     const response = await ask(visitor, await asked(plain, place.url(id), pick));
-    const said = `${response.statusCode} ${plainOf(await textOf(response), id)}`;
-    return { response, said };
+    return { response, id, statusCode: response.statusCode, body: await textOf(response) };
   };
   const real = await answer(place.real);
   const none = await answer(absentLike(place.real));
   const leaks = (await leaksIn(real.response)).filter((word) => word !== place.real);
   // جلسة انتهت أثناء الفحص تجعل كل جوابين متشابهين
   if (real.response.statusCode === 401) return [`${visitor.name} خرج من حسابه`];
-  if (real.said === none.said || place.name === IN_HAND) return leaks;
-  const at = Math.max(0, [...real.said].findIndex((letter, i) => letter !== none.said[i]) - 40);
-  return [...leaks, `${real.said.slice(at, at + 160)} ≠ ${none.said.slice(at, at + 160)}`];
+  const [first, second] = comparisonLines(real, none);
+  if (first === second || place.name === IN_HAND) return leaks;
+  const at = Math.max(0, [...first].findIndex((letter, i) => letter !== second[i]) - 40);
+  return [...leaks, `${first.slice(at, at + 160)} ≠ ${second.slice(at, at + 160)}`];
 }
-
-/** ما يختلف بين جوابين متشابهين: الرقم المطلوب نفسه، والوقت، ورقم الملف الجديد */
-const plainOf = (body: string, id: string): string =>
-  body
-    .replace(new RegExp(`(?<=[:["/ ])${id}(?=[,}\\]"/?])`, "g"), "#")
-    .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z|\d\d?:\d\d/g, "@")
-    .replace(/"fileId":\d+|00000000-0000-4000-8000-\d{12}/g, "");
 
 async function placesOf(operation: Operation): Promise<Place[]> {
   const { path, query } = operation;
