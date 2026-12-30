@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Case, CaseCounts, CaseDetail, CasePerson, MerchantBalance } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -53,6 +54,59 @@ const pass = (id: number) =>
   w.owner.query("update cases set due_at = now() - interval '1 minute' where id = $1", [id]);
 const ownerOf = async (id: number) =>
   (await w.owner.query("select owner_id, level from cases where id = $1", [id])).rows[0];
+
+describe("حدود البلاغ اليدوي", () => {
+  test("يتحقق من الموظف قبل الفتح وقبل رد نتيجة طلب سابق", async () => {
+    const requestId = randomUUID();
+    const wrong = { requestId, expectedUserId: managerPerson.id };
+    const refused = await report(support, "other", wrong);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: "work_changed" });
+    expect((await w.owner.query("select id from cases")).rows).toHaveLength(0);
+    await open(support, "other", { requestId, expectedUserId: supportPerson.id });
+    expect((await report(support, "other", wrong)).json()).toMatchObject({ code: "work_changed" });
+  });
+
+  test("لا يفتح الفرع باسم غيره ولا يفتح الإقليم خارج نطاقه أو باسم الإدارة", async () => {
+    expect((await report(support, "other", { branchId: w.najaf.id })).statusCode).toBe(422);
+    expect((await report(region, "other", { branchId: w.mosul.id })).statusCode).toBe(422);
+    expect((await report(region, "other")).statusCode).toBe(422);
+    expect(
+      (await report(region, "complaint", { branchId: w.najaf.id, courierId: supportPerson.id }))
+        .statusCode,
+    ).toBe(422);
+    const local = await open(region, "other", { branchId: w.najaf.id });
+    const personal = await open(region, "complaint", { courierId: supportPerson.id });
+    const general = await open(w.cookies.admin, "other");
+    const { rows } = await w.owner.query("select id, branch_id from cases order by id");
+    expect(rows).toEqual([
+      { id: local, branch_id: w.najaf.id },
+      { id: personal, branch_id: w.basra.id },
+      { id: general, branch_id: null },
+    ]);
+  });
+
+  test("لا تطغى الشحنة على المشكو عليه أو التاجر ولا تُهمل الحقول المتعارضة", async () => {
+    const number = await w.stored();
+    const courierId = managerPerson.id;
+    const merchantId = w.shop;
+    for (const [kind, fields] of [
+      ["complaint", { number, courierId }],
+      ["merchant_fraud", { number, merchantId }],
+      ["other", { number }],
+      ["other", { courierId }],
+      ["other", { merchantId }],
+      ["damaged", { number, value: 1000 }],
+      ["damaged", { number, courierId }],
+      ["damaged", { number, merchantId }],
+      ["damaged", { number, branchId: w.mosul.id }],
+    ] as const) {
+      expect((await report(w.cookies.admin, kind, fields)).statusCode).toBe(422);
+    }
+    expect((await w.owner.query("select id from cases")).rows).toHaveLength(0);
+    await open(w.cookies.admin, "damaged", { number, branchId: w.basra.id });
+  });
+});
 
 describe("صاحبها ومهلتها", () => {
   test("كل قضية تصل من يملك صلاحيتها في فرعها، ومعها موعد", async () => {

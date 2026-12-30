@@ -3,6 +3,7 @@ import {
   type AuditAction,
   type CasePerson,
   type CaseStepBody,
+  can,
   type caseReportBody,
   problemOf,
   TOP_LEVEL,
@@ -18,7 +19,7 @@ import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { roleHas } from "../../lib/roles.ts";
-import { escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
+import { branchesInScope, escapeLike, merchantsInScope, usersInScope } from "../../lib/scope.ts";
 import { claimsOf } from "../compensations/claims.ts";
 import { branchName } from "../organization/branches.service.ts";
 import { lockShipment } from "../shipments/shipment-row.ts";
@@ -35,6 +36,7 @@ import {
 } from "./case-file.ts";
 import { postFor } from "./case-owner.ts";
 import { casesInScope, mayAssign, stepsFor } from "./case-rules.ts";
+import { priorReport, rememberReport } from "./report-request.ts";
 import { openCasesOf, openShipmentCase } from "./shipment-cases.ts";
 
 type Report = z.output<typeof caseReportBody>;
@@ -47,16 +49,31 @@ export class CaseStepsService {
     this.#db = db;
   }
 
-  report(actor: Actor, body: Report, meta: RequestMeta): Promise<number> {
+  async report(actor: Actor, body: Report, meta: RequestMeta): Promise<number> {
+    return (await this.reportReceipt(actor, body, meta)).id;
+  }
+
+  reportReceipt(actor: Actor, body: Report, meta: RequestMeta) {
     return this.#db.asActor(actor, async (tx) => {
-      const id = await openReported(tx, actor, body);
+      if (body.expectedUserId !== undefined && body.expectedUserId !== actor.id)
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح البلاغ من جديد.");
+      const receipt = async (id: number) => {
+        const visible =
+          can(actor, "shipments.read") &&
+          (await tx.$count(cases, and(eq(cases.id, id), casesInScope(actor))));
+        return visible ? { id } : { id, restricted: true };
+      };
+      const previous = await priorReport(tx, actor, body);
+      if (previous !== undefined) return receipt(previous);
+      const id = await openReported(tx, actor, body, "manual");
+      const place = await rememberReport(tx, actor, body, id);
       await writeAudit(tx, meta, {
         actor,
         action: "case.opened",
         entity: { id, label: problemOf(body.kind).label },
-        branchId: actor.branchId ?? body.branchId,
+        ...place,
       });
-      return id;
+      return receipt(id);
     });
   }
 
@@ -186,18 +203,42 @@ async function lockVisible(tx: Tx, actor: Actor, id: number, checkEvent: boolean
 }
 
 /** بلاغ موظف، أو تذكرة دعم صارت قضية */
-export async function openReported(tx: Tx, actor: Actor, body: Report): Promise<number> {
+export async function openReported(
+  tx: Tx,
+  actor: Actor,
+  body: Report,
+  source: "manual" | "ticket" = "ticket",
+): Promise<number> {
   const { kind, number, note, value } = body;
   const { about, label } = problemOf(kind);
+  // تحويل التذكرة يحتفظ بسياقها، أما البلاغ اليدوي فلا نتجاهل اختياراً صريحاً فيه.
+  if (source === "manual") {
+    if (number !== null && about !== "shipment")
+      throw invalidField("number", "نوع المشكلة لا يتطلب شحنة");
+    if (body.courierId !== null && about !== "courier")
+      throw invalidField("courierId", "نوع المشكلة لا يخص شخصاً");
+    if (body.merchantId !== null && about !== "merchant")
+      throw invalidField("merchantId", "نوع المشكلة لا يخص تاجراً");
+    if (about === "shipment" && value !== 0) throw invalidField("value", "تُحسب القيمة من الشحنة");
+  }
   if (number) {
     const row = await lockShipment(tx, actor, number);
+    if (source === "manual")
+      await reportBranch(
+        tx,
+        actor,
+        body.branchId,
+        actor.branchId ?? row.nextBranchId ?? row.currentBranchId,
+        true,
+      );
     return openShipmentCase(tx, row, { kind, actor, note, branchId: actor.branchId });
   }
   if (about === "shipment") throw invalidField("number", `اكتب رقم الشحنة، فالقضية «${label}»`);
   const merchant = await merchantOf(tx, actor, body);
   const person = await personOf(tx, actor, body);
   const branchId = actor.branchId ?? person?.branchId ?? merchant?.branchId ?? body.branchId;
-  if (branchId !== null) await branchName(tx, branchId);
+  if (source === "manual") await reportBranch(tx, actor, body.branchId, branchId);
+  else if (branchId !== null) await branchName(tx, branchId);
   return openCase(tx, {
     kind,
     branchId,
@@ -208,6 +249,26 @@ export async function openReported(tx: Tx, actor: Actor, body: Report): Promise<
     note,
     actor,
   });
+}
+
+async function reportBranch(
+  tx: Tx,
+  actor: Actor,
+  chosen: number | null,
+  actual: number | null,
+  shipment = false,
+) {
+  if (chosen !== null && chosen !== actual)
+    throw invalidField("branchId", "الفرع المختار لا يطابق فرع البلاغ");
+  if (actual === null) {
+    if (actor.scope !== "company") throw invalidField("branchId", "اختر فرعاً من نطاقك");
+    return;
+  }
+  if (actual === actor.branchId) return;
+  if (!(await tx.$count(branches, and(eq(branches.id, actual), branchesInScope(actor))))) {
+    if (shipment) throw invalidField("number", "فرع متابعة الشحنة خارج نطاق البلاغات المتاح لك.");
+    throw invalidField("branchId", "اختر فرعاً من نطاقك");
+  }
 }
 
 async function merchantOf(tx: Tx, actor: Actor, { kind, merchantId }: Report) {

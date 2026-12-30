@@ -143,6 +143,8 @@ export const caseStepBody = z.discriminatedUnion("step", [
 export type CaseStepBody = z.infer<typeof caseStepBody>;
 
 export const caseReportBody = z.object({
+  expectedUserId: z.uuid().optional(),
+  requestId: z.uuid().optional(),
   kind: z.enum(REPORTABLE_KINDS as [CaseKind, ...CaseKind[]], "اختر نوع المشكلة"),
   /** يحدد نوع المشكلة أيها لازم */
   number: numberParam.shape.number.nullable(),

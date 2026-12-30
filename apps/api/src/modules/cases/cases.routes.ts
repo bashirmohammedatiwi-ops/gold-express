@@ -70,11 +70,14 @@ export const casesModule: Module = {
       "/api/cases",
       {
         onRequest: allow("cases.work"),
-        schema: { body: caseReportBody, response: { 201: created } },
+        schema: {
+          body: caseReportBody,
+          response: { 201: created.extend({ restricted: z.boolean().optional() }) },
+        },
       },
       async (request, reply) => {
-        const id = await steps.report(actorOf(request), request.body, metaOf(request));
-        return reply.status(201).send({ id });
+        const receipt = await steps.reportReceipt(actorOf(request), request.body, metaOf(request));
+        return reply.header("Cache-Control", "no-store").status(201).send(receipt);
       },
     );
     app.get(
