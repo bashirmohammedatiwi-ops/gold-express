@@ -182,10 +182,15 @@ export const deliveryProofQuery = (number: string) =>
     queryFn: () => api<DeliveryProof>(`/shipments/${number}/proof`),
     ...LIVE,
   });
-const reportsQuery = (about: { branchId: number } | { caseId: number }) =>
+export const reportsQuery = (
+  about: { branchId: number } | { caseId: number },
+  scope: string,
+  expectedUserId: string,
+) =>
   queryOptions({
-    queryKey: ["courier-reports", about],
-    queryFn: () => api<CourierReport[]>(`/courier-reports${queryString(about)}`),
+    queryKey: ["courier-reports", about, scope],
+    queryFn: ({ signal }) =>
+      api<CourierReport[]>(`/courier-reports${queryString(about)}`, { signal, expectedUserId }),
     ...LIVE,
   });
 export const deviceRequestsQuery = (where: { branchId: number } | { courierId: string }) =>
@@ -194,8 +199,6 @@ export const deviceRequestsQuery = (where: { branchId: number } | { courierId: s
     queryFn: () => api<DeviceRequest[]>(`/device-requests${queryString(where)}`),
     ...LIVE,
   });
-export const waitingReportsQuery = (branchId: number) => reportsQuery({ branchId });
-export const caseReportsQuery = (caseId: number) => reportsQuery({ caseId });
 export const valueChecksQuery = queryOptions({
   queryKey: ["pickup-checks"],
   queryFn: () => api<ValueCheck[]>("/pickup-checks"),

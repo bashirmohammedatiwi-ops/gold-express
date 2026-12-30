@@ -70,5 +70,8 @@ export const courierReportsQuery = z.object({
   caseId: idText.optional(),
 });
 export const reportAnswerBody = z
-  .object({ answer: writtenText().min(1, "اكتب الرد").max(400) })
+  .object({
+    answer: writtenText().min(1, "اكتب الرد").max(400),
+    expectedUserId: z.uuid().optional(),
+  })
   .strict();

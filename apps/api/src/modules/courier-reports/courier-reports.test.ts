@@ -171,3 +171,105 @@ test("ساعة هاتف في سنة 9999 تُرفض بسببها، ولا تكس
   const answered = await w.call(w.cookies.courier, "POST", "/api/courier-app/reports", body);
   expect(answered.statusCode).toBe(422);
 });
+
+const userId = async (cookie: string) =>
+  (await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me")).user.id;
+
+test("القراءة والرد لحساب الموظف الحالي فقط، وحصر البلاغ في فرعه حتى عند طلبه برقم القضية", async () => {
+  const sent = await send(bodyOf("danger", { lat: 30.5, lng: 47.8 }));
+  const managerId = await userId(w.cookies.manager);
+  const read = (expectedUserId: string, cookie = w.cookies.manager) =>
+    w.app.inject({
+      method: "GET",
+      url: `/api/courier-reports?caseId=${sent.caseId}`,
+      headers: { "x-expected-user-id": expectedUserId },
+      cookies: { dahab_session: cookie },
+    });
+  const valid = await read(managerId);
+  expect(valid.statusCode).toBe(200);
+  expect(valid.headers["cache-control"]).toContain("no-store");
+  expect(valid.json()).toMatchObject([{ courierPhone: courier.phone, lat: 30.5, lng: 47.8 }]);
+  const outside = await read(await userId(w.cookies.mosulManager), w.cookies.mosulManager);
+  expect(outside.json()).toEqual([]);
+  const [report] = await waiting();
+  const reply = (expectedUserId: string) =>
+    w.call(w.cookies.supervisor, "POST", `/api/courier-reports/${report?.id}/answer`, {
+      answer: "المشرف في الطريق",
+      expectedUserId,
+    });
+  const before = (await caseOf(sent)).events;
+  for (const stale of [await read(managerId, w.cookies.supervisor), await reply(managerId)]) {
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "work_changed" });
+    expect(stale.body).not.toContain(courier.phone);
+    expect(stale.body).not.toContain("30.5");
+  }
+  expect((await read("bad")).statusCode).toBe(422);
+  expect((await reply("bad")).statusCode).toBe(422);
+  expect((await caseOf(sent)).events).toEqual(before);
+  expect(await waiting()).toMatchObject([{ answer: null }]);
+});
+
+test("ردّان متزامنان من المشرف والمدير يكتبان جواباً واحداً في هاتف المندوب والقضية والتدقيق", async () => {
+  await w.goOut(courier, await w.stored());
+  const sent = await send(bodyOf("vehicle"));
+  const [report] = await waiting();
+  const path = `/api/courier-reports/${report?.id}/answer`;
+  const cookies = [w.cookies.manager, w.cookies.supervisor];
+  const ids = await Promise.all(cookies.map(userId));
+  const messages = ["فريق الصيانة في الطريق", "ستصلك مركبة بديلة"];
+  const results = await Promise.all(
+    cookies.map((cookie, i) =>
+      w.call(cookie, "POST", path, { answer: messages[i], expectedUserId: ids[i] }),
+    ),
+  );
+  expect(results.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+  const winner = results.findIndex((r) => r.statusCode === 200);
+  expect(await waiting()).toEqual([]);
+  expect((await myDay()).reports).toMatchObject([{ answer: messages[winner] }]);
+  const notes = (await caseOf(sent)).events.filter((e) => e.kind === "note");
+  expect(notes).toMatchObject([{ note: `رد عليه: ${messages[winner]}` }]);
+  const { rows } = await w.owner.query(
+    "select after from audit_log where action='courier.report_answered' and entity_id=$1 and after->>'answer'=any($2::text[])",
+    [courier.id, messages],
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0].after.answer).toBe(messages[winner]);
+  expect(rows[0].after).not.toHaveProperty("expectedUserId");
+});
+
+test("الرد يطابق ما ينتظر فقط، ولا يُكتب بعد إغلاق القضية", async () => {
+  const cash = await send(bodyOf("cash", { amount: 30_000 }));
+  const records = await w.must<CourierReport[]>(
+    w.cookies.manager,
+    "GET",
+    `/api/courier-reports?caseId=${cash.caseId}`,
+  );
+  expect((await answer(records[0]?.id ?? 0)).statusCode).toBe(404);
+  const danger = await send(bodyOf("danger"));
+  const [active] = await waiting();
+  await w.owner.query(
+    "update cases set closed_at=now(),stage='closed',outcome='solved' where id=$1",
+    [danger.caseId],
+  );
+  expect((await answer(active?.id ?? 0)).statusCode).toBe(404);
+  expect(await waiting()).toEqual([]);
+  await send(bodyOf("lost", { number: "9999999999" }));
+  const [withoutCase] = await waiting();
+  expect(withoutCase?.caseId).toBeNull();
+  expect((await answer(withoutCase?.id ?? 0)).statusCode).toBe(200);
+});
+
+test("بلاغ الخطر الأحدث يسبق مئة بلاغ قديم قبل تطبيق حدّ القائمة", async () => {
+  await w.owner.query(
+    `insert into courier_reports(request_id,kind,courier_id,courier_name,branch_id,number,happened_at)
+      select gen_random_uuid(),'lost',$1,$2,$3,seq::text,now() from generate_series(1,100) as series(seq) order by series.seq`,
+    [courier.id, nameOf(courier), w.basra.id],
+  );
+  const urgent = await send(bodyOf("danger"));
+  const queue = await waiting();
+  expect(queue).toHaveLength(100);
+  expect(queue[0]).toMatchObject({ kind: "danger", caseId: urgent.caseId });
+  expect(queue[1]?.number).toBe("1");
+  expect(queue.at(-1)?.number).toBe("99");
+});

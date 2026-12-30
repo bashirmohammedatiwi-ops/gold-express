@@ -9,7 +9,7 @@ import {
   type OwnReport,
   WAITING_REPORTS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, cases, courierReports, users } from "../../db/schema/index.ts";
@@ -17,7 +17,7 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { addEvent, openCase, saveCase } from "../cases/case-file.ts";
+import { addEvent, lockCase, openCase, saveCase } from "../cases/case-file.ts";
 import { openAbout } from "../cases/cash-cases.ts";
 import { openCasesOf } from "../cases/shipment-cases.ts";
 import { type CourierAtWork, lockCourier } from "../courier-days/held.ts";
@@ -123,7 +123,11 @@ export class CourierReportsService {
             query.caseId ? eq(courierReports.caseId, query.caseId) : IS_WAITING,
           ),
         )
-        .orderBy(asc(courierReports.id))
+        // لا يحجب تراكم البلاغات الأقدم خطراً جديداً. سجل القضية يبقى بترتيب الوصول.
+        .orderBy(
+          ...(query.caseId ? [] : [desc(eq(courierReports.kind, "danger"))]),
+          asc(courierReports.id),
+        )
         .limit(MOST);
       return rows.map(({ row, phone, branchName }) => ({
         ...viewBoth(row),
@@ -138,6 +142,20 @@ export class CourierReportsService {
   /** يقرؤه المندوب في هاتفه، ويبقى في سجل القضية */
   answer(actor: Actor, id: number, answer: string, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
+      const eligible = and(
+        eq(courierReports.id, id),
+        IS_WAITING,
+        ne(courierReports.courierId, actor.id),
+        inBranches(actor, courierReports.branchId),
+      );
+      const [report] = await tx
+        .select({ caseId: courierReports.caseId })
+        .from(courierReports)
+        .where(eligible);
+      if (!report) throw notFound("البلاغ");
+      // إغلاق القضية والرد يمرّان بالقفل نفسه. نعيد فحص انتظار البلاغ عند الكتابة.
+      if (report.caseId !== null && (await lockCase(tx, report.caseId)).closedAt)
+        throw notFound("البلاغ");
       const [row] = await tx
         .update(courierReports)
         .set({
@@ -146,13 +164,7 @@ export class CourierReportsService {
           answeredBy: actor.id,
           answeredByName: actor.fullName,
         })
-        .where(
-          and(
-            eq(courierReports.id, id),
-            isNull(courierReports.answeredAt),
-            inBranches(actor, courierReports.branchId),
-          ),
-        )
+        .where(eligible)
         .returning();
       if (!row) throw notFound("البلاغ");
       if (row.caseId !== null) await addEvent(tx, row.caseId, "note", actor, `رد عليه: ${answer}`);

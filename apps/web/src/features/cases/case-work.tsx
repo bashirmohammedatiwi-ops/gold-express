@@ -82,7 +82,7 @@ export function CaseContent({
       />
       {isAboutOpening(item.kind) && <CaseOpeningPanel caseId={item.id} />}
       {["missing", "courier_in_danger", "cash_lost", "vehicle_broken"].includes(item.kind) && (
-        <CaseReports caseId={item.id} />
+        <CaseReports caseId={item.id} closed={!!item.closedAt} />
       )}
       {item.shipment && <ShipmentPickupChecks number={item.shipment.number} />}
       {!claimFirst && claims}
