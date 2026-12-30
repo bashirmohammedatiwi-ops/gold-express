@@ -42,7 +42,17 @@ export class ShipmentUploads {
   async receive(
     by: Uploader,
     bytes: Buffer,
-    { name, store, merchantId }: { name: string; store: number | null; merchantId: number },
+    {
+      name,
+      store,
+      merchantId,
+      expectedOriginBranchId,
+    }: {
+      name: string;
+      store: number | null;
+      merchantId: number;
+      expectedOriginBranchId?: number | undefined;
+    },
     meta: RequestMeta,
   ): Promise<StaffUpload> {
     const { headers, columns, rows } = readTable(await this.#reader.lines(bytes, merchantId));
@@ -55,6 +65,13 @@ export class ShipmentUploads {
     }
     return by.run(async (tx) => {
       const { storeId, branchId } = await by.outletOf(tx, merchantId, store);
+      if (expectedOriginBranchId !== undefined && expectedOriginBranchId !== branchId) {
+        throw new AppError(
+          409,
+          "origin_changed",
+          "تغيّر فرع المنشأ. راجع المتجر والفرع قبل رفع الملف.",
+        );
+      }
       const kept = and(eq(shipmentUploads.merchantId, merchantId), IS_KEPT);
       if ((await tx.$count(shipmentUploads, kept)) >= MOST_KEPT)
         throw new AppError(409, "uploads_full", "رفعتم ملفات كثيرة هذا الأسبوع. تواصل معنا");

@@ -291,3 +291,65 @@ test("كاتب الملف بلا صلاحية قراءة صف الشحنة لا 
   const result = await b.call(cookie, "POST", `${FILES}/${file.id}/create`, { withDoubtful: true });
   expect(result.statusCode).toBe(403);
 });
+
+test("نقل المتجر بين اختياره ورفع الملف لا يحفظ ملفاً في فرع لم يحدده الموظف", async () => {
+  const { admin, najafStore } = b.cookies;
+  const { id } = await b.must<{ id: number }>(admin, "POST", `/api/merchants/${b.shop}/stores`, {
+    name: "متجر ينتقل قبل الرفع",
+    branchId: b.najaf.id,
+    address: null,
+  });
+  const selected = `merchantId=${b.shop}&store=${id}`;
+  const expected = (branchId: number) => `${selected}&expectedOriginBranchId=${branchId}`;
+  const rows = [line({ 0: "S-63" })];
+  await b.must(admin, "PATCH", `/api/stores/${id}`, { branchId: b.basra.id });
+  const mismatch = await send(admin, rows, expected(b.najaf.id));
+  expect(mismatch.statusCode).toBe(409);
+  expect(mismatch.json()).toMatchObject({ code: "origin_changed" });
+
+  // فحص النطاق يسبق المطابقة، فلا يكشف الفرع الجديد لمن كان يرفع من الفرع القديم.
+  const outside = await send(najafStore, rows, selected);
+  expect(outside.statusCode).toBe(422);
+  for (const branch of [b.najaf, b.basra]) {
+    const denied = await send(najafStore, rows, expected(branch.id));
+    expect(denied.statusCode).toBe(422);
+    expect(denied.json()).toEqual(outside.json());
+  }
+  const invalid = await send(admin, rows, expected(0));
+  expect(invalid.statusCode).toBe(422);
+  expect(invalid.json()).toMatchObject({ fields: { expectedOriginBranchId: expect.any(String) } });
+  const saved = async () =>
+    (
+      await b.owner.query<{ origin: number }>(
+        "select branch_id as origin from shipment_uploads where store_id = $1",
+        [id],
+      )
+    ).rows;
+  expect(await saved()).toEqual([]);
+  expect(await upload(admin, rows, expected(b.basra.id))).toMatchObject({ storeId: id, ready: 1 });
+  expect(await saved()).toEqual([{ origin: b.basra.id }]);
+});
+
+test("يراجع منشأ التاجر بلا متجر ويبقى رفع الموظف القديم بلا توقع صالحاً", async () => {
+  const query = `merchantId=${b.shop2}`;
+  const rows = [line()];
+  const mismatch = await send(
+    b.cookies.admin,
+    rows,
+    `${query}&expectedOriginBranchId=${b.basra.id}`,
+  );
+  expect(mismatch.statusCode).toBe(409);
+  expect(mismatch.json()).toMatchObject({ code: "origin_changed" });
+  expect(await upload(b.cookies.admin, rows, query)).toMatchObject({ storeId: null, ready: 1 });
+});
+
+test("تبدّل الموظف بين دفعتين يوقف الإنشاء قبل اعتماد المتشابهة", async () => {
+  const file = await upload(b.cookies.najafStore, [line()]);
+  const { user } = await b.must<{ user: { id: string } }>(colleague, "GET", "/api/auth/me");
+  const body = { expectedUserId: user.id, withDoubtful: true };
+  const path = `${FILES}/${file.id}/create`;
+  const wrong = await b.call(b.cookies.najafStore, "POST", path, body);
+  expect(wrong.statusCode).toBe(409);
+  expect(wrong.json()).toMatchObject({ code: "work_changed" });
+  expect(await b.must(colleague, "POST", path, body)).toEqual({ created: 1, left: 0 });
+});

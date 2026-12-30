@@ -25,7 +25,7 @@ import type { Renderer } from "../../exports/renderer.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
-import { forbidden, invalidField } from "../../lib/errors.ts";
+import { AppError, forbidden, invalidField } from "../../lib/errors.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { ShipmentWriter } from "../shipments/shipment-writer.service.ts";
@@ -64,8 +64,8 @@ export const shipmentUploadsModule: Module = {
         schema: { querystring: staffUploadSentQuery, response: { 201: staffUploadSchema } },
       },
       async (request, reply) => {
-        const { name, store = null, merchantId } = request.query;
-        const about = { name, store, merchantId };
+        const { name, store = null, merchantId, expectedOriginBranchId } = request.query;
+        const about = { name, store, merchantId, expectedOriginBranchId };
         const upload = await uploads.receive(
           asStaff(request),
           fileIn(request),
@@ -198,9 +198,29 @@ function sharedRoutes(
     `${base}/:id/create`,
     {
       onRequest: creates,
-      schema: { params: idParam, body: uploadCreateBody, response: { 200: uploadProgressSchema } },
+      schema: {
+        params: idParam,
+        body:
+          base === "/api/shipment-uploads"
+            ? uploadCreateBody.extend({ expectedUserId: z.uuid().optional() })
+            : uploadCreateBody,
+        response: { 200: uploadProgressSchema },
+      },
     },
-    async (request) =>
-      createFrom(byOf(request), request.params.id, request.body.withDoubtful, metaOf(request)),
+    async (request) => {
+      if (
+        base === "/api/shipment-uploads" &&
+        "expectedUserId" in request.body &&
+        request.body.expectedUserId !== undefined &&
+        request.body.expectedUserId !== actorOf(request).id
+      )
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح الملف مجدداً من حسابك.");
+      return createFrom(
+        byOf(request),
+        request.params.id,
+        request.body.withDoubtful,
+        metaOf(request),
+      );
+    },
   );
 }

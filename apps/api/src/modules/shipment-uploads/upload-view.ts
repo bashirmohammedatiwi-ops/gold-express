@@ -232,7 +232,7 @@ export async function viewUpload(
     missing: missingIn(columns),
     inThousands,
     asksThousands: looksInThousands(rows, columns),
-    withoutArea: rows.filter(({ fields, problem }) => !problem && fields?.areaId === null).length,
+    withoutArea: ready.filter(({ areaId }) => areaId === null).length,
     readyAmount: ready.reduce((sum, { codAmount }) => sum + codAmount, 0),
     readyRows: ready
       .slice(0, READY_SHOWN)

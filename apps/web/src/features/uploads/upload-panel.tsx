@@ -17,7 +17,7 @@ import {
   SelectField,
 } from "@/components/ui";
 import { MerchantPicker } from "@/features/merchants/merchant-picker";
-import { api, queryString } from "@/lib/api";
+import { api, queryString, RequestError } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { formatNumber } from "@/lib/format";
 import {
@@ -37,7 +37,12 @@ export function UploadPanel() {
   return <Upload key={scope} scope={scope} />;
 }
 
-type Selection = { file: File; merchantId: number; store: number | null };
+type Selection = {
+  expectedOriginBranchId: number;
+  file: File;
+  merchantId: number;
+  store: number | null;
+};
 
 /** لا يبدأ رفع الملف حتى يُعرف المنشأ. الاختيار يتبع نطاق العمل ولا ينتقل إلى جلسة أخرى. */
 function Upload({ scope }: { scope: string }) {
@@ -47,9 +52,9 @@ function Upload({ scope }: { scope: string }) {
   const [storeId, setStoreId] = useState("");
   const sending = useRef(false);
   const template = useMutation({ mutationFn: () => downloadFile("/shipment-uploads/template") });
-  const send = useSave(({ file, merchantId, store }: Selection) =>
+  const send = useSave(({ file, merchantId, store, expectedOriginBranchId }: Selection) =>
     api<StaffUpload>(
-      `/shipment-uploads${queryString({ name: file.name.slice(-120), merchantId, store })}`,
+      `/shipment-uploads${queryString({ name: file.name.slice(-120), merchantId, store, expectedOriginBranchId })}`,
       { method: "POST", body: file },
     ),
   );
@@ -121,14 +126,26 @@ function Upload({ scope }: { scope: string }) {
   const ready = eligible && !failed && !loading && (!verify || check.isSuccess);
   const problem = Object.values(fieldErrors(send.error))[0];
   const accept = (file: File) => {
-    if (!ready || !merchant || busy || sending.current) return;
+    if (!ready || branch === undefined || !merchant || busy || sending.current) return;
     sending.current = true;
     send.mutate(
-      { file, merchantId: merchant.id, store: selected?.id ?? null },
+      {
+        file,
+        expectedOriginBranchId: branch,
+        merchantId: merchant.id,
+        store: selected?.id ?? null,
+      },
       {
         onSuccess: ({ id }) => router.push(`/shipments/files/${id}`),
-        onError: () => {
+        onError: (error) => {
           sending.current = false;
+          if (
+            error instanceof RequestError &&
+            (error.code === "origin_changed" || error.fields.store || error.fields.merchantId)
+          ) {
+            setStoreId("");
+            setPicked(undefined);
+          }
         },
       },
     );

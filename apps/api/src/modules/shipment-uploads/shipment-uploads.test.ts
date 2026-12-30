@@ -276,6 +276,7 @@ describe("الأعمدة", () => {
     const read = await upload(entry, [line({ 0: "AREA", 4: "حي لا نعرفه" })]);
     expect(read).toMatchObject({ ready: 1, withoutArea: 1 });
     await create(entry, read.id);
+    expect(await get(entry, read.id)).toMatchObject({ ready: 0, withoutArea: 0 });
     const { rows } = await b.owner.query(
       "select area_id, area_text, fee from shipments where reference = 'AREA'",
     );

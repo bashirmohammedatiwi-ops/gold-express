@@ -10,7 +10,11 @@ export const uploadSentQuery = z.object({
   store: idText.optional(),
 });
 /** موظفنا يرفعه عن تاجر */
-export const staffUploadSentQuery = uploadSentQuery.extend({ merchantId: idText });
+export const staffUploadSentQuery = uploadSentQuery.extend({
+  merchantId: idText,
+  /** فرع المنشأ الظاهر للموظف حين اختار الملف */
+  expectedOriginBranchId: idText.optional(),
+});
 
 const columns = z
   .array(

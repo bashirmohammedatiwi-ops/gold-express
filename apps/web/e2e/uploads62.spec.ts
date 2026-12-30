@@ -58,6 +58,7 @@ for (const width of [1440, 360])
       });
       await expect(panel.getByRole("button", { name: "تغيير", exact: true })).toBeDisabled();
       await expect.poll(() => calls.length).toBe(1);
+      expect(calls[0]?.get("expectedOriginBranchId")).toBe("7");
       expect(calls[0]?.get("store")).toBe("803");
       expect(calls[0]?.get("merchantId")).toBe("32");
     } finally {
