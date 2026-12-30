@@ -73,6 +73,8 @@ export class CaseViewService {
 
   get(actor: Actor, id: number): Promise<CaseDetail> {
     return this.#db.asActor(actor, async (tx) => {
+      // نقرأ السجل أولاً حتى لا يُنسب رقم حدث أحدث إلى إسناد أقدم إذا تغيّر أثناء القراءة.
+      const events = await eventsOf(tx, actor, id);
       const [found] = await rowsWhere(tx, actor, and(casesInScope(actor), eq(cases.id, id)), {
         limit: 1,
       });
@@ -82,7 +84,7 @@ export class CaseViewService {
       return {
         ...caseOf(actor, found, await knownOf(tx, [found])),
         shipment: await shipmentOf(tx, actor, row.shipmentId),
-        events: await eventsOf(tx, id),
+        events,
         photos: [
           ...(await evidenceOf(tx, { caseId: id })),
           ...(await doorPhotosOf(tx, row.shipmentId)),
@@ -248,12 +250,19 @@ async function shipmentOf(
   return row ?? null;
 }
 
-const eventsOf = async (tx: Tx, caseId: number): Promise<CaseDetail["events"]> =>
+const eventsOf = async (tx: Tx, actor: Actor, caseId: number): Promise<CaseDetail["events"]> =>
   (
     await tx
-      .select()
+      .select({
+        id: caseEvents.id,
+        at: caseEvents.at,
+        kind: caseEvents.kind,
+        actorName: caseEvents.actorName,
+        note: caseEvents.note,
+      })
       .from(caseEvents)
-      .where(eq(caseEvents.caseId, caseId))
+      .innerJoin(cases, eq(cases.id, caseEvents.caseId))
+      .where(and(eq(caseEvents.caseId, caseId), casesInScope(actor)))
       .orderBy(asc(caseEvents.id))
   ).map(({ id, at, kind, actorName, note }) => ({
     id,

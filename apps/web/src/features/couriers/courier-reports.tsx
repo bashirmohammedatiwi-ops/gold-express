@@ -10,6 +10,7 @@ import { Button, ButtonLink, Panel, PanelTitle, textLink } from "@/components/ui
 import { formatMoment, formatMoney } from "@/lib/format";
 import { mapOf } from "@/lib/map";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { caseReportsQuery, waitingReportsQuery } from "@/lib/work-queries";
 
 /** مندوب في خطر أو توقف في الطريق: يتصل به الفرع، ثم يكتب له الرد */
@@ -28,7 +29,11 @@ export function WaitingReports({ branchId }: { branchId: number }) {
 export function CaseReports({ caseId }: { caseId: number }) {
   const me = useMe();
   const answers = can(me, "couriers.supervise") || can(me, "cases.decide");
-  const { data = [] } = useQuery({ ...caseReportsQuery(caseId), enabled: answers });
+  const base = caseReportsQuery(caseId);
+  const scope = useTicketScope();
+  const enabled = !!scope && answers;
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
+  const data = enabled && query.isSuccess ? query.data : [];
   if (data.length === 0) return null;
   return (
     <Panel>

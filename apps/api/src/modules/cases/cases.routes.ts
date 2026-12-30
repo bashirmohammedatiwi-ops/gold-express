@@ -15,6 +15,7 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { created, done, type Module, ok } from "../../http/module.ts";
+import { AppError } from "../../lib/errors.ts";
 import { CompensationsService } from "../compensations/compensations.service.ts";
 import { OperationsService } from "../shipments/operations.service.ts";
 import { CaseClock } from "./case-clock.ts";
@@ -82,9 +83,20 @@ export const casesModule: Module = {
       "/api/cases/:id",
       {
         onRequest: allow("shipments.read"),
-        schema: { params: idParam, response: { 200: caseDetailSchema } },
+        schema: {
+          params: idParam,
+          headers: z.looseObject({ "x-expected-user-id": z.uuid().optional() }),
+          response: { 200: caseDetailSchema },
+        },
       },
-      async (request) => cases.get(actorOf(request), request.params.id),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const actor = actorOf(request);
+        const expectedUserId = request.headers["x-expected-user-id"];
+        if (expectedUserId !== undefined && expectedUserId !== actor.id)
+          throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح القضية من جديد.");
+        return cases.get(actor, request.params.id);
+      },
     );
     app.get(
       "/api/cases/:id/colleagues",

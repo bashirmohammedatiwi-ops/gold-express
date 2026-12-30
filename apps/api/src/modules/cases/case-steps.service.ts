@@ -10,7 +10,7 @@ import {
 import { and, asc, eq, ilike, inArray, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { branches, cases, merchants, roles, users } from "../../db/schema/index.ts";
+import { branches, caseEvents, cases, merchants, roles, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
@@ -59,9 +59,22 @@ export class CaseStepsService {
     });
   }
 
-  step(actor: Actor, id: number, body: CaseStepBody, meta: RequestMeta): Promise<void> {
+  step(actor: Actor, id: number, input: CaseStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
-      const row = await lockVisible(tx, actor, id);
+      const { row, lastEventId } = await lockVisible(
+        tx,
+        actor,
+        id,
+        input.expectedEventId !== undefined,
+      );
+      // التوقعات تخص الشاشة ولا تدخل في سجل القضية أو التدقيق.
+      const { expectedUserId, expectedIsMine, expectedEventId, ...body } = input;
+      if (expectedUserId !== undefined && expectedUserId !== actor.id)
+        throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح القضية من جديد.");
+      if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
+        throw new AppError(409, "case_changed", "تغيّر إسناد القضية. راجعها قبل المتابعة.");
+      if (expectedEventId !== undefined && expectedEventId !== lastEventId)
+        throw new AppError(409, "case_changed", "تغيّر سجل القضية. راجعه قبل المتابعة.");
       const allowed = stepsFor(actor, row, await claimsOf(tx, id));
       if (!allowed.includes(body.step)) {
         if (row.closedAt) throw caseClosed();
@@ -145,13 +158,22 @@ const canOwn = ({ branchId, otherBranchId, isPrivate, heldById }: CaseRow) =>
     ),
   );
 
-async function lockVisible(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
-  const [seen] = await tx
-    .select({ id: cases.id })
+async function lockVisible(tx: Tx, actor: Actor, id: number, checkEvent: boolean) {
+  const visible = and(eq(cases.id, id), casesInScope(actor));
+  if (!(await tx.$count(cases, visible))) throw notFound("القضية");
+  const row = await lockCase(tx, id);
+  // القفل بصلاحية النظام. نعيد التحقق بصلاحية الموظف بعد انتظار أي كاتب آخر.
+  const [current] = await tx
+    .select({
+      lastEventId: checkEvent
+        ? sql<number | null>`(select ${caseEvents.id} from ${caseEvents}
+        where ${caseEvents.caseId} = ${id} order by ${caseEvents.id} desc limit 1)`
+        : sql<null>`null`,
+    })
     .from(cases)
-    .where(and(eq(cases.id, id), casesInScope(actor)));
-  if (!seen) throw notFound("القضية");
-  return lockCase(tx, id);
+    .where(visible);
+  if (!current) throw notFound("القضية");
+  return { row, lastEventId: current.lastEventId };
 }
 
 /** بلاغ موظف، أو تذكرة دعم صارت قضية */

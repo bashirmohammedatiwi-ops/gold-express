@@ -37,12 +37,14 @@ import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { useChosen } from "@/lib/use-chosen";
 import { useIsWide } from "@/lib/use-is-wide";
-import { caseCountsQuery, caseQuery, casesQuery } from "@/lib/work-queries";
+import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
 import { openCases, stateOf, toneOf } from "./case-state";
 import { CaseContent } from "./case-work";
 import { ReportDialog } from "./report-dialog";
+import { useCaseDetail } from "./use-case-detail";
 
 const EMPTY: Record<CaseView, string> = {
   mine: "لا شيء ينتظرك الآن.",
@@ -54,23 +56,39 @@ const EMPTY: Record<CaseView, string> = {
 
 /** كل القضايا بحسب عند من هي الآن. الأقرب موعداً أولاً */
 export function CaseList() {
+  const scope = useTicketScope();
+  const me = useMe();
+  if (!scope || !can(me, "shipments.read"))
+    return (
+      <Page narrow title="القضايا">
+        <Panel>
+          <p role="alert" className="p-5">
+            تعذّر التحقق من صلاحية قراءة القضايا.
+          </p>
+        </Panel>
+      </Page>
+    );
+  return <ScopedList key={scope} scope={scope} />;
+}
+function ScopedList({ scope }: { scope: string }) {
   const me = useMe();
   const router = useRouter();
   const [filters, setFilters] = useFilters("view", "branchId", "kind", "id");
   const [reporting, setReporting] = useState(false);
   const { branchId, kind } = filters;
   const archive = filters.view === "closed";
-  const counting = useQuery(caseCountsQuery(branchId, kind, archive ? "closed" : undefined));
-  const counts = counting.data;
+  const counting = useQuery(caseCountsQuery(branchId, scope, kind, archive ? "closed" : undefined));
+  const counts = counting.isSuccess ? counting.data : undefined;
   const views = CASE_VIEW_CODES.filter((code) => code !== "mine" || can(me, "cases.work"));
   const asked = views.find((code) => code === filters.view);
   const view = asked ?? (counts?.views.mine ? "mine" : "working");
   const shown = { view, branchId, kind };
   const query = useInfiniteQuery({
-    ...casesQuery(shown),
+    ...casesQuery(shown, scope),
     enabled: asked !== undefined || !counting.isPending,
   });
-  const cases = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const ready = query.isSuccess && counting.isSuccess;
+  const cases = ready ? query.data.pages.flatMap((page) => page.items) : [];
   const isWide = useIsWide();
   const chosen = useChosen({
     asked: Number(filters.id) || undefined,
@@ -104,8 +122,12 @@ export function CaseList() {
             ))}
           </Picks>
         )}
-        <ListState query={query} empty={cases.length === 0} emptyText={EMPTY[view]} />
-        <LoadMore query={query} />
+        {!counting.isSuccess ? (
+          <ListState query={counting} empty={false} emptyText="" />
+        ) : (
+          <ListState query={query} empty={cases.length === 0} emptyText={EMPTY[view]} />
+        )}
+        {ready && <LoadMore query={query} />}
       </Panel>
       {counts && counts.repeated.length > 0 && (
         <RepeatedPanel
@@ -119,7 +141,7 @@ export function CaseList() {
     <Page
       title="القضايا"
       header={counts && <Totals counts={counts} />}
-      download={{ name: "cases", filters: shown }}
+      download={ready ? { name: "cases", filters: shown } : undefined}
       actions={
         can(me, "cases.work") && (
           <Button variant="secondary" onClick={() => setReporting(true)}>
@@ -154,7 +176,7 @@ export function CaseList() {
         </FilterSelect>
         <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id, id: "" })} />
       </div>
-      {chosen !== undefined && isWide ? (
+      {ready && chosen !== undefined && isWide ? (
         <WorkColumns list={list}>
           <ChosenCase key={chosen} id={chosen} />
         </WorkColumns>
@@ -184,8 +206,9 @@ const Totals = ({ counts: { views, late } }: { counts: CaseCounts }) => (
 
 /** القضية كاملة بجانب القائمة. صفحتها وحدها لمن يريد رابطها */
 function ChosenCase({ id }: { id: number }) {
-  const query = useQuery(caseQuery(id));
-  if (!query.data) {
+  const { query, item, enabled, scope } = useCaseDetail(id);
+  if (!enabled) return null;
+  if (!item) {
     return (
       <Panel>
         <ListState query={query} empty={false} emptyText="" />
@@ -195,12 +218,12 @@ function ChosenCase({ id }: { id: number }) {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl">{CASE_KIND_LABELS[query.data.kind]}</h2>
+        <h2 className="text-xl">{CASE_KIND_LABELS[item.kind]}</h2>
         <Link href={`/cases/${id}`} className={textLink}>
           القضية {id} وحدها
         </Link>
       </div>
-      <CaseContent item={query.data} isBesideList />
+      <CaseContent key={scope} item={item} isBesideList />
     </>
   );
 }

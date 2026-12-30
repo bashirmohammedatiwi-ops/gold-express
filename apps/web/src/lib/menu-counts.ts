@@ -10,16 +10,16 @@ const EVERY = { refetchInterval: 120_000, staleTime: RARELY };
 /** ما ينتظر صاحب الحساب نفسه في كل قسم، بمسار القسم */
 export function useMenuCounts(): Partial<Record<string, number>> {
   const me = useMe();
-  const maySeeCases = can(me, "cases.work") && can(me, "shipments.read");
-  const cases = useQuery({ ...caseCountsQuery(""), ...EVERY, enabled: maySeeCases });
   const ticketScope = useTicketScope();
+  const maySeeCases = !!ticketScope && can(me, "cases.work") && can(me, "shipments.read");
+  const cases = useQuery({ ...caseCountsQuery("", ticketScope), ...EVERY, enabled: maySeeCases });
   const tickets = useQuery({
     ...ticketCountsQuery("", ticketScope),
     ...EVERY,
     enabled: can(me, "tickets.work") && !!ticketScope,
   });
   return {
-    "/cases": maySeeCases ? cases.data?.views.mine : undefined,
+    "/cases": maySeeCases && cases.isSuccess ? cases.data?.views.mine : undefined,
     "/support": can(me, "tickets.work") && tickets.isSuccess ? tickets.data?.views.mine : undefined,
   };
 }

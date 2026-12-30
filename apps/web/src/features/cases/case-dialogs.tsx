@@ -29,7 +29,8 @@ import {
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { caseColleaguesQuery } from "@/lib/work-queries";
 
 interface Props {
@@ -49,7 +50,12 @@ const QUESTIONS: Record<"note" | "resume" | "ask_decision" | "reopen", string> =
 export const StepDialog = ({ item, step, onClose }: Props & { step: keyof typeof QUESTIONS }) => (
   <NoteDialog
     path={`/cases/${item.id}/steps`}
-    body={{ step }}
+    body={{
+      step,
+      expectedUserId: useMe().id,
+      expectedEventId: item.events.at(-1)?.id ?? null,
+      expectedIsMine: item.isMine,
+    }}
     title={CASE_STEPS[step]}
     description={titleOf(item)}
     label={QUESTIONS[step]}
@@ -65,7 +71,12 @@ const ChoiceDialog = ({
 }: Props & { step: CaseStep } & Omit<ComponentProps<typeof ChoiceNoteDialog>, Fixed>) => (
   <ChoiceNoteDialog
     path={`/cases/${item.id}/steps`}
-    body={{ step }}
+    body={{
+      step,
+      expectedUserId: useMe().id,
+      expectedEventId: item.events.at(-1)?.id ?? null,
+      expectedIsMine: item.isMine,
+    }}
     title={CASE_STEPS[step]}
     description={titleOf(item)}
     {...rest}
@@ -97,7 +108,10 @@ export const WaitDialog = (props: Props) => (
 );
 
 export function AssignDialog(props: Props) {
-  const people = useQuery(caseColleaguesQuery(props.item.id)).data ?? [];
+  const scope = useTicketScope();
+  const base = caseColleaguesQuery(props.item.id);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
+  const people = scope && query.isSuccess ? query.data : [];
   return (
     <ChoiceDialog
       {...props}

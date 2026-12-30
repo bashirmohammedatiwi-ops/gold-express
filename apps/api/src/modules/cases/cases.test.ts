@@ -323,3 +323,93 @@ describe("ما يفتحه العمل نفسه", () => {
     expect(late.items.map((item) => item.id)).toEqual([id]);
   });
 });
+
+describe("تبدّل الحساب وإسناد القضية", () => {
+  test("قراءة التفاصيل لا تُخزّن ولا تعرض القضية بعد تبدّل الموظف", async () => {
+    const number = await w.stored();
+    const id = await open(w.cookies.store, "incomplete_data", { number });
+    const read = (expectedUserId: string) =>
+      w.app.inject({
+        method: "GET",
+        url: `/api/cases/${id}`,
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": expectedUserId },
+      });
+    const valid = await read(supportPerson.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    expect(valid.json()).toMatchObject({ id, isMine: true, number });
+    const switched = await read(managerPerson.id);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.body).not.toContain(number);
+    expect((await read("invalid")).statusCode).toBe(422);
+  });
+
+  test("تُراجع الملكية تحت القفل ولا يتكرر الاستلام ولا تُحفظ توقعات الشاشة في السجل", async () => {
+    const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+    const original = { expectedUserId: supportPerson.id, expectedIsMine: true };
+    const expected = { expectedUserId: managerPerson.id, expectedIsMine: false };
+    const before = await get(id, support);
+    expect(before.isMine).toBe(true);
+    const switched = await step(manager, id, "note", original);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect((await step(w.cookies.mosulManager, id, "take", expected)).statusCode).toBe(404);
+    expect((await step(support, id, "note", { expectedIsMine: "false" })).statusCode).toBe(422);
+    expect((await get(id)).events).toEqual(before.events);
+    const take = () => step(manager, id, "take", expected);
+    const responses = await Promise.all([take(), take()]);
+    expect(responses.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find((res) => res.statusCode === 409)?.json()).toMatchObject({
+      code: "case_changed",
+    });
+    const after = await get(id, manager);
+    expect(after.isMine).toBe(true);
+    expect(after.events.filter((event) => event.kind === "take")).toHaveLength(1);
+    const stale = await step(support, id, "note", original);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "case_changed" });
+    expect((await get(id)).events).toEqual(after.events);
+    const ownerId = supportPerson.id;
+    await mustStep(manager, id, "assign", {
+      ...expected,
+      expectedIsMine: true,
+      expectedEventId: after.events.at(-1)?.id ?? null,
+      ownerId,
+    });
+    const { rows } = await w.owner.query(
+      "select after from audit_log where action='case.assigned' and entity_id=$1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ after: { step: "assign", ownerId, note: "سبب مكتوب" } }]);
+    await mustStep(support, id, "note");
+  });
+});
+
+test("موظفان رأيا القضية بلا صاحب، فيستلمها واحد فقط ولو بقيت للآخر ليست له", async () => {
+  const id = await open(w.cookies.store, "incomplete_data", { number: await w.stored() });
+  await w.owner.query("update cases set owner_id=null,owner_name=null where id=$1", [id]);
+  const file = await get(id, support);
+  const expectedEventId = file.events.at(-1)?.id ?? null;
+  expect(expectedEventId).not.toBeNull();
+  expect(file.isMine).toBe(false);
+  expect((await get(id, manager)).isMine).toBe(false);
+  const stale = await step(support, id, "take", { expectedEventId: null });
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json()).toMatchObject({ code: "case_changed" });
+  const take = (cookie: string, expectedUserId: string) =>
+    step(cookie, id, "take", { expectedUserId, expectedIsMine: false, expectedEventId });
+  const results = await Promise.all([
+    take(support, supportPerson.id),
+    take(manager, managerPerson.id),
+  ]);
+  expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  expect(results.find((r) => r.statusCode === 409)?.json()).toMatchObject({ code: "case_changed" });
+  const current = await get(id);
+  expect(current.events.filter((e) => e.kind === "take")).toHaveLength(1);
+  expect(current.events.at(-1)?.kind).toBe("take");
+  expect((await ownerOf(id)).owner_id).toBe(
+    results[0].statusCode === 200 ? supportPerson.id : managerPerson.id,
+  );
+});

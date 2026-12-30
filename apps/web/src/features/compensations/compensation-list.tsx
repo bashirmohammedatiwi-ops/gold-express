@@ -6,7 +6,7 @@ import {
   COMPENSATION_VIEWS,
   type Compensation,
 } from "@dahab/shared";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
 import { PhotoStrip } from "@/components/photo-strip";
@@ -23,12 +23,13 @@ import {
   Toggle,
   WorkColumns,
 } from "@/components/ui";
+import { useCaseDetail } from "@/features/cases/use-case-detail";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { useChosen } from "@/lib/use-chosen";
 import { useIsWide } from "@/lib/use-is-wide";
-import { caseQuery, compensationsQuery } from "@/lib/work-queries";
+import { compensationsQuery } from "@/lib/work-queries";
 import { CompensationWork } from "./compensation-work";
 
 const VIEWS = {
@@ -126,8 +127,15 @@ export function CompensationList() {
 
 /** التعويض مع ما كُتب في قضيته وصورها، فلا يُوافق عليه بلا دليله */
 function InItsCase({ caseId }: { caseId: number }) {
-  const query = useQuery(caseQuery(caseId));
-  const { data: item } = query;
+  const { query, item, enabled, scope } = useCaseDetail(caseId);
+  if (!enabled)
+    return (
+      <Panel>
+        <p role="alert" className="p-5">
+          لا تتوفر صلاحية عرض أدلة القضية.
+        </p>
+      </Panel>
+    );
   if (!item) {
     return (
       <Panel>
@@ -143,7 +151,10 @@ function InItsCase({ caseId }: { caseId: number }) {
         <ButtonLink href={`/cases/${caseId}`}>افتح القضية وأدلتها</ButtonLink>
       </Panel>
       {item.compensations.map((compensation) => (
-        <CompensationWork key={compensation.id} compensation={compensation} />
+        <CompensationWork
+          key={JSON.stringify([scope, compensation.id])}
+          compensation={compensation}
+        />
       ))}
     </>
   );

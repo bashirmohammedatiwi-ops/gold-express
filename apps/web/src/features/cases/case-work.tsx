@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  CASE_KIND_LABELS,
-  type CaseDetail,
-  type CompensationStep,
-  problemOf,
-  stageLabel,
-} from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
-import clsx from "clsx";
-import { Clock } from "lucide-react";
+import { CASE_KIND_LABELS, type CaseDetail, type CompensationStep, problemOf } from "@dahab/shared";
+
 import Link from "next/link";
 import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
@@ -21,10 +13,10 @@ import { CaseReports } from "@/features/couriers/courier-reports";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
 import { CaseOpeningPanel, isAboutOpening } from "@/features/old-balances/case-opening-panel";
 import { useMe } from "@/lib/queries";
-import { caseQuery } from "@/lib/work-queries";
 import { useCaseActions } from "./case-actions";
 import { CaseEvents, CaseFacts } from "./case-facts";
-import { isLate, stateOf } from "./case-state";
+import { CaseSummary } from "./case-summary";
+import { useCaseDetail } from "./use-case-detail";
 
 const BACK = { href: "/cases", label: "رجوع إلى القضايا" };
 /** ما ينتظر هذا المستخدم الآن. الاعتراض وحده ممكن، لا منتظر */
@@ -32,19 +24,25 @@ const PRESSING: readonly CompensationStep[] = ["approve", "accept", "take_back",
 
 /** قضية واحدة: ما المشكلة وموعدها وما يُفعل الآن. والتفاصيل عند الطلب */
 export function CaseWork({ id }: { id: number }) {
-  const query = useQuery(caseQuery(id));
-  const { data: item } = query;
+  const { query, item, enabled, scope } = useCaseDetail(id);
   if (!item) {
     return (
       <Page narrow title={`القضية ${id}`} back={BACK}>
         <Panel>
-          <ListState query={query} empty={false} emptyText="" />
+          {enabled ? (
+            <ListState query={query} empty={false} emptyText="" />
+          ) : (
+            <p role="alert" className="p-5">
+              تعذّر التحقق من صلاحية قراءة القضية.
+            </p>
+          )}
         </Panel>
       </Page>
     );
   }
   return (
     <Page
+      key={JSON.stringify([scope, id])}
       title={CASE_KIND_LABELS[item.kind]}
       description={`القضية ${item.id}، ${item.branchName ?? "الإدارة العامة"}`}
       back={BACK}
@@ -74,14 +72,18 @@ export function CaseContent({
   return (
     <>
       {claimFirst && claims}
+      {/* لا يتبنّى الحوار المفتوح نسخة جديدة من الإسناد دون مراجعة الموظف. */}
       <CasePanel
+        key={JSON.stringify([item.id, item.isMine, item.events.at(-1)?.id])}
         item={item}
         withGold={!isAboutOpening(item.kind)}
         isSecond={claimFirst}
         folds={isBesideList}
       />
       {isAboutOpening(item.kind) && <CaseOpeningPanel caseId={item.id} />}
-      <CaseReports caseId={item.id} />
+      {["missing", "courier_in_danger", "cash_lost", "vehicle_broken"].includes(item.kind) && (
+        <CaseReports caseId={item.id} />
+      )}
       {item.shipment && <ShipmentPickupChecks number={item.shipment.number} />}
       {!claimFirst && claims}
       {item.charge && <ChargePanel charge={item.charge} isMine={item.charge.userId === me.id} />}
@@ -101,11 +103,8 @@ function CasePanel({
   isSecond: boolean;
   folds: boolean;
 }) {
-  const { ownerName, isMine, closedAt } = item;
+  const { closedAt } = item;
   const { main, more, dialog } = useCaseActions(item, { withGold, isSecond });
-  const owner = isMine ? "عندك" : ownerName && `عند ${ownerName}`;
-  const state = stageLabel(item);
-  const where = [owner, state].filter(Boolean).join("، ");
   return (
     <Beside
       label="الأدلة وما حدث"
@@ -119,16 +118,7 @@ function CasePanel({
     >
       {(folded) => (
         <WorkPanel actions={main} more={more}>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <p
-              className={clsx("flex items-center gap-2 font-semibold", isLate(item) && "text-bad")}
-            >
-              <Clock aria-hidden className="size-4.5" />
-              {stateOf(item)}
-            </p>
-            {!closedAt && <p className="text-muted">{where}</p>}
-          </div>
-          <p className="text-lg wrap-anywhere sm:text-xl">{item.note}</p>
+          <CaseSummary item={item} />
           <PhotoStrip photos={item.photos} />
           <PackedPhotos photos={item.packed} />
           {item.decisionNote && (

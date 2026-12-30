@@ -97,7 +97,11 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
     enabled: mayFollow && !!ticketScope,
   });
   const tasks = mayFollow && ticketScope && board.isSuccess ? board.data : undefined;
-  const cases = useQuery({ ...caseCountsQuery(branchId), enabled: mayRead }).data;
+  const counts = useQuery({
+    ...caseCountsQuery(branchId, ticketScope),
+    enabled: !!ticketScope && mayRead,
+  });
+  const cases = mayRead && ticketScope && counts.isSuccess ? counts.data : undefined;
 
   const support = useQuery({
     ...ticketCountsQuery(branchId, ticketScope),

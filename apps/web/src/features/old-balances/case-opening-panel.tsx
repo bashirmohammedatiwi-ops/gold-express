@@ -3,6 +3,7 @@
 import {
   type CaseKind,
   type CaseOpening,
+  can,
   OPENING_DECISION_LABELS,
   type OpeningDecision,
 } from "@dahab/shared";
@@ -11,6 +12,8 @@ import { useState } from "react";
 import { Badge, Button, Lines, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { caseOpeningQuery } from "@/lib/opening-queries";
+import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { OpeningDecisionDialog } from "./opening-decision-dialog";
 
 const KINDS: readonly CaseKind[] = ["opening_objection", "moved_delivered", "moved_paid"];
@@ -19,10 +22,16 @@ export const isAboutOpening = (kind: CaseKind): boolean => KINDS.includes(kind);
 
 /** ما قاله التاجر عن رصيده القديم، أو سطر القطعة، وقرار الإدارة فيه */
 export function CaseOpeningPanel({ caseId }: { caseId: number }) {
-  const { data } = useQuery(caseOpeningQuery(caseId));
+  const base = caseOpeningQuery(caseId);
+  const me = useMe();
+  const scope = useTicketScope();
+  const enabled = !!scope && can(me, "shipments.read");
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
+  const data = enabled && query.isSuccess ? query.data : undefined;
   const [asked, setAsked] = useState<OpeningDecision>();
   if (!data) return null;
-  const { decisions, refusal, objections, parcel } = data;
+  const { refusal, objections, parcel } = data;
+  const decisions = can(me, "cases.decide") ? data.decisions : [];
   // حُسمت، وسبب القرار في بطاقة القضية
   if (!parcel && !refusal && decisions.length + objections.length === 0) return null;
   return (
@@ -56,7 +65,7 @@ export function CaseOpeningPanel({ caseId }: { caseId: number }) {
         />
       )}
       {refusal && <p className="text-muted">{refusal}</p>}
-      {asked && (
+      {asked && decisions.includes(asked) && (
         <OpeningDecisionDialog
           caseId={caseId}
           opening={data}

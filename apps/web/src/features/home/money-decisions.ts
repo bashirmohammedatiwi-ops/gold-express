@@ -23,6 +23,7 @@ import {
 } from "@/lib/money-queries";
 import { closedTo } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import {
   caseCountsQuery,
   casesQuery,
@@ -194,10 +195,12 @@ function useAllWaiting(
   const maySeeLedger = isWhole && can(me, "money.read");
   const nights = useQuery({ ...ledgerChecksQuery, enabled: maySeeLedger });
   track(health, "الفحص الليلي", maySeeLedger, nights);
-  const maySeeCases = enabled && can(me, "cases.work") && can(me, "shipments.read");
+  const scope = useTicketScope();
+  const maySeeCases = !!scope && enabled && can(me, "cases.work") && can(me, "shipments.read");
   const counts = useQuery({
     ...caseCountsQuery(
       me.scope === "branch" && String(me.branchId) === String(branchId) ? "" : branchId,
+      scope,
     ),
     enabled: maySeeCases,
   });
@@ -207,7 +210,7 @@ function useAllWaiting(
   const mine = useWaiting(
     health,
     source("cases"),
-    casesQuery({ ...inBranch, view: "mine" }),
+    casesQuery({ ...inBranch, view: "mine" }, scope),
     Boolean(caseCount),
     () => true,
     (item) => [CASE_KIND_LABELS[item.kind], item.branchName ?? "الإدارة العامة"],
