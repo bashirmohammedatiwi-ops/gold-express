@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 /// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
 class ShipmentForm {
-  ShipmentForm({int? storeId, required this.allowOpen}) : _storeId = storeId;
+  ShipmentForm({this._storeId, required this.allowOpen});
 
   ShipmentForm.of(OwnShipment shipment, List<OwnArea> areas)
     : _storeId = shipment.storeId,
