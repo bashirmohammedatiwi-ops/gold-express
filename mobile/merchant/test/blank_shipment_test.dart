@@ -182,8 +182,8 @@ void main() {
     await tap(tester, 'ملصق جاهز');
     expect(server.allTo(check), isEmpty);
     expect(find.text('رقم الملصق'), findsNothing);
+    expect(find.text('لأي متجر هذا الملصق؟'), findsOneWidget);
     await tap(tester, 'المنصور');
-    await tap(tester, 'ملصق جاهز');
     expect(find.byTooltip('إصدار ملصقات فارغة'), findsOneWidget);
     expect(find.text('اطبع دفعة جديدة'), findsOneWidget);
     await input(tester, label);
@@ -191,6 +191,24 @@ void main() {
     expect(find.text('الكرادة'), findsNothing);
     expect(find.text('ملصق جاهز · $label · المنصور'), findsOneWidget);
     expect(server.allTo('POST /shipments'), isEmpty);
+  });
+
+  testWidgets('السجل من صفحة الملصق لا يصدر ورقة ولا يطلب دفعات المتاجر الأخرى', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /blank-labels': (_) => {'batches': <Json>[]},
+    });
+    await tester.runAsync(loadFonts);
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tap(tester, 'إنشاء شحنة');
+    await tap(tester, 'الكرادة');
+    await tester.tap(find.byTooltip('ملصق جاهز'));
+    await tester.pumpAndSettle();
+    expect(server.allTo('GET /blank-labels'), isEmpty);
+    await tap(tester, 'دفعاتي السابقة');
+    expect(server.queries['GET /blank-labels'], {'storeId': '1'});
+    expect(server.allTo('POST /blank-labels'), isEmpty);
   });
 
   testWidgets('فقد متجر الملصق أثناء الإدخال لا ينقل الشحنة إلى المتجر المتبقي', (tester) async {

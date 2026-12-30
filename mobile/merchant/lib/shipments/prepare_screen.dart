@@ -69,6 +69,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
   final _search = TextEditingController();
   bool _searching = false;
   bool _onlySelected = false;
+  bool _remaining = false;
 
   @override
   void dispose() {
@@ -80,12 +81,14 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
     _searching = !_searching;
     _search.clear();
     _onlySelected = false;
+    _remaining = false;
   });
 
   void _toggleReview() {
     FocusScope.of(context).unfocus();
     setState(() {
-      _onlySelected = !_onlySelected;
+      _onlySelected = !_onlySelected && !_remaining;
+      _remaining = false;
       _searching = false;
       _search.clear();
     });
@@ -119,6 +122,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
         }
       }
       if (_selected.isEmpty) _onlySelected = false;
+      if (_selected.length == ref.read(_pages).value?.items.length) _remaining = false;
     });
   }
 
@@ -136,6 +140,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       failure = null;
       if (!_selected.remove(number)) _selected.add(number);
       if (_selected.isEmpty) _onlySelected = false;
+      if (_selected.length == ref.read(_pages).value?.items.length) _remaining = false;
     });
   }
 
@@ -151,6 +156,10 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
+              Text(
+                'بانتظار الطباعة: ${rows.where((r) => !r.isPrinted).length} · مطبوع: ${rows.where((r) => r.isPrinted).length}',
+                style: Texts.small,
+              ),
               PrintLabels({
                 'numbers': numbers.join(','),
               }, canPrint: () => mounted && _stillSelected(rows)),
@@ -247,7 +256,13 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
     final pages = ref.watch(_pages);
     final rows = pages.value?.items ?? const <OwnShipmentRow>[];
     final selected = rows.where((row) => _selected.contains(row.number)).toList();
-    final shown = _onlySelected ? selected : _matching(rows);
+    final rest = rows.length - selected.length;
+    final reviewingRest = _remaining && rest > 0 && selected.isNotEmpty;
+    final shown = _onlySelected
+        ? selected
+        : reviewingRest
+        ? rows.where((row) => !_selected.contains(row.number)).toList()
+        : _matching(rows);
     final visibleSelected = shown.where((row) => _selected.contains(row.number)).length;
     final hidden = selected.length - visibleSelected;
     final available = _limit - selected.length;
@@ -258,6 +273,9 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       if (!next.hasValue || next.isLoading || next.hasError) return;
       _selected.retainAll(next.requireValue.items.map((row) => row.number));
       if (_selected.isEmpty) _onlySelected = false;
+      if (_selected.isEmpty || _selected.length == next.requireValue.items.length) {
+        _remaining = false;
+      }
     });
     final enabled = !pages.isLoading && !pages.hasError && !isBusy;
     return AppScreen(
@@ -297,7 +315,8 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       onRefresh: () => ref.refresh(_pages.future),
       footer: [
         if (failure case final problem?) Notice(problem.message, tone: Tone.bad),
-        if (hidden > 0) Text('يشمل التحديد $hidden خارج نتائج البحث', style: Texts.small),
+        if (hidden > 0 && _searching)
+          Text('يشمل التحديد $hidden خارج نتائج البحث', style: Texts.small),
         AppButton(
           'تجهيز المحدد (${selected.length})',
           icon: LucideIcons.packageCheck,
@@ -324,8 +343,11 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
           return Semantics(
             checked: checked,
             child: Material(
-              color: checked ? p.tint : p.wash,
-              borderRadius: Shape.control,
+              color: checked ? p.tint : p.panel,
+              shape: RoundedRectangleBorder(
+                borderRadius: Shape.control,
+                side: BorderSide(color: checked ? p.link : p.line),
+              ),
               child: InkWell(
                 borderRadius: Shape.control,
                 onTap: enabled ? () => _toggle(row.number) : null,
@@ -372,17 +394,24 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       ),
       children: [
         if (rows.isNotEmpty) ...[
+          if (!_searching)
+            _SelectionMeter(
+              selected: selected.length,
+              total: rows.length,
+              store: widget.scope.storeId == null ? null : rows.first.storeName,
+              remainingOnly: reviewingRest,
+              onRemaining:
+                  enabled && !_onlySelected && !reviewingRest && rest > 0 && selected.isNotEmpty
+                  ? () => setState(() => _remaining = true)
+                  : null,
+            ),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                _searching
-                    ? 'النتائج ${shown.length} من ${rows.length} محمّلة'
-                    : 'المعروض ${formatNumber(shown.length)}',
-                style: Texts.body,
-              ),
+              if (_searching)
+                Text('النتائج ${shown.length} من ${rows.length} محمّلة', style: Texts.body),
               if (shown.isNotEmpty && !_onlySelected)
                 AppButton(
                   clear
@@ -402,8 +431,8 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
                 ),
               if (selected.isNotEmpty)
                 AppButton(
-                  _onlySelected ? 'عرض الكل' : 'المحدد فقط',
-                  kind: _onlySelected ? ButtonKind.brand : ButtonKind.plain,
+                  _onlySelected || reviewingRest ? 'عرض الكل' : 'المحدد فقط',
+                  kind: _onlySelected || reviewingRest ? ButtonKind.brand : ButtonKind.plain,
                   isSmall: true,
                   onPressed: enabled ? _toggleReview : null,
                 ),
@@ -413,6 +442,73 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
             Text('المحدد ${selected.length} · خارج النتائج $hidden', style: Texts.small),
         ],
       ],
+    );
+  }
+}
+
+class _SelectionMeter extends StatelessWidget {
+  const _SelectionMeter({
+    required this.selected,
+    required this.total,
+    required this.store,
+    required this.remainingOnly,
+    required this.onRemaining,
+  });
+  final int selected;
+  final int total;
+  final String? store;
+  final bool remainingOnly;
+  final VoidCallback? onRemaining;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final left = formatNumber(total - selected);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: p.hero, borderRadius: Shape.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (store != null)
+              Text(store!, style: Texts.small.copyWith(color: Palette.onHeroMuted)),
+            Text(
+              'المحدد ${formatNumber(selected)} من ${formatNumber(total)} محمّلة',
+              style: Texts.strong.copyWith(color: Palette.onHero),
+            ),
+            LinearProgressIndicator(
+              value: selected / total,
+              minHeight: 6,
+              borderRadius: Shape.pill,
+              color: Palette.gold,
+              backgroundColor: Palette.onHero.withValues(alpha: 0.20),
+              semanticsLabel: 'نسبة التحديد من الشحنات المحمّلة',
+            ),
+            if (onRemaining != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.gold,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  onPressed: onRemaining,
+                  child: Text(
+                    'عرض المتبقي ($left)',
+                    style: Texts.strong.copyWith(color: Palette.gold),
+                  ),
+                ),
+              )
+            else if (remainingOnly)
+              Text(
+                'تعرض غير المحدد فقط · $left',
+                style: Texts.small.copyWith(color: Palette.onHero),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

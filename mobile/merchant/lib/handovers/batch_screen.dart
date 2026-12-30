@@ -191,13 +191,12 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 14,
                     children: [
-                      if (data != null &&
-                          (switchable ||
-                              place.unprinted > 0 ||
-                              place.pickup != null ||
-                              counts.isNotEmpty))
-                        Notice(
-                          'جاهز للنقل في كل المواقع: ${formatNumber(readyToMove(data))}. نحسب الموقع بعد تأكيد طباعة كل ملصقاته، ما لم يكن له موعد أو عدّ ينتظر تأكيدك.',
+                      if (data != null)
+                        _StoreStages(
+                          work: data,
+                          place: place,
+                          awaitingCount: counts.isNotEmpty,
+                          onSwitch: isBusy || work.isLoading ? null : _choose,
                         ),
                       if (counts.isNotEmpty) ...[
                         for (final row in counts)
@@ -266,6 +265,107 @@ class _BatchScreenState extends ConsumerState<BatchScreen> with Submitting {
   }
 }
 
+/// يمكن حجز المندوب قبل الطباعة. نعرض وضع كل خطوة بشكل مستقل.
+class _StoreStages extends StatelessWidget {
+  const _StoreStages({
+    required this.work,
+    required this.place,
+    required this.awaitingCount,
+    required this.onSwitch,
+  });
+  final OwnHandoverWork work;
+  final OwnPickupPlace place;
+  final bool awaitingCount;
+  final ValueChanged<int?>? onSwitch;
+
+  @override
+  Widget build(BuildContext context) {
+    final booked = place.pickup != null;
+    final printed = place.ready > 0 && place.unprinted == 0;
+    final next = work.places
+        .where((p) => p.storeId != place.storeId && readyForPickup(work, p))
+        .firstOrNull;
+    final showTotal = work.places.length > 1 || booked || awaitingCount || place.unprinted > 0;
+    final stages = [
+      (LucideIcons.printer, 'الطباعة', printed, !printed && !awaitingCount),
+      (LucideIcons.bike, 'الموعد', booked, !booked && printed && !awaitingCount),
+      (LucideIcons.packageCheck, 'العدّ', false, awaitingCount),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (place.ready > 0 || awaitingCount || booked)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (icon, label, done, current) in stages)
+                Expanded(
+                  child: Semantics(
+                    label:
+                        '$label، ${done
+                            ? 'تم'
+                            : current
+                            ? 'الخطوة الحالية'
+                            : 'بانتظار الإجراء'}',
+                    excludeSemantics: true,
+                    child: Column(
+                      spacing: 4,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: current ? Palette.gold : Palette.onHero.withValues(alpha: 0.12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Icon(
+                              done ? LucideIcons.check : icon,
+                              size: 19,
+                              color: current ? Palette.onGold : Palette.onHero,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: Texts.small.copyWith(
+                            color: current ? Palette.gold : Palette.onHero,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (showTotal)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                'جاهز للنقل في كل المواقع: ${formatNumber(readyToMove(work))}',
+                style: Texts.strong,
+              ),
+              const Text(
+                'المواقع المكتملة الطباعة فقط، بلا موعد أو عدّ معلّق.',
+                style: Texts.small,
+              ),
+              if (next != null)
+                AppButton(
+                  'انتقل إلى ${next.storeName ?? 'الحساب'} · ${formatNumber(next.ready)} جاهزة',
+                  kind: ButtonKind.plain,
+                  isSmall: true,
+                  onPressed: onSwitch == null ? null : () => onSwitch!(next.storeId),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 class _Ready extends StatelessWidget {
   const _Ready(this.place, {required this.mixed});
   final OwnPickupPlace place;
@@ -296,6 +396,14 @@ class _Ready extends StatelessWidget {
           Text(
             'مؤكدة الطباعة: ${formatNumber(place.ready - place.unprinted)} من ${formatNumber(place.ready)}',
             style: Texts.small,
+          ),
+          LinearProgressIndicator(
+            value: (place.ready - place.unprinted) / place.ready,
+            color: place.unprinted == 0 ? context.palette.good : context.palette.link,
+            backgroundColor: context.palette.wash,
+            borderRadius: Shape.pill,
+            minHeight: 6,
+            semanticsLabel: 'نسبة الملصقات المؤكدة في $name',
           ),
           if (place.unprinted > 0)
             Text('بانتظار الطباعة: ${formatNumber(place.unprinted)}', style: Texts.strong),

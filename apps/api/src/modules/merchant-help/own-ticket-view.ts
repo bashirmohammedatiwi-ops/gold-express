@@ -9,7 +9,7 @@ import {
   type OwnTicketRow,
   PERSONAL_TOPICS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cases, shipments, ticketEvents, tickets } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
@@ -50,6 +50,41 @@ export async function ticketsWhere(
     .where(and(ticketsOfMember(member), where))
     .orderBy(desc(tickets.id))
     .limit(limit);
+  return withNames(tx, rows);
+}
+
+/** العدد من جميع طلباته المرئية، حتى إذا لم تكن التذكرة في أحدث صفحة. */
+export async function ticketAttention(tx: Tx, member: Member) {
+  const rows = await tx
+    .select({
+      row: tickets,
+      waiting: sql<number>`count(*) filter (where ${tickets.status}='waiting') over ()`.mapWith(
+        Number,
+      ),
+      solved: sql<number>`count(*) filter (where ${tickets.status}='solved') over ()`.mapWith(
+        Number,
+      ),
+    })
+    .from(tickets)
+    .where(and(ticketsOfMember(member), inArray(tickets.status, ["waiting", "solved"])))
+    .orderBy(
+      sql`case when ${tickets.status}='waiting' then 0 else 1 end`,
+      asc(tickets.quietSince),
+      asc(tickets.id),
+    )
+    .limit(3);
+  const items = await withNames(
+    tx,
+    rows.map(({ row }) => row),
+  );
+  return {
+    waiting: rows[0]?.waiting ?? 0,
+    solved: rows[0]?.solved ?? 0,
+    items: items.map(toOwnRow),
+  };
+}
+
+async function withNames(tx: Tx, rows: TicketRow[]): Promise<Found[]> {
   const ids = rows.flatMap(({ shipmentId }) => shipmentId ?? []);
   // المحاسب يرى رقم الشحنة واسم صاحبها في الكشف، ولا يرى الشحنة نفسها
   const about = ids.length > 0 ? await elevated(tx, () => namesOf(tx, ids)) : [];

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
 import '../shipments/shipment_data.dart';
+import 'ticket_attention.dart';
 
 /// لمن في عمله شيء من المساعدة: بلاغ، أو مطالبة، أو سؤال عن مال
 extension Helped on MemberNow {
@@ -122,6 +123,7 @@ final compensationProvider = FutureProvider.autoDispose.family<OwnCompensation, 
 });
 
 void refreshTickets(WidgetRef ref) => ref
+  ..invalidate(attentionProvider)
   ..invalidate(shipmentHelpProvider)
   ..invalidate(ticketsProvider)
   ..invalidate(ticketProvider);

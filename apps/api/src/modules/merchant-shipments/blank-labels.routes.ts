@@ -1,4 +1,5 @@
 import {
+  idText,
   isShipmentNumber,
   LABEL_PAPERS,
   normalizeCode,
@@ -12,7 +13,7 @@ import { metaOf } from "../../http/guards.ts";
 import { createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { App } from "../../http/module.ts";
 import { sendBlankLabels } from "../labels/label-file.ts";
-import { checkLabel, issueLabels, sheetOf } from "./blank-labels.ts";
+import { checkLabel, issueLabels, recentBatches, sheetOf } from "./blank-labels.ts";
 import type { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
 const base = "/api/merchant-app/blank-labels";
@@ -26,6 +27,32 @@ const code = z
 const count = z.number().int().min(1).max(100);
 
 export function blankLabelRoutes(app: App, db: Db, writer: OwnShipmentsWriter, config: Config) {
+  app.get(
+    base,
+    {
+      onRequest: createsShipments,
+      schema: {
+        querystring: z.object({ storeId: idText.optional() }),
+        response: {
+          200: z.object({
+            batches: z.array(
+              z.object({
+                requestId,
+                createdAt: z.iso.datetime(),
+                count,
+                remaining: z.number().int().min(0).max(100),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const member = memberOf(request);
+      return db.asMember(member, (tx) => recentBatches(tx, member, request.query.storeId ?? null));
+    },
+  );
   app.post(
     base,
     {

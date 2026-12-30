@@ -1,5 +1,5 @@
 import { shipmentNumber } from "@dahab/shared";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { blankLabels, merchants } from "../../db/schema/index.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -65,6 +65,37 @@ export async function issueLabels(
     })),
   );
   return { numbers };
+}
+
+/** المصدِر لا يسترجع ملف دفعة زميله، حتى عندما يعملان في المتجر نفسه. */
+export async function recentBatches(tx: Tx, member: Member, storeId: number | null) {
+  requireIssuer(member);
+  await fromStore(tx, member, storeId);
+  const scope = and(
+    eq(blankLabels.issuedBy, member.id),
+    eq(blankLabels.merchantId, member.merchantId),
+    storeId === null ? isNull(blankLabels.storeId) : eq(blankLabels.storeId, storeId),
+  );
+  const found = await tx
+    .select({
+      requestId: blankLabels.batch,
+      createdAt: blankLabels.createdAt,
+      count: count(),
+      used: count(blankLabels.usedAt),
+    })
+    .from(blankLabels)
+    .where(scope)
+    .groupBy(blankLabels.batch, blankLabels.createdAt)
+    .orderBy(desc(blankLabels.createdAt), desc(blankLabels.batch))
+    .limit(20);
+  return {
+    batches: found.map(({ requestId, createdAt, count, used }) => ({
+      requestId,
+      createdAt: createdAt.toISOString(),
+      count,
+      remaining: count - used,
+    })),
+  };
 }
 
 export async function sheetOf(tx: Tx, member: Member, batch: string) {

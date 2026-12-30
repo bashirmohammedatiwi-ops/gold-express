@@ -24,6 +24,7 @@ import { CompensationsService } from "../compensations/compensations.service.ts"
 import { OperationsService } from "../shipments/operations.service.ts";
 import { ownHelpExports } from "./merchant-help.exports.ts";
 import { OwnCompensationsReader } from "./own-compensations.reader.ts";
+import { ticketAttention } from "./own-ticket-view.ts";
 import { OwnTicketsService } from "./own-tickets.service.ts";
 
 import { shipmentHelp } from "./shipment-help.ts";
@@ -59,6 +60,26 @@ export const merchantHelpModule: Module = {
       async (request) => {
         const member = memberOf(request);
         return db.asMember(member, (tx) => shipmentHelp(tx, member, request.params.number));
+      },
+    );
+    app.get(
+      `${BASE}/tickets/attention`,
+      {
+        onRequest: asks,
+        schema: {
+          response: {
+            200: z.object({
+              waiting: z.number().int().nonnegative(),
+              solved: z.number().int().nonnegative(),
+              items: z.array(ownTicketRowSchema),
+            }),
+          },
+        },
+      },
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const member = memberOf(request);
+        return db.asMember(member, (tx) => ticketAttention(tx, member));
       },
     );
     ticketRoutes(app, tickets);
