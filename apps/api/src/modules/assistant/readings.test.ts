@@ -15,6 +15,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantApp, type Device } from "../../../test/merchant-app.ts";
 import { createScriptedModel } from "../../../test/scripted-model.ts";
+import { ticketReadings } from "../../db/schema/index.ts";
+import * as switches from "../../lib/switches.ts";
 
 const { script, modules } = createScriptedModel();
 let b: BranchWork;
@@ -151,6 +153,41 @@ describe("ما لا يقرره النموذج", () => {
     await open("other", { priority: "emergency" });
     await reads();
     expect(script.seen).toEqual([]);
+  });
+
+  test("إن سبق قارئ لحجز إحداها تُقرأ بقية الدفعة وحدها ولا يُمسّ حجزه", async () => {
+    const taken = await open("other", { text: "طلب سبق حجزه" });
+    const first = await open("other", { text: "طلب متاح أول" });
+    const second = await open("other", { text: "طلب متاح ثان" });
+    // نضع حجزاً حقيقياً بعد اختيار المرشحين وقبل الإدراج، بلا اعتماد على توقيت العاملين.
+    const original = switches.isModuleOnAt;
+    const check = vi
+      .spyOn(switches, "isModuleOnAt")
+      .mockImplementationOnce(async (tx, name, branch) => {
+        await tx.insert(ticketReadings).values({ ticketId: taken, summary: "قراءة سابقة" });
+        return original(tx, name, branch);
+      });
+    try {
+      await reads();
+    } finally {
+      check.mockRestore();
+    }
+    expect(script.seen).toHaveLength(2);
+    expect(script.seen).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("طلب متاح أول"),
+        expect.stringContaining("طلب متاح ثان"),
+      ]),
+    );
+    const { rows } = await b.owner.query(
+      "select ticket_id, summary from ticket_readings where ticket_id = any($1) order by ticket_id",
+      [[taken, first, second]],
+    );
+    expect(rows).toEqual([
+      { ticket_id: taken, summary: "قراءة سابقة" },
+      { ticket_id: first, summary: "ملخص" },
+      { ticket_id: second, summary: "ملخص" },
+    ]);
   });
 
   test("لا تُقرأ مرتين، ولا بعد دقيقتها، ولا وهو مطفأ، ولا بعد حد الكلفة", async () => {

@@ -4,7 +4,7 @@
  * RUSH_DATABASE_URL عنوان PgBouncer أمام قاعدة القياس. بدونه يتصل السيرفران بالقاعدة مباشرة.
  */
 import { setTimeout as pause } from "node:timers/promises";
-import { closeAll, PAGE, record, results } from "./harness.ts";
+import { closeAll, db, owner, PAGE, record, results } from "./harness.ts";
 import { repeat } from "./rush/pace.ts";
 import { gather } from "./rush/people.ts";
 import { ledgerFailures, prove } from "./rush/proof.ts";
@@ -36,7 +36,7 @@ const counts = (waited: number, second: number) => {
 };
 
 const people = await gather(BRANCHES, SCANS, VISITS);
-const failedBefore = await ledgerFailures("2000-01-03");
+const failedBefore = await ledgerFailures(db, "2000-01-03");
 const startedAt = new Date();
 const servers = new Servers();
 await servers.start();
@@ -53,8 +53,8 @@ await crash;
 record("كل الأعمال وأحد السيرفرين ساقط", PAGE, whileDown);
 await servers.stop();
 
-const proofs = await prove(saved, startedAt);
-const failed = (await ledgerFailures("2000-01-04")) - failedBefore;
+const proofs = await prove(owner, saved, startedAt);
+const failed = (await ledgerFailures(db, "2000-01-04")) - failedBefore;
 await closeAll();
 
 console.log("| العمل | المعتاد (م.ث) | الأبطأ 5% (م.ث) | الهدف (م.ث) |\n|---|---|---|---|");

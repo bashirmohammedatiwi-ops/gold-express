@@ -14,6 +14,8 @@ import { useCallback, useLayoutEffect, useRef, useState, useTransition } from "r
 import { Page } from "@/components/page";
 import { Button, ButtonLink, CheckLine, ListState, LoadMore, Panel } from "@/components/ui";
 import { BulkBar } from "@/features/bulk/bulk-bar";
+import { OutsideSelection, PasteSelection } from "@/features/bulk/paste-selection";
+import { usePasted } from "@/features/bulk/pasted-numbers";
 import { ColumnsButton } from "@/features/shipments/columns-dialog";
 import { useShipmentFilters } from "@/features/shipments/list-filters";
 import { AddCondition, EmptySearch, ListSentence } from "@/features/shipments/list-sentence";
@@ -75,6 +77,15 @@ function Results({
     !query.isPaused;
   const shipments = ready ? uniqueRows(query.data.pages) : [];
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  const loaded = new Set(shipments.map((row) => row.number));
+  const pasted = usePasted(
+    filters,
+    scope,
+    query.dataUpdatedAt,
+    ready && !query.isFetching,
+    selected,
+    loaded,
+  );
   const active = useRef<symbol | null>(null);
   const [picking, setPicking] = useState(false);
   const [warning, setWarning] = useState("");
@@ -88,6 +99,7 @@ function Results({
   const [selectionKey, setSelectionKey] = useState(key);
   if (key !== selectionKey) {
     setSelectionKey(key);
+    pasted.reset();
     setSelected(null);
     setPicking(false);
     setWarning("");
@@ -100,6 +112,7 @@ function Results({
     [key],
   );
   const clear = () => {
+    pasted.reset();
     cancel();
     setSelected(null);
   };
@@ -113,21 +126,33 @@ function Results({
           if (on) next.add(number);
           else next.delete(number);
         }
-        return next;
+        return next.size > MOST_BULK ? previous : next;
       });
     },
     [cancel],
   );
-  const chosen = selected
-    ? shipments.filter((row) => selected.has(row.number)).map((row) => row.number)
-    : [];
-  if (key === selectionKey && ready && selected && chosen.length !== selected.size)
+  const chosen =
+    selected && ready
+      ? [
+          ...shipments.filter((row) => selected.has(row.number)).map((row) => row.number),
+          ...pasted.outside,
+        ]
+      : [];
+  if (
+    key === selectionKey &&
+    ready &&
+    !pasted.pending &&
+    selected &&
+    chosen.length !== selected.size
+  ) {
     setSelected(new Set(chosen));
+    setWarning("خرجت شحنات من النتائج. راجع التحديد قبل المتابعة.");
+  }
   const warehouse =
     selected && can(me, BULK_ACTIONS.assign.permission)
       ? shipments.filter((s) => s.status === "at_warehouse" && s.direction === "forward")
       : [];
-  const blocked = !ready || query.isFetching || picking;
+  const blocked = !ready || query.isFetching || picking || pasted.pending;
   const selectMost = async () => {
     if (blocked || active.current || !selected) return;
     const token = Symbol();
@@ -152,6 +177,7 @@ function Results({
         setWarning("توقّف تحميل الشحنات. لم يتغيّر تحديدك.");
         return;
       }
+      pasted.reset();
       setSelected(new Set(listed.slice(0, MOST_BULK).map((row) => row.number)));
     } finally {
       if (active.current === token) {
@@ -220,7 +246,7 @@ function Results({
         {selected && ready && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-panel bg-brand-tint px-4 py-1.5">
             <CheckLine
-              disabled={blocked || shipments.length > MOST_BULK}
+              disabled={blocked || shipments.length + pasted.outside.length > MOST_BULK}
               checked={shipments.length > 0 && shipments.every((s) => selected.has(s.number))}
               onChange={(on) =>
                 select(
@@ -231,14 +257,28 @@ function Results({
             >
               كل المعروض ({formatNumber(shipments.length)})
             </CheckLine>
+            <PasteSelection
+              key={key}
+              filters={filters}
+              selected={selected}
+              loaded={loaded}
+              disabled={blocked}
+              revision={query.dataUpdatedAt}
+              onAdd={(numbers) => {
+                if (blocked || selected.size + numbers.length > MOST_BULK) return;
+                pasted.apply([...pasted.outside, ...numbers.filter((n) => !loaded.has(n))]);
+                select(numbers, true);
+              }}
+            />
             {warehouse.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-2">
                 <Button
                   variant="secondary"
                   disabled={blocked}
-                  onClick={() =>
-                    setSelected(new Set(warehouse.slice(0, MOST_BULK).map((s) => s.number)))
-                  }
+                  onClick={() => {
+                    pasted.reset();
+                    setSelected(new Set(warehouse.slice(0, MOST_BULK).map((s) => s.number)));
+                  }}
                 >
                   {selected.size ? "استبدل التحديد بشحنات المخزن" : "حدد شحنات المخزن"} (
                   {formatNumber(Math.min(warehouse.length, MOST_BULK))})
@@ -261,6 +301,28 @@ function Results({
             </span>
           </div>
         )}
+        {selected &&
+          ready &&
+          (pasted.failed ? (
+            <div role="alert" className="p-3">
+              تعذّر فحص المحدد خارج المعروض.{" "}
+              <Button variant="secondary" onClick={() => void pasted.retry()}>
+                أعد التحقق
+              </Button>
+            </div>
+          ) : pasted.pending ? (
+            <p role="status" className="p-3">
+              نتحقق من المحدد خارج المعروض…
+            </p>
+          ) : (
+            pasted.outside.length > 0 && (
+              <OutsideSelection
+                numbers={pasted.outside}
+                disabled={blocked}
+                remove={(n) => select([n], false)}
+              />
+            )
+          ))}
         {shipments.length > 0 && (
           <ShipmentTable
             shipments={shipments}

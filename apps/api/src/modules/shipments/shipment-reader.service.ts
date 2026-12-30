@@ -4,10 +4,11 @@ import {
   type Shipment,
   type ShipmentFilters,
   type ShipmentList,
+  type ShipmentSelection,
   type ShipmentTotals,
   type shipmentListQuery,
 } from "@dahab/shared";
-import { and, desc, eq, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
 import { areas, shipments } from "../../db/schema/index.ts";
@@ -53,6 +54,29 @@ export class ShipmentReader {
       const page = pageOf(rows, (row) => row.id, size);
       const items = page.items.map(({ id, ...row }) => ({ id, ...toSummary(actor, row) }));
       return { ...page, items: await listedRows(tx, items) };
+    });
+  }
+
+  /** الأرقام محدودة ولها فهرس فريد. نطابق شروط القائمة على الأرقام نفسها لا على أحدث صفحة. */
+  selection(
+    actor: Actor,
+    { q, ...filters }: ShipmentFilters,
+    numbers: readonly string[],
+  ): Promise<ShipmentSelection> {
+    return this.#db.asActor(actor, async (tx) => {
+      const requested = [...new Set(numbers)];
+      const where = and(
+        inArray(shipments.number, requested),
+        shipmentsInScope(actor),
+        ...wanted(actor, filters),
+      );
+      const ids = q ? matching(actor, q, { depth: requested.length, where }) : undefined;
+      const rows = await tx
+        .select({ number: shipments.number })
+        .from(shipments)
+        .where(and(where, ids && sql`${shipments.id} = any (array${ids})`));
+      const visible = new Set(rows.map((row) => row.number));
+      return { numbers: requested.filter((number) => visible.has(number)) };
     });
   }
 

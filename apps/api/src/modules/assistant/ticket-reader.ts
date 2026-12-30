@@ -88,10 +88,15 @@ export class TicketReader {
     for (const ticket of found) {
       if (await isModuleOnAt(tx, this.#module, ticket.branchId ?? COMPANY)) mine.push(ticket);
     }
-    if (mine.length > 0) {
-      await tx.insert(ticketReadings).values(mine.map(({ id }) => ({ ticketId: id })));
-    }
-    return mine;
+    if (mine.length === 0) return [];
+    // قد ينتهي حجز آخر بعد بدء الاستعلام وقبل قفل التذكرة. الحجز لمن أُدرج سطره فقط.
+    const inserted = await tx
+      .insert(ticketReadings)
+      .values(mine.map(({ id }) => ({ ticketId: id })))
+      .onConflictDoNothing({ target: ticketReadings.ticketId })
+      .returning({ ticketId: ticketReadings.ticketId });
+    const claimed = new Set(inserted.map(({ ticketId }) => ticketId));
+    return mine.filter(({ id }) => claimed.has(id));
   }
 
   async #read(model: LanguageModel, { id, asker, topic, text }: TicketRow): Promise<void> {

@@ -39,8 +39,17 @@ function notesOf(total: number): Record<string, number> {
   return notes;
 }
 
+/** ما يكتبه موظف أو تاجر في نموذج */
+export const shipmentForm = ({ area, storeId }: DayBranch) => ({
+  ...{ requestId: randomUUID(), storeId, reference: randomUUID() },
+  ...{ recipientName: "زبون", recipientPhone: `0770${randomInt(1_000_000, 9_999_999)}` },
+  ...{ recipientPhone2: null, governorate: area.governorate, areaId: area.id },
+  ...{ address: "قرب المدرسة", codAmount: 45_000, declaredValue: null, pieces: 1 },
+  ...{ description: null, notes: null, allowOpen: true },
+});
+
 export class DayWork {
-  readonly #servers: Servers;
+  readonly #servers: Pick<Servers, "ask">;
   readonly #people: DayPeople;
   readonly #saved: DaySaved;
   /** عمل يتبع غيره ولا موعد له: يُقفل يوم المندوب بعد آخر تسليم */
@@ -51,7 +60,7 @@ export class DayWork {
   #turn = 0;
 
   constructor(
-    servers: Servers,
+    servers: Pick<Servers, "ask">,
     people: DayPeople,
     saved: DaySaved,
     after: (name: string, target: number, run: () => Promise<string | null>) => void,
@@ -182,15 +191,6 @@ export class DayWork {
     if (!refused) this.#saved.orders.push(payload.reference);
     return refused;
   };
-  /** ما يكتبه موظف أو تاجر في نموذج */
-  readonly #form = ({ area, storeId }: DayBranch) => ({
-    ...{ requestId: randomUUID(), storeId, reference: randomUUID() },
-    ...{ recipientName: "زبون", recipientPhone: `0770${randomInt(1_000_000, 9_999_999)}` },
-    ...{ recipientPhone2: null, governorate: area.governorate, areaId: area.id },
-    ...{ address: "قرب المدرسة", codAmount: 45_000, declaredValue: null, pieces: 1 },
-    ...{ description: null, notes: null, allowOpen: true },
-  });
-
   jobs(load: number): Job[] {
     const { company, region, branches, tracked } = this.#people;
     const read = (ask: () => Ask) => async () => {
@@ -224,7 +224,7 @@ export class DayWork {
         ...{ name: "تاجر ينشئ من بوابته", perSecond: 1.5, target: WRITE },
         run: () => {
           const branch = anyOf(branches);
-          const payload = { ...this.#form(branch), goods: [] };
+          const payload = { ...shipmentForm(branch), goods: [] };
           return this.#create("/api/merchant-app/shipments", asMember(branch.merchant), payload);
         },
       },
@@ -232,7 +232,7 @@ export class DayWork {
         ...{ name: "موظف الإدخال يكتب شحنة", perSecond: 1.5, target: WRITE },
         run: () => {
           const branch = anyOf(branches);
-          const payload = { ...this.#form(branch), merchantId: branch.merchantId };
+          const payload = { ...shipmentForm(branch), merchantId: branch.merchantId };
           return this.#create("/api/shipments", asStaff(branch.store), payload);
         },
       },

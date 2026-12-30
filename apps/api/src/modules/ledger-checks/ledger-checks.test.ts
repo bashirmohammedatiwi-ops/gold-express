@@ -79,6 +79,82 @@ test("يوم سليم لا خلل فيه، ويعاد من حيث انتهى", a
   expect(wrong(await w.db.asSystem((tx) => checkLedger(tx, "2026-02-01")))).toEqual([]);
 });
 
+describe("مطابقة أصحاب الحسابات من الطرفين", () => {
+  test("يكشف أول نقد على مندوب وأول مستحق لتاجر إن غاب قيدهما كله", async () => {
+    const courier = w.people.najafDriver;
+    const results = await afterBreaking(async (tx) => {
+      await tx.execute(sql`
+        insert into merchant_dues (kind, merchant_id, branch_id, shipment_id, courier_id, amount, cash, fee)
+        select 'return_paid', merchant_id, current_branch_id, id, ${courier.id}, 0, 3500, 3500
+        from shipments where status = 'at_warehouse' limit 1`);
+      await tx.execute(sql`
+        insert into merchant_dues (kind, merchant_id, branch_id, amount, reason, cash_at)
+        values ('opening', ${w.shop2}, ${w.najaf.id}, 18000, 'نقل الرصيد', now())`);
+    });
+    expect(wrong(results)).toEqual(["courier_cash", "merchant_dues"]);
+    expect(results.find((r) => r.code === "courier_cash")?.first).toEqual([
+      { label: `courier ${courier.phone}`, expected: 3500, actual: 0 },
+    ]);
+    expect(results.find((r) => r.code === "merchant_dues")?.first).toEqual([
+      { label: "دار الأناقة", expected: -18000, actual: 0 },
+    ]);
+  });
+
+  test("نقد شركة التوصيل لا يحسب على مندوب، ويبقى رصيد المندوب بلا شحنة خللاً", async () => {
+    const results = await afterBreaking((tx) =>
+      tx.execute(sql`
+      update merchant_dues set courier_id = null, carrier_id = ${w.shop2}
+      where cash_at is null and courier_id = ${w.people.courier2.id}`),
+    );
+    expect(wrong(results)).toEqual(["courier_cash"]);
+    expect(results.find((r) => r.code === "courier_cash")?.first).toEqual([
+      { label: `courier ${w.people.courier2.phone}`, expected: 0, actual: 50000 },
+    ]);
+  });
+
+  test("رصيد السلفة بلا حساب يظهر بعد طرح المسدد والمشطوب", async () => {
+    const results = await afterBreaking((tx) =>
+      tx.execute(sql`
+        insert into advances (merchant_id, merchant_name, branch_id, status, amount,
+          repaid, written_off, requested_by, requested_by_name, request_note, paid_at, paper, full_from)
+        values (${w.shop2}, 'دار الأناقة', ${w.najaf.id}, 'open', 90000,
+          20000, 10000, ${w.people.najafDriver.id}, 'موظف', 'سلفة', now(), '1', now())`),
+    );
+    expect(results.find((r) => r.code === "advances")?.first).toContainEqual({
+      label: "دار الأناقة",
+      expected: 60_000,
+      actual: 0,
+    });
+  });
+
+  test("يقبل نقل الأمانة إلى الإدارة بقيد متوازن بين الحسابين", async () => {
+    const results = await afterBreaking(async (tx) => {
+      await tx.execute(
+        sql`update cases set branch_id = null where kind = 'cash_surplus' and closed_at is null`,
+      );
+      await tx.execute(sql`
+        select post_entry('courier_closing', now(), null, null, null, null, 'x', null,
+          jsonb_build_array(
+            jsonb_build_object('kind', 'customer_deposit', 'branch_id', ${w.basra.id}::int, 'amount', 50000),
+            jsonb_build_object('kind', 'customer_deposit', 'amount', -50000)))`);
+    });
+    expect(wrong(results)).toEqual([]);
+  });
+
+  test("نقل أمانة الفرع إلى الإدارة بلا قيد يكشف فرقين ولو تساوى الإجمالي", async () => {
+    const results = await afterBreaking(
+      run("update cases set branch_id = null where kind = 'cash_surplus' and closed_at is null"),
+    );
+    expect(wrong(results)).toEqual(["deposits"]);
+    expect(results.find((r) => r.code === "deposits")?.first).toEqual(
+      expect.arrayContaining([
+        { label: "الإدارة العامة", expected: -50000, actual: 0 },
+        { label: "البصرة", expected: 0, actual: -50000 },
+      ]),
+    );
+  });
+});
+
 describe("كل بند يكشف خلله وحده أو مع ما يتبعه", () => {
   test.each<[LedgerCheckCode[], string]>([
     [

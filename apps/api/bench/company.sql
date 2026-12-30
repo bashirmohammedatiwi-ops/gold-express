@@ -2,7 +2,7 @@
 insert into regions (name) select 'إقليم ' || i from generate_series(1, 20) i;
 insert into branches (code, name, governorate, region_id)
 select 'B' || i, 'فرع ' || i, g.codes[1 + i % 19], 1 + i % 20
-from generate_series(1, 500) i,
+from generate_series(1, coalesce(nullif(current_setting('bench.branches', true), '')::int, 500)) i,
   (select array['baghdad', 'basra', 'nineveh', 'erbil', 'sulaymaniyah', 'duhok', 'halabja', 'kirkuk',
     'najaf', 'karbala', 'babil', 'anbar', 'diyala', 'salahaddin', 'wasit', 'maysan', 'dhiqar',
     'muthanna', 'qadisiyah'] as codes) g;

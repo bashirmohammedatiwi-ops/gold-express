@@ -18,12 +18,15 @@ import {
   shipmentListQuery,
   shipmentListSchema,
   shipmentSchema,
+  shipmentSelectionBody,
+  shipmentSelectionSchema,
   shipmentTotalsSchema,
   shipmentUpdateBody,
 } from "@dahab/shared";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
 import { invalidField } from "../../lib/errors.ts";
+import { verifySelectionOwner } from "../dispatch/selection-owner.ts";
 import { GoodsPhotos } from "./goods-photos.ts";
 import { writeNote } from "./internal-note.ts";
 import { OperationsService } from "./operations.service.ts";
@@ -58,6 +61,22 @@ export const shipmentsModule: Module = {
         schema: { querystring: shipmentFiltersQuery, response: { 200: shipmentTotalsSchema } },
       },
       async (request) => reader.totals(actorOf(request), request.query),
+    );
+    app.post(
+      "/api/shipments/selection",
+      {
+        onRequest: allow("shipments.read"),
+        schema: {
+          querystring: shipmentFiltersQuery,
+          body: shipmentSelectionBody,
+          response: { 200: shipmentSelectionSchema },
+        },
+      },
+      async (request) => {
+        const actor = actorOf(request);
+        verifySelectionOwner(actor.id, request.body.expectedUserId);
+        return reader.selection(actor, request.query, request.body.numbers);
+      },
     );
     app.post(
       "/api/shipments",

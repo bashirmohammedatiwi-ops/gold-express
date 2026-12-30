@@ -16,6 +16,7 @@ import { isShipmentNumber } from "../shipment-number.ts";
 import { OUTCOME_CODES } from "../shipment-outcomes.ts";
 import { GOODS_ASKS } from "../work-rules.ts";
 import { WORK_STAGE_CODES } from "../work-stages.ts";
+import { MOST_BULK } from "./bulk.ts";
 import {
   amount,
   amountText,
@@ -356,6 +357,17 @@ export const shipmentListQuery = z.object({
 /** ما يضيّق القائمة، بلا الصفحة */
 export const shipmentFiltersQuery = shipmentListQuery.omit({ cursor: true });
 export type ShipmentFilters = z.output<typeof shipmentFiltersQuery>;
+
+/** تحقق من الأرقام الملصقة دون إرجاع ملفات الزبائن أو سبب استبعاد أي رقم. */
+const selectionNumbers = z
+  .array(z.string().max(40).refine(isShipmentNumber, "رقم شحنة غير صحيح"))
+  .max(MOST_BULK);
+export const shipmentSelectionBody = z.strictObject({
+  numbers: selectionNumbers.min(1),
+  expectedUserId: z.uuid(),
+});
+export const shipmentSelectionSchema = z.object({ numbers: selectionNumbers });
+export type ShipmentSelection = z.infer<typeof shipmentSelectionSchema>;
 
 /** أكثر ما نعدّه. فوقه نقول «أكثر من» ولا نقرأ الأرشيف كله */
 export const COUNTED_SHIPMENTS = 10_000;
