@@ -128,6 +128,34 @@ void main() {
     expect(find.byTooltip('إزالة الملصق'), findsNothing);
   });
 
+  for (final conflict in [true, false]) {
+    testWidgets(
+      'تسمح إعادة الإرسال بالتصحيح عند رفض ${conflict ? 'الرقم' : 'المبلغ'} بعد الانقطاع',
+      (tester) async {
+        var posts = 0;
+        final server = clerk(
+          save: (_) {
+            if (++posts == 1) throw http.ClientException('offline');
+            if (conflict) return const Refusal(409, 'label_unavailable', 'هذا الرقم غير متاح');
+            return const Refusal(422, 'invalid', 'تحقق من المبلغ', {
+              'codAmount': 'راجع مبلغ الطلب',
+            });
+          },
+        );
+        await open(tester, server);
+        await input(tester, label);
+        await saveOrder(tester);
+        final first = server.lastTo(create);
+        await tap(tester, 'أعد إرسال الشحنة نفسها');
+        expect(server.allTo(create), [first, first]);
+        expect(find.text('لم نتأكد من الحفظ'), findsNothing);
+        expect(find.text(conflict ? 'هذا الرقم غير متاح' : 'راجع مبلغ الطلب'), findsWidgets);
+        expect(find.textContaining(label), findsWidgets);
+        expect(server.allTo('POST /shipments'), isEmpty);
+      },
+    );
+  }
+
   testWidgets('رفض الملصق عند الحفظ لا يسقطه ولا يحوّل الإنشاء إلى المسار العادي', (tester) async {
     final server = clerk(save: (_) => const Refusal(409, 'used_label', 'هذا الملصق مستخدم'));
     await open(tester, server);

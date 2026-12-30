@@ -247,7 +247,11 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     if (!isSaved) {
       if (label != null) {
         final status = failure?.status ?? 0;
-        if (replay || status == 0 || status == 408 || status == 429 || status >= 500) return;
+        // إن أعاد الخادم رفضاً صريحاً بعد الانقطاع، يستطيع التاجر تصحيح الحقل أو مراجعة الملصق.
+        // يبقى الطلب مقفلاً حين لا نعرف إن كان الحفظ قد نجح.
+        final rejected = status == 422 || (status == 409 && failure?.code == 'label_unavailable');
+        if (replay && !rejected) return;
+        if (status == 0 || status == 408 || status == 429 || status >= 500) return;
         _pending = null;
         if (errorOf('labelNumber') != null || errorOf('number') != null || status == 409) {
           return setState(() => _show(_Step.phone));

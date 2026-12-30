@@ -49,6 +49,12 @@ class _ReportSplitState extends State<ReportSplit> {
     }
   }
 
+  bool _available(ReportMeasure option) => switch (option) {
+    ReportMeasure.collected => _group == _Group.channel && !widget.hideMoney,
+    ReportMeasure.pieces => _group == _Group.channel,
+    _ => true,
+  };
+
   String _stats(int delivered, int returned) =>
       'وصلت ${formatNumber(delivered)} · رجعت ${formatNumber(returned)}';
   List<_Line> _lines(ReportMeasure metric) {
@@ -113,14 +119,16 @@ class _ReportSplitState extends State<ReportSplit> {
     final all = _lines(metric);
     // البحث والتوسيع يغيّران الصفوف المعروضة فقط، وتبقى الحصّة من كامل الفترة.
     final total = all.fold<int>(0, (sum, row) => sum + row.value);
-    final rows =
-        all.where((line) => _query.isEmpty || reportMatches(_query, line.name, line.store)).toList()
-          ..sort((a, b) {
-            final byNumber = b.value.compareTo(a.value);
-            if (byNumber != 0) return byNumber;
-            final byName = a.name.compareTo(b.name);
-            return byName == 0 ? (a.store ?? '').compareTo(b.store ?? '') : byName;
-          });
+    final rows = [
+      for (final line in all)
+        if (_query.isEmpty || reportMatches(_query, line.name, line.store)) line,
+    ];
+    rows.sort((a, b) {
+      final byNumber = b.value.compareTo(a.value);
+      if (byNumber != 0) return byNumber;
+      final byName = a.name.compareTo(b.name);
+      return byName == 0 ? (a.store ?? '').compareTo(b.store ?? '') : byName;
+    });
     final open = widget.hideMoney ? null : widget.open;
     final color = _group == _Group.reason || metric == ReportMeasure.returned
         ? p.back
@@ -148,12 +156,7 @@ class _ReportSplitState extends State<ReportSplit> {
           ChoiceChips<ReportMeasure>(
             options: [
               for (final option in ReportMeasure.values)
-                if (switch (option) {
-                  ReportMeasure.collected => _group == _Group.channel && !widget.hideMoney,
-                  ReportMeasure.pieces => _group == _Group.channel,
-                  _ => true,
-                })
-                  (option, option.label),
+                if (_available(option)) (option, option.label),
             ],
             chosen: metric,
             wraps: true,
