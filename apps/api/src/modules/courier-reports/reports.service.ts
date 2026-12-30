@@ -9,7 +9,20 @@ import {
   type OwnReport,
   WAITING_REPORTS,
 } from "@dahab/shared";
-import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { branches, cases, courierReports, users } from "../../db/schema/index.ts";
@@ -220,8 +233,15 @@ const noteOf = (kind: CourierReportKind, value: number, place: string | null): s
     .filter(Boolean)
     .join("، ");
 
-/** بلاغات يومه، وما لم يُرد عليه من قبله. الأحدث أولاً */
-export async function reportsOf(tx: Tx, courierId: string, since: Date | null) {
+/** بلاغات يومه وما ينتظر، وأجوبة آخر 24 ساعة حتى قبل بدء يومه أو لبلاغ أقدم. */
+export async function reportsOf(tx: Tx, { id, branchId, day }: CourierAtWork) {
+  // يفهم الهاتف بلاغ الخطر أو التعطل بلا جواب على أنه انتظار. لا يظهر إلا عبر IS_WAITING.
+  const today = day
+    ? and(
+        gte(courierReports.receivedAt, day.startedAt),
+        or(isNotNull(courierReports.answeredAt), notInArray(courierReports.kind, WAITING_REPORTS)),
+      )
+    : undefined;
   // قضيته لا يقرؤها هو، وحالها يقول هل ما زال ينتظر
   const rows = await elevated(tx, () =>
     tx
@@ -229,11 +249,16 @@ export async function reportsOf(tx: Tx, courierId: string, since: Date | null) {
       .from(courierReports)
       .where(
         and(
-          eq(courierReports.courierId, courierId),
-          or(since ? gte(courierReports.receivedAt, since) : undefined, IS_WAITING),
+          eq(courierReports.courierId, id),
+          eq(courierReports.branchId, branchId),
+          or(today, IS_WAITING, sql`${courierReports.answeredAt} >= now() - interval '24 hours'`),
         ),
       )
-      .orderBy(desc(courierReports.id))
+      // الرد الجديد على بلاغ قديم يسبق البلاغات التي وصلتنا قبل الرد.
+      .orderBy(
+        desc(sql`greatest(${courierReports.receivedAt}, ${courierReports.answeredAt})`),
+        desc(courierReports.id),
+      )
       .limit(MOST),
   );
   return rows.map(viewOwn);

@@ -379,10 +379,11 @@ export const areaCouriersQuery = (branchId: number) =>
     queryKey: ["area-couriers", branchId],
     queryFn: () => api<AreaCouriersList>(`/dispatch/areas${queryString({ branchId })}`),
   });
-export const branchAlertsQuery = (branchId: number) =>
+export const branchAlertsQuery = (branchId: number, scope: string, expectedUserId: string) =>
   queryOptions({
-    queryKey: ["branch-alerts", branchId],
-    queryFn: () => api<BranchAlert[]>(`/branch-alerts${queryString({ branchId })}`),
+    queryKey: ["branch-alerts", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<BranchAlert[]>(`/branch-alerts${queryString({ branchId })}`, { signal, expectedUserId }),
     ...LIVE,
   });
 /** null: أرقام الشركة كلها */

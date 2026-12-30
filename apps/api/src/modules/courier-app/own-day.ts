@@ -110,7 +110,7 @@ export async function viewOwnDay(
     missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),
     cashClosing: await cashClosingOf(tx, actor, day),
     errands: await errandsOf(tx, courier.id, place.today),
-    reports: await reportsOf(tx, courier.id, day?.startedAt ?? null),
+    reports: await reportsOf(tx, courier),
   };
 }
 

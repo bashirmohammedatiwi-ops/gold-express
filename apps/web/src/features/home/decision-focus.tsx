@@ -5,6 +5,8 @@ import { Button, Dot } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import type { Decision } from "./decisions";
 
+export const isCourierEmergency = (item: Decision) => item.key === "courier_reports";
+
 const priorities = [
   ["bad", "عاجلة"],
   ["warn", "تحتاج متابعة"],
@@ -29,6 +31,11 @@ export function DecisionFocus({
     .filter(({ rows }) => rows.length);
   const active = groups.length > 1 && groups.find(({ tone }) => tone === selected);
   if (selected && !active) select(undefined);
+  // يبقى البلاغ أمام المشرف حتى لو وصل وهو يراجع أولوية أخرى.
+  // يُحسب مرةً واحدة فقط ضمن أولوّيته الأصلية.
+  const visible = active
+    ? items.filter((item) => item.tone === active.tone || isCourierEmergency(item))
+    : items;
   return (
     <>
       {groups.length > 1 && (
@@ -57,7 +64,7 @@ export function DecisionFocus({
           })}
         </fieldset>
       )}
-      {children(active ? active.rows : items)}
+      {children(visible)}
     </>
   );
 }

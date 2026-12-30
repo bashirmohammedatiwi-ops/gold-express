@@ -3,13 +3,16 @@ import {
   BRANCH_ALERT_KINDS,
   type BranchAlert,
   type BranchAlertKind,
+  can,
   daysKept,
+  isoDayOf,
 } from "@dahab/shared";
 import { and, asc, eq, gte, isNotNull, isNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db, Tx } from "../../db/client.ts";
 import {
   amountRequests,
+  areas,
   branches,
   cases,
   shipmentChanges,
@@ -20,7 +23,8 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchesInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
-import { couriersOfBranch, heldBy, heldOf } from "../courier-days/held.ts";
+import { IS_MISSING } from "../cases/shipment-cases.ts";
+import { couriersOfBranch } from "../courier-days/held.ts";
 import { lateCarrierNews } from "./carrier-alerts.ts";
 import { type CashAlertKind, cashAlerts } from "./cash-alerts.ts";
 import { counted, type Finding, hoursAgo, listed, SHOWN, TOTAL } from "./finding.ts";
@@ -124,8 +128,26 @@ export class BranchAlertsService {
       const couriers = await couriersOfBranch(tx, branchId);
       const day = (row: (typeof couriers)[number]) => ({ id: row.id, label: row.fullName });
       const open = couriers.filter((row) => row.day && row.day.closedAt === null);
-      const keptLong = (await heldBy(tx, eq(shipments.currentBranchId, branchId))).filter(
-        ({ row, isMissing }) => !isMissing && daysKept(heldOf(row), place) >= rules.keepWarnDay,
+      // العمر يعتمد على يوم الخروج فقط. لا نحمل عناوين وهواتف الشحنات إلى لوحة الفرع.
+      const held = await tx
+        .select({
+          number: shipments.number,
+          holderName: shipments.holderName,
+          wentOutAt: shipments.wentOutAt,
+          statusChangedAt: shipments.statusChangedAt,
+          isMissing: IS_MISSING,
+        })
+        .from(shipments)
+        .leftJoin(areas, eq(areas.id, shipments.areaId))
+        .where(
+          and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "out_for_delivery")),
+        )
+        .orderBy(asc(areas.name), asc(shipments.id));
+      const keptLong = held.filter(
+        (row) =>
+          !row.isMissing &&
+          daysKept({ outOn: isoDayOf(row.wentOutAt ?? row.statusChangedAt) }, place) >=
+            rules.keepWarnDay,
       );
       const stored = and(
         eq(shipments.currentBranchId, branchId),
@@ -133,7 +155,10 @@ export class BranchAlertsService {
       );
 
       const work: Record<Exclude<BranchAlertKind, CashAlertKind>, Finding> = {
-        courier_reports: await waitingReports(tx, branchId),
+        courier_reports:
+          can(actor, "couriers.supervise") || can(actor, "cases.decide")
+            ? await waitingReports(tx, branchId)
+            : listed([]),
         day_not_closed: listed(open.filter((row) => (row.day?.day ?? today) < today).map(day)),
         late_trips: await tripsWhere(
           tx,
@@ -156,7 +181,7 @@ export class BranchAlertsService {
         late_photos: await latePhotos(tx, branchId),
         missing: await missingIn(tx, branchId),
         late_changes: await lateChanges(tx, branchId),
-        new_devices: await newDevices(tx, branchId),
+        new_devices: can(actor, "users.write") ? await newDevices(tx, branchId) : listed([]),
         value_checks: await valueChecks(tx, branchId),
         late_pickups: await latePickups(tx, branchId),
         late_counts: await lateCounts(tx, branchId),
@@ -170,7 +195,7 @@ export class BranchAlertsService {
             .map(day),
         ),
         kept_long: listed(
-          keptLong.map(({ row }) => ({
+          keptLong.map((row) => ({
             id: row.number,
             label: `${row.number} مع ${row.holderName}`,
           })),

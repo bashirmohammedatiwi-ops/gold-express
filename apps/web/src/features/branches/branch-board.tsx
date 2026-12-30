@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Route } from "lucide-react";
 import { Page } from "@/components/page";
 import { ButtonLink, ListState, More, Notice, Panel, PanelTitle } from "@/components/ui";
+import { WaitingReports } from "@/features/couriers/courier-reports";
 import { DayTable } from "@/features/home/day-table";
 import { lostConnection, newHealth, OfflineDecisions } from "@/features/home/decision-health";
 import { DecisionList } from "@/features/home/decision-list";
@@ -84,6 +85,9 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
         )
       }
     >
+      {(isWaiting || (!mayBrowse && me.branchId === branchId)) && !query.isError && (
+        <WaitingReports branchId={branchId} />
+      )}
       {isWaiting && !query.isError ? (
         <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
           <OpeningPanel branch={branch} />

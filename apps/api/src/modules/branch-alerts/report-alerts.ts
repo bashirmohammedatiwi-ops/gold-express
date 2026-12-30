@@ -1,6 +1,6 @@
 /** مندوب يقف عند باب عمله أو في طريقه وينتظر جواباً */
 import { COURIER_REPORTS } from "@dahab/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { courierReports, deviceRequests, users } from "../../db/schema/index.ts";
 import { AWAITS_MANAGER } from "../courier-devices/courier-devices.service.ts";
@@ -19,7 +19,7 @@ export async function waitingReports(tx: Tx, branchId: number): Promise<Finding>
       })
       .from(courierReports)
       .where(and(eq(courierReports.branchId, branchId), IS_WAITING))
-      .orderBy(asc(courierReports.id))
+      .orderBy(desc(eq(courierReports.kind, "danger")), asc(courierReports.id))
       .limit(SHOWN),
   );
   return counted(

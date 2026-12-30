@@ -273,3 +273,105 @@ test("بلاغ الخطر الأحدث يسبق مئة بلاغ قديم قبل 
   expect(queue[1]?.number).toBe("1");
   expect(queue.at(-1)?.number).toBe("99");
 });
+
+test("رد جديد لبلاغ قديم يصل بلا يوم مفتوح وينتهي بعد 24 ساعة من الرد نفسه", async () => {
+  const old = await send(bodyOf("vehicle"));
+  await w.owner.query(
+    "update courier_reports set happened_at=now()-interval '4 days',received_at=now()-interval '3 days' where request_id=$1",
+    [old.requestId],
+  );
+  const [report] = await waiting();
+  expect((await answer(report?.id ?? 0)).statusCode).toBe(200);
+  const beforeWork = await myDay();
+  expect(beforeWork.state).toBe("not_started");
+  expect(beforeWork.reports).toMatchObject([{ requestId: old.requestId, answer: "أنا قادم إليك" }]);
+  const other = await w.must<CourierAppDay>(w.cookies.courier2, "GET", "/api/courier-app/day");
+  expect(other.reports).toEqual([]);
+  const waitingAgain = await send(bodyOf("vehicle"));
+  await w.owner.query(
+    "update courier_reports set received_at=now()-interval '2 days' where request_id=$1",
+    [waitingAgain.requestId],
+  );
+  await w.owner.query(
+    "update courier_reports set answered_at=now()-interval '23 hours' where request_id=$1",
+    [old.requestId],
+  );
+  expect((await myDay()).reports.map((row) => row.requestId)).toEqual([
+    old.requestId,
+    waitingAgain.requestId,
+  ]);
+  await w.owner.query(
+    "update courier_reports set answered_at=now()-interval '25 hours' where request_id=$1",
+    [old.requestId],
+  );
+  expect((await myDay()).reports).toMatchObject([
+    { requestId: waitingAgain.requestId, answer: null },
+  ]);
+});
+
+test("بلاغات اليوم والردود والانتظار تخص فرع المندوب الحالي وحده", async () => {
+  await w.goOut(courier, await w.stored());
+  const replied = await send(bodyOf("vehicle"));
+  const [active] = await waiting();
+  expect((await answer(active?.id ?? 0)).statusCode).toBe(200);
+  const pending = await send(bodyOf("danger"));
+  const today = await send(bodyOf("cash", { amount: 15_000 }));
+  const own = await myDay();
+  expect(own.reports).toHaveLength(3);
+  expect(own.reports.map((r) => r.requestId)).toEqual(
+    expect.arrayContaining([replied.requestId, pending.requestId, today.requestId]),
+  );
+  // تمثيل سجل الفرع السابق بعد انتقال المندوب إلى فرع آخر.
+  await w.owner.query("update courier_reports set branch_id=$1 where courier_id=$2", [
+    w.najaf.id,
+    courier.id,
+  ]);
+  expect((await myDay()).reports).toEqual([]);
+});
+
+test("الرد على بلاغ قديم لا تحجبه مئة بلاغ وصلت قبله", async () => {
+  const sent = await send(bodyOf("danger"));
+  const [danger] = await waiting();
+  await w.owner.query(
+    "update courier_reports set received_at=now()-interval '2 days' where request_id=$1",
+    [sent.requestId],
+  );
+  await w.owner.query(
+    `insert into courier_reports(request_id,kind,courier_id,courier_name,branch_id,number,happened_at,received_at)
+    select gen_random_uuid(),'lost',$1,$2,$3,seq::text,now()-interval '2 hours',now()-interval '2 hours'
+    from generate_series(1,100) as series(seq) order by series.seq`,
+    [courier.id, nameOf(courier), w.basra.id],
+  );
+  expect((await answer(danger?.id ?? 0)).statusCode).toBe(200);
+  const { reports } = await myDay();
+  expect(reports).toHaveLength(100);
+  expect(reports[0]).toMatchObject({ requestId: sent.requestId, answer: "أنا قادم إليك" });
+  expect(reports[1]?.number).toBe("100");
+});
+
+test("إغلاق قضية الخطر أو التعطل يوقف انتظار الهاتف أثناء يومه ويحفظ الرد وبلاغ النقد", async () => {
+  await w.goOut(courier, await w.stored());
+  await w.accept(courier);
+  const replied = await send(bodyOf("danger"));
+  const [first] = await waiting();
+  expect((await answer(first?.id ?? 0)).statusCode).toBe(200);
+  const pending = await send(bodyOf("danger"));
+  const vehicle = await send(bodyOf("vehicle"));
+  const cash = await send(bodyOf("cash", { amount: 15_000 }));
+  const before = await myDay();
+  expect(before.state).toBe("working");
+  expect(before.reports).toHaveLength(4);
+  await w.owner.query(
+    "update cases set closed_at=now(),stage='closed',outcome='solved' where id in ($1,$2)",
+    [pending.caseId, vehicle.caseId],
+  );
+  expect(await waiting()).toEqual([]);
+  const after = await myDay();
+  expect(after.reports).toHaveLength(2);
+  expect(after.reports).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ requestId: replied.requestId, answer: "أنا قادم إليك" }),
+      expect.objectContaining({ requestId: cash.requestId, answer: null }),
+    ]),
+  );
+});

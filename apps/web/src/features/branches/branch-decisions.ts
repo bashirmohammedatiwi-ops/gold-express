@@ -41,6 +41,7 @@ import { useMoneyDecisions } from "@/features/home/money-decisions";
 import { formatNumber, isoDate, namedDay } from "@/lib/format";
 import { closedTo } from "@/lib/nav";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { branchAlertsQuery, dispatchQuery, workRulesQuery } from "@/lib/work-queries";
 
 interface AlertLook {
@@ -222,14 +223,15 @@ function toDecision({ kind, count, first, idleHours }: BranchAlert, branchId: nu
 /** ما ينتظر قراراً في الفرع: عمل اليوم أولاً، ثم توزيع القادم، ثم الأسعار والفريق */
 export function useBranchDecisions(health: Health, data: Overview, branchId: number): Decision[] {
   const me = useMe();
-  const inScope = me.scope !== "branch" || me.branchId === branchId;
+  const scope = useTicketScope();
+  const inScope = !!scope && (me.scope !== "branch" || me.branchId === branchId);
   const mayAlert =
     inScope &&
     (can(me, "branches.read") ||
       can(me, "shipments.store") ||
       can(me, "couriers.witness") ||
       can(me, "couriers.supervise"));
-  const alertQuery = useQuery({ ...branchAlertsQuery(branchId), enabled: mayAlert });
+  const alertQuery = useQuery({ ...branchAlertsQuery(branchId, scope, me.id), enabled: mayAlert });
   track(health, "تنبيهات الفرع", mayAlert, alertQuery);
   const alerts =
     mayAlert && alertQuery.isSuccess && !alertQuery.isPaused && !alertQuery.isPlaceholderData
@@ -281,6 +283,10 @@ export function useBranchDecisions(health: Health, data: Overview, branchId: num
     ...alerts
       // للمدير سطر واحد بما يستطيع أن يقرره منها
       .filter(({ kind }) => kind !== "cash_cases" || !money.some(({ key }) => key === "cases"))
+      .filter(
+        ({ kind }) =>
+          kind !== "courier_reports" || can(me, "couriers.supervise") || can(me, "cases.decide"),
+      )
       .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
       .map((alert) => toDecision(alert, branchId)),
     ...money,
