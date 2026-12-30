@@ -123,7 +123,9 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
   await expect(page.getByText("هدى سامي")).toBeVisible();
   await shotAll(page, "journey-count");
   await page.getByRole("button", { name: `نعم، أخذ ${count}` }).click();
-  await expect(page.getByText(`${count}`).first()).toBeVisible();
+  // العدد ظاهر قبل التأكيد أيضاً. ننتظر السند حتى لا يقطع الانتقال طلب الإجابة.
+  await expect(page.getByText(/^أكّد العدد |^أُكّد العدد\./)).toBeVisible();
+  await expect(page.getByText("هدى سامي")).toBeVisible();
 
   // ثم يراه يتحرك من مكان إلى مكان
   const road = page.getByRole("list", { name: "طريق الطلب" });
