@@ -1,7 +1,14 @@
-import { MOST_BULK, type ParcelChoice, type Picked } from "@dahab/shared";
+import {
+  MOST_BULK,
+  normalizeCode,
+  OUR_NUMBER,
+  type ParcelChoice,
+  type Picked,
+} from "@dahab/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ScanShown } from "@/features/scan/use-scanner";
 import { api, RequestError } from "@/lib/api";
+import { useMe } from "@/lib/queries";
 import { playResult } from "@/lib/sound";
 
 export interface Refused {
@@ -17,6 +24,9 @@ interface Picks {
   refused: Refused[];
 }
 const NOTHING: Picks = { picked: [], refused: [] };
+
+const plain = (code: string) =>
+  code.startsWith(OUR_NUMBER) ? code.slice(OUR_NUMBER.length) : code;
 
 function saved(key: string): Picks {
   try {
@@ -37,9 +47,12 @@ function saved(key: string): Picks {
       !data.refused.every((one: Refused) => valid(one.code) && typeof one.message === "string")
     )
       return NOTHING;
+    const accepted = new Set<string>(data.picked);
     return {
       picked: data.picked.map((number: string) => ({ number, name: null })),
-      refused: data.refused,
+      refused: data.refused.filter(
+        ({ code }: Refused) => !accepted.has(plain(normalizeCode(code))),
+      ),
     };
   } catch {
     return NOTHING;
@@ -75,6 +88,9 @@ export function usePicker({
   day: string;
   storageKey: string;
 }) {
+  const expectedUserId = useMe().id;
+  const [locked, setLocked] = useState(false);
+  const verifying = useRef(new Set<string>());
   const [picks, setPicks] = useState(() => saved(key));
   const [last, setLast] = useState<ScanShown>();
   const [choices, setChoices] = useState<ParcelChoice[][]>([]);
@@ -87,6 +103,10 @@ export function usePicker({
     session.current = controller;
     return () => controller.abort();
   }, []);
+  const lock = () => {
+    session.current?.abort();
+    setLocked(true);
+  };
   // المسحة التالية تعرف ما قبلها قبل أن تُرسم الشاشة
   const now = useRef(picks);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -100,9 +120,16 @@ export function usePicker({
     setLast({ ok, reason: ok ? null : "refused", message, code, place: null, count: 0 });
     playResult(ok);
   };
-  const refuse = (code: string, message: string) => {
-    const others = now.current.refused.filter((one) => one.code !== code);
-    change({ ...now.current, refused: [{ code, message }, ...others].slice(0, MOST_BULK) });
+  const refuse = (code: string, message: string, number?: string | null) => {
+    const canonical = number || plain(code);
+    const picked = now.current.picked.filter((one) => one.number !== canonical);
+    const others = now.current.refused.filter(
+      (one) =>
+        one.code !== code &&
+        (!canonical || (one.code !== canonical && one.code !== OUR_NUMBER + canonical)),
+    );
+    if (number) code = number;
+    change({ picked, refused: [{ code, message }, ...others].slice(0, MOST_BULK) });
     show(code, false, message);
   };
 
@@ -115,7 +142,7 @@ export function usePicker({
       const { number, name, answer, message, choices } = await api<Picked>("/dispatch/pick", {
         method: "POST",
         signal,
-        body: { courierId, day, code, picked: now.current.picked.length },
+        body: { courierId, day, code, expectedUserId, picked: now.current.picked.length },
       });
       if (signal.aborted) return;
       const { picked, refused } = now.current;
@@ -123,21 +150,39 @@ export function usePicker({
         setChoices((all) => [...all, choices]);
         return show(code, false, message ?? "");
       }
-      if (!number || answer === "refused") return refuse(number ?? code, message ?? "");
-      if (picked.some((one) => one.number === number))
+      if (!number || answer === "refused")
+        return refuse(code, message || "تعذّر قبول الشحنة", number);
+      const remaining = refused.filter(
+        (one) => one.code !== number && one.code !== code && one.code !== OUR_NUMBER + number,
+      );
+      if (picked.some((one) => one.number === number)) {
+        if (remaining.length !== refused.length) change({ picked, refused: remaining });
         return show(number, false, "مسحتها قبل قليل");
-      change({
-        picked: [...picked, { number, name }],
-        refused: refused.filter((one) => one.code !== number),
-      });
+      }
+      change({ picked: [...picked, { number, name }], refused: remaining });
       show(number, true, [message, name].filter(Boolean).join("، "));
     } catch (error) {
       if (signal.aborted) return;
-      show(code, false, error instanceof RequestError ? error.message : "لم تُسجل. امسحها ثانية");
+      if (
+        error instanceof RequestError &&
+        ([401, 403].includes(error.status) || error.code === "work_changed")
+      )
+        return lock();
+      // انقطاع الرد ليس رفضاً لشحنة قُبلت سابقاً. تبقى في القائمة إلى أن تُراجع عند الاعتماد.
+      if (now.current.picked.some((one) => one.number === plain(code)))
+        return show(code, false, "تعذّر التحقق مجدداً. بقيت الشحنة في القائمة.");
+      refuse(
+        code,
+        error instanceof RequestError && error.status > 0 && error.status < 500
+          ? error.message
+          : "تعذّر التحقق. امسحها ثانية",
+      );
     }
   };
   return {
     ...picks,
+    locked,
+    lock,
     last,
     pending,
     stored,
@@ -148,10 +193,17 @@ export function usePicker({
       const signal = session.current?.signal;
       if (!signal || signal.aborted) return;
       if (code.length > 120) return show("", false, "الرقم أطول من المسموح");
+      code = normalizeCode(code);
+      if (!code) return;
+      // قد يشير وصل التاجر نفسه إلى عدة طرود، ندمج فقط تكرار رقمنا الصريح أثناء انتظاره.
+      const explicit = code.startsWith(OUR_NUMBER) && code.length > 1;
+      if (explicit && verifying.current.has(code)) return;
+      if (explicit) verifying.current.add(code);
       setPending(++count.current);
       queue.current = queue.current
         .then(() => send(code, signal))
         .finally(() => {
+          if (explicit) verifying.current.delete(code);
           if (!signal.aborted) setPending(--count.current);
         });
     },

@@ -43,6 +43,8 @@ export function BulkDialog({
   day,
   disabled = false,
   currentNumbers,
+  expectedUserId,
+  onBlocked,
   onDone,
   onClose,
 }: {
@@ -53,6 +55,8 @@ export function BulkDialog({
   /** اليوم الذي نوزع له. بدونه اليوم */
   day?: string;
   disabled?: boolean;
+  expectedUserId?: string;
+  onBlocked?: () => void;
   currentNumbers?: readonly string[];
   onDone: (changed: string[]) => void;
   onClose: () => void;
@@ -79,12 +83,20 @@ export function BulkDialog({
     chosenBefore,
   ]);
   const [scope] = useState(current);
-  const allowed = current === scope && !onlyReads(me) && can(me, BULK_ACTIONS[action].permission);
+  const [denied, setDenied] = useState(false);
+  const allowed =
+    !denied && current === scope && !onlyReads(me) && can(me, BULK_ACTIONS[action].permission);
   const [targetDay] = useState(() => day ?? isoDayOf(new Date()));
   const [uncertain, setUncertain] = useState(false);
   const sending = useRef(false);
   // العقد الحالي يعيد فحص الكل. حصر التنفيذ بالجاهز يحتاج قائمة موافقة يتحقق منها الخادم.
-  const body = { action, items, accepted, ...(courierId && { courierId, day: targetDay }) };
+  const body = {
+    action,
+    items,
+    accepted,
+    expectedUserId: expectedUserId ?? me.id,
+    ...(courierId && { courierId, day: targetDay }),
+  };
   const checked = (result: BulkResult) => {
     if (
       !Array.isArray(result?.items) ||
@@ -98,10 +110,23 @@ export function BulkDialog({
     return result;
   };
   type Submission = typeof body & { note: string };
+  const request = async (path: string, input: typeof body, signal?: AbortSignal) => {
+    try {
+      return checked(await api<BulkResult>(path, { method: "POST", body: input, signal }));
+    } catch (error) {
+      if (
+        !signal?.aborted &&
+        error instanceof RequestError &&
+        ([401, 403].includes(error.status) || error.code === "work_changed")
+      ) {
+        setDenied(true);
+        onBlocked?.();
+      }
+      throw error;
+    }
+  };
   const save = useSave(async (input: Submission) => {
-    const result = checked(
-      await api<BulkResult>("/shipments/bulk", { method: "POST", body: input }),
-    );
+    const result = await request("/shipments/bulk", input);
     // نحذف الناجح من قائمة المسح قبل تحديث القراءات، فقد يغلق التحديث النافذة.
     onDone(result.items.filter(({ outcome }) => outcome === "changes").map(({ number }) => number));
     return result;
@@ -123,8 +148,7 @@ export function BulkDialog({
   const mayPreview = editing && (!choose || options.valid(courierId));
   const preview = useQuery({
     queryKey: ["bulk-preview", scope, body],
-    queryFn: async ({ signal }) =>
-      checked(await api<BulkResult>("/shipments/bulk/preview", { method: "POST", body, signal })),
+    queryFn: async ({ signal }) => request("/shipments/bulk/preview", body, signal),
     enabled: mayPreview,
     retry: false,
     gcTime: 0,

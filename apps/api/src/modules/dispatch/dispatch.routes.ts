@@ -29,6 +29,7 @@ import { areaCouriers, setAreaCouriers } from "./area-couriers.ts";
 import { pick } from "./assign-picked.ts";
 import { DispatchService } from "./dispatch.service.ts";
 import { assertNotPast, isWorking, loadOf } from "./plan-rules.ts";
+import { selectionOwner, verifySelectionOwner } from "./selection-owner.ts";
 
 const AREAS: Column<DispatchArea>[] = [
   { label: "المنطقة", value: (a) => a.areaName },
@@ -176,9 +177,13 @@ export const dispatchModule: Module = {
 
     app.post(
       "/api/dispatch/pick",
-      { onRequest: supervise, schema: { body: pickBody, response: { 200: pickedSchema } } },
+      {
+        onRequest: supervise,
+        schema: { body: pickBody.extend(selectionOwner), response: { 200: pickedSchema } },
+      },
       async (request) => {
         const actor = actorOf(request);
+        verifySelectionOwner(actor.id, request.body.expectedUserId);
         return db.asActor(actor, (tx) => pick(tx, actor, request.body));
       },
     );

@@ -242,3 +242,35 @@ test("إعادة إسناد نجح سابقاً لا تستهلك الحمولة
   expect(repeated.courier).toMatchObject({ before: 2, after: 2 });
   expect(await assignments()).toEqual([courier.id, courier.id, null]);
 });
+
+test("تبديل الموظف في الفرع نفسه يوقف المسح والمعاينة والإسناد قبل تنفيذ أي شحنة", async () => {
+  const { user } = await w.must<{ user: { id: string } }>(supervisor, "GET", "/api/auth/me");
+  const courier = await w.addPerson("courier", "branch", { branchId: w.basra.id });
+  const first = await w.stored();
+  const second = await w.stored();
+  const target = { courierId: courier.id, day: inDays(0), expectedUserId: user.id };
+  const pick = (cookie: string) =>
+    w.call(cookie, "POST", "/api/dispatch/pick", {
+      ...target,
+      code: first,
+      picked: 0,
+    });
+  const stalePick = await pick(manager);
+  expect(stalePick.statusCode).toBe(409);
+  expect(stalePick.json()).toMatchObject({ code: "work_changed" });
+  expect((await pick(supervisor)).json()).toMatchObject({ number: first, answer: "picked" });
+
+  const body = { ...target, action: "assign", items: listed([first, second]) };
+  const preview = await bulk(supervisor, PREVIEW, body);
+  expect(outcomes(preview)).toEqual(["changes", "changes"]);
+  for (const path of [PREVIEW, EXECUTE]) {
+    const changed = await w.call(manager, "POST", path, body);
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({ code: "work_changed" });
+  }
+  for (const { number } of body.items) expect(await plannedFor(number)).toBeNull();
+  // بقيت أرقام العمليات صالحة للموظف الأصلي حتى بعد محاولة الحساب الثاني.
+  expect(await bulk(supervisor, EXECUTE, body)).toEqual(preview);
+  for (const { number } of body.items) expect(await plannedFor(number)).toBe(courier.id);
+  expect((await w.call(manager, "POST", EXECUTE, body)).statusCode).toBe(409);
+});
