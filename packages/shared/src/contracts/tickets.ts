@@ -71,8 +71,10 @@ export const ticketExpectations = z.object({
   expectedIsMine: z.boolean().optional(),
 });
 export type TicketExpectations = z.infer<typeof ticketExpectations>;
+// نسخة السجل تخص الخطوات المباشرة. لكشف الهاتف وقراءة المساعد عقدهما السابق.
+const ticketStepExpectations = ticketExpectations.extend({ expectedEventId: id.optional() });
 const withNote = <S extends TicketStep>(step: S) =>
-  ticketExpectations.extend({ step: z.literal(step), note: why });
+  ticketStepExpectations.extend({ step: z.literal(step), note: why });
 export const ticketStepBody = z.discriminatedUnion("step", [
   withNote("solve"),
   withNote("reply"),
@@ -82,22 +84,22 @@ export const ticketStepBody = z.discriminatedUnion("step", [
   withNote("reopen"),
   withNote("review"),
   withNote("to_follow_up"),
-  ticketExpectations.extend({ step: z.literal("take") }),
-  ticketExpectations.extend({
+  ticketStepExpectations.extend({ step: z.literal("take") }),
+  ticketStepExpectations.extend({
     step: z.literal("assign"),
     ownerId: z.uuid("اختر موظفاً"),
     note: why,
   }),
-  ticketExpectations.extend({ step: z.literal("retopic"), topic }),
-  ticketExpectations.extend({ step: z.literal("raise"), priority, note: why }),
-  ticketExpectations.extend({
+  ticketStepExpectations.extend({ step: z.literal("retopic"), topic }),
+  ticketStepExpectations.extend({ step: z.literal("raise"), priority, note: why }),
+  ticketStepExpectations.extend({
     step: z.literal("to_case"),
     kind: z.enum(REPORTABLE_KINDS as [CaseKind, ...CaseKind[]], "اختر نوع القضية"),
     /** من تخصه الشكوى أو الخطر */
     courierId: z.uuid().nullable(),
     note: why,
   }),
-  ticketExpectations.extend({
+  ticketStepExpectations.extend({
     step: z.literal("confirm"),
     /** null إذا لم يُسأل أو لم يجب */
     rating: z.enum(TICKET_RATING_CODES).nullable(),

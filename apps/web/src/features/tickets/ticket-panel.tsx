@@ -16,10 +16,11 @@ import { useMe, useModuleIsOn, useSave } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { forgetSaved, markWritten } from "@/lib/unsaved";
 import { ticketReadingQuery } from "@/lib/work-queries";
-import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
+import { isWritten, TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
 import { TicketPhone } from "./ticket-phone";
 import { endOf, isLate, priorityOf, stateOf, suggestedAnswer } from "./ticket-text";
+import type { Writing } from "./written-ticket";
 
 /** ما يُكتب أو يُختار في نافذة. الجواب وحده يُكتب في البطاقة نفسها */
 const LABELS: Record<TicketQuestion, string> = {
@@ -51,14 +52,21 @@ interface DraftControls {
 
 export function TicketPanel({
   ticket,
+  writing,
   onDone = () => {},
   ...draft
 }: DraftControls & {
   ticket: TicketDetail;
+  writing: Writing;
   /** بعد خطوة تخرجها من يد صاحبها */
   onDone?: (said: string) => void;
 }) {
-  const [asked, setAsked] = useState<TicketQuestion>();
+  const [choice, setAsked] = useState<TicketQuestion>();
+  const asked = writing.draft?.step ?? choice;
+  const close = () => {
+    writing.set(undefined);
+    setAsked(undefined);
+  };
   const { id } = ticket;
   const scope = useTicketScope();
   const me = useMe();
@@ -83,7 +91,9 @@ export function TicketPanel({
       key={code}
       size={isMain ? "main" : "normal"}
       variant={isMain ? "gold" : "secondary"}
-      onClick={() => setAsked(code)}
+      onClick={() =>
+        isWritten(code) ? writing.set({ step: code, ticket, text: "" }) : setAsked(code)
+      }
     >
       {LABELS[code]}
     </Button>
@@ -140,13 +150,15 @@ export function TicketPanel({
           {folded}
           {asked && steps.includes(asked) && (
             <TicketDialog
+              writing={writing}
               ticket={ticket}
               step={asked}
               onDone={() => {
-                setAsked(undefined);
-                if (asked === "to_case" || asked === "to_follow_up") onDone(LABELS[asked]);
+                close();
+                if (asked === "ask" || asked === "to_case" || asked === "to_follow_up")
+                  onDone(LABELS[asked]);
               }}
-              onClose={() => setAsked(undefined)}
+              onClose={close}
             />
           )}
         </WorkPanel>

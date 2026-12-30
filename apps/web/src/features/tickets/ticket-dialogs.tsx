@@ -18,7 +18,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
 import { ChooseOption, LabelOptions, NamedOptions } from "@/components/choices";
-import { ChoiceNoteDialog, NoteDialog } from "@/components/note-dialog";
+import { ChoiceNoteDialog } from "@/components/note-dialog";
 import { Dialog, FormActions, fieldErrors, Notice, SelectField } from "@/components/ui";
 import { PersonPicker } from "@/features/cases/person-picker";
 import { api } from "@/lib/api";
@@ -27,6 +27,7 @@ import { useMe, useSave } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketColleaguesQuery } from "@/lib/work-queries";
 
+import { type Writing, WrittenDialog } from "./written-ticket";
 export type TicketQuestion = Exclude<TicketStep, "solve" | "take">;
 interface Props {
   ticket: TicketDetail;
@@ -44,27 +45,30 @@ const WRITTEN = {
   reopen: ["افتحها من جديد", "ما الجديد؟", "افتحها"],
   review: ["نظرت في التقييم", "ماذا فعلنا بعده؟", "احفظ"],
 } as const;
-type Written = keyof typeof WRITTEN;
+export type Written = keyof typeof WRITTEN;
 
 /** يصل التاجر في تطبيقه كما كُتب. الزبون يسمعه في الهاتف */
 const READ_BY_MERCHANT: Partial<Record<Written, string>> = {
   ask: "ماذا نحتاج منه؟ يقرأ سؤالك في تطبيقه، وتتوقف المهلة حتى يرد",
   reply: "اكتب له إلى أين وصلنا ومتى نعود إليه. يقرؤه في تطبيقه",
 };
-const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
+export const isWritten = (step: TicketQuestion): step is Written => step in WRITTEN;
 
 const titleOf = ({ id, topic }: TicketDetail) => `التذكرة ${id}، ${TICKET_TOPICS[topic].label}`;
 
-export function TicketDialog({ step, ...props }: Props & { step: TicketQuestion }) {
-  const expectedUserId = useMe().id;
+export function TicketDialog({
+  step,
+  writing,
+  ...props
+}: Props & { step: TicketQuestion; writing: Writing }) {
   if (isWritten(step)) {
     const { ticket, onDone, onClose } = props;
     const [title, question, action] = WRITTEN[step];
     const label = (ticket.asker === "merchant" && READ_BY_MERCHANT[step]) || question;
     return (
-      <NoteDialog
-        path={`/tickets/${ticket.id}/steps`}
-        body={{ step, expectedUserId, expectedIsMine: ticket.isMine }}
+      <WrittenDialog
+        ticket={ticket}
+        writing={writing}
         description={titleOf(ticket)}
         {...{ title, label, action, onDone, onClose }}
       />

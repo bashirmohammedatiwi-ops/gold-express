@@ -403,6 +403,54 @@ describe("من يعمل عليها", () => {
     expect((await get(id)).status).toBe("solved");
   });
 
+  test("ردان متزامنان على آخر حدث يسجلان رداً واحداً ولو لم يتغير صاحب التذكرة", async () => {
+    const id = await open();
+    const before = await get(id, support);
+    const expectedEventId = before.events.at(-1)?.id;
+    expect(expectedEventId).toBeGreaterThan(0);
+    const reply = (note: string) =>
+      step(support, id, "reply", {
+        expectedUserId: supportPerson.id,
+        expectedIsMine: true,
+        expectedEventId,
+        note,
+      });
+    const answers = ["الجواب الأول", "الجواب الثاني"];
+    const results = await Promise.all(answers.map(reply));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.statusCode === 409)?.json()).toMatchObject({
+      code: "ticket_changed",
+    });
+    const updated = await get(id, support);
+    expect(updated.events.filter((e) => e.kind === "reply")).toMatchObject([
+      { note: answers[results.findIndex((r) => r.statusCode === 200)] },
+    ]);
+    expect(updated.events.at(-1)?.id).not.toBe(expectedEventId);
+    await mustStep(support, id, "reply", { expectedEventId: updated.events.at(-1)?.id });
+  });
+
+  test("ملاحظة أحدث تمنع الرد القديم ولا تكشف النسخة لفرع آخر", async () => {
+    const id = await open();
+    const expectedEventId = (await get(id, support)).events.at(-1)?.id;
+    expect(expectedEventId).toBeGreaterThan(0);
+    await mustStep(manager, id, "note", { note: "معلومة جديدة" });
+    const before = await get(id, support);
+    expect(before.events.at(-1)?.kind).toBe("note");
+    for (const wrong of [null, 0, -1, "1"])
+      expect((await step(support, id, "reply", { expectedEventId: wrong })).statusCode).toBe(422);
+    const stale = await step(support, id, "reply", { expectedEventId });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "ticket_changed" });
+    const other = await w.signIn(await w.addPerson("support", "branch", { branchId: w.najaf.id }));
+    for (const version of [expectedEventId, before.events.at(-1)?.id]) {
+      const outside = await step(other, id, "reply", { expectedEventId: version });
+      expect(outside.statusCode).toBe(404);
+      expect(outside.body).not.toContain("معلومة جديدة");
+    }
+    expect((await get(id, support)).events).toEqual(before.events);
+    await mustStep(support, id, "reply");
+  });
+
   test("محاولتا استلام من شاشة واحدة تنجح إحداهما فقط، ولا تُحفظ توقعات الشاشة في السجل", async () => {
     const id = await open();
     const expected = { expectedUserId: managerPerson.id, expectedIsMine: false };
@@ -413,7 +461,12 @@ describe("من يعمل عليها", () => {
       code: "ticket_changed",
     });
     const ownerId = supportPerson.id;
-    await mustStep(manager, id, "assign", { ...expected, expectedIsMine: true, ownerId });
+    await mustStep(manager, id, "assign", {
+      ...expected,
+      expectedIsMine: true,
+      ownerId,
+      expectedEventId: (await get(id, manager)).events.at(-1)?.id,
+    });
     const { rows } = await w.owner.query(
       "select after from audit_log where action='ticket.assigned' and entity_id=$1",
       [String(id)],

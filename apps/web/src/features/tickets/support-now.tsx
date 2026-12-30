@@ -1,7 +1,7 @@
 "use client";
 
 import { can, TICKET_TOPICS, type TicketDetail } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Page } from "@/components/page";
@@ -14,6 +14,7 @@ import { nextTicketQuery, ticketQuery } from "@/lib/work-queries";
 import { OpenTicketButton } from "./open-ticket-dialog";
 import { TicketChanges } from "./ticket-changes";
 import { TicketPanel } from "./ticket-panel";
+import { stillAllowed, useWritten } from "./written-ticket";
 
 /** تذكرة واحدة أمام الموظف، أقربها موعداً. إذا أنهاها فُتحت التي بعدها */
 export function SupportNow() {
@@ -37,26 +38,37 @@ function Queue({ scope }: { scope: string }) {
   const [generation, setGeneration] = useState(0);
   const [saved, setSaved] = useState<{ id: number; said: string }>();
   const [leaving, setLeaving] = useState(false);
+  const writing = useWritten();
+  const { draft: message, set: setMessage } = writing;
+  const pinned = draft ?? message?.ticket;
   const base = nextTicketQuery;
-  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !draft });
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !pinned });
+  const client = useQueryClient();
+  const writingId = message?.ticket.id;
+  // لا نعيد نسخة الدور السابقة بعد سحب الإسناد أو مغادرة الحوار.
+  useEffect(() => {
+    if (writingId)
+      void client.resetQueries({ queryKey: [...nextTicketQuery.queryKey, scope], exact: true });
+  }, [client, scope, writingId]);
   // عند الكتابة نحدّث التذكرة نفسها بدلاً من تبديلها بتذكرة أعجل.
-  const detail = ticketQuery(draft?.id ?? 0);
+  const detail = ticketQuery(pinned?.id ?? 0);
   const current = useQuery({
     ...detail,
     queryKey: [...detail.queryKey, "editing", scope],
-    enabled: !!draft,
-    initialData: draft,
+    enabled: !!pinned,
+    initialData: pinned,
     retry: false,
     refetchOnMount: false,
     gcTime: 0,
   });
   const data = query.isSuccess ? query.data : undefined;
-  const ticket = draft ? (current.isSuccess ? current.data : undefined) : data?.ticket;
+  const ticket = pinned ? (current.isSuccess ? current.data : undefined) : data?.ticket;
   async function resume() {
     setLeaving(true);
     await query.refetch();
     setGeneration((value) => value + 1);
     setDraftText(undefined);
+    setMessage(undefined);
     setDraft(undefined);
     setLeaving(false);
   }
@@ -70,12 +82,19 @@ function Queue({ scope }: { scope: string }) {
   useEffect(() => {
     if (lost) setDraftText(undefined);
   }, [lost]);
-  if (draft && (temporary || lost || draftText === undefined)) {
+  const invalid = !!message && !temporary && !stillAllowed(ticket, message);
+  useEffect(() => {
+    if (invalid || lost) setMessage(undefined);
+  }, [invalid, lost, setMessage]);
+  if (
+    (draft && (temporary || lost || draftText === undefined)) ||
+    (message && (temporary || invalid))
+  ) {
     return (
       <Page narrow title="الدعم الآن">
         <Panel>
           <div className="grid gap-3 p-5">
-            {temporary && draftText !== undefined ? (
+            {temporary && (draftText !== undefined || message) ? (
               <>
                 <p role="alert">تعذّر تحديث التذكرة. مسودتك باقية في هذه الصفحة حتى يعود الاتصال.</p>
                 <Button busy={current.isFetching} onClick={() => void current.refetch()}>
@@ -121,13 +140,14 @@ function Queue({ scope }: { scope: string }) {
       }
       actions={<OpenTicketButton />}
     >
-      {!data && !draft && (
+      {!data && !pinned && (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />
         </Panel>
       )}
       {ticket && (
         <TicketPanel
+          writing={writing}
           key={JSON.stringify([scope, ticket.id, generation, ticket.isMine])}
           ticket={ticket}
           initialText={draftText}
@@ -149,7 +169,7 @@ function Queue({ scope }: { scope: string }) {
       {ticket && (
         <TicketChanges key={JSON.stringify(["changes", scope, ticket.id])} ticket={ticket} />
       )}
-      {data && !draft && !ticket && (
+      {data && !pinned && !ticket && (
         <Panel>
           <StateNote icon={CircleCheck} title="لا تذكرة تنتظرك الآن.">
             <ButtonLink href="/tickets" variant="secondary">

@@ -9,9 +9,9 @@ import {
   type TicketStepBody,
   topicOf,
 } from "@dahab/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client.ts";
-import { roles, tickets, users } from "../../db/schema/index.ts";
+import { roles, ticketEvents, tickets, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { colleaguesInScope } from "../../lib/covers.ts";
@@ -87,8 +87,18 @@ export class TicketStepsService {
   step(actor: Actor, id: number, input: TicketStepBody, meta: RequestMeta): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
       // لا تدخل توقعات الشاشة في سجل الإسناد وإعادة الفتح.
-      const { expectedUserId, expectedIsMine, ...body } = input;
+      const { expectedUserId, expectedIsMine, expectedEventId, ...body } = input;
       const row = await lockForStep(tx, actor, id, { expectedUserId, expectedIsMine });
+      if (expectedEventId !== undefined) {
+        const [latest] = await tx
+          .select({ id: ticketEvents.id })
+          .from(ticketEvents)
+          .where(eq(ticketEvents.ticketId, id))
+          .orderBy(desc(ticketEvents.id))
+          .limit(1);
+        if (latest?.id !== expectedEventId)
+          throw new AppError(409, "ticket_changed", "تغيّر سجل التذكرة. راجعه قبل المتابعة.");
+      }
       await this.stepLocked(tx, actor, row, body, meta);
     });
   }
