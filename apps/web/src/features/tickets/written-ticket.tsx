@@ -1,18 +1,21 @@
 "use client";
-import type { TicketDetail } from "@dahab/shared";
+import type { CasePerson, TicketDetail } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Dialog, FormActions, fieldErrors } from "@/components/ui";
 import { api, RequestError } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useMe } from "@/lib/queries";
 import { forgetSaved } from "@/lib/unsaved";
-import type { Written } from "./ticket-dialogs";
+import { AnswerUpdate } from "./answer-update";
+import type { TicketQuestion } from "./ticket-dialogs";
 import { WrittenFields } from "./written-fields";
 
 interface Draft {
   ticket: TicketDetail;
-  step: Written;
+  step: TicketQuestion;
+  choice?: string;
+  person?: CasePerson | null;
   text: string;
 }
 export function useWritten() {
@@ -34,6 +37,9 @@ export function WrittenDialog({
   description,
   label,
   action,
+  body,
+  disabled,
+  children,
   onDone,
   onClose,
 }: {
@@ -43,6 +49,9 @@ export function WrittenDialog({
   description: string;
   label: string;
   action: string;
+  body?: object;
+  disabled?: boolean;
+  children?: (errors: Record<string, string>) => ReactNode;
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -66,6 +75,7 @@ export function WrittenDialog({
       api(`/tickets/${ticket.id}/steps`, {
         method: "POST",
         body: {
+          ...body,
           step: draft?.step,
           note,
           expectedUserId: me.id,
@@ -79,19 +89,29 @@ export function WrittenDialog({
         onDone();
       }
       await Promise.all([
-        refresh(),
+        client.invalidateQueries({
+          queryKey: ["ticket", ticket.id],
+          predicate: (q) => q.queryKey[2] !== "colleagues",
+        }),
         client.invalidateQueries({ queryKey: ["tickets"] }),
+        ...(draft?.step === "to_case"
+          ? [
+              client.invalidateQueries({ queryKey: ["cases"] }),
+              client.invalidateQueries({ queryKey: ["branch-alerts"] }),
+            ]
+          : []),
         ...(draft?.step === "to_follow_up"
           ? [client.invalidateQueries({ queryKey: ["follow-ups"] })]
           : []),
       ]);
     },
     onError: async (error) => {
-      if (error instanceof RequestError && [403, 404, 409].includes(error.status)) await refresh();
+      if (error instanceof RequestError && [403, 404, 409, 422].includes(error.status))
+        await refresh();
     },
   });
   if (!draft || !stillAllowed(ticket, draft)) return null;
-  const blocked = changed || save.isPending || save.isSuccess;
+  const blocked = disabled || changed || save.isPending || save.isSuccess;
   return (
     <Dialog title={title} description={description} dismissable={!save.isPending} onClose={onClose}>
       <form
@@ -102,19 +122,33 @@ export function WrittenDialog({
         }}
       >
         <fieldset className="grid min-w-0 gap-4" disabled={save.isPending}>
-          <WrittenFields
-            ticket={ticket}
-            label={label}
-            step={draft.step}
-            changed={changed}
-            onReview={() => {
-              set({ ...draft, ticket });
-              save.reset();
-            }}
-            error={fieldErrors(save.error).note}
-            initialText={draft.text}
-            onDraft={(text) => set({ ...draft, text })}
-          />
+          {children?.(fieldErrors(save.error))}
+          {draft.step === "retopic" ? (
+            changed && (
+              <AnswerUpdate
+                ticket={ticket}
+                disabled={save.isPending}
+                onReview={() => {
+                  set({ ...draft, ticket });
+                  save.reset();
+                }}
+              />
+            )
+          ) : (
+            <WrittenFields
+              ticket={ticket}
+              label={label}
+              step={draft.step}
+              changed={changed}
+              onReview={() => {
+                set({ ...draft, ticket });
+                save.reset();
+              }}
+              error={fieldErrors(save.error).note}
+              initialText={draft.text}
+              onDraft={(text) => set({ ...draft, text })}
+            />
+          )}
         </fieldset>
         <FormActions
           save={save}

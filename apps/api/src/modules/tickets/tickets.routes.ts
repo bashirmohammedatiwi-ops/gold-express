@@ -91,9 +91,13 @@ export const ticketsModule: Module = {
       "/api/tickets/:id/colleagues",
       {
         onRequest: allow("tickets.work"),
-        schema: { params: idParam, response: { 200: z.array(casePersonSchema) } },
+        schema: {
+          headers: ticketReadHeaders,
+          params: idParam,
+          response: { 200: z.array(casePersonSchema) },
+        },
       },
-      async (request) => steps.colleagues(actorOf(request), request.params.id),
+      async (request, reply) => steps.colleagues(ticketReader(request, reply), request.params.id),
     );
     app.post(
       "/api/tickets/:id/phone",

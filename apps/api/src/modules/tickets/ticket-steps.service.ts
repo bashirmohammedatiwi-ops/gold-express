@@ -14,7 +14,6 @@ import type { Db, Tx } from "../../db/client.ts";
 import { roles, ticketEvents, tickets, users } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
-import { colleaguesInScope } from "../../lib/covers.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { findPerson } from "../../lib/people.ts";
 import { usersInScope } from "../../lib/scope.ts";
@@ -151,12 +150,14 @@ export class TicketStepsService {
         .from(tickets)
         .where(and(eq(tickets.id, id), ticketsInScope(actor)));
       if (!row) throw notFound("التذكرة");
+      if (!stepsFor(actor, row).includes("assign"))
+        throw forbidden("لا يمكنك تحويل هذه التذكرة الآن");
       return tx
         .select({ id: users.id, name: users.fullName, role: roles.label })
         .from(users)
         .innerJoin(roles, eq(roles.key, users.role))
-        .where(and(colleaguesInScope(actor), canOwn(row)))
-        .orderBy(asc(users.fullName))
+        .where(canOwn(actor, row))
+        .orderBy(asc(users.fullName), asc(users.id))
         .limit(MOST_COLLEAGUES);
     });
   }

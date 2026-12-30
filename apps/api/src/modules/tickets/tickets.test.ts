@@ -496,6 +496,67 @@ describe("من يعمل عليها", () => {
     expect(rows).toEqual([{ after: { step: "assign", ownerId, note: "ما قيل" } }]);
   });
 
+  test("قائمة الزملاء مرتبطة بالحساب وبإمكانية تحويل التذكرة في حالتها الحالية", async () => {
+    const id = await open();
+    const url = `/api/tickets/${id}/colleagues`;
+    const read = (expectedUserId: string) =>
+      w.app.inject({
+        method: "GET",
+        url,
+        cookies: { dahab_session: support },
+        headers: { "x-expected-user-id": expectedUserId },
+      });
+    const valid = await read(supportPerson.id);
+    expect(valid.statusCode).toBe(200);
+    expect(valid.headers["cache-control"]).toContain("no-store");
+    expect(valid.json()).toContainEqual(expect.objectContaining({ id: managerPerson.id }));
+    const switched = await read(managerPerson.id);
+    expect(switched.statusCode).toBe(409);
+    expect(switched.json()).toMatchObject({ code: "work_changed" });
+    expect(switched.body).not.toContain(managerPerson.id);
+    expect((await read("bad")).statusCode).toBe(422);
+    expect((await w.call(w.cookies.mosulManager, "GET", url)).statusCode).toBe(404);
+    await mustStep(manager, id, "take");
+    expect((await get(id, support)).steps).not.toContain("assign");
+    expect((await read(supportPerson.id)).statusCode).toBe(403);
+    await mustStep(manager, id, "solve");
+    expect((await w.call(manager, "GET", url)).statusCode).toBe(403);
+  });
+
+  test("قائمة التحويل والحفظ يستبعدان المحوّل وصاحبها ومن خارج فرعها ومن توقف بعد الاختيار", async () => {
+    const id = await open();
+    const target = await w.addPerson("support", "branch", { branchId: w.basra.id });
+    const outside = await w.addPerson("support", "branch", { branchId: w.najaf.id });
+    try {
+      const url = `/api/tickets/${id}/colleagues`;
+      const candidates = async (cookie: string) =>
+        (await w.must<CasePerson[]>(cookie, "GET", url)).map((p) => p.id);
+      const current = await candidates(manager);
+      expect(current).toContain(target.id);
+      expect(current).not.toContain(managerPerson.id);
+      expect(current).not.toContain(supportPerson.id);
+      expect(current).not.toContain(outside.id);
+      expect(await candidates(admin)).not.toContain(outside.id);
+      const before = await get(id);
+      await w.owner.query("update users set is_active=false where id=$1", [target.id]);
+      expect(await candidates(manager)).not.toContain(target.id);
+      for (const ownerId of [managerPerson.id, supportPerson.id, target.id, outside.id]) {
+        const res = await step(manager, id, "assign", { ownerId });
+        expect(res.statusCode).toBe(422);
+        expect(res.json().fields).toHaveProperty("ownerId");
+      }
+      expect((await step(admin, id, "assign", { ownerId: outside.id })).statusCode).toBe(422);
+      expect((await get(id)).events).toEqual(before.events);
+      await mustStep(support, id, "assign", { ownerId: managerPerson.id });
+      expect((await get(id, manager)).isMine).toBe(true);
+    } finally {
+      await w.owner.query("update users set is_active=false where id in ($1,$2)", [
+        target.id,
+        outside.id,
+      ]);
+    }
+  });
+
   test("غير صاحبها يأخذها أولاً، ثم يعمل", async () => {
     const id = await open();
     const second = await w.addPerson("support", "branch", { branchId: w.basra.id });
@@ -554,6 +615,23 @@ describe("خسارة أو مال", () => {
     expect((await rowOf(first)).case_id).toBe((await rowOf(second)).case_id);
   });
 
+  test("رقم الشحنة لا يحدد الشخص المشكو منه", async () => {
+    const number = await w.stored();
+    const id = await open({ asker: "customer", topic: "complaint", number }, admin);
+    expect(
+      (await step(admin, id, "to_case", { kind: "complaint", courierId: null })).statusCode,
+    ).toBe(422);
+    expect(
+      (await step(admin, id, "to_case", { kind: "damaged", courierId: supportPerson.id }))
+        .statusCode,
+    ).toBe(422);
+    expect((await rowOf(id)).case_id).toBeNull();
+    await mustStep(admin, id, "to_case", { kind: "complaint", courierId: managerPerson.id });
+    expect(await casesOf("complaint")).toMatchObject([
+      { held_by_id: managerPerson.id, is_private: true },
+    ]);
+  });
+
   test("الشكوى تُفتح على صاحبها بالاسم", async () => {
     const id = await open({ topic: "complaint" });
     const body = { kind: "complaint", courierId: null };
@@ -576,6 +654,9 @@ describe("خسارة أو مال", () => {
       expect((await get(id, manager)).about).toMatchObject({ id: supportPerson.id });
       const people = await w.must<CasePerson[]>(manager, "GET", `/api/tickets/${id}/colleagues`);
       expect(people.map(({ id }) => id)).not.toContain(supportPerson.id);
+      expect((await step(manager, id, "assign", { ownerId: supportPerson.id })).statusCode).toBe(
+        422,
+      );
       // والقاعدة وحدها تمنعه
       const self = actorOf("support", supportPerson.id, { branchId: w.basra.id });
       const seen = await w.db.asActor(self, (tx) => tx.select({ id: tickets.id }).from(tickets));

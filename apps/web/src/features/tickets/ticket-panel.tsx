@@ -1,21 +1,21 @@
 "use client";
 
 import { can, onlyReads, TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Clock } from "lucide-react";
-import { useState } from "react";
+
 import { Beside } from "@/components/beside";
 import { PhotoStrip } from "@/components/photo-strip";
 import { Button, FormError, WorkPanel } from "@/components/ui";
 import { ReadingNote } from "@/features/assistant/reading-note";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
-import { useMe, useModuleIsOn, useSave } from "@/lib/queries";
+import { useMe, useModuleIsOn } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketReadingQuery } from "@/lib/work-queries";
 import { Answer, type DraftControls } from "./ticket-answer";
-import { isWritten, TicketDialog, type TicketQuestion } from "./ticket-dialogs";
+import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
 import { TicketPhone } from "./ticket-phone";
 import { endOf, isLate, priorityOf, stateOf } from "./ticket-text";
@@ -53,23 +53,36 @@ export function TicketPanel({
   /** بعد خطوة تخرجها من يد صاحبها */
   onDone?: (said: string) => void;
 }) {
-  const [choice, setAsked] = useState<TicketQuestion>();
-  const asked = writing.draft?.step ?? choice;
-  const close = () => {
-    writing.set(undefined);
-    setAsked(undefined);
-  };
+  const asked = writing.draft?.step;
+  const close = () => writing.set(undefined);
   const { id } = ticket;
   const scope = useTicketScope();
   const me = useMe();
   const mayWork = !!scope && can(me, "tickets.work") && !onlyReads(me);
   const steps = mayWork ? ticket.steps : [];
-  const step = useSave((body: { step: TicketStep; note?: string }) =>
-    api(`/tickets/${id}/steps`, {
-      method: "POST",
-      body: { ...body, expectedUserId: me.id, expectedIsMine: ticket.isMine },
-    }),
-  );
+  const client = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["ticket", id] }),
+      client.invalidateQueries({ queryKey: ["tickets"] }),
+    ]);
+  const step = useMutation({
+    retry: false,
+    mutationFn: () =>
+      api(`/tickets/${id}/steps`, {
+        method: "POST",
+        body: {
+          step: "take",
+          expectedUserId: me.id,
+          expectedIsMine: ticket.isMine,
+          expectedEventId: ticket.events.at(-1)?.id,
+        },
+      }),
+    onSuccess: () => refresh(),
+    onError: async (error) => {
+      if (error instanceof RequestError && [403, 404, 409].includes(error.status)) await refresh();
+    },
+  });
   const isRead = useModuleIsOn("assistant");
   const base = ticketReadingQuery(id, me.id);
   const enabled = mayWork && isRead;
@@ -83,9 +96,7 @@ export function TicketPanel({
       key={code}
       size={isMain ? "main" : "normal"}
       variant={isMain ? "gold" : "secondary"}
-      onClick={() =>
-        isWritten(code) ? writing.set({ step: code, ticket, text: "" }) : setAsked(code)
-      }
+      onClick={() => writing.set({ step: code, ticket, text: "" })}
     >
       {LABELS[code]}
     </Button>
@@ -95,7 +106,7 @@ export function TicketPanel({
       variant={answers || main ? "secondary" : "gold"}
       size="main"
       busy={step.isPending}
-      onClick={() => step.mutate({ step: "take" })}
+      onClick={() => step.mutate()}
     >
       أنا أعمل عليها
     </Button>
@@ -148,7 +159,13 @@ export function TicketPanel({
               step={asked}
               onDone={() => {
                 close();
-                if (asked === "ask" || asked === "to_case" || asked === "to_follow_up")
+                if (
+                  asked === "assign" ||
+                  asked === "confirm" ||
+                  asked === "ask" ||
+                  asked === "to_case" ||
+                  asked === "to_follow_up"
+                )
                   onDone(LABELS[asked]);
               }}
               onClose={close}

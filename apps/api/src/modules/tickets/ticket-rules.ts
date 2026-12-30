@@ -10,7 +10,7 @@ import {
 import { and, eq, ne, or, type SQL, sql } from "drizzle-orm";
 import { branches, tickets, users } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
-import { worksInBranch } from "../../lib/covers.ts";
+import { colleaguesInScope, worksInBranch } from "../../lib/covers.ts";
 import { holdersOf } from "../../lib/roles.ts";
 import { inBranches } from "../../lib/scope.ts";
 import type { TicketRow } from "./ticket-file.ts";
@@ -87,10 +87,13 @@ const STEPS_IN: Record<TicketRow["status"], (row: TicketRow, hands: Hands) => Al
 const isRecent = ({ closedAt }: TicketRow): boolean =>
   closedAt !== null && Date.now() - closedAt.getTime() < TICKET_REOPEN_DAYS * 86_400_000;
 
-/** من ترى قاعدته التذكرة ويعمل عليها */
-export const canOwn = ({ branchId, aboutId, isPrivate }: TicketRow) =>
+/** الشرط نفسه للاختيار والحفظ. لاستلامها بنفسه خطوة مستقلة. */
+export const canOwn = (actor: Actor, { branchId, aboutId, isPrivate, ownerId }: TicketRow) =>
   and(
+    colleaguesInScope(actor),
     users.isActive,
+    ne(users.id, actor.id),
+    ownerId === null ? undefined : ne(users.id, ownerId),
     aboutId === null ? undefined : ne(users.id, aboutId),
     or(
       and(eq(users.scope, "company"), holdersOf("tickets.work")),

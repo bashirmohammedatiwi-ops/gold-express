@@ -22,6 +22,8 @@ function destination(ticket: TicketDetail, step: TicketStep) {
     };
   }
   if (step === "to_follow_up") return { icon: UsersRound, text: "تصل تعليماتك إلى فريق المتابعة." };
+  if (step === "assign")
+    return { icon: UsersRound, text: "تنتقل التذكرة إلى الموظف المختار دون تغيير موعد الرد." };
   if (step === "note") return { icon: LockKeyhole, text: "ملاحظة داخلية لفريق العمل فقط." };
   return { icon: LockKeyhole, text: "يُحفظ النص في سجل التذكرة للفريق." };
 }
@@ -65,8 +67,8 @@ export function WrittenFields({
           name="note"
           defaultValue={initialText}
           onChange={(event) => onDraft(event.currentTarget.value)}
-          required
-          minLength={3}
+          required={step !== "confirm"}
+          minLength={step === "confirm" ? undefined : 3}
           maxLength={1000}
           rows={4}
           error={error}

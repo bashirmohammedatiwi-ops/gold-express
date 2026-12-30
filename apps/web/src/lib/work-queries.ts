@@ -153,10 +153,14 @@ export const ticketReadingQuery = (id: number, expectedUserId: string) =>
       api<{ reading: TicketReading | null }>(`/tickets/${id}/reading`, { signal, expectedUserId }),
     ...LIVE,
   });
-export const ticketColleaguesQuery = (id: number) =>
+export const ticketColleaguesQuery = (id: number, expectedUserId: string) =>
   queryOptions({
     queryKey: ["ticket", id, "colleagues"],
-    queryFn: () => api<CasePerson[]>(`/tickets/${id}/colleagues`),
+    queryFn: ({ signal }) =>
+      api<CasePerson[]>(`/tickets/${id}/colleagues`, { signal, expectedUserId }),
+    gcTime: 0,
+    retry: false,
+    ...LIVE,
   });
 export const urgentWordsQuery = queryOptions({
   queryKey: ["urgent-words"],

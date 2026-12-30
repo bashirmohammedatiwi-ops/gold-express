@@ -190,10 +190,11 @@ function Queue({ scope }: { scope: string }) {
           </StateNote>
         </Panel>
       )}
-      <p role="status" className="text-sm text-muted">
-        {saved &&
-          `حُفظ: ${saved.said}. ${ticket && ticket.id !== saved.id && !query.isFetching ? "هذه التذكرة التالية." : ""}`}
-      </p>
+      {saved && data && !pinned && (
+        <p role="status" className="text-sm text-muted">
+          {`حُفظ: ${saved.said}. ${ticket && ticket.id !== saved.id && !query.isFetching ? "هذه التذكرة التالية." : ""}`}
+        </p>
+      )}
     </Page>
   );
 }
