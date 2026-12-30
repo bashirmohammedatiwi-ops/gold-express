@@ -63,6 +63,64 @@ describe("المسحة", () => {
     expect((await w.scan(najafStore, id, number, { requestId })).scan.ok).toBe(true);
     expect((await close(id, {}, najafStore)).statusCode).toBe(200);
   });
+  test("رقم مسحة واحد لا يعيد نجاح شحنة لغيرها أو لموظف آخر ولو في الجلسة نفسها", async () => {
+    const first = await w.create({ reference: "O-109" });
+    const next = await w.create();
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const second = await w.signIn(
+      await w.addPerson("operations", "branch", { branchId: w.najaf.id }),
+    );
+    const requestId = randomUUID();
+    const retry = (code: string, cookie = najafStore, extra: object = {}) =>
+      w.call(cookie, "POST", `/api/scan-sessions/${id}/scans`, { requestId, code, ...extra });
+    const saved = await retry("o-١٠٩");
+    expect(saved.json().scan).toMatchObject({ ok: true, code: first });
+    expect((await retry(" O-109 ")).json().scan.id).toBe(saved.json().scan.id);
+    for (const res of [
+      await retry(next),
+      await retry("O-109", second),
+      await retry("O-109", najafStore, { otherTripId: 1 }),
+      await retry("O-109", najafStore, { typedReason: "الملصق تالف" }),
+    ]) {
+      expect(res.statusCode).toBe(409);
+      expect(res.json().code).toBe("request_reused");
+    }
+    expect((await session(id, najafStore)).counters.scanned).toBe(1);
+    expect((await w.scan(najafStore, id, next)).scan.ok).toBe(true);
+    expect((await close(id, {}, najafStore)).statusCode).toBe(200);
+  });
+  test("استئناف مسحة أقدم من الترقية يقبل وصل التاجر للشحنة نفسها فقط", async () => {
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const code = "OLD-R109";
+    const number = await w.create({ reference: code });
+    const requestId = randomUUID();
+    const { scan } = await w.scan(najafStore, id, code, { requestId });
+    expect(scan.code).toBe(number);
+    await w.owner.query("update scans set request_code=null where request_id=$1", [requestId]);
+    expect((await w.scan(najafStore, id, code, { requestId })).scan.id).toBe(scan.id);
+    const wrong = await w.call(najafStore, "POST", `/api/scan-sessions/${id}/scans`, {
+      code: "OLD-OTHER",
+      requestId,
+    });
+    expect(wrong.statusCode).toBe(409);
+    expect((await session(id, najafStore)).counters.scanned).toBe(1);
+    expect((await close(id, {}, najafStore)).statusCode).toBe(200);
+  });
+  test("تسابق شحنتين على معرّف واحد يحرك الفائزة وحدها", async () => {
+    const id = await w.openSession(najafStore, "receive", {}, w.najaf);
+    const requestId = randomUUID();
+    const numbers = [await w.create(), await w.create()];
+    const sent = await Promise.all(
+      numbers.map((code) =>
+        w.call(najafStore, "POST", `/api/scan-sessions/${id}/scans`, { code, requestId }),
+      ),
+    );
+    expect(sent.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await session(id, najafStore)).counters.scanned).toBe(1);
+    const other = numbers[sent.findIndex((r) => r.statusCode === 409)] ?? "";
+    expect((await w.scan(najafStore, id, other)).scan.ok).toBe(true);
+    expect((await close(id, {}, najafStore)).statusCode).toBe(200);
+  });
   test("تُسجل مرة واحدة ولو أُرسلت مراراً، والمكررة تُرفض بلا أن تُعد زائدة", async () => {
     const number = await w.create();
     const id = await w.openSession(najafStore, "receive", {}, w.najaf);

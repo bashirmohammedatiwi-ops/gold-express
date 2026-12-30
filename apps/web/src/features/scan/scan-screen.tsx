@@ -5,9 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Keyboard, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
-import { Button, FormError } from "@/components/ui";
+import { Button, ButtonLink, FormError } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -25,7 +25,62 @@ type Overlay = { is: "typed"; code: string } | { is: "waiting" } | { is: "missin
 /** شاشة المسح تملأ الجهاز. لونها هو الجواب، ويُقرأ من بعيد */
 export function ScanScreen({ session, back }: { session: ScanSession; back: string }) {
   const me = useMe();
-  return <SessionScreen key={`${me.id}:${session.id}`} session={session} back={back} />;
+  return <ScanTab key={`${me.id}:${session.id}`} session={session} back={back} />;
+}
+
+// قبل استعادة أي مسحة: النافذة الأخرى قد تحمل مسحات في الذاكرة وحدها.
+// القفل للجلسة كلها حتى لو تبدّل الحساب في نافذة أخرى على الجهاز نفسه.
+function ScanTab({ session, back }: { session: ScanSession; back: string }) {
+  const [state, setState] = useState<"checking" | "active" | "occupied" | "failed">("checking");
+  useEffect(() => {
+    // في المتصفحات القديمة يبقى تحقّق التخزين المشترك عند الإنهاء.
+    if (!navigator.locks) {
+      setState("active");
+      return;
+    }
+    let released = false;
+    let release: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    void navigator.locks
+      .request(`scan-session:${session.id}`, { ifAvailable: true }, (lock) => {
+        if (released) return;
+        if (!lock) {
+          setState("occupied");
+          return;
+        }
+        setState("active");
+        return held;
+      })
+      .catch(() => {
+        if (!released) setState("failed");
+      });
+    return () => {
+      released = true;
+      release();
+    };
+  }, [session.id]);
+  if (state === "active") return <SessionScreen session={session} back={back} />;
+  return (
+    <main className="grid min-h-dvh place-content-center gap-4 px-5 text-center">
+      {state === "checking" ? (
+        <p role="status">نتحقق من جلسة المسح…</p>
+      ) : (
+        <>
+          <p role="alert" className="max-w-md text-lg font-bold">
+            {state === "occupied"
+              ? "هذا المسح مفتوح في نافذة أخرى. أكمل هناك وانتظر وصول كل المسحات قبل إغلاقها."
+              : "تعذّر التحقق من نافذة المسح. تأكد من إغلاق النوافذ الأخرى ثم أعد المحاولة."}
+          </p>
+          <Button onClick={() => window.location.reload()}>أعد فتح الجلسة</Button>
+          <ButtonLink variant="quiet" href={back} prefetch={false}>
+            رجوع
+          </ButtonLink>
+        </>
+      )}
+    </main>
+  );
 }
 
 function SessionScreen({ session, back }: { session: ScanSession; back: string }) {

@@ -55,6 +55,10 @@ export const scans = pgTable(
       .notNull()
       .references(() => scanSessions.id),
     requestId: uuid("request_id").notNull().unique(),
+    /** ما أدخله القارئ بعد توحيد الأرقام، قبل تحويل وصل التاجر إلى رقم الشحنة. فارغ للمسحات القديمة. */
+    requestCode: text("request_code"),
+    /** الرحلة التي وافق الموظف صراحة على استلام الشحنة منها في هذه المحاولة */
+    confirmedTripId: integer("confirmed_trip_id"),
     code: text("code").notNull(),
     shipmentId: bigint("shipment_id", { mode: "number" }).references(() => shipments.id),
     bagId: integer("bag_id").references(() => bags.id),
