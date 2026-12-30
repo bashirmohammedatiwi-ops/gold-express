@@ -603,6 +603,7 @@ describe("من يعمل عليها", () => {
       expect(all.some((person) => person.name === special)).toBe(false);
       expect(await search("")).toEqual(all.slice(0, 31));
       expect(await search("   ")).toEqual(all.slice(0, 31));
+      expect(await search("\0")).toEqual(all.slice(0, 31));
       expect(await search("AA")).toHaveLength(31);
       const underscore = await search("_");
       expect(underscore.map((p) => p.name)).toContain(special);
@@ -613,6 +614,7 @@ describe("من يعمل عليها", () => {
       const [hit] = await search("دَعْم احمد ٣");
       expect(hit?.name).toBe(special);
       expect(await search("أحمد متابعه 3")).toEqual([hit]);
+      expect(await search("أح\0مد متابعه 3")).toEqual([hit]);
       expect(await search("احمد مدير")).toEqual([]);
       const pinned = (q: string, selectedId: string) =>
         w.must<CasePerson[]>(

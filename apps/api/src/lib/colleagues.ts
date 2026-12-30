@@ -1,5 +1,5 @@
 /** منتقي الزملاء للتحويل. التذكرة والقضية تحدّدان من يحق له الاستلام قبل البحث والترتيب. */
-import { type CasePerson, simplify } from "@dahab/shared";
+import { type CasePerson, simplify, writtenText } from "@dahab/shared";
 import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "../db/client.ts";
@@ -7,7 +7,7 @@ import { roles, users } from "../db/schema/index.ts";
 import { escapeLike } from "./scope.ts";
 
 export const colleaguesQuery = z.object({
-  q: z.string().trim().max(100).optional(),
+  q: writtenText().max(100).optional(),
   selectedId: z.uuid().optional(),
 });
 

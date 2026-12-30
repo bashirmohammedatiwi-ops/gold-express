@@ -862,7 +862,9 @@ describe("زملاء تحويل القضية", () => {
     try {
       expect((await w.must<CasePerson[]>(support, "GET", url)).length).toBeGreaterThan(31);
       expect(await choices("")).toHaveLength(31);
+      expect(await choices("\0")).toEqual(await choices(""));
       const matches = await choices("دَعْم احمد ٣ %_");
+      expect(await choices("دَعْم اح\0مد ٣ %_")).toEqual(matches);
       expect(matches).toHaveLength(1);
       const [hit] = matches;
       if (!hit) throw new Error("لم يظهر الزميل");
