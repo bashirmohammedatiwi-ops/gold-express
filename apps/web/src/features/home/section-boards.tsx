@@ -91,12 +91,14 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
   const mayRead = can(me, "shipments.read");
   const maySupport = can(me, "tickets.work") || can(me, "audit.read");
   const mayAudit = isWhole && can(me, "money.read");
-  const tasks = useQuery({
-    ...followUpBoardQuery(branchId),
-    enabled: mayFollow,
-  }).data;
-  const cases = useQuery({ ...caseCountsQuery(branchId), enabled: mayRead }).data;
   const ticketScope = useTicketScope();
+  const board = useQuery({
+    ...followUpBoardQuery(branchId, ticketScope, me.id),
+    enabled: mayFollow && !!ticketScope,
+  });
+  const tasks = mayFollow && ticketScope && board.isSuccess ? board.data : undefined;
+  const cases = useQuery({ ...caseCountsQuery(branchId), enabled: mayRead }).data;
+
   const support = useQuery({
     ...ticketCountsQuery(branchId, ticketScope),
     enabled: maySupport && !!ticketScope,

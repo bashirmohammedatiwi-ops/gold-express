@@ -6,7 +6,7 @@ import { followUpCalls, followUps, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { IS_DELIVERED, inBranches } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
-import { IS_WAITING } from "./follow-up-queue.service.ts";
+import { checkFollowUpBranch, IS_WAITING } from "./follow-up-queue.service.ts";
 
 /** حان وقتها ولم يأخذها أحد بعد هذه الدقائق */
 const UNTAKEN_MINUTES = 30;
@@ -22,28 +22,35 @@ export class FollowUpBoards {
 
   get(actor: Actor, branchId: number | undefined): Promise<FollowUpBoard> {
     return this.#db.asActor(actor, async (tx) => {
+      await checkFollowUpBranch(tx, actor, branchId);
       const here = and(
         inBranches(actor, followUps.branchId),
         branchId ? eq(followUps.branchId, branchId) : undefined,
       );
-      const kinds = await tx
-        .select({ kind: followUps.kind, count: count() })
+      const long = sql`${followUps.nextAt} < now() - make_interval(mins => ${UNTAKEN_MINUTES})`;
+      // الأسباب والانتظار والتأخير تصف المجموعة المفتوحة نفسها في لحظة واحدة.
+      const open = await tx
+        .select({
+          kind: followUps.kind,
+          count: count(),
+          waiting: number(sql`count(*) filter (where ${IS_WAITING})`),
+          untaken: number(sql`count(*) filter (where ${IS_WAITING} and ${long})`),
+        })
         .from(followUps)
         .where(and(isNull(followUps.closedAt), here))
         .groupBy(followUps.kind)
-        .orderBy(desc(count()));
-      const long = sql`${followUps.nextAt} < now() - make_interval(mins => ${UNTAKEN_MINUTES})`;
+        .orderBy(desc(count()), followUps.kind);
       const callsHere = and(
         inBranches(actor, followUpCalls.branchId),
         branchId ? eq(followUpCalls.branchId, branchId) : undefined,
       );
       const team = await teamOf(tx, here, callsHere);
       return {
-        waiting: await tx.$count(followUps, and(IS_WAITING, here)),
-        untaken: await tx.$count(followUps, and(IS_WAITING, long, here)),
+        waiting: open.reduce((sum, row) => sum + row.waiting, 0),
+        untaken: open.reduce((sum, row) => sum + row.untaken, 0),
         doneToday: team.reduce((sum, { done }) => sum + done, 0),
         promises: await promisesOf(tx, callsHere),
-        kinds,
+        kinds: open.map(({ kind, count }) => ({ kind, count })),
         team,
       };
     });
@@ -65,7 +72,7 @@ async function teamOf(tx: Tx, here: SQL | undefined, callsHere: SQL | undefined)
   const busy = await tx
     .select({ id: followUps.holderId, name: followUps.holderName })
     .from(followUps)
-    .where(and(isNull(followUps.closedAt), sql`${followUps.heldUntil} > now()`, here));
+    .where(and(isNull(followUps.closedAt), sql`${followUps.heldUntil} >= now()`, here));
   const closed = await tx
     .select({
       id: followUps.closedBy,
@@ -75,12 +82,18 @@ async function teamOf(tx: Tx, here: SQL | undefined, callsHere: SQL | undefined)
     .from(followUps)
     .where(and(gte(followUps.closedAt, TODAY), here))
     .groupBy(followUps.closedBy);
-  const idle = busy
-    .filter((one) => !calls.some(({ id }) => id === one.id))
-    .map(({ id, name }) => ({ id, name: name ?? "", calls: 0 }));
-  return [...calls, ...idle].map(({ id, ...person }) => {
-    const { done = 0, saved = 0 } = closed.find((row) => row.id === id) ?? {};
-    return { ...person, done, saved, isBusy: busy.some((row) => row.id === id) };
+  // الحجزان القديمان لموظف واحد لا يكرران اسمه ولا إنجازه، والمتشابهان بالاسم موظفان.
+  const people = new Map(calls.map((row) => [row.id, row]));
+  const active = new Set<string>();
+  for (const { id, name } of busy) {
+    if (!id) continue;
+    active.add(id);
+    if (!people.has(id)) people.set(id, { id, name: name ?? "", calls: 0 });
+  }
+  const byPerson = new Map(closed.map((row) => [row.id, row]));
+  return [...people.values()].map(({ id, ...person }) => {
+    const { done = 0, saved = 0 } = byPerson.get(id) ?? {};
+    return { ...person, done, saved, isBusy: active.has(id) };
   });
 }
 

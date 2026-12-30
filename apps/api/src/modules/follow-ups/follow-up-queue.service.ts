@@ -15,6 +15,7 @@ import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   areas,
+  branches,
   followUpCalls,
   followUps,
   merchants,
@@ -23,11 +24,20 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
+import { notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
-import { branchNameOf, inBranches } from "../../lib/scope.ts";
+import { branchesInScope, branchNameOf, inBranches } from "../../lib/scope.ts";
 import { TODAY } from "../../lib/today.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { heldBy, NOT_HELD, taskChanged } from "./follow-up-file.ts";
+
+/** الفرع الصريح غير المتاح ليس قائمة أعمال فارغة. نبقي شرط النطاق أيضاً في كل قراءة. */
+export async function checkFollowUpBranch(tx: Tx, actor: Actor, branchId?: number) {
+  if (branchId === undefined) return;
+  if (!(await tx.$count(branches, and(eq(branches.id, branchId), branchesInScope(actor))))) {
+    throw notFound("الفرع");
+  }
+}
 
 const IS_FREE = or(isNull(followUps.heldUntil), lt(followUps.heldUntil, sql`now()`));
 export const IS_WAITING = and(
@@ -89,6 +99,7 @@ export class FollowUpQueue {
 
   list(actor: Actor, query: z.output<typeof followUpListQuery>, size = PAGE) {
     return this.#db.asActor(actor, async (tx) => {
+      await checkFollowUpBranch(tx, actor, query.branchId);
       const rows = await tx
         .select({ ...COLUMNS, rank: followUps.rank, isHeld: sql<boolean>`not ${IS_FREE}` })
         .from(followUps)

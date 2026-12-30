@@ -85,14 +85,27 @@ export const branchRoutesQuery = (filters: Filters) =>
   });
 export const scanSessionsQuery = (filters: Filters) =>
   listQuery<ScanSessionRow>("scan-sessions", filters);
-export const followUpsQuery = (filters: Filters) => ({
-  ...listQuery<FollowUp, string>("follow-ups", filters),
-  ...LIVE,
-});
-export const followUpBoardQuery = (branchId: string) =>
+export const followUpsQuery = (filters: Filters, scope: string, expectedUserId: string) =>
+  infiniteQueryOptions({
+    queryKey: ["follow-ups", filters, scope],
+    queryFn: ({ pageParam, signal }) =>
+      api<Listed<FollowUp, string>>(
+        `/follow-ups${queryString({ ...filters, cursor: pageParam })}`,
+        { expectedUserId, signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    refetchInterval: (q) => ((q.state.data?.pages.length ?? 0) > 1 ? false : LIVE.refetchInterval),
+    refetchOnWindowFocus: (q) => (q.state.data?.pages.length ?? 0) <= 1,
+  });
+export const followUpBoardQuery = (branchId: string, scope: string, expectedUserId: string) =>
   queryOptions({
-    queryKey: ["follow-ups", "board", branchId],
-    queryFn: () => api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`),
+    queryKey: ["follow-ups", "board", branchId, scope],
+    queryFn: ({ signal }) =>
+      api<FollowUpBoard>(`/follow-up-board${queryString({ branchId })}`, {
+        expectedUserId,
+        signal,
+      }),
     ...LIVE,
   });
 export const myFollowUpQuery = (scope: string, expectedUserId: string) =>

@@ -32,6 +32,7 @@ function worker(request: FastifyRequest, expectedUserId?: string) {
   return actor;
 }
 
+const workerHeaders = z.looseObject({ "x-expected-user-id": z.uuid().optional() });
 const HOUR = 3_600_000;
 
 export const followUpsModule: Module = {
@@ -48,24 +49,41 @@ export const followUpsModule: Module = {
       "/api/follow-ups",
       {
         onRequest: allow("shipments.follow_up"),
-        schema: { querystring: followUpListQuery, response: { 200: followUpListSchema } },
+        schema: {
+          headers: workerHeaders,
+          querystring: followUpListQuery,
+          response: { 200: followUpListSchema },
+        },
       },
-      async (request) => queue.list(actorOf(request), request.query),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return queue.list(worker(request, request.headers["x-expected-user-id"]), request.query);
+      },
     );
     app.get(
       "/api/follow-up-board",
       {
         onRequest: allow("shipments.follow_up"),
-        schema: { querystring: followUpBoardQuery, response: { 200: followUpBoardSchema } },
+        schema: {
+          headers: workerHeaders,
+          querystring: followUpBoardQuery,
+          response: { 200: followUpBoardSchema },
+        },
       },
-      async (request) => boards.get(actorOf(request), request.query.branchId),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        return boards.get(
+          worker(request, request.headers["x-expected-user-id"]),
+          request.query.branchId,
+        );
+      },
     );
     app.get(
       "/api/follow-ups/mine",
       {
         onRequest: allow("shipments.follow_up"),
         schema: {
-          headers: z.looseObject({ "x-expected-user-id": z.uuid().optional() }),
+          headers: workerHeaders,
           response: { 200: nextFollowUpSchema },
         },
       },
