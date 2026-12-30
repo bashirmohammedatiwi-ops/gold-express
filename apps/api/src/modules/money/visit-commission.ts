@@ -1,19 +1,5 @@
 import { DELIVERED_STATUSES, isoDayOf } from "@dahab/shared";
-import {
-  aliasedTable,
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNull,
-  lt,
-  ne,
-  notExists,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt, ne, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantDues, shipments } from "../../db/schema/index.ts";
 import { NO_REQUEST, writeAudit } from "../../lib/audit.ts";
@@ -22,27 +8,14 @@ import { balance } from "../../lib/ledger.ts";
 import { endOf, startOf } from "../../lib/today.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { deliveryStands } from "./delivery-stands.ts";
 import { pickupPayAfter } from "./pickup-pay.ts";
 
-/** إذا دُفع حق التاجر يبقى سطره، ويُكتب إلغاؤه في سطر بعده */
 function activeDelivery(tx: Tx, courierId: string) {
-  const undone = aliasedTable(merchantDues, "undone");
   return and(
     eq(merchantDues.courierId, courierId),
     eq(merchantDues.kind, "delivery"),
-    isNull(merchantDues.voidAt),
-    notExists(
-      tx
-        .select({ id: undone.id })
-        .from(undone)
-        .where(
-          and(
-            eq(undone.shipmentId, merchantDues.shipmentId),
-            inArray(undone.kind, ["delivery_undone", "delivery_cancelled"]),
-            gt(undone.id, merchantDues.id),
-          ),
-        ),
-    ),
+    deliveryStands(tx),
   );
 }
 
