@@ -122,10 +122,10 @@ restore_test() {
   drill_open=yes
   local began=$SECONDS took
   as_db pgbackrest --stanza=dahab --pg1-path="$DRILL/data" --archive-mode=off restore
-  # ننتظر اكتمال تطبيق الأرشيف، فقد تقبل القاعدة اتصالات القراءة قبل وصول العلامة.
   as_db pg_ctl --pgdata "$DRILL/data" --wait --timeout 7200 --log "$DRILL/data/log" --options \
-    "-c listen_addresses= -c unix_socket_directories=$DRILL/data -c hot_standby=off -c shared_buffers=128MB" start >/dev/null ||
+    "-c listen_addresses= -c unix_socket_directories=$DRILL/data -c shared_buffers=128MB" start >/dev/null ||
     { tail -20 "$DRILL/data/log" >&2 && fail "the restored database did not start"; }
+  wait_for_restore "$((began + 7200))"
   # هذا هو زمن رجوع القاعدة إذا ضاع الخادم. راجع «خطة الطوارئ» في docs/deployment.md
   took=$((SECONDS - began))
 
@@ -143,6 +143,21 @@ restore_test() {
   sign restore_test
   echo "restore test passed: $lines ledger lines, and the mark of $mark came back"
   echo "the database came back in $((took / 60))m $((took % 60))s"
+}
+
+# قد يُعلن pg_ctl بدء الخادم قبل قبول الاتصال أو قبل الانتهاء من تطبيق السجل.
+# لا نفحص العلامة حتى ترد النسخة نفسها بأنها خرجت من الاسترجاع.
+wait_for_restore() {
+  local deadline=$1 ready
+  while ((SECONDS < deadline)); do
+    if ready=$(ask "select not pg_is_in_recovery()" --host "$DRILL/data" 2>/dev/null) && [[ $ready == t ]]; then
+      return 0
+    fi
+    as_db pg_ctl --pgdata "$DRILL/data" status >/dev/null ||
+      fail "the restored database stopped during recovery"
+    sleep 1
+  done
+  fail "the restored database did not finish recovery in time"
 }
 
 # على مقبس النسخة فقط. قد يبقى مجموع الدفتر صفراً رغم اختلاف حسابين أو سقوط تسليم.

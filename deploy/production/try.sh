@@ -95,7 +95,7 @@ is "only the gateway is open to the world" \
   "$(docker ps --filter label=com.docker.compose.project=dahab --format '{{.Ports}}' | grep -c '0.0.0.0')" 1
 
 step "backup and its test"
-./production.sh admin "Before" 07701234567
+./production.sh admin "Before" 07701234567 >/dev/null
 compose exec -T api-a sh -c 'umask 077; for name in ab-1 ab-2 cd-3; do
   mkdir -p "/data/photos/${name%-*}" && head -c 90000 /dev/urandom >"/data/photos/${name%-*}/$name"; done'
 on_disk() {

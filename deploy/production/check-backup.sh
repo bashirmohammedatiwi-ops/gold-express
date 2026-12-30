@@ -14,11 +14,25 @@ if [[ $# == 2 ]]; then
       echo "$1" >>"$DRILL/signs"
       return
     fi
+    if [[ $1 == "select not pg_is_in_recovery()" ]]; then
+      [[ $2 == --host && $3 == "$DRILL/data" ]] || exit 64
+      echo attempt >>"$DRILL/polls"
+      case $(wc -l <"$DRILL/polls" | tr -d ' ') in
+        1) return 2 ;;
+        2) echo f ;;
+        *) echo t ;;
+      esac
+      return
+    fi
     [[ $1 == *account_mismatches* && $1 == *entry_mismatches* && $1 == *delivery_mismatches* ]] || exit 60
     [[ $2 == --host && $3 == "$DRILL/data" && $4 == --command && $5 == "set default_transaction_read_only = on" ]] || exit 61
     [[ $scenario != query-error ]] || return 2
     echo "$scenario"
   }
+  as_db() {
+    [[ $* == "pg_ctl --pgdata $DRILL/data status" && $scenario != stopped ]]
+  }
+  sleep() { :; }
   date() { echo 2026-12-31; }
   rclone() {
     case $1 in
@@ -49,7 +63,13 @@ if [[ $# == 2 ]]; then
   else
     attempt=restore_test
     trap 'finish_attempt "$?"' EXIT
-    verify_restored
+    case $scenario in
+      replay|stopped)
+        wait_for_restore "$((SECONDS + 30))"
+        [[ $(wc -l <"$DRILL/polls") -eq 3 ]] ;;
+      timeout) wait_for_restore "$SECONDS" ;;
+      *) verify_restored ;;
+    esac
   fi
   sign "$attempt"
   exit 0
@@ -74,6 +94,9 @@ check() {
   [[ -z $(find "$dir" -name 'photos.*') ]]
 }
 
+check replay ok
+check stopped failed
+check timeout failed
 check '0|0|0' ok
 for result in '1|0|0' '0|1|0' '0|0|1' '0|0' '0|0|0|1' query-error; do
   check "$result" failed
