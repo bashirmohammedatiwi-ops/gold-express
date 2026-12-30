@@ -22,16 +22,20 @@ class NoticeBell extends ConsumerWidget {
             end: 0,
             child: IgnorePointer(
               child: Container(
+                constraints: const BoxConstraints(maxWidth: 36, maxHeight: 24),
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: const BoxDecoration(
                   color: Palette.gold,
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
-                child: Text(
-                  count > 99 ? '99+' : '$count',
-                  semanticsLabel: 'غير مقروء $count',
-                  textDirection: TextDirection.ltr,
-                  style: Texts.small.copyWith(color: Palette.onGold, fontWeight: FontWeight.bold),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    count > 99 ? '99+' : '$count',
+                    semanticsLabel: 'غير مقروء $count',
+                    textDirection: TextDirection.ltr,
+                    style: Texts.small.copyWith(color: Palette.onGold, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ),

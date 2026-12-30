@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/handover_data.dart';
 import '../session/me.dart';
 import 'kept_shipments.dart';
-import 'shipment_data.dart';
 
 /// يرسل ما كُتب بلا إنترنت من أي شاشة، ولو كانت شاشة الدخول
 class KeptSender extends ConsumerStatefulWidget {
@@ -36,7 +36,7 @@ class _KeptSenderState extends ConsumerState<KeptSender> {
 
   Future<void> _send() async {
     final isAnySent = await ref.read(keptShipmentsProvider.notifier).send();
-    if (isAnySent && mounted) refreshShipments(ref);
+    if (isAnySent && mounted) refreshReadyShipments(ref);
   }
 
   /// لا مؤقت بلا شيء ينتظر

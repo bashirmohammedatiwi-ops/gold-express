@@ -8,7 +8,7 @@ import 'fake_server.dart';
 void main() {
   setUp(startEmptyPhone);
 
-  Future<FakeServer> open(WidgetTester tester, {bool large = false}) async {
+  Future<FakeServer> open(WidgetTester tester, {bool large = false, int unread = 0}) async {
     tester.view
       ..physicalSize = Size(large ? 320 : 360, 720)
       ..devicePixelRatio = 1;
@@ -18,11 +18,27 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.runAsync(loadFonts);
-    final server = FakeServer({'GET /me': (_) => me()});
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /notices/unread': (_) => {'unread': unread},
+    });
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     return server;
   }
+
+  testWidgets('لا ينكسر اسم التبويب عند تكبير الخط وتبقى شارة التنبيهات مقروءة', (tester) async {
+    await open(tester, large: true, unread: 124);
+    expect(tester.getSize(find.byType(AppTabBar)).height, lessThanOrEqualTo(85));
+    for (final name in ['حسابي', 'الرئيسية', 'المحفظة', 'التقارير']) {
+      final tab = find.text(name);
+      expect(tab.hitTestable(), findsOneWidget);
+      expect(tester.widget<Text>(tab).maxLines, 1);
+      expect(find.bySemanticsLabel(name), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('غير مقروء 124'), findsOneWidget);
+    expect(find.text('99+'), findsOneWidget);
+  });
 
   for (final (label, place, mark) in [
     ('جاهز للطباعة', 'yours', 'unprinted'),

@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../session/me.dart';
 import '../shipments/form_fields.dart';
-import '../shipments/shipment_data.dart';
 import 'columns_card.dart';
 import 'upload_data.dart';
 
@@ -63,7 +63,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
     if (!mounted) return;
     setState(() => _progress = null);
     _refresh();
-    refreshShipments(ref);
+    refreshReadyShipments(ref);
   }
 
   @override

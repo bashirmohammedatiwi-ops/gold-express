@@ -40,11 +40,16 @@ final handoversProvider = AsyncNotifierProvider.autoDispose<HandoverPages, Paged
   HandoverPages.new,
 );
 
+/// شحنة جديدة غير مطبوعة قد تخرج متجرها بأكمله من «جاهز للنقل».
+void refreshReadyShipments(WidgetRef ref) {
+  ref.invalidate(handoverWorkProvider);
+  refreshShipments(ref);
+}
+
 /// تأكيد العدد ينقل شحنات كثيرة معاً، فتتغير القوائم كلها
 void refreshHandovers(WidgetRef ref) {
   ref
-    ..invalidate(handoverWorkProvider)
     ..invalidate(handoverProvider)
     ..invalidate(handoversProvider);
-  refreshShipments(ref);
+  refreshReadyShipments(ref);
 }

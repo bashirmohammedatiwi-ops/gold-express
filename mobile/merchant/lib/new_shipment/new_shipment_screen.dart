@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../session/me.dart';
 import '../shipments/customer_lookup.dart';
@@ -143,7 +144,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
     if (!isSaved) return _showFault();
     if (saved case final saved?) {
       _saved.insert(0, saved);
-      refreshShipments(ref);
+      refreshReadyShipments(ref);
     }
     _justSaved = (
       name: _form.name.text,

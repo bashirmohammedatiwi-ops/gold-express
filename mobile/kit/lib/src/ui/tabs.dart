@@ -183,11 +183,19 @@ class _TabButton extends StatelessWidget {
                   textColor: Palette.onGold,
                   child: Icon(tab.icon, size: 23, color: color),
                 ),
-                Text(
-                  tab.label,
-                  style: Texts.small.copyWith(
-                    color: color,
-                    fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
+                // يستفيد الاسم من التكبير حتى يمتلئ عرضه من دون تقطيع الكلمة العربية.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      tab.label,
+                      maxLines: 1,
+                      style: Texts.small.copyWith(
+                        color: color,
+                        fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               ],

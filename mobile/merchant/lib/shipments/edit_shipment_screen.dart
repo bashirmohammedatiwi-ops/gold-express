@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/handover_data.dart';
 import 'form_fields.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
@@ -65,7 +66,7 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
           .put('/merchant-app/shipments/${widget.shipment.number}', _form.toJson()),
     );
     if (!isSaved || !mounted) return;
-    refreshShipments(ref);
+    refreshReadyShipments(ref);
     showToast(context, 'حُفظ التعديل');
     backToOrders(context);
   }
@@ -94,7 +95,7 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
       () => ref.read(apiProvider).post('/merchant-app/shipments/${widget.shipment.number}/cancel'),
     );
     if (!mounted) return;
-    refreshShipments(ref);
+    refreshReadyShipments(ref);
     if (!isDone) return;
     showToast(context, 'أُلغيت');
     backToOrders(context);

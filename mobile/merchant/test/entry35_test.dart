@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:merchant/business/tools.dart';
 import 'package:merchant/new_shipment/address_step.dart';
 import 'package:merchant/new_shipment/phone_step.dart';
 import 'package:merchant/shipments/copied_phone.dart';
@@ -74,6 +75,42 @@ void main() {
     expect(copiedPhone('7705550121', searching: true), isNull);
     expect(copiedPhone('AB-123'), isNull);
     expect(copiedPhone('07705550121 45000'), isNull);
+  });
+
+  testWidgets('إضافة شحنة غير مطبوعة تحدّث جاهزية متجرها فور العودة', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 1600);
+    addTearDown(tester.view.reset);
+    var created = false;
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /handover-work': (_) => handoverWork(
+        places: [
+          {...place(ready: created ? 18 : 17), 'unprinted': created ? 1 : 0},
+        ],
+      ),
+      'POST /shipments': (_) {
+        created = true;
+        return shipmentFile();
+      },
+    });
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    Finder count(String value) =>
+        find.descendant(of: find.byType(QuickTools), matching: find.text(value));
+    expect(count('17'), findsOneWidget);
+    await tap(tester, 'إنشاء شحنة');
+    await tap(tester, 'الكرادة');
+    await typeOnPad(tester, '07705550121');
+    await save(tester);
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+    expect(find.text('جاهز للنقل'), findsOneWidget);
+    expect(count('17'), findsNothing);
+    expect(count('0'), findsOneWidget);
+    expect(server.allTo('POST /shipments'), hasLength(1));
+    expect(server.allTo('POST /pickups'), isEmpty);
   });
 
   testWidgets('اللصق بطلب الموظف وحده، ولا تُقتطع رسالة أو يحفظ الهاتف شحنة', (tester) async {
