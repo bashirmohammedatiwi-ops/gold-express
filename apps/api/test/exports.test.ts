@@ -321,6 +321,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/opening": "رقم رصيده وجوابه، وأسطره في ملف my-money بنوع opening",
   "/api/health": "فحص للسيرفر",
   "/api/health/alarms": "لخدمة المراقبة",
+  "/api/system/recovery": "مؤشرات لحظية عن النسخ والاستعادة، بلا سجلات أعمال للتنزيل",
   "/api/auth/me": "حساب المستخدم نفسه",
   "/api/auth/work": "ما يختار منه المستخدم أين يعمل الآن. وتغطياته كلها في ملف التغطية المؤقتة",
   "/api/auth/sessions": "أجهزة المستخدم نفسه",

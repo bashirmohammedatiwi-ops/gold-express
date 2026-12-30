@@ -25,7 +25,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const LIMITS = {
+export const LIMITS = {
   /** يكتب كل دقيقة */
   silent: 5 * MINUTE,
   /** عطل عابر يصلح نفسه قبلها */
@@ -93,13 +93,24 @@ async function fromLedger(tx: Tx, now: Date): Promise<Alarm[]> {
 
 /** يعمل فقط حيث شُغّل الأرشيف. بدونه ينبه backup_late */
 async function fromArchive(tx: Tx, now: Date): Promise<Alarm[]> {
-  const { rows } = await tx.execute<{ is_on: boolean; last: Date | null }>(sql`
-    select current_setting('archive_mode') <> 'off' as is_on, last_archived_time as last
-    from pg_stat_archiver`);
-  const { is_on, last } = onlyRow(rows);
+  const { is_on, last } = await archiveSign(tx);
   if (!is_on) return [];
-  const isLate = !last || now.getTime() - new Date(last).getTime() > LIMITS.archive;
+  const isLate = !last || now.getTime() - last.getTime() > LIMITS.archive;
   return isLate ? ["archive_stopped"] : [];
+}
+
+/** من إحصاءات الأرشيف نقرأ الأوقات فقط، دون أسماء الملفات. */
+export async function archiveSign(tx: Tx) {
+  type Time = string | Date | null;
+  const { rows } = await tx.execute<{ is_on: boolean; last: Time; failed: Time }>(sql`
+    select current_setting('archive_mode') <> 'off' as is_on,
+      last_archived_time as last, last_failed_time as failed from pg_stat_archiver`);
+  const { is_on, last, failed } = onlyRow(rows);
+  return {
+    is_on,
+    last: last === null ? null : new Date(last),
+    failed: failed === null ? null : new Date(failed),
+  };
 }
 
 /** القرص الذي عليه مجلدنا. على خادم واحد هو قرص القاعدة نفسه */
