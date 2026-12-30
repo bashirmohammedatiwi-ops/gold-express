@@ -21,6 +21,7 @@ import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
 import { linkGoodsPhotos } from "../shipments/goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "../shipments/goods-rule.ts";
 import {
+  assertExpectedOrigin,
   type Creator,
   insertShipment,
   type NewFields,
@@ -131,16 +132,19 @@ export class OwnShipmentsWriter {
      */
     {
       source,
+      expectedOriginBranchId,
       goods,
       order,
     }: {
       source?: Creator["source"];
+      expectedOriginBranchId?: number;
       goods?: { photoIds: readonly number[] | undefined };
       order?: OrderPlace | undefined;
     },
   ): Promise<ShipmentRow> {
     assertWorksIn(member, fields.governorate);
     const sender = await this.#sender(tx, member, storeId);
+    assertExpectedOrigin(sender, expectedOriginBranchId);
     if (goods) await assertGoods(tx, sender.originBranchId, fields, goods.photoIds);
     const row = await inOwnWords(
       insertShipment(

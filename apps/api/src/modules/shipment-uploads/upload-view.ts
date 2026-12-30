@@ -138,11 +138,11 @@ export async function uploadLog(
     )
     .orderBy(desc(shipmentUploads.id))
     .limit(size + 1);
+  const page = pageOf(files, ({ id }) => id, size);
   const live = await liveCounts(
     tx,
-    files.flatMap(({ id, counts }) => (counts ? [] : [id])),
+    page.items.flatMap(({ id, counts }) => (counts ? [] : [id])),
   );
-  const page = pageOf(files, ({ id }) => id, size);
   return {
     ...page,
     items: page.items.map(({ userId, counts, createdAt, ...file }) => ({
@@ -196,7 +196,8 @@ export async function viewUpload(
   id: number,
 ): Promise<StaffUpload> {
   const { columns, headers, inThousands } = await findUpload(tx, by, id);
-  const summary = onlyRow(await summaries(tx, eq(shipmentUploads.id, id)));
+  const [summary] = await summaries(tx, eq(shipmentUploads.id, id));
+  if (!summary) throw notFound("الملف");
   const rows = await tx
     .select()
     .from(shipmentUploadRows)

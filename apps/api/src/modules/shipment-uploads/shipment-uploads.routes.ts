@@ -1,5 +1,6 @@
 /** رفع الشحنات بملف Excel: من تطبيق التاجر، ومن موظفنا عنه. الطريق واحد ومن رفعه مختلف */
 import {
+  canQuickEnter,
   idParam,
   staffUploadSchema,
   staffUploadSentQuery,
@@ -24,7 +25,7 @@ import type { Renderer } from "../../exports/renderer.ts";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { allowMember, createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { App, Module } from "../../http/module.ts";
-import { invalidField } from "../../lib/errors.ts";
+import { forbidden, invalidField } from "../../lib/errors.ts";
 import { trackingBase } from "../../lib/tracking-link.ts";
 import { OwnShipmentsWriter } from "../merchant-shipments/own-shipments.writer.ts";
 import { ShipmentWriter } from "../shipments/shipment-writer.service.ts";
@@ -84,7 +85,16 @@ export const shipmentUploadsModule: Module = {
     );
     sharedRoutes(app, {
       ...{ base: "/api/shipment-uploads", uploads, renderer, byOf: asStaff },
-      ...{ reads: onRequest, creates: onRequest, schema: staffUploadSchema },
+      ...{
+        reads: onRequest,
+        creates: [
+          ...onRequest,
+          async (request: FastifyRequest) => {
+            if (!canQuickEnter(actorOf(request))) throw forbidden();
+          },
+        ],
+        schema: staffUploadSchema,
+      },
     });
   },
 };

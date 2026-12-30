@@ -5,11 +5,13 @@ import { useParams } from "next/navigation";
 import { Page } from "@/components/page";
 import { ListState, Panel } from "@/components/ui";
 import { ColumnsButton, UploadFile } from "@/features/uploads/upload-file";
-import { uploadQuery } from "@/lib/upload-queries";
+import { uploadQuery, useUploadScope } from "@/lib/upload-queries";
 
 export default function ShipmentFilePage() {
   const id = Number(useParams<{ id: string }>().id);
-  const query = useQuery(uploadQuery(id));
+  const scope = useUploadScope();
+  const options = uploadQuery(id);
+  const query = useQuery({ ...options, queryKey: [...options.queryKey, scope] });
   const upload = query.data;
   return (
     <Page
@@ -20,7 +22,7 @@ export default function ShipmentFilePage() {
       {...(upload && { download: { name: "shipment-upload", filters: { id } } })}
     >
       {upload ? (
-        <UploadFile upload={upload} />
+        <UploadFile key={JSON.stringify([scope, id])} upload={upload} />
       ) : (
         <Panel>
           <ListState query={query} empty={false} emptyText="" />

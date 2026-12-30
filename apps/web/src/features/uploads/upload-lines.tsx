@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  can,
   LABELS_BY_NUMBER,
   type StaffUpload,
   toLatinDigits,
@@ -28,7 +29,8 @@ import {
 } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { formatNumber } from "@/lib/format";
-import { uploadLinesQuery } from "@/lib/upload-queries";
+import { useMe } from "@/lib/queries";
+import { uploadLinesQuery, useUploadScope } from "@/lib/upload-queries";
 import { LineForm } from "./line-form";
 
 const HEAD = ["السطر", "الزبون", "إلى", "المبلغ", "ما فيه", ""];
@@ -43,12 +45,13 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
   const [saved, setSaved] = useState<number>();
   const issue =
     state === "refused" ? upload.issues.find(({ field }) => field === chosen)?.field : undefined;
-  const query = useInfiniteQuery(
-    uploadLinesQuery(
-      upload.id,
-      lookup ? { line: lookup } : { state, issue: issue ?? "", corrected: corrected ? "true" : "" },
-    ),
+  const scope = useUploadScope();
+  const read = can(useMe(), "shipments.read");
+  const options = uploadLinesQuery(
+    upload.id,
+    lookup ? { line: lookup } : { state, issue: issue ?? "", corrected: corrected ? "true" : "" },
   );
+  const query = useInfiniteQuery({ ...options, queryKey: [...options.queryKey, scope] });
   const lines = query.data?.pages.flatMap(({ items }) => items) ?? [];
   const [open, setOpen] = useState<number>();
   const clearFilters = () => {
@@ -85,13 +88,14 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
             </Toggle>
           ))}
         </Strip>
-        {hundreds(numbers).map((some, i) => (
-          <LabelsLink key={some[0]} variant="secondary" numbers={some}>
-            {numbers.length > LABELS_BY_NUMBER
-              ? `ملصقات ${i * LABELS_BY_NUMBER + 1} إلى ${i * LABELS_BY_NUMBER + some.length}`
-              : `اطبع ملصقات المعروض: ${formatNumber(some.length)}`}
-          </LabelsLink>
-        ))}
+        {read &&
+          hundreds(numbers).map((some, i) => (
+            <LabelsLink key={some[0]} variant="secondary" numbers={some}>
+              {numbers.length > LABELS_BY_NUMBER
+                ? `ملصقات ${i * LABELS_BY_NUMBER + 1} إلى ${i * LABELS_BY_NUMBER + some.length}`
+                : `اطبع ملصقات المعروض: ${formatNumber(some.length)}`}
+            </LabelsLink>
+          ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
         <SearchInput label="رقم السطر في كامل الملف" value={lookup} onChange={findLine} />
@@ -162,6 +166,7 @@ export function UploadLines({ upload }: { upload: StaffUpload }) {
               <LineRow
                 key={line.line}
                 line={line}
+                read={read}
                 showState={Boolean(lookup)}
                 onFix={() => {
                   setSaved(undefined);
@@ -205,7 +210,9 @@ function LineRow({
   line,
   onFix,
   showState,
+  read,
 }: {
+  read: boolean;
   line: UploadLine;
   onFix: () => void;
   showState: boolean;
@@ -234,7 +241,9 @@ function LineRow({
       </td>
       <td className="tabular-nums">{values.amount || "فارغ"}</td>
       <td className="max-md:basis-full">
-        {number ? (
+        {number && !read ? (
+          <bdi dir="ltr">{number}</bdi>
+        ) : number ? (
           <Link href={`/shipments/${number}`} className={textLink}>
             <bdi dir="ltr">{number}</bdi>
           </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { counted, type StaffUpload } from "@dahab/shared";
+import { canQuickEnter, counted, type StaffUpload } from "@dahab/shared";
 import { useState } from "react";
 import {
   BigAmount,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
-import { useSave } from "@/lib/queries";
+import { useMe, useSave } from "@/lib/queries";
 import { ColumnsForm } from "./columns-form";
 import { UploadLines } from "./upload-lines";
 import { useCreate } from "./use-create";
@@ -47,11 +47,19 @@ export function UploadFile({ upload }: { upload: StaffUpload }) {
 }
 
 function CreatePanel({ upload }: { upload: StaffUpload }) {
+  const permitted = canQuickEnter(useMe());
   const { create, progress } = useCreate(upload.id);
   const { ready, doubtful, created, withoutArea } = upload;
   const all = ready + created + (create.variables ? doubtful : 0);
   // انتهى الملف أو كله مرفوض: الأعداد فوق الأسطر تكفي
   if (ready + doubtful === 0 && !create.error) return null;
+  if (!permitted)
+    return (
+      <Notice tone="warn">
+        يمكنك مراجعة الأسطر وتصحيحها. تحتاج صلاحية قراءة الشحنات أو تخزينها أو حملها مع الكتابة
+        لإنشاء الشحنات.
+      </Notice>
+    );
   return (
     <WorkPanel
       actions={

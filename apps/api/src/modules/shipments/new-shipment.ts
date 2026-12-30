@@ -21,6 +21,15 @@ export interface Sender {
   originBranchId: number;
 }
 
+export function assertExpectedOrigin(
+  sender: Pick<Sender, "originBranchId">,
+  expectedOriginBranchId?: number,
+) {
+  if (expectedOriginBranchId !== undefined && expectedOriginBranchId !== sender.originBranchId) {
+    throw new AppError(409, "origin_changed", "تغيّر فرع المنشأ. راجع الفرع الجديد قبل حفظ الوصل.");
+  }
+}
+
 /** التاجر ومتجره وفرع المصدر. visible ما يراه من يطلب من التجار */
 export async function senderOf(
   tx: Tx,

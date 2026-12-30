@@ -13,6 +13,7 @@ import { linkGoodsPhotos } from "./goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "./goods-rule.ts";
 import { keepNote } from "./internal-note.ts";
 import {
+  assertExpectedOrigin,
   type Creator,
   insertShipment,
   type NewFields,
@@ -159,13 +160,7 @@ export class ShipmentWriter {
   ): Promise<ShipmentRow> {
     const sender = await this.#sender(tx, actor, { merchantId, storeId });
     // بعد حسم إعادة الطلب وفحص النطاق، وعلى المنشأ نفسه الذي يدخل في تسعير كل طرد وحفظه.
-    if (expectedOriginBranchId !== undefined && expectedOriginBranchId !== sender.originBranchId) {
-      throw new AppError(
-        409,
-        "origin_changed",
-        "تغيّر فرع المنشأ. راجع الفرع الجديد قبل حفظ الوصل.",
-      );
-    }
+    assertExpectedOrigin(sender, expectedOriginBranchId);
     await assertGoods(tx, sender.originBranchId, fields, photoIds);
     const by = { actorId: actor.id, actorName: actor.fullName, branchId: actor.branchId };
     const row = await insertShipment(

@@ -218,3 +218,76 @@ test("بعد أيام تُحذف أسطره ويبقى في السجل بأعد�
   expect(found).toMatchObject({ rows: 2, created: 1, refused: 1, mayOpen: false });
   expect((await b.call(b.cookies.najafStore, "GET", `${FILES}/${id}`)).statusCode).toBe(404);
 });
+
+test("نقل المتجر بعد الرفع يوقف الإنشاء قبل اعتماد المشتبه فيه ويحفظ الملف في فرعه", async () => {
+  const { admin, najafStore, manager } = b.cookies;
+  const { id: storeId } = await b.must<{ id: number }>(
+    admin,
+    "POST",
+    `/api/merchants/${b.shop}/stores`,
+    {
+      name: "متجر ينتقل بعد رفع الملف",
+      branchId: b.najaf.id,
+      address: null,
+    },
+  );
+  const query = `merchantId=${b.shop}&store=${storeId}`;
+  const references = ["S-62-A", "S-62-B"];
+  const rows = references.map((reference) => line({ 0: reference, 2: "07719876543" }));
+  const original = await upload(admin, rows, query);
+  const counts = { rows: 2, ready: 1, doubtful: 1, created: 0, refused: 0 };
+  expect(original).toMatchObject({ ...counts, storeId, readyAmount: 45_000 });
+  const before = await lines(admin, original.id);
+  const oldFile = `${FILES}/${original.id}`;
+  await b.must(admin, "PATCH", `/api/stores/${storeId}`, { branchId: b.basra.id });
+
+  // موظف الفرع السابق لا يرى المنشأ الجديد، والإدارة لا تعتمده ضمنياً.
+  const denied = await b.call(najafStore, "POST", `${oldFile}/create`, { withDoubtful: true });
+  expect(denied.statusCode).toBe(422);
+  expect(denied.json()).toMatchObject({ code: "invalid" });
+  for (const withDoubtful of [false, true]) {
+    const mismatch = await b.call(admin, "POST", `${oldFile}/create`, { withDoubtful });
+    expect(mismatch.statusCode).toBe(409);
+    expect(mismatch.json()).toMatchObject({ code: "origin_changed" });
+    expect(await lines(admin, original.id)).toEqual(before);
+  }
+  expect(await b.must<StaffUpload>(admin, "GET", oldFile)).toMatchObject({
+    ...counts,
+    storeId,
+    readyAmount: 45_000,
+  });
+  const record = (await log(najafStore)).items.find((file) => file.id === original.id);
+  expect(record).toMatchObject({ ...counts, branchName: b.najaf.name });
+  expect((await b.call(manager, "GET", oldFile)).statusCode).toBe(404);
+  const origins = async () =>
+    (
+      await b.owner.query<{ origin: number }>(
+        "select origin_branch_id as origin from shipments where reference = any($1::text[])",
+        [references],
+      )
+    ).rows;
+  expect(await origins()).toEqual([]);
+
+  // بعد مراجعة المنشأ ورفع الملف من جديد، تستعمل الوصولات نفسها مرة واحدة فقط.
+  const reviewed = await upload(admin, rows, query);
+  expect(
+    await b.must(admin, "POST", `${FILES}/${reviewed.id}/create`, { withDoubtful: true }),
+  ).toEqual({
+    created: 2,
+    left: 0,
+  });
+  expect(await origins()).toEqual([{ origin: b.basra.id }, { origin: b.basra.id }]);
+});
+
+test("كاتب الملف بلا صلاحية قراءة صف الشحنة لا يبدأ إنشاء الدفعة", async () => {
+  const file = await upload(b.cookies.najafStore, [line()]);
+  await b.owner.query(`insert into roles (key,label,hint,permissions,grants,requires_mfa)
+ select 'upload_writer','كاتب ملفات',hint,array_remove(permissions,'shipments.read'),grants,requires_mfa
+ from roles where key='data_entry';
+ insert into role_scopes(role,scope) values ('upload_writer','branch')`);
+  const cookie = await b.signIn(
+    await b.addPerson("upload_writer", "branch", { branchId: b.najaf.id }),
+  );
+  const result = await b.call(cookie, "POST", `${FILES}/${file.id}/create`, { withDoubtful: true });
+  expect(result.statusCode).toBe(403);
+});

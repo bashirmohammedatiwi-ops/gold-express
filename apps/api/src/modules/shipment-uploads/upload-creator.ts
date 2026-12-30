@@ -6,7 +6,7 @@ import { batchTurns } from "../../lib/batch-turns.ts";
 import { AppError, fromUniqueViolation } from "../../lib/errors.ts";
 import { opensBeforePaying } from "../merchants/opening-rule.ts";
 import { doubtNow } from "./upload-reading.ts";
-import { findUpload, IS_WAITING, type Uploaded } from "./upload-view.ts";
+import { countsOf, findUpload, IS_WAITING, type Uploaded } from "./upload-view.ts";
 import type { Uploader } from "./uploader.ts";
 
 /** يُنشأ من الملف في الطلب الواحد، ثم يطلب التطبيق ما بعدها فيرى صاحبه أين وصل */
@@ -26,29 +26,34 @@ export async function createFrom(
 ) {
   const { merchantId } = await by.run((tx) => findUpload(tx, by, id));
   return batchTurns.run(merchantId, async () => {
-    if (withDoubtful) await approveDoubtful(by, id);
-    await createSome(by, id, meta);
-    return by.run(async (tx) => ({
-      created: await tx.$count(
-        shipmentUploadRows,
-        and(ofUpload(id), isNotNull(shipmentUploadRows.number)),
-      ),
-      left: await tx.$count(shipmentUploadRows, readyIn(id)),
-    }));
+    await createSome(by, id, withDoubtful, meta);
+    return by.run(async (tx) => {
+      const { created, ready } = await countsOf(tx, id);
+      return { created, left: ready };
+    });
   });
 }
 
-const approveDoubtful = (by: Uploader, id: number) =>
-  by.run((tx) =>
-    tx
-      .update(shipmentUploadRows)
-      .set({ doubt: null, isApproved: true })
-      .where(and(ofUpload(id), IS_WAITING, isNotNull(shipmentUploadRows.doubt))),
-  );
-
-async function createSome(by: Uploader, id: number, meta: RequestMeta): Promise<void> {
+async function createSome(
+  by: Uploader,
+  id: number,
+  withDoubtful: boolean,
+  meta: RequestMeta,
+): Promise<void> {
   const { upload, lines, allowOpen } = await by.run(async (tx) => {
-    const found = await findUpload(tx, by, id);
+    const found = await findUpload(tx, by, id, "share");
+    const current = await by.outletOf(tx, found.merchantId, found.storeId);
+    if (current.branchId !== found.branchId || current.storeId !== found.storeId)
+      throw new AppError(
+        409,
+        "origin_changed",
+        "تغيّر منشأ الملف. راجع المتجر والفرع قبل رفع الأسطر المتبقية من جديد.",
+      );
+    if (withDoubtful)
+      await tx
+        .update(shipmentUploadRows)
+        .set({ doubt: null, isApproved: true })
+        .where(and(ofUpload(id), IS_WAITING, isNotNull(shipmentUploadRows.doubt)));
     return {
       upload: found,
       lines: await tx
@@ -62,10 +67,17 @@ async function createSome(by: Uploader, id: number, meta: RequestMeta): Promise<
   });
   const work = async () => {
     for (let next = lines.shift(); next; next = lines.shift()) {
-      await createOne(by, upload, next.line, allowOpen, meta);
+      try {
+        await createOne(by, upload, next.line, allowOpen, meta);
+      } catch (error) {
+        lines.length = 0;
+        throw error;
+      }
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  // لا نحرّر دور التاجر قبل انتهاء المعاملات التي بدأت فعلاً.
+  const results = await Promise.allSettled(Array.from({ length: AT_ONCE }, work));
+  for (const result of results) if (result.status === "rejected") throw result.reason;
 }
 
 async function createOne(
@@ -93,10 +105,16 @@ async function createOne(
       }
       const { merchantId, storeId } = upload;
       const fields = { ...row.fields, merchantId, storeId, allowOpen };
-      const { number } = await by.insert(tx, fields, meta);
+      const { number } = await by.insert(tx, fields, meta, upload.branchId);
       await tx.update(shipmentUploadRows).set({ number }).where(isIt);
     });
   } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "origin_changed" ||
+        (error.status === 422 && (error.fields?.merchantId || error.fields?.storeId)))
+    )
+      throw error;
     // تغيّر شيء بعد القراءة: مبلغ لا سعر لمنطقته، أو رقم طلب استُعمل
     const refused = error instanceof AppError ? error : fromUniqueViolation(error);
     if (!refused) throw error;

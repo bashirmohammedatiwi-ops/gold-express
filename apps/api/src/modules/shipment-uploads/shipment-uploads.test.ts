@@ -351,3 +351,44 @@ describe("من يراه", () => {
     expect(await shipmentsOf("OLD-FILE")).toHaveLength(1);
   });
 });
+
+test("نقل متجر التاجر بعد رفع الملف لا يغيّر فرع الشحنات ضمنياً", async () => {
+  const ref = "MOVE-62";
+  const file = await upload(entry, [line({ 0: ref })]);
+  const move = (branchId: number) =>
+    b.must(b.cookies.admin, "PATCH", `/api/stores/${karrada}`, { branchId });
+  await move(b.basra.id);
+  try {
+    const result = await entry.call("POST", `shipment-uploads/${file.id}/create`, {
+      withDoubtful: true,
+    });
+    expect(result.statusCode).toBe(409);
+    expect(result.json()).toMatchObject({ code: "origin_changed" });
+    expect(await get(entry, file.id)).toMatchObject({ ready: 1, created: 0, refused: 0 });
+    expect(await shipmentsOf(ref)).toEqual([]);
+  } finally {
+    await move(b.najaf.id);
+  }
+});
+
+test("نقل موظف التاجر لمتجر آخر يحجب ملف متجره السابق عن القائمة والقراءة والإنشاء", async () => {
+  const { id } = await upload(entry, [line()]);
+  const switchTo = (storeId: number) =>
+    b.owner.query(
+      "update merchant_member_stores set store_id=$1 where member_id=(select member_id from shipment_uploads where id=$2)",
+      [storeId, id],
+    );
+  expect((await switchTo(mansour)).rowCount).toBe(1);
+  try {
+    const list = await entry.must<UploadSummary[]>("GET", "shipment-uploads");
+    expect(list.some((file) => file.id === id)).toBe(false);
+    expect((await entry.call("GET", `shipment-uploads/${id}`)).statusCode).toBe(404);
+    expect(
+      (await entry.call("POST", `shipment-uploads/${id}/create`, { withDoubtful: false }))
+        .statusCode,
+    ).toBe(404);
+    expect((await get(owner, id)).ready).toBe(1);
+  } finally {
+    await switchTo(karrada);
+  }
+});
