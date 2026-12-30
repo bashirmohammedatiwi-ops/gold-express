@@ -24,6 +24,7 @@ import { PersonPicker } from "@/features/cases/person-picker";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketColleaguesQuery } from "@/lib/work-queries";
 
 export type TicketQuestion = Exclude<TicketStep, "solve" | "take">;
@@ -91,7 +92,10 @@ const Choice = ({
 );
 
 function AssignDialog(props: Props) {
-  const people = useQuery(ticketColleaguesQuery(props.ticket.id)).data ?? [];
+  const scope = useTicketScope();
+  const base = ticketColleaguesQuery(props.ticket.id);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled: !!scope });
+  const people = scope && query.isSuccess ? query.data : [];
   return (
     <Choice
       {...props}

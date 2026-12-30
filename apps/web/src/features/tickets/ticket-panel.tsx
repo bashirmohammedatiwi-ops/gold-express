@@ -1,21 +1,23 @@
 "use client";
 
-import { TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
+import { can, onlyReads, TICKET_ASKERS, type TicketDetail, type TicketStep } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Clock, Phone } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useState } from "react";
 import { Beside } from "@/components/beside";
 import { NoteDialog } from "@/components/note-dialog";
 import { PhotoStrip } from "@/components/photo-strip";
-import { Button, ButtonLink, FormError, TextArea, WorkPanel } from "@/components/ui";
+import { Button, FormError, TextArea, WorkPanel } from "@/components/ui";
 import { ReadingNote } from "@/features/assistant/reading-note";
 import { api } from "@/lib/api";
 import { formatMoment } from "@/lib/format";
-import { useModuleIsOn, useSave } from "@/lib/queries";
+import { useMe, useModuleIsOn, useSave } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { ticketReadingQuery } from "@/lib/work-queries";
 import { TicketDialog, type TicketQuestion } from "./ticket-dialogs";
 import { TicketEvents, TicketFacts } from "./ticket-facts";
+import { TicketPhone } from "./ticket-phone";
 import { endOf, isLate, priorityOf, stateOf, suggestedAnswer } from "./ticket-text";
 
 /** ما يُكتب أو يُختار في نافذة. الجواب وحده يُكتب في البطاقة نفسها */
@@ -48,12 +50,19 @@ export function TicketPanel({
   onDone?: (said: string) => void;
 }) {
   const [asked, setAsked] = useState<TicketQuestion>();
-  const { id, steps } = ticket;
+  const { id } = ticket;
+  const scope = useTicketScope();
+  const me = useMe();
+  const mayWork = !!scope && can(me, "tickets.work") && !onlyReads(me);
+  const steps = mayWork ? ticket.steps : [];
   const step = useSave((body: { step: TicketStep; note?: string }) =>
     api(`/tickets/${id}/steps`, { method: "POST", body }),
   );
   const isRead = useModuleIsOn("assistant");
-  const reading = useQuery({ ...ticketReadingQuery(id), enabled: isRead }).data?.reading;
+  const base = ticketReadingQuery(id);
+  const enabled = mayWork && isRead;
+  const read = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
+  const reading = enabled && read.isSuccess ? read.data.reading : undefined;
   const answers = steps.includes("solve");
   const others = ORDER.filter((code) => steps.includes(code));
   const main = answers ? undefined : others.find((code) => MAIN.includes(code));
@@ -105,7 +114,7 @@ export function TicketPanel({
           {reading && <ReadingNote reading={reading} />}
           <PhotoStrip photos={ticket.photos} />
           <LastWord ticket={ticket} />
-          {!ticket.closedAt && steps.length > 0 && <AskerPhone id={id} masked={ticket.phone} />}
+          <TicketPhone ticket={ticket} />
           {answers && (
             <Answer
               ticket={ticket}
@@ -115,7 +124,7 @@ export function TicketPanel({
           )}
           <FormError error={step.error} />
           {folded}
-          {asked && (
+          {asked && steps.includes(asked) && (
             <TicketDialog
               ticket={ticket}
               step={asked}
@@ -173,39 +182,6 @@ function LastWord({ ticket }: { ticket: TicketDetail }) {
       {said?.note && `: ${said.note}`}
       {said && <span className="text-sm text-muted">، {formatMoment(said.at)}</span>}
     </p>
-  );
-}
-
-/** الرقم مخفي حتى يُطلب، وكشفه يُسجل */
-function AskerPhone({ id, masked }: { id: number; masked: string }) {
-  const reveal = useSave(() => api<{ phone: string }>(`/tickets/${id}/phone`, { method: "POST" }));
-  const phone = reveal.data?.phone;
-  return (
-    <div className="grid gap-2">
-      {phone ? (
-        <ButtonLink href={`tel:${phone}`} size="main" variant="secondary">
-          <Phone aria-hidden className="size-5" />
-          اتصل
-          <bdi dir="ltr" className="tabular-nums">
-            {phone}
-          </bdi>
-        </ButtonLink>
-      ) : (
-        <Button
-          size="main"
-          variant="secondary"
-          busy={reveal.isPending}
-          onClick={() => reveal.mutate(undefined)}
-        >
-          <Phone aria-hidden className="size-5" />
-          أظهر رقمه
-          <bdi dir="ltr" className="tabular-nums">
-            {masked}
-          </bdi>
-        </Button>
-      )}
-      <FormError error={reveal.error} />
-    </div>
   );
 }
 

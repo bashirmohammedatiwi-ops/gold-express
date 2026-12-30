@@ -315,6 +315,56 @@ describe("الجواب والإغلاق", () => {
     expect(await next()).toMatchObject({ mine: 1, doneToday: 1 });
   });
 
+  test("لا يكشف الهاتف للمدقق أو الحساب المتبدّل أو بعد انتقال التذكرة أو إغلاقها", async () => {
+    const id = await open();
+    const path = `/api/tickets/${id}/phone`;
+    const body = { expectedUserId: supportPerson.id, expectedIsMine: true };
+    const auditor = await w.signIn(await w.addPerson("auditor", "company"));
+    expect((await w.call(auditor, "POST", path)).statusCode).toBe(403);
+    expect((await w.call(support, "POST", path, { expectedUserId: "bad" })).statusCode).toBe(422);
+    const denied = async (cookie: string, code: string) => {
+      const response = await w.call(cookie, "POST", path, body);
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code });
+      expect(response.json()).not.toHaveProperty("phone");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    };
+    await denied(manager, "work_changed");
+    const revealed = await w.call(support, "POST", path, body);
+    expect(revealed.statusCode).toBe(200);
+    expect(revealed.headers["cache-control"]).toBe("no-store");
+    expect(revealed.json()).toEqual({ phone: "07803333333" });
+    await mustStep(manager, id, "take");
+    await denied(support, "ticket_changed");
+    await mustStep(manager, id, "solve");
+    await mustStep(manager, id, "confirm", { rating: "good" });
+    await denied(support, "ticket_closed");
+    const { rows } = await w.owner.query(
+      "select actor_id from audit_log where action = 'ticket.phone_revealed' and entity_id = $1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ actor_id: supportPerson.id }]);
+  });
+
+  test("كشف هاتف تذكرة خاصة لا يسجل اسم صاحبها في سجل الفرع", async () => {
+    const id = await open({ topic: "complaint", aboutId: managerPerson.id });
+    const path = `/api/tickets/${id}/phone`;
+    expect((await w.call(manager, "POST", path)).statusCode).toBe(404);
+    expect(
+      (
+        await w.call(support, "POST", path, {
+          expectedUserId: supportPerson.id,
+          expectedIsMine: false,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const { rows } = await w.owner.query(
+      "select branch_id, actor_id from audit_log where action = 'ticket.phone_revealed' and entity_id = $1",
+      [String(id)],
+    );
+    expect(rows).toEqual([{ branch_id: null, actor_id: supportPerson.id }]);
+  });
+
   test("كشف الهاتف يُسجل باسم من كشفه", async () => {
     const id = await open();
     const { phone } = await w.must<{ phone: string }>(support, "POST", `/api/tickets/${id}/phone`);

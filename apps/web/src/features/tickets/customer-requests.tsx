@@ -1,12 +1,13 @@
 "use client";
 
-import { CUSTOMER_REQUESTS, type CustomerRequest, can } from "@dahab/shared";
+import { CUSTOMER_REQUESTS, type CustomerRequest, can, onlyReads } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NoteDialog } from "@/components/note-dialog";
 import { Button, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { customerPrivacyQuery } from "@/lib/work-queries";
 
 const EFFECTS: Record<CustomerRequest, string> = {
@@ -19,13 +20,14 @@ const EFFECTS: Record<CustomerRequest, string> = {
 
 /** ما يطلبه الزبون عن بياناته وتقييمه. في تذكرته وحدها */
 export function CustomerRequests({ ticketId }: { ticketId: number }) {
-  const { data } = useQuery({
-    ...customerPrivacyQuery(ticketId),
-    enabled: can(useMe(), "tickets.work"),
-  });
+  const me = useMe();
+  const scope = useTicketScope();
+  const enabled = !!scope && can(me, "tickets.work") && !onlyReads(me);
+  const base = customerPrivacyQuery(ticketId);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
   const [asked, setAsked] = useState<CustomerRequest>();
-  if (!data) return null;
-  const { hidesAddress, scoreFrom, isExcluded, requests } = data;
+  if (!enabled || !query.isSuccess) return null;
+  const { hidesAddress, scoreFrom, isExcluded, requests } = query.data;
   const now = [
     hidesAddress && "عنوانه مخفي عن تاجر جديد عليه",
     scoreFrom && `يُحسب تقييمه من ${formatDate(scoreFrom)}`,
@@ -59,7 +61,7 @@ export function CustomerRequests({ ticketId }: { ticketId: number }) {
           ))}
         </Rows>
       )}
-      {asked && (
+      {asked && requests.includes(asked) && (
         <NoteDialog
           path={`/tickets/${ticketId}/customer-card`}
           body={{ request: asked }}

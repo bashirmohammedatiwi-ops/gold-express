@@ -107,16 +107,28 @@ export class TicketStepsService {
   }
 
   /** لمن يتصل. الكشف يُسجل */
-  phone(actor: Actor, id: number, meta: RequestMeta): Promise<{ phone: string }> {
+  phone(
+    actor: Actor,
+    id: number,
+    meta: RequestMeta,
+    expectedIsMine?: boolean,
+  ): Promise<{ phone: string }> {
     return this.#db.asActor(actor, async (tx) => {
+      // ربما أصبحت شكوى خاصة أثناء انتظار القفل. نعيد فحص الرؤية بصلاحية الموظف نفسه.
+      await lockVisible(tx, actor, id);
       const [row] = await tx
         .select()
         .from(tickets)
         .where(and(eq(tickets.id, id), ticketsInScope(actor)));
       if (!row) throw notFound("التذكرة");
+      if (row.closedAt !== null) throw new AppError(409, "ticket_closed", "أُغلقت هذه التذكرة");
+      if (stepsFor(actor, row).length === 0) throw forbidden();
+      if (expectedIsMine !== undefined && expectedIsMine !== (row.ownerId === actor.id))
+        throw new AppError(409, "ticket_changed", "تغيّر إسناد التذكرة. راجعها قبل كشف الهاتف.");
       await writeAudit(tx, meta, {
         actor,
         action: "ticket.phone_revealed",
+        isPrivate: row.isPrivate,
         entity: { id, label: row.askerName },
         branchId: row.branchId,
       });

@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 import { actorOf, allow, metaOf } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
+import { AppError } from "../../lib/errors.ts";
 import { ticketClock } from "./ticket-clock.ts";
 import { TicketStepsService } from "./ticket-steps.service.ts";
 import { TicketViewService } from "./ticket-view.service.ts";
@@ -89,9 +90,25 @@ export const ticketsModule: Module = {
       "/api/tickets/:id/phone",
       {
         onRequest: allow("tickets.work"),
-        schema: { params: idParam, response: { 200: ticketPhoneSchema } },
+        schema: {
+          params: idParam,
+          body: z
+            .object({
+              expectedUserId: z.uuid().optional(),
+              expectedIsMine: z.boolean().optional(),
+            })
+            .nullish(),
+          response: { 200: ticketPhoneSchema },
+        },
       },
-      async (request) => steps.phone(actorOf(request), request.params.id, metaOf(request)),
+      async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const actor = actorOf(request);
+        const { expectedUserId, expectedIsMine } = request.body ?? {};
+        if (expectedUserId !== undefined && expectedUserId !== actor.id)
+          throw new AppError(409, "work_changed", "تغيّر حساب الموظف. افتح التذكرة من جديد.");
+        return steps.phone(actor, request.params.id, metaOf(request), expectedIsMine);
+      },
     );
     app.post(
       "/api/tickets/:id/steps",

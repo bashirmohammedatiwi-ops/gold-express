@@ -1,10 +1,11 @@
 "use client";
 
-import { can } from "@dahab/shared";
+import { can, onlyReads } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, More, Panel, PanelTitle } from "@/components/ui";
 import { useMe } from "@/lib/queries";
+import { useTicketScope } from "@/lib/ticket-scope";
 import { shipmentChangesQuery } from "@/lib/work-queries";
 import { AskChangeDialog } from "./ask-change-dialog";
 import { ChangeCard, ChangeCards, isOpenChange } from "./change-card";
@@ -18,9 +19,14 @@ export function ShipmentChangesPanel({
   /** زر الطلب فيها. وصفحة الشحنة زرها «ماذا حدث؟» */
   withAsk?: boolean;
 }) {
-  const asks = can(useMe(), "shipments.follow_up") && withAsk;
+  const me = useMe();
+  const scope = useTicketScope();
+  const enabled = !!scope && can(me, "shipments.read");
+  const asks = !onlyReads(me) && can(me, "shipments.follow_up") && withAsk;
   const [asking, setAsking] = useState(false);
-  const { data } = useQuery(shipmentChangesQuery(number));
+  const base = shipmentChangesQuery(number);
+  const query = useQuery({ ...base, queryKey: [...base.queryKey, scope], enabled });
+  const data = enabled && query.isSuccess ? query.data : undefined;
   if (!data || (data.items.length === 0 && !asks)) return null;
   const open = data.items.filter(isOpenChange);
   const past = data.items.filter((change) => !isOpenChange(change));
@@ -56,7 +62,7 @@ export function ShipmentChangesPanel({
           </More>
         </div>
       )}
-      {asking && (
+      {asks && asking && (
         <AskChangeDialog number={number} changes={data} onClose={() => setAsking(false)} />
       )}
     </Panel>
