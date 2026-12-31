@@ -30,15 +30,18 @@ const isNumber = (cell: string) => isShipmentNumber(normalizeCode(cell));
 
 /** العمود الذي فيه أكثر أرقام الشحنات، من أول رقم فيه: ما فوقه عنوان. null إذا لا رقم في الملف */
 export function numbersColumn(lines: readonly string[][]): string[] | null {
-  const width = Math.max(0, ...lines.map((cells) => cells.length));
-  let best: { cells: string[]; count: number } | null = null;
-  for (let at = 0; at < width; at++) {
-    const cells = lines.map((line) => (line[at] ?? "").trim());
-    const count = cells.filter(isNumber).length;
-    if (count > (best?.count ?? 0)) best = { cells, count };
+  const counts = new Map<number, number>();
+  for (const cells of lines) {
+    for (const [at, cell] of cells.entries()) {
+      if (isNumber(cell)) counts.set(at, (counts.get(at) ?? 0) + 1);
+    }
   }
+  let best: { at: number; count: number } | null = null;
+  for (const [at, count] of counts) if (count > (best?.count ?? 0)) best = { at, count };
   if (!best) return null;
-  return best.cells.slice(best.cells.findIndex(isNumber)).filter(Boolean);
+  const { at } = best;
+  const cells = lines.map((line) => (line[at] ?? "").trim());
+  return cells.slice(cells.findIndex(isNumber)).filter(Boolean);
 }
 
 /** ما في الملف من أرقام الشحنات، ليراجعها قبل الفحص. لا يخرج الملف من جهازه */

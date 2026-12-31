@@ -213,6 +213,10 @@ test("عمود الأرقام من ملف Excel أو CSV: يُقرأ في الج
   const many = Array.from({ length: MOST_BULK + 1 }, (_, i) => shipmentNumber(10800 + i));
   await pick("كثير.csv", Buffer.from(many.join("\n")));
   await expect(dialog.getByRole("alert")).toContainText(`افحص حتى ${MOST_BULK}`);
+  // كشف سنة كاملة، والرقم في آخره
+  await pick("سنة.csv", Buffer.from(`${"مدفوع\n".repeat(150_000)}${stored}\n`));
+  await expect(field).toHaveValue(stored);
+  await field.fill(`${stored}\n12345`);
   await pick("هواتف.csv", Buffer.from("الهاتف\n07701234567\n"));
   await expect(dialog.getByRole("alert")).toContainText("لا أرقام شحنات في هذا الملف");
   await pick("تالف.xlsx", Buffer.from("PK\u0003\u0004 not a sheet"));

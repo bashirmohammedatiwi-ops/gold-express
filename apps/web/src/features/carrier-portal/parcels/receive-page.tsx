@@ -21,7 +21,7 @@ export function ReceivePage() {
       title="تأكيد الاستلام"
       download={{ name: "portal-parcels", filters: { view: "waiting" } }}
       header={
-        waiting && (
+        !!waiting && (
           <div className="pb-4.5">
             <CountedHeadline count={waiting} noun="shipment" rest="بانتظار تأكيدكم" />
           </div>
