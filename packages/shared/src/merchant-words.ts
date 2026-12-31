@@ -2,8 +2,9 @@
  * بوابة التاجر تقول «طلب»، والسيرفر يقول «شحنة» في رسائل يقرؤها موظفونا وتطبيق الهاتف أيضاً.
  * ما فيه فعل أو ضمير يتبع الكلمة يُكتب كاملاً هنا، وغيره تُبدَّل كلمته وحدها.
  * لنص من عندنا فقط: ملاحظة كتبها إنسان لا تمر من هنا.
+ * ويقرؤها تطبيق الهاتف من ملف العقود المكتوب له، فلا تُكتب القائمة مرتين.
  */
-const SENTENCES: Record<string, string> = {
+export const ORDER_SENTENCES: Record<string, string> = {
   "جاهزة للاستلام": "جاهز للاستلام",
   "أبقيتها عندك": "أبقيته عندك",
   "استلمناها منك": "استلمناه منك",
@@ -97,7 +98,7 @@ const SENTENCES: Record<string, string> = {
 };
 
 /** بترتيبها: الأطول قبل ما هو جزء منه */
-const WORDS: [from: RegExp, to: string][] = [
+export const ORDER_WORDS: [from: RegExp, to: string][] = [
   [/^لم تُسلَّم/g, "لم يُسلَّم"],
   [/^سُلّمت، /g, "سُلّم، "],
   [/^موعدها /g, "موعده "],
@@ -111,10 +112,10 @@ const WORDS: [from: RegExp, to: string][] = [
 ];
 
 /** جملتنا كاملة أو النص كما هو. لخانة قد يكون فيها ما كتبه إنسان */
-export const oursInOrderWords = (text: string): string => SENTENCES[text] ?? text;
+export const oursInOrderWords = (text: string): string => ORDER_SENTENCES[text] ?? text;
 
 export function inOrderWords(text: string): string {
-  const whole = SENTENCES[text];
+  const whole = ORDER_SENTENCES[text];
   if (whole !== undefined) return whole;
-  return WORDS.reduce((said, [from, to]) => said.replaceAll(from, to), text);
+  return ORDER_WORDS.reduce((said, [from, to]) => said.replaceAll(from, to), text);
 }

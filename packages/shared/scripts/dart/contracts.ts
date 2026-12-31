@@ -142,6 +142,8 @@ import {
   noticeListSchema,
   noticeSchema,
   OPENING_ANSWERS,
+  ORDER_SENTENCES,
+  ORDER_WORDS,
   OWN_COMPENSATION_ANSWERS,
   OWN_COMPENSATION_BASES,
   OWN_COMPENSATION_REASONS,
@@ -726,5 +728,6 @@ export function dartContracts(): string {
   const registry = z.registry<{ id: string }>();
   for (const [id, schema] of Object.entries(MODELS)) registry.add(schema, { id });
   const { schemas } = z.toJSONSchema(registry, { uri: (id) => id });
-  return writeDart({ models: schemas, enums: ENUMS, constants: CONSTANTS });
+  const words = { sentences: ORDER_SENTENCES, patterns: ORDER_WORDS };
+  return writeDart({ models: schemas, enums: ENUMS, constants: CONSTANTS, words });
 }

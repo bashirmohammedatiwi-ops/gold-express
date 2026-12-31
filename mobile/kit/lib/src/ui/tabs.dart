@@ -57,9 +57,12 @@ class AppTabBar extends StatelessWidget {
 
 /// المعيّن الذهبي في وسط التنقل: أكثر ما يُعمل في التطبيق. شكله مائل، ومكان لمسه مربع قائم حوله
 class BarDiamond extends StatelessWidget {
-  const BarDiamond(this.icon, this.label, {super.key, required this.onTap});
+  const BarDiamond(this.icon, this.label, {super.key, required this.onTap, this.isNamed = false});
   final IconData icon;
   final String label;
+
+  /// اسمه تحته مثل ما حوله. وبلا اسم لمن يعرفه من شكله
+  final bool isNamed;
   final VoidCallback onTap;
 
   /// ما يبرز منه فوق التنقل، على آخر المحتوى
@@ -75,20 +78,44 @@ class BarDiamond extends StatelessWidget {
       child: SizedBox(
         width: 78,
         height: 66,
-        child: OverflowBox(
-          maxHeight: 120,
-          child: Transform.translate(
-            offset: const Offset(0, -10),
-            child: Diamond(
-              side: 68,
-              color: context.palette.panel,
-              child: Diamond(
-                side: 54,
-                color: Palette.gold,
-                child: Icon(icon, size: 28, color: Palette.onGold),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned.fill(
+              child: OverflowBox(
+                maxHeight: 120,
+                child: Transform.translate(
+                  offset: Offset(0, isNamed ? -20 : -10),
+                  child: Diamond(
+                    side: isNamed ? 58 : 68,
+                    color: context.palette.panel,
+                    child: Diamond(
+                      side: isNamed ? 45 : 54,
+                      color: Palette.gold,
+                      child: Icon(icon, size: 28, color: Palette.onGold),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            if (isNamed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: Texts.small.copyWith(
+                        color: context.palette.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     ),

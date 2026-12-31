@@ -70,6 +70,16 @@ String countParcels(int count) => switch (count) {
 /// الاسم وحده بجانب رقم كبير
 String parcelsWord(int count) => (count % 100) >= 3 && (count % 100) <= 10 ? 'شحنات' : 'شحنة';
 
+/// «طلبان» و«5 طلبات» و«14 طلباً»، لتطبيق التاجر
+String countOrders(int count) => switch (count) {
+  0 => 'لا طلبات',
+  1 => 'طلب واحد',
+  2 => 'طلبان',
+  _ when count % 100 >= 3 && count % 100 <= 10 => '${formatNumber(count)} طلبات',
+  _ when count % 100 < 3 => '${formatNumber(count)} طلب',
+  _ => '${formatNumber(count)} طلباً',
+};
+
 /// «علي»، و«أبو ليث» و«عبد الله» كما يُنادى صاحبهما
 String firstName(String fullName) {
   final words = fullName.trim().split(RegExp(r'\s+'));
