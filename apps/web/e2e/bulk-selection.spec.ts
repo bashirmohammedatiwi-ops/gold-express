@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { MANAGER } from "./helpers.ts";
+import { fitsPhone, MANAGER } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 
@@ -138,6 +138,14 @@ test("كاتب الشحنات يطبع الملصق دون إسناد أو إج�
   const file = await page.request.get((await link.getAttribute("href")) ?? "");
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toContain("application/pdf");
+  // يسأل السيرفر أيها بلا ملصق، فيظهر زر واحد لها وحدها
+  await page.route("**/api/labels/waiting?*", (route) =>
+    route.fulfill({ json: { numbers: ["1000000018"] } }),
+  );
+  await link.click();
+  await expect(selection.getByRole("button", { name: "طُبع الملصق" })).toBeInViewport({ ratio: 1 });
+  await fitsPhone(page, "bulk-printed");
+  await page.setViewportSize({ width: 360, height: 780 });
   await expect(page.getByRole("button", { name: /أسندها إلى مندوب|حدد شحنات المخزن/ })).toHaveCount(
     0,
   );

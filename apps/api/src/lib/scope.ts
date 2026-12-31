@@ -143,6 +143,9 @@ export const IS_OPEN = sql`${shipments.status} in
 /** سيأخذها المندوب: لم نستلمها، ولم يُبقها التاجر عنده */
 export const IS_READY = sql`(${shipments.status} = 'new' and ${shipments.heldBackAt} is null)`;
 
+/** لم يقل أحد إن ملصقها خرج من الطابعة: التاجر من بوابته وتطبيقه، أو موظفنا من لوحته */
+export const IS_UNPRINTED = sql`(${IS_READY} and ${shipments.labelPrintedAt} is null)`;
+
 /** مفتوحة ولم تتغير حالتها منذ LATE_HOURS */
 export const IS_LATE = sql`(${IS_OPEN}
   and ${shipments.statusChangedAt} < now() - make_interval(hours => ${LATE_HOURS}))`;

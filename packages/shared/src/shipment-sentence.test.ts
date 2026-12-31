@@ -37,6 +37,7 @@ describe("جملة الموظف تصير فلاتر", () => {
     ["مرّت بالبصرة راجعة", { passedBranchId: "2", direction: "return", open: "true" }],
     ["إلى فرع البصرة", { toBranchId: "2" }],
     ["من اربيل وبلا منطقة", { fromBranchId: "3", needsArea: "true" }],
+    ["بدون ملصق للبصرة", { unprinted: "true", governorate: "basra" }],
     ["الموصل اخر 7 ايام", { governorate: "nineveh", createdFrom: "today-6", createdTo: "today" }],
     ["المسلّمة آخر أسبوع", { deliveredFrom: "today-6", deliveredTo: "today" }],
     ["مالها عند المندوب", { money: "courier" }],

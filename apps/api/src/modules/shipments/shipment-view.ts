@@ -225,6 +225,7 @@ export async function viewShipment(tx: Tx, actor: Actor, number: string): Promis
       }),
     ),
     operations: await operationsOn(tx, operator, row),
+    isLabelPrinted: row.status === "new" ? row.labelPrintedAt !== null : null,
     automatic: await waitingStep(tx, row),
     editable: editable(operator, row),
     splitFrom,

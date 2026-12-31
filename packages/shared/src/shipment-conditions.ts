@@ -98,6 +98,7 @@ export const SHIPMENT_CONDITIONS: Record<ShipmentFilter, Condition> = {
     say: (text) => `زبونها في ${text}`,
   },
   needsArea: flag("بلا منطقة", "بلا منطقة"),
+  unprinted: flag("بلا ملصق", "عند تاجرها بلا ملصق"),
   merchantId: thing("التاجر", "merchant", (name) => `للتاجر ${name}`),
   courierId: {
     ...thing("بعهدة المندوب", "courier", (name) => `بعهدة ${name}`),

@@ -10,10 +10,12 @@ import { IS_READY, shipmentsInScope, shipmentsOfMember } from "../../lib/scope.t
 import { PRINTERS } from "../merchant-shipments/own-shipment-view.ts";
 import { type Label, readLabels } from "./label-data.ts";
 import { sendLabels } from "./label-file.ts";
+import { printedLabelRoutes } from "./printed-labels.ts";
 
 export const labelsModule: Module = {
   name: "labels",
   register(app, { db, config }) {
+    printedLabelRoutes(app, db);
     const complete = (labels: Label[], numbers: readonly string[]) => {
       if (labels.length !== numbers.length) throw notFound("بعض الشحنات");
       return labels;
