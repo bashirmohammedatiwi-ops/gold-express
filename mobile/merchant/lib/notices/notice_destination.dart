@@ -14,7 +14,7 @@ import '../session/me.dart';
     AppNoticeOpensWhat.shipment when orders && shipment => '/orders/$id',
     AppNoticeOpensWhat.needs || AppNoticeOpensWhat.arrivedToday when orders => '/orders',
     AppNoticeOpensWhat.handover when hands && validId => '/handovers/$id',
-    AppNoticeOpensWhat.pickups when hands => '/batch',
+    AppNoticeOpensWhat.pickups when hands => '/hand',
     AppNoticeOpensWhat.ticket when now.usesHelp && validId => '/help/tickets/$id',
     AppNoticeOpensWhat.payout when now.can(MemberPower.moneyUse) && validId =>
       '/money/statements/$id',

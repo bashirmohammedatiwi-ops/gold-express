@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../handovers/tasks.dart';
 import '../session/me.dart';
 import '../shipments/order_row.dart';
 import '../shipments/order_screen.dart';
@@ -82,7 +81,7 @@ class FindScreen extends ConsumerWidget {
             'جهّز ما يأخذه المندوب',
             icon: LucideIcons.packageCheck,
             kind: ButtonKind.plain,
-            onPressed: () => context.push(batchPath(null)),
+            onPressed: () => context.go('/hand'),
           ),
       ],
       children: [

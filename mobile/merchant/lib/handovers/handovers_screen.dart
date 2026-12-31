@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'batch_screen.dart';
+import 'hand_screen.dart';
 import 'handover_data.dart';
 import 'tasks.dart';
 
@@ -13,23 +13,24 @@ class HandoversScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'الاستلام والتسليم',
+    title: 'ما سلّمته واستلمته',
     onBack: () => backFromHandovers(context),
     onRefresh: () => ref.refresh(handoversProvider.future),
     children: [
       PagedRows(
         ref.watch(handoversProvider),
-        emptyText: 'لا كشف بعد',
+        emptyText: 'لم تسلّم للمندوب شيئاً بعد',
         onRetry: () => ref.invalidate(handoversProvider),
         onMore: () => ref.read(handoversProvider.notifier).more(),
-        row: _HandoverRow.new,
+        row: HandoverLine.new,
       ),
     ],
   );
 }
 
-class _HandoverRow extends StatelessWidget {
-  const _HandoverRow(this.handover);
+/// تسليم أو راجع واحد: كم فيه، ومتى، ومن أكّده
+class HandoverLine extends StatelessWidget {
+  const HandoverLine(this.handover, {super.key});
   final OwnHandoverRow handover;
 
   @override

@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../amounts/amount_ask_card.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/packing_card.dart';
-import '../handovers/tasks.dart';
 import '../help/compensation_row.dart';
 import '../help/help_data.dart';
 import '../link/keys_screen.dart';
@@ -33,7 +32,7 @@ class Need {
   /// الأول وحده له الزر الذهبي
   final Widget Function({required bool isFirst}) card;
 
-  /// مندوب واقف ينتظر جوابه، فله الذهبي قبل السحب
+  /// مندوب واقف ينتظر جوابه، فقبل غيره
   final bool isUrgent;
 }
 
@@ -100,8 +99,8 @@ Needs needsOf(WidgetRef ref) {
     for (final one in links?.asks ?? const <PartnerAsk>[]) _partner(one),
     for (final one in help?.decisions ?? const <OwnCompensation>[])
       privateNeed('تعويض ينتظر قرارك', _decision(one)),
-    if (work != null)
-      for (final task in tasksIn(work)) _task(task),
+    for (final one in work?.confirms ?? const <OwnHandoverRow>[])
+      if (one.kind != HandoverKind.pickup) _return(one),
     for (final one in orders?.items ?? const <OwnShipmentRow>[])
       if (!asked.contains(one.number)) _shipment(one),
   ];
@@ -145,15 +144,19 @@ Need _decision(OwnCompensation one) => Need(
   ({required isFirst}) => DecisionCard(one, key: ValueKey(('decision', one.id))),
 );
 
-Need _task(HandoverTask task) => Need(
-  task.title,
+/// المندوب الذي يعدّ وما عنده من طلبات لهما بطاقة الرئيسية الأولى، فالباقي الرواجع
+Need _return(OwnHandoverRow one) => Need(
+  'رواجع تستلمها: ${formatNumber(one.count)}',
   ({required isFirst}) => Builder(
     builder: (context) => AppCard.rows([
       LineRow(
-        title: task.title,
-        note: task.detail,
-        mark: DiamondIcon(task.icon, tone: Tone.warn),
-        onTap: () => context.push(task.path),
+        title: 'رواجع تستلمها: ${formatNumber(one.count)}',
+        note: [
+          one.courierName == null ? 'تستلمها من الفرع' : 'مع المندوب ${one.courierName}',
+          ?one.storeName,
+        ].join('، '),
+        mark: const DiamondIcon.back(LucideIcons.packageOpen),
+        onTap: () => context.push('/handovers/${one.id}'),
       ),
     ]),
   ),

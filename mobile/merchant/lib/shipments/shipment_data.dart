@@ -10,11 +10,12 @@ typedef OrderSection = ({OwnView view, OrderSlice? slice});
 /// أعداد الرئيسية من نفس شروط القائمة والتصدير. البحث لا يقيّده مكان الشحنة.
 enum OrderSlice {
   yours('عندك', OwnPlace.yours),
-  unprinted('جاهز للطباعة', OwnPlace.yours, OwnMark.unprinted),
-  heldBack('مؤجلة عندك', OwnPlace.yours, OwnMark.heldBack),
+  going('يأخذها المندوب', OwnPlace.yours, OwnMark.going),
+  unprinted('بلا ملصق', OwnPlace.yours, OwnMark.unprinted),
+  heldBack('أبقيتها عندك', OwnPlace.yours, OwnMark.heldBack),
   company('عند الشركة', OwnPlace.company),
   courier('مع المندوب', OwnPlace.courier),
-  today('سُلّمت اليوم فقط', OwnPlace.arrived, OwnMark.today);
+  today('وصلت اليوم', OwnPlace.arrived, OwnMark.today);
 
   const OrderSlice(this.label, this.place, [this.mark]);
   final String label;

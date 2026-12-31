@@ -111,7 +111,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
         AppButton(
           'اطبعها واطلب المندوب',
           icon: LucideIcons.printer,
-          onPressed: () => context.push(batchPath(upload.storeId)),
+          onPressed: () => context.go(handPath(upload.storeId)),
         ),
     ];
   }

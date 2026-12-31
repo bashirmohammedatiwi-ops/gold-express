@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../handovers/batch_screen.dart';
+import '../handovers/hand_screen.dart';
 
 /// يعدّ طروداً أمامه بالكاميرا: ما مسحه، وما بقي باسمه
 class CountScreen extends StatefulWidget {

@@ -17,7 +17,7 @@ class KeysScreen extends ConsumerWidget {
     return AppScreen(
       title: 'ربط متجرك',
       subtitle: 'متجرك يرسل الشحنات وحده',
-      onBack: () => context.go('/account'),
+      onBack: () => context.go('/more'),
       onRefresh: () => ref.refresh(keysProvider.future),
       footer: [
         AppButton(

@@ -37,7 +37,7 @@ class RulesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
     title: 'قواعد متجري',
     subtitle: 'كل جواب يُحفظ وحده',
-    onBack: () => context.go('/account'),
+    onBack: () => context.go('/more'),
     children: [
       Loaded(
         ref.watch(rulesProvider),

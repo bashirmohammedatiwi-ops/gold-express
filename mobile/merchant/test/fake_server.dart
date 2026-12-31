@@ -83,6 +83,7 @@ class FakeServer {
         (ref) => Api(
           address: 'https://server.test',
           client: MockClient(_answer),
+          say: inOrderWords,
           onSignedOut: ref.read(signedOutProvider.notifier).again,
         ),
       ),

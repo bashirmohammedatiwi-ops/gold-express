@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
-import 'batch_screen.dart';
+import 'hand_screen.dart';
 import 'flaw_sheet.dart';
 import 'handover_data.dart';
 import 'tasks.dart';

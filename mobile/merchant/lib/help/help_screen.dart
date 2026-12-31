@@ -68,7 +68,7 @@ class HelpScreen extends ConsumerWidget {
     final phone = help?.branchPhone;
     return AppScreen(
       title: 'كيف نساعدك؟',
-      onBack: Section.home.isFor(now) ? () => context.go('/home') : null,
+      onBack: () => context.go('/more'),
       subtitle: help == null ? null : _hours(help),
       actions: [
         if (canOpen)

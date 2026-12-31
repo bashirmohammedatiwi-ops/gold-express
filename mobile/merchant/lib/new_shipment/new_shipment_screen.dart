@@ -356,7 +356,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting {
 
   void _finish() {
     _go(_Step.phone);
-    context.push(batchPath(_storeId));
+    context.go(handPath(_storeId));
   }
 
   /// null: أول شاشة في عمله، ولا شيء قبلها

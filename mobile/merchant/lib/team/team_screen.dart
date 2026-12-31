@@ -37,7 +37,7 @@ class TeamScreen extends ConsumerWidget {
     return AppScreen(
       title: 'فريقي',
       subtitle: working == null ? null : 'يعمل الآن: $working',
-      onBack: () => context.go('/account'),
+      onBack: () => context.go('/more'),
       actions: [
         if (now.can(MemberPower.accountOwn))
           HeaderAction(LucideIcons.history, 'من فعل ماذا', () => context.go('/account/team/log')),

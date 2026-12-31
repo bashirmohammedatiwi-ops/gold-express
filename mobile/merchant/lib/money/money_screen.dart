@@ -89,7 +89,7 @@ class MoneyScreen extends ConsumerWidget {
                       icon: MerchantTool.report.icon,
                       kind: ButtonKind.plain,
                       isSmall: true,
-                      onPressed: () => MerchantTool.report.open(context, ref),
+                      onPressed: () => MerchantTool.report.open(context),
                     ),
                 ],
               ),

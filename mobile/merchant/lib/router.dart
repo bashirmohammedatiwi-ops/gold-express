@@ -13,10 +13,9 @@ import 'business/report.dart';
 import 'business/returns.dart';
 import 'changes/change_screen.dart';
 import 'changes/what_changes_screen.dart';
-import 'handovers/batch_screen.dart';
+import 'handovers/hand_screen.dart';
 import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
-import 'handovers/work_screen.dart';
 import 'assistant/write_request_screen.dart';
 import 'help/compensation_screen.dart';
 import 'help/complaint_screen.dart';
@@ -39,8 +38,10 @@ import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
 import 'money/withdraw_screen.dart';
+import 'more/more_screen.dart';
 import 'new_shipment/new_shipment_screen.dart';
 import 'notices/notices_screen.dart';
+import 'printing/print_screen.dart';
 import 'scan/count_screens.dart';
 import 'scan/find_screen.dart';
 import 'scan/paper_screen.dart';
@@ -74,21 +75,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) => Gate(child: child),
         routes: [
           GoRoute(path: '/', builder: (context, state) => const SizedBox.shrink()),
-          // تُفتح من الرئيسية ومن «عملي»، فلا تخص قسماً
+          // روابط من نسخة سابقة: اسم الشاشة كان «جاهزة للمندوب»
+          GoRoute(path: '/batch', redirect: (_, state) => '/hand${_queryOf(state)}'),
           GoRoute(
-            path: '/batch',
-            builder: (context, state) => BatchScreen(
-              storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
-              accountOnly: state.uri.queryParameters['store'] == 'account',
-            ),
-            routes: [
-              GoRoute(
-                path: 'count',
-                builder: (context, state) => ReadyCountScreen(
-                  storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
-                ),
-              ),
-            ],
+            path: '/hand/count',
+            builder: (context, state) => ReadyCountScreen(storeId: _storeOf(state)),
+          ),
+          GoRoute(
+            path: '/print',
+            builder: (context, state) => PrintScreen([
+              for (final one in (state.uri.queryParameters['numbers'] ?? '').split(','))
+                if (one.isNotEmpty) one,
+            ]),
           ),
           GoRoute(path: '/business/returns', builder: (context, state) => const ReturnsScreen()),
           GoRoute(path: '/business/prices', builder: (context, state) => const PricesScreen()),
@@ -122,7 +120,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // من «شحنة جديدة»، وتغطي أقسام الأسفل
+          // من «طلب جديد»، وتغطي أقسام الأسفل
           GoRoute(
             path: '/uploads',
             builder: (context, state) => const UploadsScreen(),
@@ -160,7 +158,14 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
       ),
     ],
   ),
-  Section.work => GoRoute(path: section.path, builder: (context, state) => const WorkScreen()),
+  Section.hand => GoRoute(
+    path: section.path,
+    builder: (context, state) => HandScreen(
+      storeId: _storeOf(state),
+      accountOnly: state.uri.queryParameters['store'] == 'account',
+    ),
+  ),
+  Section.more => GoRoute(path: section.path, builder: (context, state) => const MoreScreen()),
   Section.add => GoRoute(
     path: section.path,
     builder: (context, state) => const NewShipmentScreen(),
@@ -386,3 +391,5 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
 };
 
 int? _id(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '');
+int? _storeOf(GoRouterState state) => int.tryParse(state.uri.queryParameters['store'] ?? '');
+String _queryOf(GoRouterState state) => state.uri.hasQuery ? '?${state.uri.query}' : '';

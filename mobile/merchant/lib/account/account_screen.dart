@@ -3,15 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../notices/notice_bell.dart';
-import '../business/tools.dart';
 import '../session/me.dart';
 import '../session/place_screen.dart';
 import '../session/sign_out.dart';
 import '../tabs.dart';
 import '../team/work_text.dart';
 
-/// حسابي: من أنا، وما أستطيع، وفريقي
+/// حسابي: من أنا، وأين أعمل، وما أستطيع. وأعمال الحساب كلها في «المزيد»
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -23,53 +21,13 @@ class AccountScreen extends ConsumerWidget {
     final isFromApp = ref.watch(codeSourceProvider).value == CodeSource.app;
     final hasOtherPlaces = me.places.length + me.invites.length > 1;
     final movesPhone = now.can(MemberPower.accountOwn) && !isFromApp;
-    final sections = [
-      if (now.can(MemberPower.teamManage))
-        ChoiceTile(
-          'فريقي',
-          note: 'لكل موظف عمله',
-          icon: LucideIcons.users,
-          onTap: () => context.go('/account/team'),
-        ),
-      if (now.can(MemberPower.accountOwn)) ...[
-        ChoiceTile(
-          'قواعد متجري',
-          note: 'السعر، والفتح، ومن يستلم مالك',
-          icon: LucideIcons.slidersHorizontal,
-          onTap: () => context.go('/account/rules'),
-        ),
-        ChoiceTile(
-          'ربط متجرك',
-          note: 'يرسل شحناته وحده',
-          icon: LucideIcons.plug,
-          onTap: () => context.go('/account/link'),
-        ),
-      ],
-      if (now.can(MemberPower.shipmentsHandover))
-        ChoiceTile(
-          'الاستلام والتسليم',
-          note: 'ما أخذه المندوب، ورواجعك',
-          icon: LucideIcons.history,
-          onTap: () => context.push('/handovers'),
-        ),
-    ];
     return AppScreen(
       title: now.fullName,
-      actions: [
-        if (MerchantTool.values.any((t) => t.available(now)))
-          HeaderAction(
-            LucideIcons.layoutGrid,
-            'أدوات المتجر',
-            () => openTools(context, ref, customize: Section.home.isFor(now)),
-          ),
-        const NoticeBell(),
-      ],
       subtitle: now.job == MemberJob.owner
           ? now.job.label
           : '${now.job.label} عند ${now.merchantName}',
-      onBack: Section.home.isFor(now) ? () => context.go(Section.home.path) : null,
+      onBack: () => context.go(Section.more.path),
       children: [
-        if (sections.isNotEmpty) TileGrid(sections),
         AppCard.rows([
           LineRow(
             label: 'هاتفك',
@@ -115,7 +73,7 @@ class AccountScreen extends ConsumerWidget {
             tone: Tone.warn,
           ),
         if (!now.isMerchantActive)
-          const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
+          const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
         if (now.job != MemberJob.owner) CanAndCannot(can: now.canText, cannot: now.cannotText),
         const SignOutButton(),
       ],
