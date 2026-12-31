@@ -335,6 +335,53 @@ describe("شركة أخرى", () => {
   });
 });
 
+test("شركتان تعملان معاً لزبون واحد: كل واحدة ترى شحنتها وحدها، وما مر بالأولى لا يصل الثانية", async () => {
+  const { store } = b.cookies;
+  const same = { recipientPhone: "07705559911", codAmount: 61_000 };
+  const first = await held(same);
+  const second = await b.stored({ ...same, codAmount: 62_000 });
+  await handTo(b, theirs.id, second);
+  await theirs.boss.must("POST", "parcels/receive", { numbers: [second] });
+
+  const sides = [
+    { who: ours.boss, own: first, other: second },
+    { who: theirs.boss, own: second, other: first },
+  ];
+  for (const { who, own, other } of sides) {
+    // هاتف الزبون نفسه في الشحنتين، فالبحث به هو ما يكشف غيرها
+    for (const search of ["07705559911", own, other, other.slice(1)]) {
+      const found = (await listOf(who, `view=all&search=${search}`)).map(({ number }) => number);
+      expect(found, search).not.toContain(other);
+      if (search === own || search.startsWith("077")) expect(found).toEqual([own]);
+    }
+    const file = await who.download("portal-parcels?view=all&format=pdf");
+    expect(file.statusCode).toBe(200);
+    expect((await who.call("GET", `parcels/${other}`)).statusCode).toBe(404);
+    expect((await say(other, { amount: 61_000 }, who)).statusCode).toBe(404);
+    expect((await who.photo(other)).statusCode).toBe(404);
+  }
+
+  // سلّمت كل واحدة شحنتها: مالها في حسابها وحدها
+  for (const { who, own } of sides) expect((await say(own, {}, who)).statusCode).toBe(200);
+  for (const { who, own, other } of sides) {
+    const { items } = await who.must<{ items: { number: string }[] }>("GET", "lines");
+    const numbers = items.map(({ number }) => number);
+    expect([numbers.includes(own), numbers.includes(other)]).toEqual([true, false]);
+  }
+
+  // عادت من الأولى: لا تُسلَّم إلى الثانية، فلا يصل إليها ما جرى عند غيرها
+  const back = await held();
+  await said(back, { saying: "failed", reason: "no_answer" });
+  await b.must(store, "POST", `/api/carriers/${ours.id}/returns`, {
+    ...{ branchId: b.basra.id, code: back },
+  });
+  const again = await b.call(store, "POST", `/api/carriers/${theirs.id}/scan`, {
+    ...{ branchId: b.basra.id, code: back },
+  });
+  expect([again.statusCode, again.json().code]).toEqual([409, "passed_one"]);
+  expect((await theirs.boss.call("GET", `parcels/${back}`)).statusCode).toBe(404);
+});
+
 const csv = (rows: (string | number)[][]) =>
   Buffer.from([["رقم الوصل", "الحالة", "المبلغ"], ...rows].map((row) => row.join(",")).join("\n"));
 async function sendStatement(who: CarrierDevice, rows: (string | number)[][]) {
