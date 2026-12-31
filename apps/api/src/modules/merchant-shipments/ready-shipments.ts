@@ -1,8 +1,8 @@
 /** ما بقي عند التاجر قبل أن يأتي المندوب: يُبقي بعضه عنده، ويسجل أن ملصقاته طُبعت */
 import { type AuditAction, counted, holdBackBody, labelsPrintedBody } from "@dahab/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { handoverItems, shipments } from "../../db/schema/index.ts";
+import { and, asc, inArray } from "drizzle-orm";
+import type { Db, Tx } from "../../db/client.ts";
+import { shipments } from "../../db/schema/index.ts";
 import { metaOf } from "../../http/guards.ts";
 import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, done, ok } from "../../http/module.ts";
@@ -11,6 +11,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
+import { isBeingCounted } from "../handovers/handover-items.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 import { PRINTERS } from "./own-shipment-view.ts";
 
@@ -91,22 +92,6 @@ async function lockReady(tx: Tx, member: Member, asked: readonly string[]) {
   }
   return { ready, moved };
 }
-
-const isBeingCounted = (tx: Tx, rows: readonly ShipmentRow[]): Promise<boolean> =>
-  elevated(
-    tx,
-    async () =>
-      (await tx.$count(
-        handoverItems,
-        and(
-          inArray(
-            handoverItems.shipmentId,
-            rows.map(({ id }) => id),
-          ),
-          eq(handoverItems.isOpen, true),
-        ),
-      )) > 0,
-  );
 
 async function mark(
   tx: Tx,

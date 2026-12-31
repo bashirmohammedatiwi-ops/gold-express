@@ -58,17 +58,30 @@ test("شحنة في ثلاثة طرود: تُكتب مرة، ولكل طرد ر�
   const shipment: Shipment = await (await page.request.get(`/api/shipments/${number}`)).json();
   expect(shipment).toMatchObject({ codAmount: 60_000, fee: 5_000, description: "عباءة" });
 
+  // نسي طرداً: يزيد على الطلب وهو محفوظ، والملصقات تُطبع من جديد
+  await page.getByRole("button", { name: "أضف طرداً" }).click();
+  const adding = page.getByRole("dialog", { name: "الطرد 4 من الطلب نفسه" });
+  await adding.getByLabel("مبلغ هذا الطرد (د.ع)").fill("5000");
+  await adding.getByLabel("وصف البضاعة (اختياري)").fill("حقيبة");
+  await fitsPhone(page, "parcels-add");
+  await adding.getByRole("button", { name: "أضف الطرد 4" }).click();
+  const done = page.getByRole("dialog", { name: "أُضيف الطرد 4" });
+  await expect(done.getByRole("link", { name: "اطبع الملصقات" })).toBeVisible();
+  await fitsPhone(page, "parcels-added");
+  await done.getByRole("button", { name: "أغلق" }).click();
+  await expect(page.getByText("طرد 2 من 4 من طلب واحد")).toBeVisible();
+
   // القائمة تقول أي طرد هي
   await page.goto("/shipments");
-  await expect(page.getByRole("row", { name: number })).toContainText("طرد 2 من 3");
+  await expect(page.getByRole("row", { name: number })).toContainText("طرد 2 من 4");
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const phone = await context.newPage();
   await phone.goto(`/t/${shipment.trackingToken}`);
-  await expect(phone.getByRole("heading", { name: "هذا طرد 2 من 3 من طلبك" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "هذا طرد 2 من 4 من طلبك" })).toBeVisible();
   await fitsPhone(phone, "parcels-track");
   await phone.getByRole("link", { name: /^الطرد 3/ }).click();
-  await expect(phone.getByRole("heading", { name: "هذا طرد 3 من 3 من طلبك" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "هذا طرد 3 من 4 من طلبك" })).toBeVisible();
   await context.close();
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { type GoodsAsked, MOST_PARCELS, needsGoodsValue, valueProblem } from "@dahab/shared";
+import clsx from "clsx";
 import { PackagePlus } from "lucide-react";
 import { AmountField, Button, Panel, PanelTitle, TextField } from "@/components/ui";
 import { numberOrNull } from "@/lib/form";
@@ -36,7 +37,7 @@ export function MoreParcelsPanels({
           >
             الطرد {i + 2}
           </PanelTitle>
-          <Fields
+          <OneParcelFields
             parcel={parcel}
             asked={asked}
             isOwn={isOwn}
@@ -60,13 +61,17 @@ export function MoreParcelsPanels({
   );
 }
 
-function Fields({
+/** حقول طرد واحد. تُستعمل وحدها حين يزيد طرد على طلب محفوظ */
+export function OneParcelFields({
   parcel,
   asked,
   isOwn,
+  isAlone = false,
   errorOf,
   onWrite,
 }: {
+  /** في نافذة، فلا هامش له */
+  isAlone?: boolean;
   parcel: MoreParcel;
   asked: GoodsAsked | undefined;
   isOwn: boolean;
@@ -86,7 +91,12 @@ function Fields({
     error: errorOf(name),
   });
   return (
-    <div className="grid items-start gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div
+      className={clsx(
+        "grid items-start gap-4 sm:grid-cols-2",
+        !isAlone && "px-5 pb-5 xl:grid-cols-4",
+      )}
+    >
       <AmountField
         label="مبلغ هذا الطرد (د.ع)"
         {...field("codAmount")}

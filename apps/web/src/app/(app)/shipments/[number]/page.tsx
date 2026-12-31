@@ -11,6 +11,7 @@ import { ShipmentCases } from "@/features/cases/shipment-cases";
 import { ShipmentChangesPanel } from "@/features/changes/shipment-changes";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
+import { AddParcel } from "@/features/shipments/add-parcel";
 import { EditDialog } from "@/features/shipments/edit-dialog";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
@@ -64,9 +65,12 @@ export default function ShipmentPage() {
       download={{ name: "shipment", filters: { number } }}
       actions={
         !onlyReads(me) && (
-          <LabelsLink numbers={[shipment.number]} variant="secondary">
-            طباعة الملصق
-          </LabelsLink>
+          <>
+            <AddParcel shipment={shipment} />
+            <LabelsLink numbers={[shipment.number]} variant="secondary">
+              طباعة الملصق
+            </LabelsLink>
+          </>
         )
       }
       header={<JourneyFull shipment={shipment} events={shipment.events} />}

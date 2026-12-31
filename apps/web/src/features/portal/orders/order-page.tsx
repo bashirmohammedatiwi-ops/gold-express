@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { ProblemDialog } from "../help/problem-dialog";
 import { PortalPage } from "../shell/page";
+import { AddToOrder } from "./add-to-order";
 import { AmountAsk } from "./amount-ask";
 import { CancelOrder } from "./cancel-order";
 import { ChangeDialog } from "./change-dialog";
@@ -82,6 +83,7 @@ function Actions({ order }: { order: OwnShipment }) {
           عدّله
         </ButtonLink>
       )}
+      {mayEdit && <AddToOrder order={order} />}
       {mayPrint && (isPrinted || isHeldBack) && (
         <PrintLabels numbers={[number]}>{isPrinted ? "اطبع ثانية" : "اطبع الملصق"}</PrintLabels>
       )}

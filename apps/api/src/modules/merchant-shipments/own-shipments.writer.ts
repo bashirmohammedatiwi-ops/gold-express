@@ -2,6 +2,7 @@
 import type {
   Governorate,
   OwnShipment,
+  ownParcelBody,
   ownQuoteBody,
   ownShipmentBody,
   ownShipmentEditBody,
@@ -18,6 +19,7 @@ import { type Member, worksIn } from "../../lib/member.ts";
 import { shipmentsOfMember } from "../../lib/scope.ts";
 import { requireSalesChannel } from "../merchant-presets/merchant-presets.service.ts";
 import { pickGoods, putGoods } from "../merchant-shop/shipment-goods.ts";
+import { growOrder, sameCustomer } from "../shipments/add-parcel.ts";
 import { linkGoodsPhotos } from "../shipments/goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "../shipments/goods-rule.ts";
 import {
@@ -42,6 +44,7 @@ import {
   SHIPMENT_LOCK,
   type ShipmentPatch,
   type ShipmentRow,
+  shipmentSeen,
 } from "../shipments/shipment-row.ts";
 import { UNPRICED } from "../shipments/shipment-writer.service.ts";
 import { checkLabel } from "./blank-labels.ts";
@@ -128,6 +131,33 @@ export class OwnShipmentsWriter {
     // لا يمر الطلب المعاد من هنا. نحافظ على القراءة الكاملة للطرود والملحقات.
     const plain = !moreParcels.length && !lines.length && !photoIds?.length;
     return viewOwnShipment(tx, member, row.number, this.#trackingBase, plain ? row.id : undefined);
+  }
+
+  /** طرد نسيه: يزيد على طلب ما زال عنده */
+  addParcel(
+    member: Member,
+    number: string,
+    { requestId, photoIds, ...parcel }: z.output<typeof ownParcelBody>,
+    meta: RequestMeta,
+  ): Promise<OwnShipment> {
+    return this.#db.asMember(member, async (tx) => {
+      const claim = { id: requestId, operation: "create" as const };
+      const existing = await claimRequest(tx, { memberId: member.id }, claim);
+      if (existing) return viewOwnShipment(tx, member, existing, this.#trackingBase);
+      const base = await shipmentSeen(tx, shipmentsOfMember(member), number);
+      const row = await growOrder(tx, base, { member }, (now, order) =>
+        this.insertIn(tx, member, { ...sameCustomer(now), ...parcel, storeId: now.storeId }, meta, {
+          goods: { photoIds },
+          order,
+          expectedOriginBranchId: now.originBranchId,
+        }),
+      );
+      await linkGoodsPhotos(tx, row, photoIds, eq(photos.memberId, member.id));
+      const details = { after: { addedParcel: row.number, parcelCount: row.parcelCount } };
+      await log(tx, meta, member, "own_shipment.parcel_added", base, details);
+      await completeRequest(tx, requestId, row.id);
+      return viewOwnShipment(tx, member, row.number, this.#trackingBase);
+    });
   }
 
   async insertIn(
@@ -326,7 +356,7 @@ const log = (
   tx: Tx,
   meta: RequestMeta,
   member: Member,
-  action: "own_shipment.created" | "own_shipment.edited" | "own_shipment.cancelled",
+  action: `own_shipment.${"created" | "edited" | "parcel_added" | "cancelled"}`,
   { number, recipientName }: ShipmentRow,
   details: Pick<AuditEvent, "before" | "after"> = {},
 ) =>

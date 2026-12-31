@@ -1,5 +1,11 @@
 /** إضافة الشحنة وتعديل بياناتها */
-import type { quoteBody, Shipment, shipmentCreateBody, shipmentUpdateBody } from "@dahab/shared";
+import type {
+  addParcelBody,
+  quoteBody,
+  Shipment,
+  shipmentCreateBody,
+  shipmentUpdateBody,
+} from "@dahab/shared";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
@@ -8,7 +14,8 @@ import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { changes, writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { Events } from "../../lib/events.ts";
-import { branchesInScope, merchantsInScope } from "../../lib/scope.ts";
+import { branchesInScope, merchantsInScope, shipmentsInScope } from "../../lib/scope.ts";
+import { growOrder, sameCustomer } from "./add-parcel.ts";
 import { linkGoodsPhotos } from "./goods-photos.ts";
 import { assertGoods, goodsAskedAt } from "./goods-rule.ts";
 import { keepNote } from "./internal-note.ts";
@@ -30,6 +37,7 @@ import {
   recordEvent,
   type ShipmentPatch,
   type ShipmentRow,
+  shipmentSeen,
 } from "./shipment-row.ts";
 import { editable, pricingOf, viewShipment } from "./shipment-view.ts";
 
@@ -138,6 +146,37 @@ export class ShipmentWriter {
     if (internalNote !== null) await keepNote(tx, actor, row.id, internalNote);
     await completeRequest(tx, requestId, row.id);
     return { number: row.number, isNew: true };
+  }
+
+  /** طرد يزيد على شحنة محفوظة ما زالت عند التاجر */
+  addParcel(
+    actor: Actor,
+    number: string,
+    { requestId, photoIds, ...parcel }: z.output<typeof addParcelBody>,
+    meta: RequestMeta,
+  ): Promise<Shipment> {
+    return this.#db.asActor(actor, async (tx) => {
+      const claim = { id: requestId, operation: "create" as const };
+      const existing = await claimRequest(tx, { actorId: actor.id }, claim);
+      if (existing) return viewShipment(tx, actor, existing);
+      const base = await shipmentSeen(tx, shipmentsInScope(actor), number);
+      const row = await growOrder(tx, base, { actor }, (now, order) =>
+        this.insertIn(
+          tx,
+          actor,
+          { ...sameCustomer(now), ...parcel, merchantId: now.merchantId, storeId: now.storeId },
+          { photoIds, order, expectedOriginBranchId: now.originBranchId },
+        ),
+      );
+      await linkGoodsPhotos(tx, row, photoIds, eq(photos.userId, actor.id));
+      await writeAudit(tx, meta, {
+        ...{ actor, action: "shipment.parcel_added", entity: { id: number, label: number } },
+        branchId: actor.branchId ?? row.originBranchId,
+        after: { addedParcel: row.number, parcelCount: row.parcelCount },
+      });
+      await completeRequest(tx, requestId, row.id);
+      return viewShipment(tx, actor, row.number);
+    });
   }
 
   /** شحنة واحدة في معاملة من يطلبها: من شاشتها، أو سطراً من ملف */
