@@ -10,7 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Archive, DatabaseBackup, History, type LucideIcon, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge, Button, Notice, Panel, PanelTitle, type Tone, textLink } from "@/components/ui";
+import { Badge, Button, Notice, Panel, PanelTitle, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { meQuery } from "@/lib/queries";
@@ -63,7 +63,7 @@ export function WithRecovery({ children }: { children: ReactNode }) {
 const inTrouble = (data: SystemRecovery) =>
   checks.flatMap(({ key, label }) => {
     const [caption, tone] = states[data[key].status];
-    return tone === "bad" || tone === "warn" ? [`${label}: ${caption}`] : [];
+    return tone === "bad" || tone === "warn" ? [{ text: `${label}: ${caption}`, tone }] : [];
   });
 
 function Recovery({
@@ -95,16 +95,16 @@ function Recovery({
     !query.isPaused &&
     !query.isPlaceholderData;
   const trouble = query.isError
-    ? ["تعذّر التحقق من حالة النسخ"]
+    ? [{ text: "تعذّر التحقق من حالة النسخ", tone: "bad" as const }]
     : query.data
       ? inTrouble(query.data)
       : [];
   return (
     <>
       {trouble.length > 0 && (
-        <Notice tone="bad">
-          <a href="#system-recovery" className={textLink}>
-            {trouble.join("، ")}
+        <Notice tone={trouble.some(({ tone }) => tone === "bad") ? "bad" : "warn"}>
+          <a href="#system-recovery" className="font-semibold underline underline-offset-4">
+            {trouble.map(({ text }) => text).join("، ")}
           </a>
         </Notice>
       )}
