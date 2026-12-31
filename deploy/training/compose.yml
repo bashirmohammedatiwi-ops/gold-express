@@ -81,7 +81,10 @@ services:
       - -c
       - |
         while true; do
-          sleep $$(( $$(date --date='tomorrow 03:00' +%s) - $$(date +%s) ))
+          # من بدأ بعد منتصف الليل يعيدها في الليلة نفسها، لا بعد يوم كامل
+          next=$$(date --date='today 03:00' +%s)
+          [ $$next -gt $$(date +%s) ] || next=$$(date --date='tomorrow 03:00' +%s)
+          sleep $$(( next - $$(date +%s) ))
           node src/cli/reset-training.ts || echo "the nightly reset failed"
         done
 
