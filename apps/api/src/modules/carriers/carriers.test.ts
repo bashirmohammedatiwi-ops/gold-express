@@ -289,6 +289,22 @@ describe("أخبارها والحساب", () => {
     );
     expect(rows).toEqual([{ kind: "cash_surplus", value: "2000" }]);
     expect(await ledgerFailures()).toEqual([]);
+    // نقدها ما زال عند الشركة: التسليم قائم، فلا بضاعة مقابل الأمانة ولا نقص تُحسب منه
+    const deposit = await b.owner.query("select id from cases where kind = 'cash_surplus'");
+    const decide = async (decision: string) => {
+      const res = await b.call(
+        b.cookies.admin,
+        "POST",
+        `/api/cases/${deposit.rows[0].id}/decision`,
+        {
+          ...{ decision, note: "سألنا الشركة", paper: "ق-1" },
+        },
+      );
+      return [res.statusCode, res.json().code];
+    };
+    expect(await decide("kept_goods")).toEqual([409, "delivery_stands"]);
+    expect(await decide("never_collected")).toEqual([422, "invalid"]);
+    expect(await decide("covers_debt")).toEqual([409, "no_debt"]);
   });
 
   test("الصافي لنا: يدخل الصندوق وحده، ويصير مال التجار جاهزاً", async () => {
