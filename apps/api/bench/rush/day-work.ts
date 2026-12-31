@@ -30,7 +30,7 @@ const asMember = (cookie: string) => ({
   cookie: `dahab_merchant=${cookie}`,
 });
 /** أوراق مجموعها هذا المبلغ */
-function notesOf(total: number): Record<string, number> {
+export function notesOf(total: number): Record<string, number> {
   let rest = total;
   const notes: Record<string, number> = {};
   for (const note of NOTES) {

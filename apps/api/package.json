@@ -22,7 +22,8 @@
     "bench:rush": "node bench/rush.ts",
     "bench:restore": "node bench/recovery.ts",
     "bench:pilot": "node bench/pilot.ts",
-    "bench:day": "node bench/day.ts"
+    "bench:day": "node bench/day.ts",
+    "bench:hot": "node bench/hot.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

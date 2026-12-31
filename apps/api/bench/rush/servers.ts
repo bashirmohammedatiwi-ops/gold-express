@@ -66,6 +66,8 @@ export class Servers {
         PGAPPNAME: SERVER_NAME,
       },
     });
+    // قياس توقف وسطه لا يترك سيرفره يعمل، فيجد الذي بعده منفذه مشغولاً
+    process.once("exit", () => child.kill());
     const server = { port, process: child, isUp: false };
     this.#all.push(server);
     const health: Ask = { method: "GET", path: "/api/health", headers: {} };
