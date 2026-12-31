@@ -2,13 +2,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { Agent, request } from "node:http";
+
+import { PORTAL_ORIGIN } from "../bench-config.ts";
 import { APP_URL } from "../env.ts";
 import { ORIGIN, SECRETS_KEY, someAddress } from "../harness.ts";
 
 const PORTS = [4201, 4202];
 export const SERVER_NAME = "bench_server";
-/** للبوابة عنوان وحدها، فلا تختلط جلسة بجلسة */
-export const PORTAL_ORIGIN = "http://localhost:3002";
 /** عبر PgBouncer إن كُتب عنوانه */
 const DATABASE_URL = process.env.RUSH_DATABASE_URL ?? APP_URL;
 const START_WITHIN = 30_000;
@@ -66,6 +66,8 @@ export class Servers {
         PGAPPNAME: SERVER_NAME,
       },
     });
+    // قياس توقف وسطه لا يترك سيرفره يعمل، فيجد الذي بعده منفذه مشغولاً
+    process.once("exit", () => child.kill());
     const server = { port, process: child, isUp: false };
     this.#all.push(server);
     const health: Ask = { method: "GET", path: "/api/health", headers: {} };

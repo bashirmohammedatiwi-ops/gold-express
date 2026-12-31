@@ -29,13 +29,14 @@ export function DecisionList({ items, health }: { items: Decision[]; health: Hea
     );
   return (
     <>
-      <HomeShortcuts branchOnly />
       <DecisionHealth health={health} />
       {show && (
         <DecisionFocus items={items}>
           {(visible) => <CompactDecisions items={visible} />}
         </DecisionFocus>
       )}
+      {/* بعد ما ينتظر: على الهاتف كانت تدفع المندوب الواقف إلى تحت الشاشة */}
+      <HomeShortcuts branchOnly />
     </>
   );
 }

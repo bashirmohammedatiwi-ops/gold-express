@@ -15,6 +15,9 @@ export const ACCOUNTANT = "07700000024";
 export const CUSTOMER_SERVICE = "07700000025";
 /** راجع apps/api/src/cli/demo/courier-scene.ts */
 export const COURIER = "07700000011";
+/** معه شحنتان، ويعمل الآخر تحته في اختبار «مندوبون يعملون معي» */
+export const MAIN_COURIER = "07790009002";
+export const HELPER = "07790009001";
 /** سلّم في أيام سابقة */
 export const OLD_COURIER = "07700000006";
 /** له حساب عندنا، وتطلب منصة أن تعمل باسمه. راجع apps/api/src/cli/demo/partner-scene.ts */

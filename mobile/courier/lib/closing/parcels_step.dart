@@ -59,7 +59,7 @@ class _ParcelsStepState extends ConsumerState<ParcelsStep> with Submitting {
     final missing = _day.server.missing;
     final isReady = unanswered.isEmpty && unsent == 0;
     return AppScreen(
-      title: unanswered.isEmpty ? 'إقفال اليوم' : 'قبل الإقفال',
+      title: unanswered.isEmpty ? 'إنهاء يومك' : 'قبل إنهاء يومك',
       subtitle: unanswered.isEmpty ? null : 'تنتظر جوابك: ${unanswered.length}',
       below: const StepsLine(closingSteps, at: 0),
       onBack: () => context.go('/account'),
@@ -193,7 +193,7 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// لا إقفال قبل أن تُعرف نتيجة كل شحنة
+/// لا ينتهي يومه قبل أن تُعرف نتيجة كل شحنة
 class _Unanswered extends StatelessWidget {
   const _Unanswered(this.stops, {required this.onNotReached});
   final List<WorkStop> stops;

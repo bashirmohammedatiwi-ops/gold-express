@@ -5,7 +5,7 @@ test.use({ storageState: ADMIN.session });
 
 test("تضيف الإدارة رسماً وترى ما يبقى من أجور الشهر، ثم تحذفه", async ({ page }) => {
   await page.goto("/official-fees");
-  const total = page.getByText("مجموع الرسوم").locator("..");
+  const total = page.getByText(/^يبقى لنا من أجور/).locator("..");
   const before = await total.textContent();
   await page.getByRole("button", { name: "أضف رسماً" }).click();
   const dialog = page.getByRole("dialog");

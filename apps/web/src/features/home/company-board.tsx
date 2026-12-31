@@ -7,7 +7,6 @@ import { NamedOptions } from "@/components/choices";
 import { FiltersButton } from "@/components/filters-button";
 import { Page } from "@/components/page";
 import {
-  Badge,
   Button,
   ButtonLink,
   DateField,
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { formatDay, formatNumber, isoDate } from "@/lib/format";
+import { formatDay, isoDate } from "@/lib/format";
 import { branchesQuery, overviewQuery, regionsQuery, useMe } from "@/lib/queries";
 import { CashPanel } from "./cash-panel";
 import { DayTable } from "./day-table";
@@ -273,15 +272,7 @@ function Decisions({ data, filters }: { data: Overview; filters: HomeFilters }) 
   const decisions = useDecisions(health, data, filters);
   return (
     <Panel>
-      <PanelTitle
-        aside={
-          decisions.length > 0 && (
-            <Badge tone="warn">الأمور المفتوحة: {formatNumber(decisions.length)}</Badge>
-          )
-        }
-      >
-        تحتاج قرارك
-      </PanelTitle>
+      <PanelTitle>تحتاج قرارك</PanelTitle>
       <DecisionHealth health={health} />
       {(decisions.length > 0 || !incomplete(health)) && <DecisionWork items={decisions} />}
     </Panel>

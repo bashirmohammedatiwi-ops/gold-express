@@ -16,6 +16,9 @@ export interface Weight {
   /** كيلوبايت مضغوطة: برامج الصفحة نفسها، ثم كل ما نزل حتى هدأت الشبكة */
   scripts: number;
   all: number;
+  /** كم طلباً حتى هدأت الشبكة، ومنها ما سأل سيرفرنا. كل واحد ينتظر دوره على شبكة الهاتف */
+  requests: number;
+  asks: number;
   /** ملي ثانية: ظهر العنوان، ثم هدأ المعالج بعد آخر ما جاء من السيرفر */
   shown: number;
   usable: number;
@@ -24,22 +27,24 @@ export interface Weight {
 /** ما يصل من الشبكة بحجمه المضغوط */
 async function meter(cdp: CDPSession) {
   const urls = new Map<string, string>();
+  const asked: string[] = [];
   const bytes = new Map<string, number>();
   cdp.on("Network.responseReceived", ({ requestId, response }) =>
     urls.set(requestId, response.url),
   );
   cdp.on("Network.loadingFinished", ({ requestId, encodedDataLength }) => {
     const url = urls.get(requestId);
+    if (url) asked.push(url);
     if (url) bytes.set(url, (bytes.get(url) ?? 0) + encodedDataLength);
   });
   await cdp.send("Network.enable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
-  return bytes;
+  return { bytes, asked };
 }
 
 export async function weigh(page: Page, path: string): Promise<Weight> {
   const cdp = await page.context().newCDPSession(page);
-  const bytes = await meter(cdp);
+  const { bytes, asked } = await meter(cdp);
   if (SLOW) {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await cdp.send("Network.emulateNetworkConditions", FAST_3G);
@@ -72,6 +77,8 @@ export async function weigh(page: Page, path: string): Promise<Weight> {
     path,
     scripts: kb((url) => own.has(new URL(url).pathname) || own.has(url)),
     all: kb(() => true),
+    requests: asked.length,
+    asks: asked.filter((url) => new URL(url).pathname.startsWith("/api/")).length,
     ...{ shown: Math.round(shown), usable: Math.round(Math.max(shown, usable)) },
   };
 }
@@ -93,10 +100,12 @@ export async function weighAll(
     const middle = times.toSorted((a, b) => a.usable - b.usable)[Math.floor(times.length / 2)];
     if (middle) weights.push(middle);
   }
-  console.log("| الصفحة | برامجها (ك.ب) | كل ما نزل (ك.ب) | ظهرت (م.ث) | صلحت (م.ث) |");
-  for (const { path, scripts, all, shown, usable } of weights.toSorted(
+  console.log(
+    "| الصفحة | برامجها (ك.ب) | كل ما نزل (ك.ب) | طلبات | منها للسيرفر | ظهرت (م.ث) | صلحت (م.ث) |",
+  );
+  for (const { path, scripts, all, requests, asks, shown, usable } of weights.toSorted(
     (a, b) => b.scripts - a.scripts,
   ))
-    console.log(`| ${path} | ${scripts} | ${all} | ${shown} | ${usable} |`);
+    console.log(`| ${path} | ${scripts} | ${all} | ${requests} | ${asks} | ${shown} | ${usable} |`);
   for (const { path, scripts } of weights) expect.soft(scripts, path).toBeLessThan(most);
 }

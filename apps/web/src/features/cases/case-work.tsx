@@ -1,12 +1,13 @@
 "use client";
 
 import { CASE_KIND_LABELS, type CaseDetail, type CompensationStep, problemOf } from "@dahab/shared";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useState } from "react";
 import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
 import { PackedPhotos, PhotoStrip } from "@/components/photo-strip";
-import { ListState, Panel, textLink, WorkPanel } from "@/components/ui";
+import { ListState, Opening, Panel, textLink, WorkPanel } from "@/components/ui";
 import { ChargePanel } from "@/features/charges/charge-panel";
 import { CompensationWork } from "@/features/compensations/compensation-work";
 import { CaseReports } from "@/features/couriers/courier-reports";
@@ -15,11 +16,14 @@ import { CaseOpeningPanel, isAboutOpening } from "@/features/old-balances/case-o
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { type DraftStep, useCaseActions } from "./case-actions";
-import { AssignDialog } from "./case-dialogs";
 import { CaseEvents, CaseFacts } from "./case-facts";
 import { CaseSummary } from "./case-summary";
 import { CaseWriting } from "./case-writing";
 import { type CaseWritingState, useCaseDetail } from "./use-case-detail";
+
+const AssignDialog = dynamic(() => import("./case-dialogs").then((module) => module.AssignDialog), {
+  loading: Opening,
+});
 
 const BACK = { href: "/cases", label: "رجوع إلى القضايا" };
 /** ما ينتظر هذا المستخدم الآن. الاعتراض وحده ممكن، لا منتظر */

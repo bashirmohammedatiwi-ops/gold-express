@@ -183,7 +183,9 @@ export async function createBranchWork(options?: Parameters<typeof createWorld>[
       listed_at = listed_at ${back}, kept_at = kept_at ${back},
       attempt_failed_at = attempt_failed_at ${back}, not_reached_at = not_reached_at ${back},
       postponed_to = postponed_to - ${days}`);
-    await w.owner.query(`update courier_days set day = day - ${days},
+    // يومان متتاليان لمندوب واحد: لا يمر أحدهما بمكان الآخر وهو ينتقل
+    await w.owner.query("update courier_days set day = day - 10000");
+    await w.owner.query(`update courier_days set day = day + 10000 - ${days},
       started_at = started_at ${back}, accepted_at = accepted_at ${back},
       closed_at = closed_at ${back}`);
     await w.owner.query(`update scan_sessions set created_at = created_at ${back}`);

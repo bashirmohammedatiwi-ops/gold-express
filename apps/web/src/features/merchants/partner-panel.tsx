@@ -95,7 +95,7 @@ function PartnerMerchants({ partnerId }: { partnerId: number }) {
   return (
     <>
       <div>
-        <DownloadButton name="partner-merchants" filters={{ id: partnerId }} />
+        <DownloadButton name="partner-merchants" filters={{ id: partnerId }} label="نزّل تجاره" />
       </div>
       {links.length > 0 && (
         <Table head={["التاجر", "رقمه عند الشريك", "يستلم ماله", "منذ", "الحالة"]}>

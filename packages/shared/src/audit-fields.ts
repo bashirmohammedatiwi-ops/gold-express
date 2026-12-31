@@ -93,6 +93,8 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   recipientPhone2: "هاتف الزبون الثاني",
   declaredValue: "قيمة البضاعة (د.ع)",
   pieces: "عدد القطع",
+  parcelCount: "عدد طرود الطلب",
+  addedParcel: "الطرد الذي أُضيف",
   description: "وصف البضاعة",
   notes: "ملاحظة للمندوب",
   courier: "المندوب",

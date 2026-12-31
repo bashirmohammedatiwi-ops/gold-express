@@ -7,7 +7,10 @@ import '../day/day_sync.dart';
 
 /// يمسح شحنات زميله أمامه. كل مسحة تنقل واحدة إلى عهدته هو
 class TakeScreen extends ConsumerStatefulWidget {
-  const TakeScreen({super.key});
+  const TakeScreen({super.key, this.back = '/help'});
+
+  /// من أين فتحها: المساعدة، أو قائمة من يعمل معه
+  final String back;
 
   @override
   ConsumerState<TakeScreen> createState() => _TakeScreenState();
@@ -41,12 +44,12 @@ class _TakeScreenState extends ConsumerState<TakeScreen> {
     title: 'آخذ شحنات زميل',
     subtitle: 'امسحها وزميلك أمامك',
     isBlue: true,
-    onBack: () => context.go('/help'),
+    onBack: () => context.go(widget.back),
     footer: [
       AppButton(
         _taken == 0 ? 'رجوع' : 'انتهيت، إلى دربي',
         kind: _taken == 0 ? ButtonKind.plain : ButtonKind.gold,
-        onPressed: () => context.go(_taken == 0 ? '/help' : '/day'),
+        onPressed: () => context.go(_taken == 0 ? widget.back : '/day'),
       ),
     ],
     children: [

@@ -4,19 +4,47 @@ import { can, OPERATIONS, type Operation, type Shipment } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button, Dialog } from "@/components/ui";
-import { AskAmountDialog } from "@/features/amounts/ask-amount-dialog";
-import { TakeBackDialog } from "@/features/amounts/take-back-dialog";
-import { ReportDialog } from "@/features/cases/report-dialog";
-import { AskChangeDialog } from "@/features/changes/ask-change-dialog";
-import { RecordCallDialog, RequestCallDialog } from "@/features/follow-ups/call-dialogs";
-import { OpenTicketDialog } from "@/features/tickets/open-ticket-dialog";
+import { Button, Dialog, Opening } from "@/components/ui";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { shipmentAmountsQuery, shipmentChangesQuery } from "@/lib/work-queries";
-import { OperationDialog } from "./operation-dialog";
+
+// كل نافذة تنزل حين يختارها، فالصفحة تُفتح كل دقيقة ولا يُسجل عليها إلا واحدة
+const AskAmountDialog = dynamic(
+  () => import("@/features/amounts/ask-amount-dialog").then((module) => module.AskAmountDialog),
+  { loading: Opening },
+);
+const TakeBackDialog = dynamic(
+  () => import("@/features/amounts/take-back-dialog").then((module) => module.TakeBackDialog),
+  { loading: Opening },
+);
+const ReportDialog = dynamic(
+  () => import("@/features/cases/report-dialog").then((module) => module.ReportDialog),
+  { loading: Opening },
+);
+const AskChangeDialog = dynamic(
+  () => import("@/features/changes/ask-change-dialog").then((module) => module.AskChangeDialog),
+  { loading: Opening },
+);
+const RecordCallDialog = dynamic(
+  () => import("@/features/follow-ups/call-dialogs").then((module) => module.RecordCallDialog),
+  { loading: Opening },
+);
+const RequestCallDialog = dynamic(
+  () => import("@/features/follow-ups/call-dialogs").then((module) => module.RequestCallDialog),
+  { loading: Opening },
+);
+const OpenTicketDialog = dynamic(
+  () => import("@/features/tickets/open-ticket-dialog").then((module) => module.OpenTicketDialog),
+  { loading: Opening },
+);
+const OperationDialog = dynamic(
+  () => import("./operation-dialog").then((module) => module.OperationDialog),
+  { loading: Opening },
+);
 
 /** ما حدث بكلام من يقوله. واسم العملية تحته كما يُكتب في السجل */
 const HAPPENED: Partial<Record<Operation, string>> = {

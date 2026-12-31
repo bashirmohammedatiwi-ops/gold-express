@@ -6,7 +6,7 @@ import { Panel, PanelTitle } from "@/components/ui";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { casesQuery } from "@/lib/work-queries";
-import { CaseRows } from "./case-list";
+import { CaseRows } from "./case-rows";
 
 /** مشاكل شحنة واحدة. يُبلَّغ عن جديدة من «ماذا حدث؟» */
 export function ShipmentCases({ number }: { number: string }) {

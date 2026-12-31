@@ -11,6 +11,7 @@ import {
   ownGoodsAskedQuery,
   ownPaperCheckBody,
   ownPaperMatches,
+  ownParcelBody,
   ownQuoteBody,
   ownQuoteSchema,
   ownShipmentBody,
@@ -166,6 +167,18 @@ export const merchantShipmentsModule: Module = {
       },
       async (request) =>
         writer.edit(memberOf(request), request.params.number, request.body, metaOf(request)),
+    );
+    app.post(
+      "/api/merchant-app/shipments/:number/parcels",
+      {
+        onRequest: createsShipments,
+        schema: { params: numberParam, body: ownParcelBody, response: { 201: ownShipmentSchema } },
+      },
+      async (request, reply) => {
+        const { number } = request.params;
+        const added = writer.addParcel(memberOf(request), number, request.body, metaOf(request));
+        return reply.status(201).send(await added);
+      },
     );
     const files = new PhotosService(db, photos);
     app.post(

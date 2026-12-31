@@ -61,11 +61,11 @@ const isOpen = ({ status }: ShipmentRow) => OPEN_STATUSES.includes(status);
 const isDelivered = ({ status }: ShipmentRow) =>
   (DELIVERED_STATUSES as readonly string[]).includes(status);
 
-const written = async (tx: Tx, id: number, patch: ShipmentPatch): Promise<ShipmentRow> =>
+export const written = async (tx: Tx, id: number, patch: ShipmentPatch): Promise<ShipmentRow> =>
   onlyRow(await tx.update(shipments).set(patch).where(eq(shipments.id, id)).returning());
 
 /** ينقل ما لم يدفعه الزبون منها. null إذا لم يبق ما يُنقل */
-async function moveFee(tx: Tx, from: ShipmentRow, to: ShipmentRow) {
+export async function moveFee(tx: Tx, from: ShipmentRow, to: ShipmentRow) {
   const fee = from.fee ?? 0;
   const moved = fee - (await feePaidBy(tx, from.id));
   if (moved <= 0) return null;
@@ -83,7 +83,7 @@ async function moveFee(tx: Tx, from: ShipmentRow, to: ShipmentRow) {
 }
 
 /** العملية تُكتب على طردها، وهذا على الطرد الآخر، فلا تتغير أجرته بلا أثر */
-const noteFee = (
+export const noteFee = (
   tx: Tx,
   before: ShipmentRow,
   after: ShipmentRow,

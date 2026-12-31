@@ -22,7 +22,8 @@ export const unauthenticated = () =>
 export const forbidden = (message = "لا تملك صلاحية لهذا الإجراء") =>
   new AppError(403, "forbidden", message);
 /** خارج النطاق يظهر كأنه غير موجود، فلا نكشف وجوده */
-export const notFound = (what = "السجل") => new AppError(404, "not_found", `${what} غير موجود`);
+export const notFound = (what = "السجل") =>
+  new AppError(404, "not_found", `${what} غير ${/^\S+ة( |$)/.test(what) ? "موجودة" : "موجود"}`);
 export const invalidField = (field: string, message: string) =>
   new AppError(422, "invalid", message, { [field]: message });
 

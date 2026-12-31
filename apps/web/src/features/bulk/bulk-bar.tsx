@@ -4,12 +4,12 @@ import { BULK_ACTIONS, type BulkAction, can, counted, MOST_BULK, onlyReads } fro
 import { UserRoundCheck, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Button, Menu, MenuButton, StickyBar } from "@/components/ui";
+import { Button, Menu, MenuButton, Opening, StickyBar } from "@/components/ui";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { useMe } from "@/lib/queries";
 
 const BulkDialog = dynamic(() => import("./bulk-dialog").then((module) => module.BulkDialog), {
-  loading: () => <p role="status">جارٍ فتح المعاينة…</p>,
+  loading: Opening,
 });
 
 const IN_MENU: readonly BulkAction[] = ["confirm_return", "resend", "cancel"];

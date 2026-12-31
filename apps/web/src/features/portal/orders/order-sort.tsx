@@ -26,7 +26,7 @@ export function OrderSort({
   return (
     <FilterSelect
       label="ترتيب الطلبات"
-      className="sm:w-56!"
+      className="shrink-0 grow-0! sm:w-56!"
       value={sorting.sort ? `${sorting.sort}:${sorting.order}` : ""}
       onChange={(event) => {
         const [sort = "", order = ""] = event.target.value.split(":");

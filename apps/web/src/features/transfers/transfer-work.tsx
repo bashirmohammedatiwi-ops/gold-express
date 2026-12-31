@@ -133,7 +133,7 @@ function Sent({ transfer }: Props) {
           <Badge tone={transfer.isLate ? "bad" : "neutral"}>
             {transfer.isLate ? "تأخر استلامه" : TRANSFER_STATUS_LABELS[status]}
           </Badge>
-          <DownloadButton name="cash-transfer" filters={{ id }} />
+          <DownloadButton name="cash-transfer" filters={{ id }} label="نزّل الورقة" />
         </div>
       </div>
       {isLeaving && counted !== null && required !== null && (

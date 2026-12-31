@@ -1037,6 +1037,20 @@
       "when": 1798667784791,
       "tag": "0156_scan_replay",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1798735645454,
+      "tag": "0157_box_check_per_box",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1798742939688,
+      "tag": "0158_ask_place_once",
+      "breakpoints": true
     }
   ]
 }

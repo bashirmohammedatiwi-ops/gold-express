@@ -8,19 +8,20 @@ String moneyText(int amount) => amount == 0 ? 'مدفوعة' : formatNumber(amou
 
 /// ما يجب أن يعرفه عن الشحنة قبل أن يصل
 class StopPills extends StatelessWidget {
-  const StopPills(this.stop, {super.key, required this.maxVisits});
+  const StopPills(this.stop, {super.key, required this.maxVisits, required this.highValueFrom});
   final CourierStop stop;
   final int maxVisits;
 
-  /// فوقها يحتاج التسليم إثباتاً
-  static const _highValue = 500000;
+  /// فوقها يحتاج التسليم إثباتاً. null في قائمة حُفظت قبل أن يرسله السيرفر
+  final int? highValueFrom;
 
   @override
   Widget build(BuildContext context) {
     final pills = [
       if (stop.isFromBefore) Pill(stop.dayNumber == 2 ? 'من أمس' : 'يومها ${stop.dayNumber} معك'),
       if (stop.visit >= maxVisits) const Pill('الزيارة الأخيرة', tone: PillTone.bad),
-      if (stop.value > _highValue) const Pill('قيمة عالية', tone: PillTone.moving),
+      if (highValueFrom case final from? when stop.value > from)
+        const Pill('قيمة عالية', tone: PillTone.moving),
     ];
     return pills.isEmpty
         ? const SizedBox.shrink()

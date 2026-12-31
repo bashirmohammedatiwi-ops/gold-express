@@ -7,7 +7,7 @@
 import { readFile } from "node:fs/promises";
 import { Client, escapeIdentifier } from "pg";
 import { addMoneyHistory } from "../src/cli/demo/money-history.ts";
-import { addShipmentDays } from "../src/cli/demo/shipment-days.ts";
+import { addBranchWork, addShipmentDays } from "../src/cli/demo/shipment-days.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { APP_URL, OWNER_URL, SERVER_URL } from "./env.ts";
 
@@ -34,6 +34,7 @@ const run = async (file: string) =>
 // الأقدم أولاً: أرقام الشحنات تتبع أيامها كما في الحقيقة، وعليه تعتمد قراءة الأيام
 await run("big-merchant");
 await addShipmentDays(owner, days, perDay);
+await addBranchWork(owner);
 await run("repeats");
 await addMoneyHistory(owner);
 for (const file of [
@@ -44,6 +45,7 @@ for (const file of [
   "branch-days",
   "owners",
   "outside",
+  "office",
 ])
   await run(file);
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);

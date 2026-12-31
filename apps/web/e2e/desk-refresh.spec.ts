@@ -31,8 +31,10 @@ test("فشل التحديث يعلّق المسح والجرد ويحفظ الب
   await page.goto("/store");
   const search = page.getByLabel("ابحث عن فرع أو مندوب أو تاجر");
   await search.fill("المتجر");
-  const refresh = page.getByRole("button", { name: "تحديث أعمال المخزن" });
-  const first = page.getByRole("button", { name: /سلّم راجع المتجر الأول/ });
+  const refresh = page.getByRole("button", { name: /^آخر تحديث/ });
+  const first = page
+    .getByRole("list", { name: "أعمال الخارج" })
+    .getByRole("button", { name: /سلّم راجع المتجر الأول/ });
   const count = page.getByRole("button", { name: "جرد المخزن" });
   await expect(first).toBeEnabled();
   status = 429;
@@ -47,7 +49,11 @@ test("فشل التحديث يعلّق المسح والجرد ويحفظ الب
   await refresh.click();
   await expect(search).toHaveValue("المتجر");
   await expect(first).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /سلّم راجع المتجر الثاني/ })).toBeEnabled();
+  await expect(
+    page
+      .getByRole("list", { name: "أعمال الخارج" })
+      .getByRole("button", { name: /سلّم راجع المتجر الثاني/ }),
+  ).toBeEnabled();
   await expect(count).toBeEnabled();
   status = 403;
   await refresh.click();
@@ -88,7 +94,6 @@ test("نقرتان فوريتان لا تفتحان مسحين ويزول الق
     });
     await expect.poll(() => starts).toEqual(["to_merchant"]);
     await expect(page.getByText(/جارٍ فتح المسح/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "تحديث أعمال المخزن" })).toBeDisabled();
     await expect(count).toBeDisabled();
   } finally {
     release();

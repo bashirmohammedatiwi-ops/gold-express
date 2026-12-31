@@ -35,4 +35,17 @@ test("طلب في طردين: التاجر يرى ما يبقى له من الط
   await fitsPhone(page, "parcels-portal-order");
   await page.getByRole("listitem").filter({ hasText: "الطرد 2" }).getByRole("link").click();
   await expect(page.getByText("طرد 2 من 2 من طلب واحد")).toBeVisible();
+
+  // نسي طرداً، والطلب ما زال عنده
+  await page.getByRole("button", { name: "أضف طرداً" }).click();
+  const adding = page.getByRole("dialog", { name: "الطرد 3 من الطلب نفسه" });
+  await adding.getByLabel("مبلغ هذا الطرد (د.ع)").fill("10000");
+  await fitsPhone(page, "parcels-portal-add");
+  await adding.getByRole("button", { name: "أضف الطرد 3" }).click();
+  const done = page.getByRole("dialog", { name: "أُضيف الطرد 3" });
+  await expect(done.getByText("صار «من 3»")).toBeVisible();
+  await fitsPhone(page, "parcels-portal-added");
+  await done.getByRole("button", { name: "أغلق" }).click();
+  await expect(page.getByText("طرد 2 من 3 من طلب واحد")).toBeVisible();
+  await expect(page.getByText("عنها كلها: 85,000")).toBeVisible();
 });

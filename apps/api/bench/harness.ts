@@ -13,7 +13,7 @@ import {
   totpStep,
 } from "../src/lib/crypto.ts";
 import { createSecrets } from "../src/modules/auth/secrets.ts";
-import { benchConfig, ORIGIN } from "./bench-config.ts";
+import { benchConfig, CARRIERS_ORIGIN, ORIGIN, PORTAL_ORIGIN } from "./bench-config.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
 const PASSWORD = "bench-only-password";
@@ -38,6 +38,10 @@ export const someAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;
 
 /** جلسة موظف، أو كوكي من يدخل من باب آخر باسمه */
 export type Session = string | Record<string, string>;
+const originOf = (url: string) => {
+  if (url.startsWith("/api/merchant-app/")) return PORTAL_ORIGIN;
+  return url.startsWith("/api/carrier-app/") ? CARRIERS_ORIGIN : ORIGIN;
+};
 export async function call(
   session: Session,
   method: "GET" | "POST",
@@ -48,7 +52,7 @@ export async function call(
     method,
     url,
     remoteAddress: someAddress(),
-    headers: { origin: ORIGIN },
+    headers: { origin: originOf(url) },
     cookies: typeof session === "string" ? { dahab_session: session } : session,
     ...(payload ? { payload } : {}),
   });
@@ -100,7 +104,14 @@ export async function timed(run: () => Promise<unknown>): Promise<number> {
   await run();
   return performance.now() - started;
 }
-/** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في الذاكرة */
+/**
+ * ما يسبق القياس: كل مسار مرة على الأقل، فأول فتح يقيس القرص لا عملنا. وحتى يستقر ما يُحفظ من خطط
+ * الاستعلامات (db/remembering-client.ts): عشرون مرة قبل الحفظ، وخمس في كل اتصال، ثم حكم ثانٍ بعد
+ * عشرين. سيرفر يعمل من ساعة تجاوز هذا كله، فهو ما نقيسه. BENCH_COLD=1 يقيس أول الفتح
+ */
+const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 80;
+const SETTLING_MS = 25_000;
+/** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في ذاكرة السيرفر */
 export async function measure(
   name: string,
   target: number,
@@ -108,14 +119,23 @@ export async function measure(
   urls: string[],
   bodies: object[] = [],
 ) {
+  const ask = (round: number) => {
+    const body = bodies[round % bodies.length];
+    return call(session, body ? "POST" : "GET", urls[round % urls.length] ?? "", body);
+  };
+  // حد الموظف الواحد 1200 طلب في الدقيقة، ونحن نطلب بلا توقف
+  await owner.query("delete from rate_counters");
+  const different = Math.min(ROUNDS, Math.max(urls.length, bodies.length));
+  const before = SETTLED_AFTER && Math.max(SETTLED_AFTER, different);
+  const started = performance.now();
+  for (let round = 0; round < before; round++) {
+    if (round >= different && performance.now() - started > SETTLING_MS) break;
+    await ask(round);
+  }
   const times: number[] = [];
   const isEnough = (round: number) =>
     round >= ROUNDS || (round >= FEWEST_ROUNDS && times.reduce((a, b) => a + b, 0) > MS_FOR_EACH);
-  for (let round = 0; !isEnough(round); round++) {
-    const url = urls[round % urls.length] ?? "";
-    const body = bodies[round % bodies.length];
-    times.push(await timed(() => call(session, body ? "POST" : "GET", url, body)));
-  }
+  for (let round = 0; !isEnough(round); round++) times.push(await timed(() => ask(round)));
   record(name, target, times);
 }
 

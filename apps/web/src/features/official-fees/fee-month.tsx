@@ -19,7 +19,10 @@ export function FeeMonth({ month }: { month: OfficialFeeMonth }) {
           ...month.due.map(
             ({ name, amount }) => [name, <Dinars key={name} amount={amount} />] as const,
           ),
-          ["مجموع الرسوم", <Dinars key="مجموع الرسوم" amount={owed} />],
+          // رسم واحد هو مجموعها
+          ...(month.due.length === 1
+            ? []
+            : [["مجموع الرسوم", <Dinars key="مجموع الرسوم" amount={owed} />] as const]),
           [
             "دُفع في هذا الشهر من المصروفات",
             <Dinars key="دُفع في هذا الشهر من المصروفات" amount={month.paid} />,

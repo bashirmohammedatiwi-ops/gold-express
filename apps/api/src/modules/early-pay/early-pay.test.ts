@@ -11,6 +11,7 @@ import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts"
 import { forgetLimits, putInBox, resetMoney } from "../../../test/money.ts";
 import type { Person } from "../../../test/world.ts";
 import { cleanUp } from "../../cleanup.ts";
+import { checksSince } from "../ledger-checks/checks.ts";
 
 let w: BranchWork;
 let courier: Person;
@@ -213,6 +214,38 @@ describe("الحالات المتفق عليها للدفع عند التسلي�
     expect(await now()).toEqual({ due: 0, used: 0 });
   });
 });
+
+test("صُحح التسليم ومال التاجر مع حامله ثم عاد به: لا شيء للتاجر ولا عليه", async () => {
+  await grant();
+  const [number = ""] = await deliver();
+  await fillBox();
+  const { id } = await posted<PayoutDetail>(cashier, "payouts", {
+    ...{ merchantId: shop, amount: null, method: "sent" },
+  });
+  await posted(manager, `payouts/${id}/approve`, {});
+  await posted(cashier, `payouts/${id}/send`, { carrierId: w.people.courier2.id });
+  expect((await correct(manager, number)).statusCode).toBe(200);
+  expect(await brokenDues()).toEqual([]);
+  const back = await posted<PayoutDetail>(cashier, `payouts/${id}/bring-back`, { note: "مغلق" });
+  // لم يبقَ له فيها شيء، فلا تخرج مرة ثانية
+  expect(back).toMatchObject({ status: "cancelled", amount: 0 });
+  expect(await brokenDues()).toEqual([]);
+  expect(await balance()).toMatchObject({ due: 0, owes: 0, reserved: 0, waiting: 0 });
+  // وتسليمها من جديد يُدفع كأي تسليم
+  await w.mustAct(w.cookies.courier, number, "deliver");
+  await prove();
+  expect(await balance()).toMatchObject({ available: 45_000, owes: 0 });
+  await bringCash(48_000);
+  expect(await balance()).toMatchObject({ due: 45_000, available: 45_000 });
+  expect(await brokenDues()).toEqual([]);
+});
+
+/** ما يقوله فحص الدفتر الليلي عن أسطر التجار */
+const brokenDues = async () => {
+  const check = checksSince(new Date(0)).merchant_dues;
+  const { rows } = await w.db.asSystem((tx) => tx.execute(check));
+  return rows;
+};
 
 describe("ما يُدفع قبل وصول نقده", () => {
   test("بقي من السقف 50,000 وسُلّمت ثلاث: واحدة جاهزة، وهي الأقدم", async () => {

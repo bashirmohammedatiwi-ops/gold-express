@@ -102,7 +102,7 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   );
 
   List<Widget> _atDoor(WorkDay day, WorkStop stop, Proofing proofing, Missing missing) {
-    final next = widget.isCurrent ? day.nextAfter(stop.area, except: stop.number) : null;
+    final next = widget.isCurrent ? day.nextAfter(stop) : null;
     final hasCode = (proofing.code ?? stop.stop.proof.code) != null;
     return [
       if (stop.back case final back? when stop.mayDeliver) BackCard(stop, back),
@@ -112,6 +112,8 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
           StopTicket(
             stop,
             maxVisits: day.server.maxVisits,
+            highValueFrom: day.server.highValueFrom,
+            rest: day.restOfOrder(stop),
             order: widget.isCurrent ? day.visited + 1 : null,
             proof: [
               if (proofing.photo case final photo?)

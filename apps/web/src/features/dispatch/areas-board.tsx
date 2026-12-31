@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PhoneFilters } from "@/components/phone-filters";
 import {
   Button,
   FilterSelect,
@@ -53,7 +54,7 @@ function AreaTotals({ areas }: { areas: AreaCouriers[] }) {
     <dl
       aria-label="إجمالي المناطق المعروضة"
       aria-live="polite"
-      className="grid grid-cols-3 divide-x divide-line rounded-control bg-brand-tint py-3 text-center"
+      className="flex flex-wrap gap-x-5 gap-y-1 text-sm"
     >
       {(
         [
@@ -62,9 +63,9 @@ function AreaTotals({ areas }: { areas: AreaCouriers[] }) {
           ["مندوبون مختلفون", couriers.size],
         ] as const
       ).map(([label, value]) => (
-        <div key={label} className="flex flex-col-reverse justify-end gap-1 px-1">
-          <dt className="text-xs font-semibold text-muted sm:text-sm">{label}</dt>
-          <dd className="figure text-xl text-link sm:text-2xl">{formatNumber(value)}</dd>
+        <div key={label} className="flex gap-1.5">
+          <dt className="text-muted">{label}</dt>
+          <dd className="font-bold tabular-nums">{formatNumber(value)}</dd>
         </div>
       ))}
     </dl>
@@ -115,23 +116,25 @@ export function AreasBoard({ branch: { id, name, back } }: { branch: WorkBranch 
       <Panel className="grid grid-cols-1 gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <SearchInput label="اسم المنطقة أو المندوب" value={search} onChange={setSearch} />
-          <FilterSelect
-            label="الموقع"
-            value={zone ?? ""}
-            onChange={(event) => setFilters({ zone: event.target.value })}
-          >
-            <option value="">المركز والأطراف</option>
-            <LabelOptions labels={ZONE_NAMES} />
-          </FilterSelect>
-          <FilterSelect
-            label="ترتيب المناطق"
-            value={sort}
-            onChange={(event) => setSort(event.target.value)}
-          >
-            <option value="waiting">الأكثر انتظاراً</option>
-            <option value="coverage">الأقل مندوبين</option>
-            <option value="name">اسم المنطقة</option>
-          </FilterSelect>
+          <PhoneFilters chosen={[zone, sort !== "waiting"]}>
+            <FilterSelect
+              label="الموقع"
+              value={zone ?? ""}
+              onChange={(event) => setFilters({ zone: event.target.value })}
+            >
+              <option value="">المركز والأطراف</option>
+              <LabelOptions labels={ZONE_NAMES} />
+            </FilterSelect>
+            <FilterSelect
+              label="ترتيب المناطق"
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              <option value="waiting">الأكثر انتظاراً</option>
+              <option value="coverage">الأقل مندوبين</option>
+              <option value="name">اسم المنطقة</option>
+            </FilterSelect>
+          </PhoneFilters>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Toggle pressed={!gap} onChange={() => setFilters({ gap: "" })}>

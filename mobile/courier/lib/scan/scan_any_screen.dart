@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../day/current_stop.dart';
 import '../day/day_sync.dart';
 import '../day/work_day.dart';
+import 'choose_among.dart';
 
 /// أي ملصق: زبون في قائمته تُفتح شاشته ولو بلا إنترنت، وغيره يُسأل عنه قبل أن يبدأ كشف
 class ScanAnyScreen extends ConsumerStatefulWidget {
@@ -22,18 +23,7 @@ class _ScanAnyScreenState extends ConsumerState<ScanAnyScreen> with Submitting {
   Future<String> _read(String written) async {
     final code = normalizeCode(written);
     final found = ref.read(workDayProvider)?.scanned(code) ?? const <WorkStop>[];
-    if (found.length > 1) {
-      throw ApiFailure(409, 'choose_parcel', 'هذا الرقم لأكثر من شحنة معك', const {}, [
-        for (final WorkStop(:number, :stop) in found)
-          ParcelChoice(
-            code: number,
-            number: number,
-            recipientName: stop.recipientName,
-            merchantName: stop.merchantName,
-            branchName: null,
-          ),
-      ]);
-    }
+    if (found.length > 1) throw chooseAmong(found);
     if (found.isEmpty) {
       setState(() => _foreign = code);
       return 'قرأنا $code';

@@ -49,7 +49,7 @@ export function ListTotals({
     <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <b className="figure text-lg">{countText(data)}</b>
       {loaded > 0 && loaded < count && (
-        <span className="text-sm text-muted">المحمّل {formatNumber(loaded)}</span>
+        <span className="text-sm text-muted">المعروض {formatNumber(loaded)}</span>
       )}
       {isMore ? (
         <span className="text-sm text-muted">ضيّق البحث لحساب المبالغ بدقة.</span>

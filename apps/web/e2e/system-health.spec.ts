@@ -85,6 +85,15 @@ for (const width of [1440, 360]) {
       formatDateTime(snapshot.archive.failingSince ?? ""),
     );
     await expect(card.locator("time").first()).toHaveText(formatDateTime(checkedAt));
+    // الإعدادات أولاً، وما تعطّل من النسخ بسطر فوقها يوصل إلى تفاصيله
+    const trouble = page.locator('main a[href="#system-recovery"]');
+    await expect(trouble).toHaveText("أرشفة التغييرات: تعطّل، تجربة الاستعادة: متأخر");
+    const places = await Promise.all(
+      [trouble, page.locator('main li a[href="/settings/prices"]'), card].map(
+        async (part) => (await part.boundingBox())?.y ?? 0,
+      ),
+    );
+    expect(places).toEqual([...places].sort((a, b) => a - b));
     await capture(page, width === 360 ? "recovery-mobile" : "recovery");
     const refresh = card.getByRole("button", { name: "تحديث حالة النسخ" });
     await refresh.click();
@@ -95,6 +104,7 @@ for (const width of [1440, 360]) {
     await expect(card.getByText("نسخة تدريب")).toHaveCount(2);
     await expect(card.getByText("غير مفعّل")).toBeVisible();
     await expect(card.getByText("ضمن المهلة")).toHaveCount(0);
+    await expect(trouble).toHaveCount(0);
     expect(requests).toEqual(["GET", "GET", "GET"]);
   });
 }

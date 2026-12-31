@@ -98,6 +98,9 @@ export default function UserPage() {
   );
 }
 
+/** ما يُقرأ بنظرة لا يحتاج بحثاً */
+const FEW = 8;
+
 /** صلاحيات دوره بأسمائها. تغييرها من شاشة الأدوار، فتسري على كل من يحمله */
 function Abilities({ user }: { user: User }) {
   const roles = useQuery(rolesQuery).data;
@@ -120,17 +123,19 @@ function Abilities({ user }: { user: User }) {
           · {placeOf(user)}
         </p>
         <RoleAccess role={role} roles={roles} />
-        <div className="flex flex-wrap gap-2 items-center">
-          <SearchInput label="ابحث في صلاحيات الموظف" value={filter} onChange={setFilter} />
-          <Toggle pressed={sensitive} onChange={setSensitive}>
-            الحساسة فقط
-          </Toggle>
-          <span role="status" className="text-sm text-muted">
-            {shown.length
-              ? `المعروض ${formatNumber(shown.length)} من ${formatNumber(granted.length)}`
-              : "لا توجد صلاحيات مطابقة"}
-          </span>
-        </div>
+        {granted.length > FEW && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <SearchInput label="ابحث في صلاحيات الموظف" value={filter} onChange={setFilter} />
+            <Toggle pressed={sensitive} onChange={setSensitive}>
+              الحساسة فقط
+            </Toggle>
+            <span role="status" className="text-sm text-muted">
+              {shown.length
+                ? `المعروض ${formatNumber(shown.length)} من ${formatNumber(granted.length)}`
+                : "لا توجد صلاحيات مطابقة"}
+            </span>
+          </div>
+        )}
       </div>
       <ul className="flex flex-wrap gap-2 px-5 pb-5">
         {shown.map((permission) => (

@@ -12,7 +12,20 @@ export interface MoreParcel {
   pieces: string;
   description: string;
 }
-const EMPTY = { codAmount: "", declaredValue: "", pieces: "1", description: "" };
+export const NO_PARCEL = { codAmount: "", declaredValue: "", pieces: "1", description: "" };
+
+/** كما يُرسل إلى السيرفر */
+export const parcelBody = ({
+  codAmount,
+  declaredValue,
+  pieces,
+  description,
+}: Omit<MoreParcel, "id">) => ({
+  codAmount: Number(codAmount),
+  declaredValue: numberOrNull(declaredValue),
+  pieces: Number(pieces),
+  description: description || null,
+});
 
 /** بقية طرود الطلب بعد أولها. فارغة لأكثر الشحنات */
 export function useMoreParcels() {
@@ -23,7 +36,7 @@ export function useMoreParcels() {
   }));
   return {
     parcels,
-    add: () => setParcels([...parcels, { id: crypto.randomUUID(), ...EMPTY }]),
+    add: () => setParcels([...parcels, { id: crypto.randomUUID(), ...NO_PARCEL }]),
     write: (id: string, now: Partial<MoreParcel>) =>
       setParcels(parcels.map((parcel) => (parcel.id === id ? { ...parcel, ...now } : parcel))),
     remove: (id: string) => setParcels(parcels.filter((parcel) => parcel.id !== id)),
@@ -33,12 +46,7 @@ export function useMoreParcels() {
     sum: goods.reduce((sum, { codAmount }) => sum + codAmount, 0),
     needsPhoto: (asked: GoodsAsked) => goods.some((one) => needsGoodsPhoto(asked, one)),
     /** كما يرسلها النموذج */
-    body: parcels.map(({ pieces, description }, i) => ({
-      codAmount: goods[i]?.codAmount ?? 0,
-      declaredValue: goods[i]?.declaredValue ?? null,
-      pieces: Number(pieces),
-      description: description || null,
-    })),
+    body: parcels.map(parcelBody),
   };
 }
 export type MoreParcels = ReturnType<typeof useMoreParcels>;

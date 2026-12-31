@@ -1,0 +1,2 @@
+DROP INDEX "box_checks_one_open";--> statement-breakpoint
+CREATE UNIQUE INDEX "box_checks_one_open" ON "box_checks" USING btree ("owner_id",coalesce("branch_id", 0)) WHERE "box_checks"."closed_at" is null;

@@ -13,11 +13,17 @@ class StopTicket extends StatelessWidget {
     this.stop, {
     super.key,
     required this.maxVisits,
+    required this.highValueFrom,
+    this.rest = const [],
     this.order,
     this.proof = const [],
   });
   final WorkStop stop;
   final int maxVisits;
+  final int? highValueFrom;
+
+  /// بقية طلبه مما معه
+  final List<WorkStop> rest;
 
   /// الوقفة رقم كم من يومه، للذي أمامه الآن وحده
   final int? order;
@@ -53,10 +59,11 @@ class StopTicket extends StatelessWidget {
         ),
         Text(stop.name, style: Texts.title.copyWith(fontSize: 27)),
         Text(address, style: Texts.body.copyWith(fontSize: 17)),
-        StopPills(stop.stop, maxVisits: maxVisits),
+        StopPills(stop.stop, maxVisits: maxVisits, highValueFrom: highValueFrom),
         // لا يخرج من عند الباب وبقية الطلب في سيارته
         if (parcel != null)
           _Remark(LucideIcons.package, 'طرد ${parcel.no} من ${parcel.of} من طلب واحد'),
+        if (rest.isNotEmpty) _Remark(LucideIcons.packagePlus, _restText),
         if (customerPlace != null)
           const _Remark(LucideIcons.locateFixed, 'أرسل موقعه، والخريطة تفتح عليه'),
         if (notes != null) _Remark(LucideIcons.stickyNote, notes),
@@ -69,6 +76,13 @@ class StopTicket extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// لا يعطيه واحدة وينسى أختها، ويقبض كل واحدة وحدها
+  String get _restText {
+    final amount = rest.fold(0, (sum, one) => sum + one.amount);
+    final money = amount == 0 ? 'بلا نقد' : 'مبلغها ${formatNumber(amount)}';
+    return 'معك من طلبه ${countParcels(rest.length)} غيرها، $money. تظهر بعدها';
   }
 
   /// رد التاجر على المبلغ الذي طلبه الزبون. ما يرجع منها له بطاقته

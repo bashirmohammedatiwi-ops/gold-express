@@ -52,7 +52,7 @@ void main() {
     await tester.tap(find.text('الكاميرا'));
     await tester.pumpAndSettle();
     expect(phone.countTo('POST /courier-app/shown'), 1);
-    await tester.tap(find.text('تم، أكمل الإقفال'));
+    await tester.tap(find.text('تم، أكمل إنهاء يومك'));
     await tester.pumpAndSettle();
     expect(find.text('1 تبقى معك'), findsOneWidget);
     expect(find.textContaining('المشرف يعدّها أمامك'), findsOneWidget);
@@ -156,7 +156,7 @@ void main() {
     expect(find.text('لا يبقى معك شيء'), findsOneWidget);
   });
 
-  testWidgets('يرى فرق نقده ويجيب، ثم يُقفل يومه', (tester) async {
+  testWidgets('يرى فرق نقده ويجيب، ثم ينتهي يومه', (tester) async {
     late final Phone phone;
     phone = await openClosing(
       tester,
@@ -181,7 +181,7 @@ void main() {
     await tester.tap(find.text('العدّ صحيح، 1,668,000'));
     await tester.pumpAndSettle();
     expect(phone.lastTo('POST /cash-closings/9/answer'), {'answer': 'agreed'});
-    expect(find.text('أُقفل يومك'), findsOneWidget);
+    expect(find.text('انتهى يومك'), findsOneWidget);
     expect(find.textContaining('لا يُخصم منك شيء'), findsOneWidget);
     expect(find.text('العدّ صحيح، 1,668,000'), findsNothing);
   });
@@ -196,10 +196,10 @@ void main() {
     phone.day = day([], state: 'closed');
     await tester.pump(const Duration(seconds: 16));
     await tester.pumpAndSettle();
-    expect(find.text('أُقفل يومك'), findsOneWidget);
+    expect(find.text('انتهى يومك'), findsOneWidget);
   });
 
-  testWidgets('من فتح تطبيقه بعد الإقفال يعرف أن نقده ما زال عليه', (tester) async {
+  testWidgets('من فتح تطبيقه بعد إنهاء اليوم يعرف أن نقده ما زال عليه', (tester) async {
     await openDay(tester, day([], state: 'closed', over: {'cash': 75000, 'commission': 3000}));
     expect(find.text('72,000 بعد أن تأخذ عمولتك'), findsOneWidget);
     await tester.tap(find.text('سلّم نقدك للمحاسب'));

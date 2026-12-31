@@ -4,12 +4,13 @@
  */
 import { randomInt, randomUUID } from "node:crypto";
 import { NOTES } from "@dahab/shared";
+import { PORTAL_ORIGIN } from "../bench-config.ts";
 import { OPEN, PAGE } from "../harness.ts";
 import { order } from "../link.ts";
 import type { DayBranch, DayPeople, Load } from "./day-people.ts";
 import type { Job } from "./pace.ts";
 import { asStaff, type Parcel } from "./people.ts";
-import { type Ask, PORTAL_ORIGIN, type Servers } from "./servers.ts";
+import type { Ask, Servers } from "./servers.ts";
 import type { Saved } from "./work.ts";
 
 export interface DaySaved extends Saved {
@@ -29,7 +30,7 @@ const asMember = (cookie: string) => ({
   cookie: `dahab_merchant=${cookie}`,
 });
 /** أوراق مجموعها هذا المبلغ */
-function notesOf(total: number): Record<string, number> {
+export function notesOf(total: number): Record<string, number> {
   let rest = total;
   const notes: Record<string, number> = {};
   for (const note of NOTES) {

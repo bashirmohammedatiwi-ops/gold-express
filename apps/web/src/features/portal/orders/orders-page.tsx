@@ -103,7 +103,6 @@ export function OrdersPage() {
         <SearchInput label="اسم الزبون أو هاتفه أو رقم الطلب" value={text} onChange={setText} />
         <LabelFinder storeId={storeId} />
         {canPrint && <PaperCount key={`${me.memberId}/${storeId}`} storeId={storeId} />}
-        <OrderSort sorting={sorting} onChange={setFilters} />
         {channel && (
           <Toggle pressed onChange={() => setFilters({ channel: "" })}>
             {channel === "none" ? "دون قناة بيع" : "قناة البيع المحددة"} ×
@@ -154,6 +153,28 @@ export function OrdersPage() {
               </div>
             </FiltersButton>
           </span>
+          {marks.map(({ mark, text, count }) => (
+            <Toggle
+              key={mark}
+              pressed={filters.mark === mark}
+              onChange={() => open({ place, mark: filters.mark === mark ? "" : mark })}
+            >
+              {text} <Count of={count} />
+            </Toggle>
+          ))}
+          {place === "arrived" && !view && !isSearching && (
+            <>
+              <Toggle
+                pressed={filters.mark === "today"}
+                onChange={() => open({ place, mark: "today" })}
+              >
+                اليوم <Count of={counts?.deliveredToday} />
+              </Toggle>
+              <Toggle pressed={filters.mark === ""} onChange={() => open({ place })}>
+                كل ما وصل
+              </Toggle>
+            </>
+          )}
           {counts && counts.needs > 0 && (
             <Toggle
               pressed={view === "needs" && !isSearching}
@@ -181,34 +202,9 @@ export function OrdersPage() {
           >
             انتهى بلا توصيل
           </Toggle>
+          <OrderSort sorting={sorting} onChange={setFilters} />
         </Strip>
       </div>
-      {marks.length > 0 && (
-        <Strip>
-          {marks.map(({ mark, text, count }) => (
-            <Toggle
-              key={mark}
-              pressed={filters.mark === mark}
-              onChange={() => open({ place, mark: filters.mark === mark ? "" : mark })}
-            >
-              {text} <Count of={count} />
-            </Toggle>
-          ))}
-        </Strip>
-      )}
-      {place === "arrived" && !view && !isSearching && (
-        <Strip>
-          <Toggle
-            pressed={filters.mark === "today"}
-            onChange={() => open({ place, mark: "today" })}
-          >
-            اليوم <Count of={counts?.deliveredToday} />
-          </Toggle>
-          <Toggle pressed={filters.mark === ""} onChange={() => open({ place })}>
-            كل ما وصل
-          </Toggle>
-        </Strip>
-      )}
       {/* تغيير الفرز أو التصفية يبدأ تحديداً جديداً ولو كان من رجوع المتصفح */}
       <OrderResults
         key={JSON.stringify([me.memberId, listed, canSelect])}

@@ -57,14 +57,14 @@ function Shortcut({
   return (
     <Link
       href={href}
-      className="group flex min-h-12 min-w-0 flex-1 basis-52 items-center gap-2 rounded-control bg-sand px-3 py-2 hover:bg-brand-tint"
+      className="group flex min-h-12 min-w-0 flex-1 basis-36 items-center gap-2 rounded-control bg-sand px-3 py-2 hover:bg-brand-tint sm:basis-52"
     >
-      <Icon aria-hidden className="size-5 shrink-0 text-link" />
+      <Icon aria-hidden className="size-5 shrink-0 text-link max-sm:hidden" />
       <span className="font-semibold group-hover:text-link">{title}</span>
       <span className="figure ms-auto text-lg wrap-anywhere" aria-busy={count === undefined}>
         {count === undefined ? "—" : formatNumber(count)}
       </span>
-      <ChevronLeft aria-hidden className="size-4 shrink-0 text-muted" />
+      <ChevronLeft aria-hidden className="size-4 shrink-0 text-muted max-sm:hidden" />
     </Link>
   );
 }

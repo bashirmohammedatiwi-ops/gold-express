@@ -17,6 +17,20 @@ function contentPolicy(nonce: string): string {
   ].join("; ");
 }
 
+/**
+ * الكاميرا لمن يمسح: لوحتنا والبوابتان. وما يفتحه أي أحد برابط لا يطلبها، وصفحة المتابعة تسأل الزبون
+ * عن موقعه وحده. السياسة تبقى لما يُفتح بعدها في الصفحة نفسها، فلا تُقصر على شاشة المسح.
+ */
+function devicePolicy(pathname: string): string {
+  const isTracking = pathname.startsWith("/t/");
+  const mayScan = !isTracking && !pathname.startsWith("/developers");
+  return [
+    `camera=(${mayScan ? "self" : ""})`,
+    `geolocation=(${isTracking ? "self" : ""})`,
+    "microphone=()",
+  ].join(", ");
+}
+
 export function proxy(request: NextRequest) {
   const policy = contentPolicy(Buffer.from(crypto.randomUUID()).toString("base64"));
   // Next يقرأ الرمز من هنا ويضعه على سكربتاته
@@ -31,6 +45,7 @@ export function proxy(request: NextRequest) {
   });
   const response = NextResponse.rewrite(url, { request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
+  response.headers.set("Permissions-Policy", devicePolicy(url.pathname));
   return response;
 }
 

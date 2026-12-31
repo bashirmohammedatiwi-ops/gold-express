@@ -1,6 +1,6 @@
 /** صف الشحنة وأحداثها: القفل والتسجيل */
 import { maskPhone } from "@dahab/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipmentEvents, shipments } from "../../db/schema/index.ts";
 import { type Actor, type Signer, signerOf } from "../../lib/actor.ts";
@@ -47,6 +47,20 @@ export const holdShipment = (tx: Tx, id: number): Promise<ShipmentRow> =>
   elevated(tx, async () =>
     onlyRow(await tx.select().from(shipments).where(eq(shipments.id, id)).for(SHIPMENT_LOCK)),
   );
+
+/** ما يراه من يسأل، بلا قفل. لمن يقفل بعدها مع غيرها بترتيب واحد */
+export async function shipmentSeen(
+  tx: Tx,
+  visible: SQL | undefined,
+  number: string,
+): Promise<ShipmentRow> {
+  const [row] = await tx
+    .select()
+    .from(shipments)
+    .where(and(eq(shipments.number, number), visible));
+  if (!row) throw notFound("الشحنة");
+  return row;
+}
 
 export async function lockShipment(tx: Tx, actor: Actor, number: string): Promise<ShipmentRow> {
   const [row] = await tx

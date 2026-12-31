@@ -3,7 +3,6 @@
 import { type MemberLogin, PASSWORD_MIN } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, PenLine, Phone, Smartphone, Store, Users } from "lucide-react";
-import QRCode from "qrcode";
 import { useState } from "react";
 import { StepsLine } from "@/components/steps-line";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui";
 import { CodeField } from "@/features/session/code-field";
 import { formObject } from "@/lib/form";
+import { qrImage } from "@/lib/qr";
 import type { MemberLoginFlow } from "./use-member-login";
 
 const SETUP = ["كلمة سر", "التطبيق", "الموافقة"] as const;
@@ -131,7 +131,7 @@ export function LinkAppStep({
   const { send } = flow;
   const image = useQuery({
     queryKey: ["qr", setup.uri],
-    queryFn: () => QRCode.toDataURL(setup.uri, { margin: 1, width: 400 }),
+    queryFn: () => qrImage(setup.uri),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
   });

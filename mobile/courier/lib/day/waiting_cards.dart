@@ -112,7 +112,7 @@ class _LocationCardState extends ConsumerState<_LocationCard> {
     tone: CardTone.waiting,
     children: [
       Text('الموقع مغلق في هاتفك', style: Texts.strong),
-      Text('كل تسليم يُسجل معه مكانه. بلا موقع يسألك المشرف عنه عند الإقفال.'),
+      Text('كل تسليم يُسجل معه مكانه. بلا موقع يسألك المشرف عنه عند إنهاء يومك.'),
       AppButton('افتح الموقع', kind: ButtonKind.plain, onPressed: openLocationSettings),
     ],
   );

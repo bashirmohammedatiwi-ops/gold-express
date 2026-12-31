@@ -18,14 +18,19 @@ import 'proofing.dart';
 mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   bool _isRecorded = false;
 
+  /// withIt: بقية طلبه، تأخذ النتيجة نفسها كل واحدة برقمها. ما قُبض وما صُوّر لأولها وحدها
   Future<void> record(
     WorkStop stop,
     CourierResult result, {
     int? collected,
     FailureReason? reason,
+    int? reasonId,
+    String? reasonText,
+    int? feePaid,
     String? postponedTo,
     String? note,
     List<TakenPhoto> photos = const [],
+    List<WorkStop> withIt = const [],
   }) async {
     if (_isRecorded) return;
     _isRecorded = true;
@@ -35,31 +40,44 @@ mixin Recording<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final store = ref.read(storeProvider);
     final locate = ref.read(locateProvider);
     final isStill = MediaQuery.disableAnimationsOf(context);
+    final at = clock.now();
+    ResultsCompanion of(WorkStop one) => ResultsCompanion.insert(
+      requestId: '',
+      courierId: day.server.courierId,
+      number: one.number,
+      recipientName: Value(one.name),
+      result: result,
+      at: at,
+      knownAt: day.server.at,
+      reason: Value(reason),
+      reasonId: Value(reasonId),
+      reasonText: Value(reasonText),
+      postponedTo: Value(postponedTo),
+      note: Value(note),
+    );
     // النتيجة لا تنتظر الموقع. يلحقها قبل أن تنتهي مهلة التراجع وتُرسل
-    final requestId = await store.record(
-      ResultsCompanion.insert(
-        requestId: '',
-        courierId: day.server.courierId,
-        number: stop.number,
-        recipientName: Value(stop.name),
-        result: result,
-        at: clock.now(),
-        knownAt: day.server.at,
-        collected: Value(collected),
-        approvalCode: Value(collected == null ? null : stop.heard?.code),
-        reason: Value(reason),
-        postponedTo: Value(postponedTo),
-        note: Value(note),
-      ),
-      photos: photos,
+    final requestIds = await store.transaction(
+      () async => [
+        await store.record(
+          of(stop).copyWith(
+            collected: Value(collected),
+            approvalCode: Value(collected == null ? null : stop.heard?.code),
+            feePaid: Value(feePaid),
+          ),
+          photos: photos,
+        ),
+        for (final one in withIt) await store.record(of(one)),
+      ],
     );
     unawaited(
       locate(undoTime).then((here) async {
-        if (here != null) return store.locateResult(requestId, here);
-        scope.invalidate(locationBlockedProvider);
+        if (here == null) return scope.invalidate(locationBlockedProvider);
+        for (final requestId in requestIds) {
+          await store.locateResult(requestId, here);
+        }
       }),
     );
-    scope.read(currentStopProvider.notifier).after(stop);
+    scope.read(currentStopProvider.notifier).after(stop, withIt);
     if (result == CourierResult.deliver && !isStill) {
       scope.read(deliveredNowProvider.notifier).show(_delivered(day, stop, collected ?? 0));
     }
@@ -74,7 +92,7 @@ Delivered _delivered(WorkDay day, WorkStop stop, int collected) => Delivered(
   name: stop.name,
   collected: collected,
   left: day.toVisit.where((one) => one.number != stop.number).length,
-  next: day.nextAfter(stop.area, except: stop.number)?.name,
+  next: day.nextAfter(stop)?.name,
 );
 
 /// إلى شاشة الشحنة. والذي أمامه الآن شاشته هي الأولى

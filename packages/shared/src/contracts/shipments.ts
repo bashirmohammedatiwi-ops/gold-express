@@ -81,6 +81,10 @@ export const shipmentCreateBody = z.object({
   /** بيننا وحدنا: لا يُطبع ولا يراه التاجر ولا المندوب */
   internalNote: optionalText(400).default(null),
 });
+/** طرد يزيد على طلب محفوظ. الزبون وعنوانه وأجرته كما في الطلب */
+export const addParcelBody = z
+  .object({ requestId, ...parcelFields, photoIds: parcelPhotoIds.default([]) })
+  .strict();
 /** ما يُسأل عنه من يضيف، قبل أن يملأ شيئاً. القاعدة لفرع المصدر */
 export const goodsAskedQuery = z.object({ merchantId: idText, storeId: idText.optional() });
 export const goodsAskedSchema = z.object({

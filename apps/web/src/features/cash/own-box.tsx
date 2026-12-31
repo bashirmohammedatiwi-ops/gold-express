@@ -92,8 +92,11 @@ function Result({ check }: { check: BoxCheck }) {
         <b className="text-lg">آخر جرد، {formatMoment(check.checkedAt)}</b>
         {check.undo === "now" && <UndoCount key={check.id} check={check} />}
       </div>
-      <CountLines counts={check.counts} />
-      <Lines items={[["في الدفتر وقتها", formatNumber(check.expected)]]} />
+      {/* قائمتان متلاصقتان، بينهما خط واحد */}
+      <div className="*:last:border-t-0">
+        <CountLines counts={check.counts} />
+        <Lines items={[["في الدفتر وقتها", formatNumber(check.expected)]]} />
+      </div>
       <Difference
         amount={check.difference}
         note={check.caseId === null ? undefined : `فُتحت به القضية ${check.caseId}`}

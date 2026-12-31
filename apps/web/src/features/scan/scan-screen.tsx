@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { ArrivalEndDialog } from "./arrival-end-dialog";
+import { CameraScan } from "./camera-scan";
 import { OtherTripDialog } from "./other-trip-dialog";
 import { ParcelChoiceDialog } from "./parcel-choice-dialog";
 import { ResultText, surfaceOf } from "./scan-result";
@@ -123,6 +124,12 @@ function SessionScreen({ session, back }: { session: ScanSession; back: string }
     else end.mutate();
   };
   const { choices, otherTrip } = asked;
+  const paused =
+    end.isPending ||
+    blocked ||
+    overlay !== undefined ||
+    choices !== undefined ||
+    otherTrip !== undefined;
 
   return (
     <main className={clsx("flex h-dvh flex-col on-blue", surfaceOf(last))}>
@@ -181,6 +188,7 @@ function SessionScreen({ session, back }: { session: ScanSession; back: string }
           <ResultText last={last} isComplete={isComplete} />
         )}
       </div>
+      <CameraScan paused={paused} onScan={(code) => scan(code)} className="mx-auto px-5" />
       <footer className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
         <Button
           variant="quiet"
@@ -203,13 +211,7 @@ function SessionScreen({ session, back }: { session: ScanSession; back: string }
         )}
       </footer>
       <ScannerInput
-        paused={
-          end.isPending ||
-          blocked ||
-          overlay !== undefined ||
-          choices !== undefined ||
-          otherTrip !== undefined
-        }
+        paused={paused}
         onScan={(code) => scan(code)}
         onTyped={(code) => setOverlay({ is: "typed", code })}
       />

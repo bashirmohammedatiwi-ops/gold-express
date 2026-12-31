@@ -16,7 +16,7 @@ export function StopsPanel() {
       <div className="px-5 py-2">
         <More label={`أرقام أوقفت رسائلنا: ${formatNumber(total)}`}>
           <div>
-            <DownloadButton name="message-stops" />
+            <DownloadButton name="message-stops" label="نزّل الأرقام" />
           </div>
           <Table head={["الهاتف", "أوقفها", "متى"]}>
             {items.map(({ phone, by, byName, at }) => (

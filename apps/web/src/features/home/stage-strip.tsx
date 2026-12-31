@@ -78,7 +78,7 @@ export function StageStrip({
               <StageLink
                 href={mayRead ? `/shipments?status=${status}${inPlace}` : null}
                 className={clsx(
-                  "group flex h-full flex-col gap-2 rounded-control border px-2.5 py-3 sm:px-4 motion-safe:transition-colors",
+                  "group flex h-full flex-col gap-2 rounded-control border px-2.5 py-3 max-sm:gap-0 max-sm:py-2 sm:px-4 motion-safe:transition-colors",
                   last
                     ? "border-gold/50 bg-gold/12 hover:bg-gold/20"
                     : "border-white/15 bg-white/7 hover:bg-white/15",
@@ -100,22 +100,20 @@ export function StageStrip({
                     label
                   )}
                 </span>
-                <span
-                  className={clsx(
-                    "mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5",
-                    index < 3 && "max-sm:flex-col",
-                  )}
-                >
+                <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className={clsx("figure text-lg sm:text-2xl", last && "text-gold")}>
                     {formatNumber(now[key])}
                   </span>
                   {share !== null && (
-                    <span className="text-xs text-on-brand-muted tabular-nums">
+                    <span className="text-xs text-on-brand-muted tabular-nums max-sm:hidden">
                       {formatShare(share)}
                     </span>
                   )}
                 </span>
-                <span aria-hidden className="h-1 overflow-hidden rounded-full bg-white/15">
+                <span
+                  aria-hidden
+                  className="h-1 overflow-hidden rounded-full bg-white/15 max-sm:hidden"
+                >
                   <span
                     className={clsx(
                       "block h-full rounded-full",

@@ -68,6 +68,7 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
     counts.data[list] > 0 &&
     destinations.isSuccess &&
     (!chosenKey || !!next);
+  const total = (chosenKey ? next?.count : counts.data?.[list]) ?? 0;
   const paused =
     changing ||
     counts.isPaused ||
@@ -137,10 +138,9 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
             مسح الفلاتر
           </Button>
         )}
-        {rows.length > 0 && (
+        {ready && rows.length < total && (
           <span className="text-sm text-muted lg:ms-auto" role="status">
-            المعروض {formatNumber(rows.length)}
-            {ready && <> من {formatNumber(chosenKey && next ? next.count : counts.data[list])}</>}
+            المعروض {formatNumber(rows.length)} من {formatNumber(total)}
           </span>
         )}
       </div>

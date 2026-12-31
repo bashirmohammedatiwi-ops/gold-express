@@ -30,7 +30,7 @@ import { addPartnerScene } from "./demo/partner-scene.ts";
 import { addPickupCheckScene } from "./demo/pickup-check-scene.ts";
 import { addProblemScenes } from "./demo/problem-scenes.ts";
 import { addReportScene } from "./demo/report-scene.ts";
-import { addShipmentDays } from "./demo/shipment-days.ts";
+import { addBranchWork, addShipmentDays } from "./demo/shipment-days.ts";
 import { addTicketScenes } from "./demo/ticket-scenes.ts";
 import { requireEnv } from "./env.ts";
 
@@ -59,6 +59,7 @@ const { company, najafMerchants, stores } = await db.asSystem(async (tx) => {
   return { company, najafMerchants, stores };
 });
 await addShipmentDays(owner, DAYS, PER_DAY);
+await addBranchWork(owner);
 const [first, agreed, pending] = najafMerchants;
 const [mainStore] = stores;
 if (!first || !agreed || !pending || !mainStore) throw new Error("demo data is incomplete");

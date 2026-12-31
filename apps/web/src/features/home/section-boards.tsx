@@ -3,15 +3,7 @@
 import { type Counted, can, countedParts, type Overview } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import {
-  Eye,
-  Headset,
-  LifeBuoy,
-  type LucideIcon,
-  Route,
-  ShieldAlert,
-  Warehouse,
-} from "lucide-react";
+import { Eye, Headset, LifeBuoy, type LucideIcon, Route, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Dot, type DotTone, IconTile } from "@/components/ui";
 import { openCases } from "@/features/cases/case-state";
@@ -34,7 +26,10 @@ interface Board {
   note: string;
 }
 
-/** لوحة كل قسم على مستوى الشركة: كم فيه الآن، وهل تأخر منه شيء. وتُفتح من هنا */
+/**
+ * لوحة كل قسم على مستوى الشركة: كم فيه الآن، وهل تأخر منه شيء. وتُفتح من هنا باسم شاشتها.
+ * ما في المخزن تقوله مراحل الشحنات في الرأس، فلا يتكرر هنا.
+ */
 export function SectionBoards({ data, branchId }: { data: Overview; branchId: string }) {
   const boards = useBoards(data, branchId);
   if (!boards.length) return null;
@@ -43,9 +38,9 @@ export function SectionBoards({ data, branchId }: { data: Overview; branchId: st
       <h2 id="boards" className="text-lg">
         لوحات الأقسام
       </h2>
-      <ul className="grid grid-cols-2 gap-3 max-sm:gap-2 xl:grid-cols-3">
+      <ul className="flex flex-wrap gap-3 max-sm:gap-2">
         {boards.map(({ name, icon, href, value, unit, tone, note }) => (
-          <li key={name}>
+          <li key={name} className="grow basis-[calc(50%-0.5rem)] xl:basis-52">
             <Link
               prefetch={false}
               href={href}
@@ -114,7 +109,7 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
     mayFollow &&
       tasks && {
         ...{
-          name: "المتابعة",
+          name: "مهام المتابعة",
           icon: Headset,
           href: `/follow-ups${queryString({ branchId, timing: tasks.waiting ? "waiting" : undefined })}`,
         },
@@ -123,26 +118,16 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
       },
     mayRead &&
       cases && {
-        ...{ name: "حل المشاكل", icon: ShieldAlert, href: `/cases${at}` },
+        ...{ name: "القضايا", icon: ShieldAlert, href: `/cases${at}` },
         ...counting(openCases(cases.views), "case", "قيد الحل"),
         ...lateness(cases.late, "تجاوزت موعدها", "كلها في موعدها"),
       },
     maySupport &&
       tickets && {
-        ...{ name: "دعم التجار والزبائن", icon: LifeBuoy, href: `/tickets${at}` },
+        ...{ name: "تذاكر الدعم", icon: LifeBuoy, href: `/tickets${at}` },
         ...counting(tickets.views.open, "request", "في انتظار ردنا"),
         ...lateness(tickets.late, "تجاوزت موعدها", "كلها في موعدها"),
       },
-    mayRead && {
-      ...{
-        name: "المخزن",
-        icon: Warehouse,
-        href: `/shipments?status=at_warehouse${branchId && `&atBranchId=${branchId}`}`,
-      },
-      ...counting(now.atWarehouse, "shipment", "في المخازن"),
-      tone: "brand",
-      note: "عرض شحنات المخزن",
-    },
     can(me, "couriers.supervise") && {
       ...{ name: "التوزيع", icon: Route, href: `/dispatch${at}` },
       ...counting(now.outForDelivery, "shipment", "مع المندوبين"),
@@ -150,7 +135,7 @@ function useBoards({ now }: Overview, branchId: string): Board[] {
     },
     mayAudit &&
       nights?.[0] && {
-        ...{ name: "التدقيق", icon: Eye, href: "/ledger-checks" },
+        ...{ name: "الفحص الليلي", icon: Eye, href: "/ledger-checks" },
         value: nights[0].failures === 0 ? "القيود متوازنة" : "خلل في القيود",
         ...lateness(nights[0].failures, "فحوص لم تنجح", "في فحص الليلة الماضية"),
       },

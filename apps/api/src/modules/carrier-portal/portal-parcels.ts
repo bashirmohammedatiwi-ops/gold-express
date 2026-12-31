@@ -6,6 +6,7 @@ import {
   type PortalSaying,
   type PortalView,
   type portalParcelsQuery,
+  SIDE_STATES,
   sayingsAt,
   wordsOfCode,
 } from "@dahab/shared";
@@ -159,6 +160,55 @@ export async function parcelRow(tx: Tx, number: string): Promise<Row> {
     .limit(1);
   if (!row) throw notFound("الشحنة");
   return row;
+}
+
+/**
+ * ما بيدهم بأرقامه، ليُعاد إلينا. ما رجع من شحنة أخذ الزبون بعضها يحمل ملصقها هي، فرقمها يعني
+ * القسم الذي بقي عندهم.
+ */
+export async function heldOf(tx: Tx, numbers: readonly string[]): Promise<Map<string, Row>> {
+  const named = await tx
+    .select()
+    .from(seen)
+    .where(inArray(seen.number, [...numbers]))
+    .orderBy(asc(seen.id));
+  // خرجت مرتين: الأحدث يأخذ مكان ما قبله
+  const found = new Map(named.map((row) => [row.number, row]));
+  const over = [...found.values()].filter(({ place }) => place === "ended");
+  if (over.length === 0) return found;
+  const whole = sql<string>`regexp_replace(${seen.number}, '-R[0-9]+$', '')`;
+  const parts = await tx
+    .select()
+    .from(seen)
+    .where(
+      and(
+        eq(seen.status, "held"),
+        eq(seen.isPart, true),
+        inArray(
+          whole,
+          over.map(({ number }) => number),
+        ),
+      ),
+    )
+    // ما لم يُعَد بعد أولى بالرقم مما أُعيد
+    .orderBy(asc(eq(seen.place, "to_return")), desc(seen.id));
+  for (const row of parts) found.set(row.number.replace(/-R\d+$/, ""), row);
+  return found;
+}
+
+/** لماذا لا يُسجل أنها أُعيدت إلينا */
+export function whyNotBack(row: Pick<Row, "place" | "state"> | undefined): string {
+  if (!row) return "ليست من شحناتكم عندنا";
+  switch (row.place) {
+    case "waiting":
+      return "أكّدوا استلامها أولاً";
+    case "with_you":
+      return "ما زالت للتوصيل. افتحوها وسجّلوا أنها لن تُسلَّم، ثم أعيدوها";
+    default:
+      return row.state === "returned"
+        ? "وصلت مخزننا من قبل وانتهت عندكم"
+        : `انتهت عندكم: ${SIDE_STATES[row.state]}`;
+  }
 }
 
 export async function parcelFile(

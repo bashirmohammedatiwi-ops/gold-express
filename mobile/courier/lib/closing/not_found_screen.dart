@@ -8,7 +8,7 @@ import '../day/day_sync.dart';
 import '../day/work_day.dart';
 import '../help/which_stop.dart';
 
-/// عند الإقفال لا يجد واحدة من التي يجب أن تكون معه
+/// عند إنهاء اليوم لا يجد واحدة من التي يجب أن تكون معه
 class NotFoundScreen extends ConsumerWidget {
   const NotFoundScreen({super.key});
 
@@ -22,7 +22,7 @@ class NotFoundScreen extends ConsumerWidget {
       await ref.read(apiProvider).post('/shipments/$number/operations', {
         'requestId': const Uuid().v4(),
         'operation': 'report_missing',
-        'note': 'لم يجدها المندوب في إقفال يومه',
+        'note': 'لم يجدها المندوب عند إنهاء يومه',
       });
       await ref.read(daySyncProvider.notifier).now();
       if (context.mounted) context.go('/day/closing');

@@ -257,7 +257,12 @@ async function takeBackDue(
     const kind = type === "correct_delivery" ? "delivery_undone" : "delivery_cancelled";
     await addDue(tx, after, kind, { at, amount: -due.amount, cashAt: at });
     // نقدها لن يأتي من المندوب، فلا تبقى محسوبة عليه ولا على سقف التاجر
-    if (due.cashAt === null) await voidDue(tx, due.id, { voidAt: at });
+    if (due.cashAt === null && due.paidAt === null) {
+      // خرج مع حامله وقد يعود به: يبقى السطر أمام خصمه، فلا يصير التاجر مديناً بما لم يستلمه
+      await elevated(tx, () =>
+        tx.update(merchantDues).set({ cashAt: at }).where(eq(merchantDues.id, due.id)),
+      );
+    } else if (due.cashAt === null) await voidDue(tx, due.id, { voidAt: at });
   } else {
     await voidDue(tx, due.id, { voidAt: at, payoutId: null });
   }

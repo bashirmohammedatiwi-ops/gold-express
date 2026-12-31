@@ -136,21 +136,42 @@ function Board({
             المهام المفتوحة
           </PanelTitle>
           {board && (
-            <fieldset aria-label="وقت المتابعة" className="flex flex-wrap gap-2 px-4 pb-2 text-sm">
-              <Toggle
-                pressed={timing === "waiting"}
-                onChange={(pressed) => change({ timing: pressed ? "waiting" : "" })}
-              >
-                تنتظر الآن
-                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.waiting)}</b>}
-              </Toggle>
-              <Toggle
-                pressed={timing === "overdue"}
-                onChange={(pressed) => change({ timing: pressed ? "overdue" : "" })}
-              >
-                متأخرة أكثر من 30 دقيقة
-                {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.untaken)}</b>}
-              </Toggle>
+            <fieldset aria-label="وقت المتابعة ونوعها" className="min-w-0 px-4 pb-2 text-sm">
+              <Strip>
+                <Toggle
+                  pressed={timing === "waiting"}
+                  onChange={(pressed) => change({ timing: pressed ? "waiting" : "" })}
+                >
+                  تنتظر الآن
+                  {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.waiting)}</b>}
+                </Toggle>
+                <Toggle
+                  pressed={timing === "overdue"}
+                  onChange={(pressed) => change({ timing: pressed ? "overdue" : "" })}
+                >
+                  متأخرة
+                  {!kind && <b className="ms-2 tabular-nums">{formatNumber(board.untaken)}</b>}
+                </Toggle>
+                {(kind || board.kinds.length > 1) && (
+                  <>
+                    <span aria-hidden className="my-2 w-px shrink-0 bg-line" />
+                    {FOLLOW_UP_KINDS.map((code) => {
+                      const count = board.kinds.find((item) => item.kind === code)?.count ?? 0;
+                      if (!count && code !== kind) return null;
+                      return (
+                        <Toggle
+                          key={code}
+                          pressed={kind === code}
+                          onChange={(pressed) => change({ kind: pressed ? code : "" })}
+                        >
+                          {FOLLOW_UPS[code]}
+                          {!timing && <b className="ms-2 tabular-nums">{formatNumber(count)}</b>}
+                        </Toggle>
+                      );
+                    })}
+                  </>
+                )}
+              </Strip>
             </fieldset>
           )}
           {(branchId || kind || timing) && (
@@ -161,26 +182,6 @@ function Board({
               <Button variant="secondary" onClick={reset}>
                 إزالة الفلاتر
               </Button>
-            </div>
-          )}
-          {board && (kind || board.kinds.length > 1) && (
-            <div className="px-4 pb-2">
-              <Strip>
-                {FOLLOW_UP_KINDS.map((code) => {
-                  const count = board.kinds.find((item) => item.kind === code)?.count ?? 0;
-                  if (!count && code !== kind) return null;
-                  return (
-                    <Toggle
-                      key={code}
-                      pressed={kind === code}
-                      onChange={(pressed) => change({ kind: pressed ? code : "" })}
-                    >
-                      {FOLLOW_UPS[code]}
-                      {!timing && <b className="ms-2 tabular-nums">{formatNumber(count)}</b>}
-                    </Toggle>
-                  );
-                })}
-              </Strip>
             </div>
           )}
           {failed ? (

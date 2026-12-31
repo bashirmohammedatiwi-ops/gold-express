@@ -230,4 +230,13 @@ test("شركة ثانية لا ترى شيئاً من الأولى، ومن أخ
     await page.goto(address);
     await expect(page.getByText(/غير موجود/).first()).toBeVisible();
   }
+
+  // لا شيء خرج إليهم: لا «0» وحده تحت العنوان
+  const home = await own<{ counts: object }>(page, "/home");
+  await page.route("**/api/carrier-app/home", (route) =>
+    route.fulfill({ json: { ...home, counts: { ...home.counts, waiting: 0 } } }),
+  );
+  await page.goto("/receive", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1, name: "تأكيد الاستلام" })).toBeVisible();
+  await expect(page.getByRole("banner").getByText("0", { exact: true })).toHaveCount(0);
 });

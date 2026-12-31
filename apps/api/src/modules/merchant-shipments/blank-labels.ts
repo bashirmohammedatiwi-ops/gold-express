@@ -68,6 +68,9 @@ export async function issueLabels(
 }
 
 /** المصدِر لا يسترجع ملف دفعة زميله، حتى عندما يعملان في المتجر نفسه. */
+const SHOWN_BATCHES = 20;
+/** أكثر ما في دفعة واحدة */
+export const MOST_IN_BATCH = 100;
 export async function recentBatches(tx: Tx, member: Member, storeId: number | null) {
   requireIssuer(member);
   await fromStore(tx, member, storeId);
@@ -76,18 +79,29 @@ export async function recentBatches(tx: Tx, member: Member, storeId: number | nu
     eq(blankLabels.merchantId, member.merchantId),
     storeId === null ? isNull(blankLabels.storeId) : eq(blankLabels.storeId, storeId),
   );
-  const found = await tx
+  // آخر الدفعات كلها في آخر الملصقات، فلا يُقرأ ما طبعه منذ سنة
+  const latest = tx
     .select({
-      requestId: blankLabels.batch,
+      batch: blankLabels.batch,
       createdAt: blankLabels.createdAt,
-      count: count(),
-      used: count(blankLabels.usedAt),
+      usedAt: blankLabels.usedAt,
     })
     .from(blankLabels)
     .where(scope)
-    .groupBy(blankLabels.batch, blankLabels.createdAt)
     .orderBy(desc(blankLabels.createdAt), desc(blankLabels.batch))
-    .limit(20);
+    .limit(SHOWN_BATCHES * MOST_IN_BATCH)
+    .as("latest");
+  const found = await tx
+    .select({
+      requestId: latest.batch,
+      createdAt: latest.createdAt,
+      count: count(),
+      used: count(latest.usedAt),
+    })
+    .from(latest)
+    .groupBy(latest.batch, latest.createdAt)
+    .orderBy(desc(latest.createdAt), desc(latest.batch))
+    .limit(SHOWN_BATCHES);
   return {
     batches: found.map(({ requestId, createdAt, count, used }) => ({
       requestId,

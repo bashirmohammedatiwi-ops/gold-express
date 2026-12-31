@@ -1,11 +1,12 @@
 "use client";
 
-import { can, periodSaid, TRIP_COSTS, TRIP_STATUS_LABELS } from "@dahab/shared";
+import { can, periodSaid, TRIP_COSTS, TRIP_STATUS_LABELS, type Trip } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LabelOptions, NamedOptions } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PhoneFilters } from "@/components/phone-filters";
 import {
   Button,
   FilterDate,
@@ -174,34 +175,36 @@ export default function TripsPage() {
             <LabelOptions labels={HEADINGS} />
           </FilterSelect>
         )}
-        <FilterSelect
-          label="الحالة"
-          value={status}
-          onChange={(e) => update({ status: e.target.value })}
-        >
-          <option value="">كل الحالات</option>
-          <LabelOptions labels={TRIP_STATUS_LABELS} />
-        </FilterSelect>
-        {costs && (
+        <PhoneFilters chosen={[status, cost, filters.leftFrom, filters.leftTo]}>
           <FilterSelect
-            label="الكلفة"
-            value={cost}
-            onChange={(e) => update({ cost: e.target.value })}
+            label="الحالة"
+            value={status}
+            onChange={(e) => update({ status: e.target.value })}
           >
-            <option value="">كل الكلف</option>
-            <LabelOptions labels={TRIP_COSTS} />
+            <option value="">كل الحالات</option>
+            <LabelOptions labels={TRIP_STATUS_LABELS} />
           </FilterSelect>
-        )}
-        <FilterDate
-          label="من يوم الانطلاق"
-          value={from ?? ""}
-          onChange={(e) => update({ leftFrom: e.target.value })}
-        />
-        <FilterDate
-          label="إلى يوم الانطلاق"
-          value={to ?? ""}
-          onChange={(e) => update({ leftTo: e.target.value })}
-        />
+          {costs && (
+            <FilterSelect
+              label="الكلفة"
+              value={cost}
+              onChange={(e) => update({ cost: e.target.value })}
+            >
+              <option value="">كل الكلف</option>
+              <LabelOptions labels={TRIP_COSTS} />
+            </FilterSelect>
+          )}
+          <FilterDate
+            label="من يوم الانطلاق"
+            value={from ?? ""}
+            onChange={(e) => update({ leftFrom: e.target.value })}
+          />
+          <FilterDate
+            label="إلى يوم الانطلاق"
+            value={to ?? ""}
+            onChange={(e) => update({ leftTo: e.target.value })}
+          />
+        </PhoneFilters>
         {Object.values(filters).some(Boolean) && (
           <Button variant="quiet" onClick={() => update(EMPTY)}>
             مسح التصفية
@@ -254,24 +257,7 @@ export default function TripsPage() {
         <Panel>
           {trips.length > 0 && (
             <>
-              <div
-                role="status"
-                className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-sm text-muted"
-              >
-                <span>
-                  الرحلات المعروضة <b>{formatNumber(trips.length)}</b>
-                </span>
-                <span>
-                  في الطريق{" "}
-                  <b>{formatNumber(trips.filter((t) => t.status === "on_road").length)}</b>
-                </span>
-                <span>
-                  متأخرة <b>{formatNumber(trips.filter((t) => t.isLate).length)}</b>
-                </span>
-                <span>
-                  شحنات ناقصة <b>{formatNumber(trips.reduce((n, t) => n + t.missing, 0))}</b>
-                </span>
-              </div>
+              <LoadedTrips trips={trips} />
               <TripTable trips={trips} showCosts={costs} />
             </>
           )}
@@ -291,5 +277,23 @@ export default function TripsPage() {
         <TripDialog fromBranchId={me.branchId} onClose={() => setAdding(undefined)} />
       )}
     </Page>
+  );
+}
+
+/** ما يحتاج نظراً مما أمامه. بلا متأخرة ولا ناقصة لا سطر، فالجدول يقول الباقي */
+function LoadedTrips({ trips }: { trips: Trip[] }) {
+  const late = trips.filter((trip) => trip.isLate).length;
+  const missing = trips.reduce((sum, trip) => sum + trip.missing, 0);
+  if (late === 0 && missing === 0) return null;
+  return (
+    <p role="status" className="px-4 py-3 text-sm">
+      {[
+        late > 0 && `متأخرة: ${formatNumber(late)}`,
+        missing > 0 && `شحنات ناقصة: ${formatNumber(missing)}`,
+      ]
+        .filter(Boolean)
+        .join("، ")}
+      <span className="text-muted"> في الرحلات المعروضة</span>
+    </p>
   );
 }

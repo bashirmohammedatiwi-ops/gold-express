@@ -92,7 +92,7 @@ for (const width of [1440, 360])
     const requests = await setup(page);
     await page.goto("/follow-ups");
     const waiting = page.getByRole("button", { name: /تنتظر الآن/ });
-    const overdue = page.getByRole("button", { name: /متأخرة أكثر من 30 دقيقة/ });
+    const overdue = page.getByRole("button", { name: /^متأخرة/ });
     const kind = page.getByRole("button", { name: /الزبون لا يرد/ });
     const row = (name: RegExp) => page.getByRole("link", { name });
     const latest = () =>
@@ -145,7 +145,7 @@ test("توقيت غير مقبول يمنع تحميل اللوحة حتى إز�
 test("التصدير يحتفظ بالتوقيت والسبب دون إعادة طلب لوحة الموظفين", async ({ page }) => {
   const requests = await setup(page);
   await page.goto("/follow-ups?kind=no_answer");
-  await page.getByRole("button", { name: /متأخرة أكثر من 30 دقيقة/ }).click();
+  await page.getByRole("button", { name: /^متأخرة/ }).click();
   await expect(page).toHaveURL(/timing=overdue/);
   await expect(page.getByText(/ليلى كريم/)).toBeVisible();
   await page.getByRole("button", { name: "تنزيل Excel أو PDF" }).click();

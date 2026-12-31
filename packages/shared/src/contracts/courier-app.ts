@@ -142,9 +142,13 @@ export const courierAppDaySchema = z.object({
   delivered: z.number().int(),
   /** ما قبضه ولم يسلّمه بعد */
   cash: z.number().int(),
+  /** منه ما يسلّمه لمندوبه الرئيسي لا للمحاسب. قد يغيب كما يغيب highValueFrom */
+  cashForMain: z.number().int().nullable(),
   /** ما يأخذه من عمولته من هذا النقد، ويسلّم الباقي */
   commission: z.number().int(),
   maxVisits: z.number().int(),
+  /** قيمة ما فوقها عالية. قد تغيب من قائمة حفظها الهاتف قبل هذا الحقل */
+  highValueFrom: z.number().int().nullable(),
   stops: z.array(courierStopSchema),
   /** بُلّغ عن فقدانها ويُبحث عنها. إذا وجدها مسحها */
   missing: z.array(namedStopSchema),

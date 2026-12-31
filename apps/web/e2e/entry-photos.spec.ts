@@ -80,8 +80,11 @@ for (const width of [1440, 360]) {
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toMatchObject({ expectedOriginBranchId: 7, storeId: 803, isHere: true });
     expect(rules).toContain(9);
-    await review.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await expect(review).toBeInViewport({ ratio: 1 });
+    // قوائم المنشأ الجديد قد تصل بعد التمرير فتزيح الزر
+    await expect(async () => {
+      await review.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expect(review).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );

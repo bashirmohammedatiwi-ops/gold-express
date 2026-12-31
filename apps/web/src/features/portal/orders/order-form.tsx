@@ -60,7 +60,7 @@ export function OrderForm({
   looksUpCustomer?: boolean;
   /** ما يطلبه فرعنا من البضاعة، لطلب جديد */
   asked?: GoodsAsked | undefined;
-  /** يُرسل في طرد أو أكثر. بعد حفظه لا يزيد طرد عليه */
+  /** يُرسل في طرد أو أكثر. وبعد حفظه يُزاد من صفحته */
   isNew?: boolean;
   onSave: (
     body: ReturnType<typeof bodyOf> & {

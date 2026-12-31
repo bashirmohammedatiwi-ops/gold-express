@@ -297,7 +297,7 @@ void main() {
     expect(find.textContaining('لم يستلم 1 منها'), findsOneWidget);
   });
 
-  testWidgets('لا يُقفل يومه ومعه شحنات تجار', (tester) async {
+  testWidgets('لا ينتهي يومه ومعه شحنات تجار', (tester) async {
     await openDay(tester, _with(errands(taken: 3)));
     await openClosingScreen(tester);
     expect(find.text('معك 3 من التجار. سلّمها لموظف المخزن.'), findsOneWidget);

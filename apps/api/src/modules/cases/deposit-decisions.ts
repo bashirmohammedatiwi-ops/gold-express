@@ -10,7 +10,7 @@ import {
   isBeingCharged,
   type Line,
 } from "@dahab/shared";
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, merchantDues } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -143,7 +143,7 @@ async function shrink(
 }
 
 /** الإقفال الذي حُسب فيه نقد هذه الشحنة، وما خُصم له عنها من عمولة */
-async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
+async function countedWith(tx: Tx, { shipmentId, openedAt }: CaseRow) {
   if (shipmentId === null) throw new Error("only a delivery leaves such a deposit");
   return elevated(tx, async () => {
     const due = onlyRow(
@@ -158,10 +158,12 @@ async function countedWith(tx: Tx, { shipmentId }: CaseRow) {
           and(
             eq(merchantDues.shipmentId, shipmentId),
             eq(merchantDues.kind, "delivery"),
-            isNotNull(merchantDues.cashAt),
+            // أول ما كان قائماً حين فُتحت: هو الذي تركها، ولو سُلّمت من جديد بعدها بلحظة.
+            // والثواني لفرق ساعة القاعدة عن ساعتنا
+            deliveryStands(tx, new Date(openedAt.getTime() - 5000)),
           ),
         )
-        .orderBy(desc(merchantDues.id))
+        .orderBy(asc(merchantDues.id))
         .limit(1),
     );
     // رجعت قطعة أو قُبضت زيادة، والتوصيل تم: عمولته له كلها

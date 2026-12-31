@@ -11,12 +11,14 @@ import {
   toLatinDigits,
 } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Clock, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useState } from "react";
+import { useState } from "react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PhoneFilters } from "@/components/phone-filters";
 import {
   Button,
   Dot,
@@ -24,28 +26,33 @@ import {
   Headline,
   ListState,
   LoadMore,
+  Opening,
   Panel,
   PanelTitle,
-  Pick,
-  Picks,
   Row,
   Rows,
+  Strip,
   Toggle,
   textLink,
   WorkColumns,
 } from "@/components/ui";
 import { queryString } from "@/lib/api";
 import { useFilters } from "@/lib/filters";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { useChosen } from "@/lib/use-chosen";
 import { useIsWide } from "@/lib/use-is-wide";
 import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
-import { isLate, openCases, stateOf, toneOf } from "./case-state";
+import { CasePicks } from "./case-picks";
+import { openCases } from "./case-state";
 import { CaseContent } from "./case-work";
-import { ReportDialog } from "./report-dialog";
 import { useCaseDetail } from "./use-case-detail";
+
+const ReportDialog = dynamic(
+  () => import("./report-dialog").then((module) => module.ReportDialog),
+  { loading: Opening },
+);
 
 const EMPTY: Record<CaseView, string> = {
   mine: "لا شيء ينتظرك الآن.",
@@ -172,32 +179,36 @@ function ScopedList({ scope }: { scope: string }) {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="حالة القضية">
-          {views.map((code) => (
-            <Toggle
-              key={code}
-              pressed={code === view}
-              onChange={() => setFilters({ view: code, id: "" })}
-            >
-              {CASE_VIEWS[code]}
-              {(code !== "closed" || archive) && counts && (
-                <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
-              )}
-            </Toggle>
-          ))}
+        <fieldset className="min-w-0 max-sm:w-full" aria-label="حالة القضية">
+          <Strip>
+            {views.map((code) => (
+              <Toggle
+                key={code}
+                pressed={code === view}
+                onChange={() => setFilters({ view: code, id: "" })}
+              >
+                {CASE_VIEWS[code]}
+                {(code !== "closed" || archive) && counts && (
+                  <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
+                )}
+              </Toggle>
+            ))}
+          </Strip>
         </fieldset>
-        <FilterSelect
-          label="النوع"
-          value={kind}
-          onChange={(event) => setFilters({ kind: event.target.value, id: "", view })}
-        >
-          <option value="">كل الأنواع</option>
-          <LabelOptions labels={CASE_KIND_LABELS} />
-        </FilterSelect>
-        <BranchFilter
-          value={branchId}
-          onChange={(id) => setFilters({ branchId: id, id: "", view })}
-        />
+        <PhoneFilters chosen={[kind, branchId]}>
+          <FilterSelect
+            label="النوع"
+            value={kind}
+            onChange={(event) => setFilters({ kind: event.target.value, id: "", view })}
+          >
+            <option value="">كل الأنواع</option>
+            <LabelOptions labels={CASE_KIND_LABELS} />
+          </FilterSelect>
+          <BranchFilter
+            value={branchId}
+            onChange={(id) => setFilters({ branchId: id, id: "", view })}
+          />
+        </PhoneFilters>
         {kind && (
           <Button
             variant="secondary"
@@ -239,84 +250,6 @@ function ScopedList({ scope }: { scope: string }) {
 
 const validId = (value: string) => /^[1-9]\d*$/.test(value) && Number(value) <= 2147483647;
 
-/** نبقي مؤقت المهل في القائمة وحدها حتى لا نعيد رسم نموذج التحقيق أثناء الكتابة. */
-function CasePicks({
-  cases,
-  chosen,
-  hrefOf,
-}: {
-  cases: Case[];
-  chosen: number | undefined;
-  hrefOf: (id: number) => string;
-}) {
-  const [, tick] = useReducer((n: number) => n + 1, 0);
-  const timed = cases.some((item) => item.dueAt && item.stage !== "waiting");
-  useEffect(() => {
-    if (!timed) return;
-    const timer = window.setInterval(tick, 30000);
-    return () => window.clearInterval(timer);
-  }, [timed]);
-  return (
-    <Picks label="القضايا">
-      {cases.map((item) => {
-        const late = isLate(item);
-        const active = chosen === item.id;
-        const owner = item.isMine
-          ? "عندك"
-          : item.ownerName
-            ? `عند ${item.ownerName}`
-            : "بلا مسؤول محدد";
-        return (
-          <Pick
-            key={item.id}
-            chosen={active}
-            tone={toneOf(item)}
-            href={hrefOf(item.id)}
-            title={
-              <span className="flex flex-wrap items-baseline justify-between gap-x-2 wrap-anywhere">
-                {CASE_KIND_LABELS[item.kind]}
-                <span className="text-xs tabular-nums">
-                  <span className="sr-only">القضية </span>
-                  <bdi dir="ltr">#{item.id}</bdi>
-                </span>
-              </span>
-            }
-            detail={
-              <span className="mt-1 grid gap-1 wrap-anywhere">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {item.number && (
-                    <bdi dir="ltr" className="font-semibold tabular-nums">
-                      {item.number}
-                    </bdi>
-                  )}
-                  <span>
-                    {[item.branchName ?? "الإدارة العامة", !item.closedAt && owner]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                <span className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span
-                    className={`inline-flex items-center gap-1 text-sm font-semibold ${late ? "text-bad over-blue:text-gold" : "text-ink over-blue:text-white"}`}
-                  >
-                    {item.dueAt && item.stage !== "waiting" && (
-                      <Clock aria-hidden className="size-3.5 shrink-0" />
-                    )}
-                    {stateOf(item)}
-                  </span>
-                  {item.dueAt && item.stage !== "waiting" && (
-                    <time dateTime={item.dueAt}>{formatMoment(item.dueAt)}</time>
-                  )}
-                </span>
-              </span>
-            }
-          />
-        );
-      })}
-    </Picks>
-  );
-}
-
 const Totals = ({ counts: { views, late } }: { counts: CaseCounts }) => (
   <Headline
     value={formatNumber(openCases(views))}
@@ -351,30 +284,6 @@ function ChosenCase({ id }: { id: number }) {
     </>
   );
 }
-
-const detailOf = (item: Case, withOwner: boolean): string =>
-  [
-    item.branchName ?? "الإدارة العامة",
-    stateOf(item),
-    withOwner && !item.closedAt && item.ownerName,
-  ]
-    .filter(Boolean)
-    .join("، ");
-
-export const CaseRows = ({ cases }: { cases: Case[] }) =>
-  cases.length > 0 && (
-    <Rows>
-      {cases.map((item) => (
-        <Row
-          key={item.id}
-          mark={<Dot tone={toneOf(item)} />}
-          title={CASE_KIND_LABELS[item.kind]}
-          detail={detailOf(item, true)}
-          href={`/cases/${item.id}`}
-        />
-      ))}
-    </Rows>
-  );
 
 /** مشكلة تتكرر في مكان واحد سببها غير سبب القضية الواحدة */
 const RepeatedPanel = ({

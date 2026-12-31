@@ -1,10 +1,13 @@
 "use client";
 
 import { type FilterValues, MOST_BULK } from "@dahab/shared";
+import clsx from "clsx";
 import { ClipboardList, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { FilePick } from "@/components/file-pick";
 import { Button, Dialog, DialogEnd, TextArea } from "@/components/ui";
 import { useMe } from "@/lib/queries";
+import { NUMBER_FILES, readNumbers } from "./numbers-file";
 import { lookup, parseNumbers } from "./pasted-numbers";
 
 interface Props {
@@ -89,10 +92,35 @@ function PasteForm({ filters, selected, loaded, disabled, revision, onAdd }: Pro
       }
     }
   }
+  const [file, setFile] = useState<{ said: string; isBad: boolean }>();
+  async function take(picked: File) {
+    try {
+      const found = await readNumbers(picked);
+      const tooMany = parseNumbers(found.join("\n")).error;
+      // مئات الأرقام في الحقل لا يراجعها أحد، فيبقى ما كتبه كما هو
+      if (tooMany) throw new Error(tooMany);
+      setText(found.join("\n"));
+      setFile({ said: `أخذنا عمود الأرقام من «${picked.name}». راجعه ثم افحص`, isBad: false });
+    } catch (problem) {
+      const said = problem instanceof Error ? problem.message : "لم نستطع فتح الملف";
+      setFile({ said, isBad: true });
+    }
+  }
   const total = selected.size + (answer?.length ?? 0);
   const extra = answer?.filter((n) => !loaded.has(n)).length ?? 0;
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3">
+    // biome-ignore lint/a11y/noStaticElementInteractions: الإفلات طريق ثانٍ، والزر بجانبه يفتح الملف نفسه.
+    <div
+      className="grid min-w-0 grid-cols-1 gap-3"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        const [dropped] = event.dataTransfer.files;
+        // نص يُسحب إلى الحقل يبقى للمتصفح
+        if (!dropped) return;
+        event.preventDefault();
+        void take(dropped);
+      }}
+    >
       <TextArea
         label="أرقام الشحنات"
         rows={5}
@@ -123,6 +151,20 @@ function PasteForm({ filters, selected, loaded, disabled, revision, onAdd }: Pro
           }
         }}
       />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <FilePick
+          label="خذها من ملف"
+          name="ملف الأرقام"
+          accept={NUMBER_FILES}
+          onPick={(picked) => void take(picked)}
+        />
+        <p
+          role={file?.isBad ? "alert" : undefined}
+          className={clsx("min-w-0 flex-1 text-sm", file?.isBad ? "text-bad" : "text-muted")}
+        >
+          {file?.said ?? "Excel أو CSV، تختاره أو تسحبه إلى هنا. يُقرأ في جهازك ولا يُرفع."}
+        </p>
+      </div>
       <div role="status" aria-atomic="true" className="rounded-control bg-brand-tint p-3 text-sm">
         <b>
           التحديد الحالي: {selected.size} من {MOST_BULK}

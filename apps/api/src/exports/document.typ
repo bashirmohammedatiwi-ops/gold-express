@@ -1,10 +1,10 @@
 // شكل كل ملف PDF ينزل من النظام. البيانات من pdf.ts
 #let data = json(bytes(sys.inputs.data))
-#let ink = rgb("#12163a")
-#let muted = rgb("#5a5e78")
-#let brand = rgb("#1f2e9e")
+#let ink = rgb("#132341")
+#let muted = rgb("#4b5f7c")
+#let brand = rgb("#16458d")
 #let gold = rgb("#c9962b")
-#let line = rgb("#e3ded2")
+#let line = rgb("#dce3ef")
 
 #set document(title: data.title)
 #set page(
@@ -62,7 +62,7 @@
     ..sheet.rows.flatten().enumerate().map(((i, value)) => cell(value, sheet.ltr.at(calc.rem(i, sheet.ltr.len())))),
     ..if sheet.totals != none {
       sheet.totals.enumerate().map(((i, value)) => table.cell(
-        fill: rgb("#f6f1e4"),
+        fill: rgb("#eff3fa"),
         text(weight: "bold", if i == 0 and value == "" { "المجموع" } else { cell(value, sheet.ltr.at(i)) }),
       ))
     },

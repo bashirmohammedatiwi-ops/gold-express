@@ -28,7 +28,7 @@ import { PARCEL_SIZES } from "./merchant-presets.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { ownSiblingSchema, parcelPlaceSchema } from "./order-parcels.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
-import { LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
+import { addParcelBody, LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
 const fields = shipmentCreateBody.omit({
   ...{ requestId: true, merchantId: true, reference: true },
@@ -94,6 +94,8 @@ export const ownShipmentBody = z
     for (const [i, parcel] of written.moreParcels.entries())
       checkAmounts(parcel, ctx, ["moreParcels", i]);
   });
+/** طرد نسيه، يزيد على طلب ما زال عنده */
+export const ownParcelBody = addParcelBody.superRefine((parcel, ctx) => checkAmounts(parcel, ctx));
 /** كتبها بلا إنترنت، ولما وصل هاتفه كان قد خرج من عمله */
 export const lateShipmentBody = z.object({
   /** writerPass من حساب كاتبها، كما كانت حين كتبها */
