@@ -1,10 +1,10 @@
 // ورقة تفعيل حساب التاجر، يوقّعها في الفرع. البيانات من activation-paper.ts
 #let it = json(bytes(sys.inputs.data))
-#let muted = rgb("#5a5e78")
+#let muted = rgb("#4b5f7c")
 
 #set document(title: "تفعيل حساب التاجر")
 #set page(paper: "a5", margin: 14mm)
-#set text(font: "IBM Plex Sans Arabic", size: 10.5pt, lang: "ar", dir: rtl, fill: rgb("#12163a"))
+#set text(font: "IBM Plex Sans Arabic", size: 10.5pt, lang: "ar", dir: rtl, fill: rgb("#132341"))
 
 #let blank(name) = [#name #box(width: 1fr, repeat(text(fill: muted, ".")))]
 
@@ -12,7 +12,7 @@
   columns: (1fr, auto),
   align: (start + horizon, end + horizon),
   text(17pt, weight: "bold")[تفعيل حساب التاجر],
-  text(13pt, weight: "bold", fill: rgb("#1f2e9e"))[ذهب اكسبرس],
+  text(13pt, weight: "bold", fill: rgb("#16458d"))[ذهب اكسبرس],
 )
 #std.line(length: 100%, stroke: 1.2pt + rgb("#c9962b"))
 #for (label, value) in it.about {

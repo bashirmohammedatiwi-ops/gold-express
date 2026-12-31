@@ -81,7 +81,11 @@ export function PartnerCommissionPanel({ partnerId }: { partnerId: number }) {
           {months.length > 0 && (
             <More label="ما كسبه شهراً شهراً">
               <div>
-                <DownloadButton name="partner-commissions" filters={{ id: partnerId }} />
+                <DownloadButton
+                  name="partner-commissions"
+                  filters={{ id: partnerId }}
+                  label="نزّل العمولة"
+                />
               </div>
               <CommissionMonths months={months} />
             </More>

@@ -7,7 +7,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { PaperLink } from "@/components/paper-link";
-import { Badge, Panel, SearchInput, Table } from "@/components/ui";
+import { Panel, SearchInput, Table } from "@/components/ui";
 import { formatMoment, formatNumber } from "@/lib/format";
 
 const signed = (value: number) => (
@@ -29,44 +29,39 @@ function consistent(statement: BoxStatement, offset: number) {
   });
 }
 
+/** الأرصدة في أعلى الشاشة. هنا أنواع الحركات لمن يسأل عنها، والتنبيه إذا لم يستقم الحساب */
 export function PeriodSummary({ statement, offset }: { statement: BoxStatement; offset: number }) {
-  const net = statement.in - statement.out;
   const matches = consistent(statement, offset);
+  if (matches && !statement.byKind?.length) return null;
   return (
-    <Panel className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-base">صافي حركة الفترة</h2>
-        <strong className="figure text-xl">{signed(net)} د.ع</strong>
-        <span className="text-xs text-muted">الوارد ناقص الصادر، دون الرصيد الافتتاحي</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="text-muted">{formatNumber(statement.count)} حركة في الفترة</span>
-        {matches ? (
-          <Badge tone="good">أرصدة الصفحة متطابقة حسابياً</Badge>
-        ) : (
-          <span role="alert" className="font-bold text-bad">
-            اختلاف في حساب الرصيد، راجع الحركات
-          </span>
-        )}
-      </div>
-      {statement.byKind?.length > 0 && <Breakdown rows={statement.byKind} />}
+    <Panel className="px-5 py-2">
+      {!matches && (
+        <p role="alert" className="py-2 font-bold text-bad">
+          اختلاف في حساب الرصيد، راجع الحركات
+        </p>
+      )}
+      {statement.byKind?.length > 0 && (
+        <Breakdown rows={statement.byKind} net={statement.in - statement.out} />
+      )}
     </Panel>
   );
 }
 
 /** يبقى التفصيل للفترة حتى عند البحث في حركات صفحة واحدة. */
-function Breakdown({ rows }: { rows: BoxStatement["byKind"] }) {
+function Breakdown({ rows, net }: { rows: BoxStatement["byKind"]; net: number }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <div className="w-full min-w-0 border-t border-line">
+    <>
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        className="group flex min-h-11 w-full flex-wrap items-center gap-2 pt-2 text-start text-sm font-bold text-link"
+        className="group flex min-h-11 w-full flex-wrap items-center gap-x-3 text-start text-sm font-bold text-link"
       >
         تفصيل الفترة حسب نوع الحركة
-        <span className="text-xs font-normal text-muted">كل الصفحات · د.ع</span>
+        <span className="font-normal text-muted">
+          الصافي <b className="text-ink">{signed(net)}</b> د.ع
+        </span>
         <ChevronDown aria-hidden className="ms-auto size-4 group-aria-expanded:rotate-180" />
       </button>
       {expanded && (
@@ -82,7 +77,7 @@ function Breakdown({ rows }: { rows: BoxStatement["byKind"] }) {
           ))}
         </Table>
       )}
-    </div>
+    </>
   );
 }
 

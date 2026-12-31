@@ -31,7 +31,11 @@ export function TeamPanel({ merchant }: { merchant: MerchantFile }) {
   const hasStates = members.some(({ state, codesBlocked }) => STATES[state] || codesBlocked);
   return (
     <Panel>
-      <PanelTitle aside={<DownloadButton name="merchant-team" filters={{ id: merchant.id }} />}>
+      <PanelTitle
+        aside={
+          <DownloadButton name="merchant-team" filters={{ id: merchant.id }} label="نزّل الفريق" />
+        }
+      >
         من يعمل بحسابه
       </PanelTitle>
       {members.length > 0 && (

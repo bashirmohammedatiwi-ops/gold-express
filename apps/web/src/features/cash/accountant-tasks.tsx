@@ -14,7 +14,7 @@ import { formatNumber } from "@/lib/format";
 import { branchDayQuery, payoutCountsQuery, remitPlanQuery } from "@/lib/money-queries";
 import { useMoneyReader } from "@/lib/money-reader";
 
-/** نعرض حالة العمل فقط. ما يتوقعه الدفتر يبقى مخفياً عن الموظف الذي يعدّ النقد. */
+/** على الهاتف تنزل تحت العدّ، فهو ما جاء إليه. نعرض حالة العمل فقط. ما يتوقعه الدفتر يبقى مخفياً عن الموظف الذي يعدّ النقد. */
 export function AccountantTasks({ branchId }: { branchId: number }) {
   const reader = useMoneyReader();
   const { me } = reader;
@@ -40,21 +40,21 @@ export function AccountantTasks({ branchId }: { branchId: number }) {
     : !day.data
       ? pending
       : day.data.closedAt
-        ? "اليوم مقفل"
+        ? "انتهى اليوم"
         : boxes || couriers
           ? `المتبقي · ${formatNumber(couriers)} مندوب، ${formatNumber(boxes)} صندوق`
           : day.data.canClose
-            ? "جاهز للإقفال"
-            : "بانتظار اعتماد المدير";
+            ? "جاهز للإنهاء"
+            : "ينتظر المدير";
   return (
     <nav
       aria-label="مهام المحاسب"
-      className="grid grid-cols-2 gap-2 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 xl:flex"
+      className="grid grid-cols-2 max-lg:order-last gap-2 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 xl:flex"
     >
       <Task
         icon={Wallet}
         href="/box"
-        title="جرد صندوقي"
+        title="جرد الصندوق"
         text={
           day.isError
             ? failed
@@ -70,7 +70,7 @@ export function AccountantTasks({ branchId }: { branchId: number }) {
         <Task
           icon={HandCoins}
           href={counts ? `/payouts?view=${view}` : "/payouts"}
-          title="مستحقات التجار"
+          title="حسابات التاجر"
           text={
             payouts.isError
               ? failed
@@ -87,7 +87,7 @@ export function AccountantTasks({ branchId }: { branchId: number }) {
       <Task
         icon={ArrowLeftRight}
         href="/remit"
-        title="التوريد والتحويل"
+        title="التوريد"
         text={
           remit.isError
             ? failed

@@ -107,7 +107,14 @@ export default function NewAnnouncementPage() {
           </div>
         </Panel>
         <FormError error={save.error} />
-        <Button type="submit" busy={save.isPending} disabled={isMissing} className="self-end">
+        <Button
+          type="submit"
+          variant="gold"
+          size="main"
+          busy={save.isPending}
+          disabled={isMissing}
+          className="sm:self-start"
+        >
           أرسله للموافقة
         </Button>
       </form>

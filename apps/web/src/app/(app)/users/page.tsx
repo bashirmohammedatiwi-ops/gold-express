@@ -99,7 +99,6 @@ export default function UsersPage() {
               filters.branchId &&
                 (branches.find(({ id }) => String(id) === filters.branchId)?.name ?? "فرع محدد"),
               STATES[filters.status as keyof typeof STATES],
-              PENDING[filters.pending as keyof typeof PENDING],
             ]}
           >
             <RoleFilter value={filters.role} onChange={(role) => setFilters({ role })} />
@@ -115,26 +114,18 @@ export default function UsersPage() {
               <option value="">كل الحالات</option>
               <LabelOptions labels={STATES} />
             </SelectField>
-            <SelectField
-              label="ما لم يكمله"
-              value={filters.pending}
-              onChange={(event) => setFilters({ pending: event.target.value })}
-            >
-              <option value="">الكل</option>
-              <LabelOptions labels={PENDING} />
-            </SelectField>
           </FiltersButton>
           {active && (
             <Button variant="quiet" onClick={reset}>
               مسح البحث والشروط
             </Button>
           )}
-          <ButtonLink className="sm:ms-auto" variant="quiet" href="/users/covers?state=ending">
-            تغطيات تنتهي اليوم أو غدًا
-          </ButtonLink>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-          <fieldset aria-label="متابعة الحسابات" className="flex min-w-0 flex-wrap gap-2">
+          <fieldset
+            aria-label="متابعة الحسابات"
+            className="flex min-w-0 gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap"
+          >
             <Toggle pressed={!filters.pending} onChange={() => setFilters({ pending: "" })}>
               الكل
             </Toggle>
@@ -147,18 +138,21 @@ export default function UsersPage() {
                 {label}
               </Toggle>
             ))}
+            <ButtonLink variant="quiet" href="/users/covers?state=ending" className="shrink-0">
+              تغطيات تنتهي اليوم أو غدًا
+            </ButtonLink>
           </fieldset>
           <span role="status" className="text-sm text-muted sm:ms-auto">
             {waiting || query.isPending
               ? "جارٍ البحث…"
               : ready &&
-                (query.hasNextPage
-                  ? `المعروض حتى الآن · ${formatNumber(users.length)}`
-                  : `عدد النتائج · ${formatNumber(users.length)}`)}
+                // عدد أول صفحة لا يعني شيئاً، ويُكتب حين نعرف العدد كله
+                !query.hasNextPage &&
+                `عدد النتائج · ${formatNumber(users.length)}`}
           </span>
         </div>
         {users.length > 0 && (
-          <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", ""]}>
+          <Table head={["الاسم", "الدور", "مكان عمله", "التحقق بخطوتين", "آخر دخول", ""]}>
             {users.map((user) => (
               <tr key={user.id}>
                 <td>

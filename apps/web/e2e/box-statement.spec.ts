@@ -34,7 +34,7 @@ const statement: BoxStatement = {
 test("تصفية الحركات تحسب صافي المعروض وتبقي رصيد الفترة كما هو", async ({ page }) => {
   await page.route(path, (route) => route.fulfill({ json: statement }));
   await page.goto("/box/statement");
-  await expect(page.getByText("أرصدة الصفحة متطابقة حسابياً")).toBeVisible();
+  await expect(page.getByText(/اختلاف في حساب الرصيد/)).toHaveCount(0);
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(2);
   await page.getByRole("button", { name: /الوارد/ }).click();
@@ -88,7 +88,7 @@ test("لا يعرض أرقاماً قبل جرد الصندوق الشخصي", a
   );
   await page.goto("/box/statement");
   await expect(page.getByText(/بعد أول جرد له/)).toBeVisible();
-  await expect(page.getByText("صافي حركة الفترة")).toHaveCount(0);
+  await expect(page.getByText("تفصيل الفترة")).toHaveCount(0);
   await expect(page.getByText(/بقي في الصندوق/)).toHaveCount(0);
 });
 

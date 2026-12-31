@@ -61,7 +61,7 @@ export function StatementsPanel({ openingId }: { openingId: number }) {
               <option value="">كل التجار</option>
               <LabelOptions labels={STATEMENT_VIEW_LABELS} />
             </FilterSelect>
-            <DownloadButton name="opening-statements" filters={filters} />
+            <DownloadButton name="opening-statements" filters={filters} label="نزّل الكشوف" />
           </span>
         }
       >

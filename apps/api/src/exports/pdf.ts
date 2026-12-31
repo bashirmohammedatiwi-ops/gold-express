@@ -64,7 +64,8 @@ function printed({ title, columns, rows, totals, isFacts }: Sheet) {
     ltr: shown.map(({ kind }) => kind === "code" || kind === "number"),
     head: shown.map(({ label }) => label),
     rows: rows.map(line),
-    totals: totals && line(totals),
+    // مجموع صفر فوق «لا شيء هنا» يُقرأ كأن أحداً عدّ
+    totals: totals && rows.length > 0 ? line(totals) : null,
   };
 }
 

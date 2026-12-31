@@ -66,10 +66,10 @@ export function BranchStatement({
     <>
       {back && data && <Trail steps={[["كل الفروع", back]]}>{data.branchName}</Trail>}
       {items.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 empty:hidden lg:grid-cols-2">
           {(["remit", "fund"] as const).map((kind) => {
             const lines = items.filter((line) => line.kind === kind);
-            return lines.length > 0 && <DirectionSummary key={kind} kind={kind} lines={lines} />;
+            return needsReview(lines) && <DirectionSummary key={kind} kind={kind} lines={lines} />;
           })}
         </div>
       )}
@@ -210,6 +210,13 @@ const When = ({
     )}
   </td>
 );
+
+/** ما وصل كله ولا فرق فيه تكفيه أرقام أعلى الشاشة. والملخص لما ينتظر أو نقص أو زاد أو لم يُعدّ */
+function needsReview(lines: SettlementLine[]) {
+  if (lines.length === 0) return false;
+  const { inTransit, missing, extra, consistent } = reconcile(lines);
+  return !consistent || inTransit !== 0 || missing > 0 || extra > 0;
+}
 
 /** تطابق القيود لا يعني وصول النقد أو حسم الفرق. */
 function DirectionSummary({

@@ -21,7 +21,11 @@ export function BoxMoves({ branchId }: { branchId: number }) {
   return (
     <Panel>
       <PanelTitle
-        aside={query.isSuccess && <DownloadButton name="box-moves" filters={{ branchId }} />}
+        aside={
+          query.isSuccess && (
+            <DownloadButton name="box-moves" filters={{ branchId }} label="نزّل الحركات" />
+          )
+        }
       >
         حركات الصناديق
       </PanelTitle>

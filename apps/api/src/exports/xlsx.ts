@@ -3,7 +3,7 @@ import writeXlsxFile, { type CellObject, type Row } from "write-excel-file/node"
 import { type Cell, type ExportDocument, type Sheet, withDirection } from "./document.ts";
 
 const BAGHDAD_OFFSET = 3 * 3_600_000;
-const HEADER = { fontWeight: "bold", backgroundColor: "#1f2e9e", textColor: "#ffffff" } as const;
+const HEADER = { fontWeight: "bold", backgroundColor: "#16458d", textColor: "#ffffff" } as const;
 
 function cellOf(value: Cell, kind: Sheet["columns"][number]["kind"]): CellObject | null {
   if (value === null) return null;

@@ -9,7 +9,8 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, DatabaseBackup, History, type LucideIcon, RefreshCw } from "lucide-react";
-import { Badge, Button, Panel, PanelTitle, type Tone } from "@/components/ui";
+import type { ReactNode } from "react";
+import { Badge, Button, Notice, Panel, PanelTitle, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { meQuery } from "@/lib/queries";
@@ -46,14 +47,34 @@ const checks = [
   },
 ] as const;
 
-export function RecoveryPanel() {
+/** ما جاء إليه الموظف أولاً، ثم حالة النسخ. وما تعطّل منها يسبق الكل بسطر واحد، فلا يختفي أسفل الشاشة */
+export function WithRecovery({ children }: { children: ReactNode }) {
   const auth = useQuery(meQuery);
   const me = auth.data?.user;
-  if (!auth.isSuccess || !me || me.scope !== "company" || !can(me, SYSTEM_PERMISSION)) return null;
-  return <Recovery userId={me.id} coverId={auth.data.cover?.id} />;
+  if (!auth.isSuccess || !me || me.scope !== "company" || !can(me, SYSTEM_PERMISSION))
+    return children;
+  return (
+    <Recovery userId={me.id} coverId={auth.data.cover?.id}>
+      {children}
+    </Recovery>
+  );
 }
 
-function Recovery({ userId, coverId }: { userId: string; coverId: number | undefined }) {
+const inTrouble = (data: SystemRecovery) =>
+  checks.flatMap(({ key, label }) => {
+    const [caption, tone] = states[data[key].status];
+    return tone === "bad" || tone === "warn" ? [{ text: `${label}: ${caption}`, tone }] : [];
+  });
+
+function Recovery({
+  userId,
+  coverId,
+  children,
+}: {
+  userId: string;
+  coverId: number | undefined;
+  children: ReactNode;
+}) {
   const query = useQuery({
     queryKey: ["system-recovery", userId, coverId],
     queryFn: ({ signal }) =>
@@ -73,38 +94,53 @@ function Recovery({ userId, coverId }: { userId: string; coverId: number | undef
     !busy &&
     !query.isPaused &&
     !query.isPlaceholderData;
+  const trouble = query.isError
+    ? [{ text: "تعذّر التحقق من حالة النسخ", tone: "bad" as const }]
+    : query.data
+      ? inTrouble(query.data)
+      : [];
   return (
-    <Panel id="system-recovery">
-      <PanelTitle
-        aside={
-          <Button
-            variant="secondary"
-            aria-label="تحديث حالة النسخ"
-            className="max-sm:size-11 max-sm:px-0!"
-            disabled={busy || query.isPaused}
-            onClick={() => void query.refetch({ cancelRefetch: false })}
-          >
-            <RefreshCw aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">تحديث</span>
-          </Button>
-        }
-      >
-        النسخ الاحتياطي والاستعادة
-      </PanelTitle>
-      <div className="px-5 pb-4" aria-live="polite" aria-busy={busy}>
-        {fresh ? (
-          <Snapshot data={query.data} />
-        ) : query.isPaused ? (
-          <p className="text-muted">بانتظار الاتصال لمعرفة حالة النسخ.</p>
-        ) : !busy && query.isError ? (
-          <p role="alert" className="text-bad">
-            تعذّر التحقق من حالة النسخ. أعد التحديث أو راجع مسؤول الخادم.
-          </p>
-        ) : (
-          <p className="text-muted">نتحقق من حالة النسخ…</p>
-        )}
-      </div>
-    </Panel>
+    <>
+      {trouble.length > 0 && (
+        <Notice tone={trouble.some(({ tone }) => tone === "bad") ? "bad" : "warn"}>
+          <a href="#system-recovery" className="font-semibold underline underline-offset-4">
+            {trouble.map(({ text }) => text).join("، ")}
+          </a>
+        </Notice>
+      )}
+      {children}
+      <Panel id="system-recovery">
+        <PanelTitle
+          aside={
+            <Button
+              variant="secondary"
+              aria-label="تحديث حالة النسخ"
+              className="max-sm:size-11 max-sm:px-0!"
+              disabled={busy || query.isPaused}
+              onClick={() => void query.refetch({ cancelRefetch: false })}
+            >
+              <RefreshCw aria-hidden className="size-4" />
+              <span className="max-sm:sr-only">تحديث</span>
+            </Button>
+          }
+        >
+          النسخ الاحتياطي والاستعادة
+        </PanelTitle>
+        <div className="px-5 pb-4" aria-live="polite" aria-busy={busy}>
+          {fresh ? (
+            <Snapshot data={query.data} />
+          ) : query.isPaused ? (
+            <p className="text-muted">بانتظار الاتصال لمعرفة حالة النسخ.</p>
+          ) : !busy && query.isError ? (
+            <p role="alert" className="text-bad">
+              تعذّر التحقق من حالة النسخ. أعد التحديث أو راجع مسؤول الخادم.
+            </p>
+          ) : (
+            <p className="text-muted">نتحقق من حالة النسخ…</p>
+          )}
+        </div>
+      </Panel>
+    </>
   );
 }
 

@@ -99,7 +99,7 @@ export function payoutExports(
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await payouts.list(actor, query, maxRows);
       return {
-        title: "دفع التجار",
+        title: "حسابات التاجر",
         sheets: [sheet("الدفعات", PAYOUTS, items)],
         complete: nextCursor === null,
       };
