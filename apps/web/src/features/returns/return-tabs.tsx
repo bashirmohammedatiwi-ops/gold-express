@@ -31,7 +31,7 @@ export function ReturnTabs({
               aria-current={list === open ? "page" : undefined}
               className={clsx(
                 "flex h-full flex-col justify-between gap-1 rounded-control px-3.5 py-2.5 max-lg:gap-0 max-lg:py-1.5",
-                list === open ? "bg-white text-[#1f2e9e]" : "bg-white/12 hover:bg-white/20",
+                list === open ? "bg-white text-hero" : "bg-white/12 hover:bg-white/20",
               )}
             >
               <span className="text-sm font-semibold">{RETURN_LIST_LABELS[list]}</span>

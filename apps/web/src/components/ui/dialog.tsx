@@ -38,7 +38,7 @@ export function Dialog({
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-[#0a0d29]/60" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-side/60" />
         <RadixDialog.Content
           onInteractOutside={keepOpen}
           onEscapeKeyDown={keepOpen}
