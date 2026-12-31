@@ -117,14 +117,15 @@ export function transferExports(
             ["أُرسل (د.ع)", t.sent],
             ["رقم الختم", t.seal],
             ["يحمله", t.carrierName],
-            ["الشاهدان", t.witnesses.map(({ name }) => name).join("، ")],
+            ["الشاهدان", t.witnesses.map(({ name }) => name).join("، ") || null],
             ["المستلم", t.receiverName],
             ["وصل (د.ع)", t.received],
             ["شهد على الفرق", t.acceptedByName],
             ["ملاحظة", t.note],
           ]),
-          countsSheet("عدّ المرسل", t.sendCounts),
-          countsSheet("عدّ المستلم", t.receiveCounts),
+          // قبل العدّ لا جدول، فورقة فئات فارغة تُظن عدّاً لم يُطبع
+          ...(t.sendCounts.length > 0 ? [countsSheet("عدّ المرسل", t.sendCounts)] : []),
+          ...(t.receiveCounts.length > 0 ? [countsSheet("عدّ المستلم", t.receiveCounts)] : []),
         ],
         complete: true,
       };

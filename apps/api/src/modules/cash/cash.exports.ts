@@ -44,7 +44,7 @@ export function cashExports(app: App, exporter: Exporter, db: Db, closings: Clos
     query: deskQuery,
     filters: ({ branchId }) => [["الفرع", named("branch", branchId)]],
     read: async (actor, { branchId }) => ({
-      title: "استلام نقد المندوبين",
+      title: "حسابات المندوبين",
       sheets: [sheet("المندوبون", DESK, await cashDesk(db, actor, branchId))],
       complete: true,
     }),
