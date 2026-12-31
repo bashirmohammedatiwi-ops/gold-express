@@ -115,7 +115,7 @@ function Items({
   return (
     <>
       {lines.length > 0 && (
-        <Table head={["الشحنة", "البند", "المقبوض", "الأجرة", "الصافي", "الحال"]}>
+        <Table head={["الشحنة", "البند", "المقبوض", "الأجرة", "الصافي", "الحالة"]}>
           {lines.map((line) => (
             <tr key={line.id}>
               <td>

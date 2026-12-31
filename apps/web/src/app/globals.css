@@ -25,7 +25,7 @@
   --color-link: #174ca6;
   --color-gold: #ffc047;
   /* ما يُكتب على الذهبي، ليلاً ونهاراً */
-  --color-on-gold: #171b45;
+  --color-on-gold: #132341;
   --color-gold-text: #7a4e00;
   --color-gold-wash: #fff1cc;
   --color-good: #0b6b43;
@@ -34,8 +34,8 @@
   --color-bad-wash: #fde7e4;
   --color-return: #95400a;
   --color-return-wash: #fdeadb;
-  --color-step-line: #c4cbf0;
-  --color-control-line: #8087b3;
+  --color-step-line: #bfcfea;
+  --color-control-line: #6f84a8;
   /* لا نص أصغر من 13 */
   --text-xs: 0.8125rem;
   --text-sm: 0.9375rem;
@@ -44,7 +44,7 @@
   --radius-panel: 16px;
   --radius-pill: 8px;
   /* حقل الكتابة، وحلقة طلبات الزبون: استلم ورفض ولم يرد */
-  --color-field: #f0f2fe;
+  --color-field: #eff3fa;
   --color-ring-got: #0b6b43;
   --color-ring-refused: #c0342a;
   --color-ring-silent: #8a5a00;
@@ -57,27 +57,27 @@
   --color-sand: #142540;
   --color-panel: #102039;
   --color-line: #273e60;
-  --color-ink: #f1f3ff;
-  --color-muted: #b7beea;
-  --color-brand: #4a5df0;
+  --color-ink: #f1f5ff;
+  --color-muted: #b3c3dd;
+  --color-brand: #2e6be0;
   --color-brand-deep: #08172d;
   --color-side: #06142b;
   --color-hero: #10346c;
-  --color-on-brand-muted: #c3cbf8;
-  --color-brand-tint: #262f78;
-  --color-link: #b7c1ff;
+  --color-on-brand-muted: #c5d8f8;
+  --color-brand-tint: #1b3a70;
+  --color-link: #a9c8ff;
   --color-gold: #f2b01e;
   --color-gold-text: #ffd276;
   --color-gold-wash: #3a3226;
   --color-good: #7be0b0;
   --color-good-wash: #12393a;
   --color-bad: #ffaaa1;
-  --color-bad-wash: #472244;
+  --color-bad-wash: #45232c;
   --color-return: #ffb985;
-  --color-return-wash: #432c3d;
-  --color-step-line: #4a5296;
-  --color-control-line: #7f89cf;
-  --color-field: #151b49;
+  --color-return-wash: #43301f;
+  --color-step-line: #46669c;
+  --color-control-line: #7390be;
+  --color-field: #0f1f3b;
   --color-ring-got: #2e9e6c;
   --color-ring-refused: #e2574b;
   --color-ring-silent: #c98a12;

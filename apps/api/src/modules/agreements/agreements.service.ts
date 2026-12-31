@@ -27,6 +27,7 @@ import { inBranches, merchantsInScope } from "../../lib/scope.ts";
 import { hasNotice } from "../prices/price-notice.ts";
 import { endPrevious, impactOf, startOf } from "./agreement-effect.ts";
 import { describeAgreement, rightsOn } from "./agreement-rules.ts";
+import { proposedJustNow } from "./agreement-sent.ts";
 import { getAgreement, selectAgreements } from "./agreement-view.ts";
 
 const NOTICE = sql`make_interval(days => ${PRICE_NOTICE_DAYS})`;
@@ -121,6 +122,8 @@ export class AgreementsService {
         throw invalidField("endsAt", "النهاية بعد البداية");
       }
       const branchId = await this.#assertTargets(tx, actor, input);
+      const before = await proposedJustNow(tx, actor, { ...fields, ...period }, rates);
+      if (before !== null) return { id: before };
       const { id } = onlyRow(
         await tx
           .insert(agreements)

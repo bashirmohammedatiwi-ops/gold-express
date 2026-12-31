@@ -387,6 +387,13 @@ describe("من يعدّ النقد", () => {
     );
     expect(file.statusCode, file.body.slice(0, 200)).toBe(200);
     expect(JSON.stringify(await readXlsx(file.rawPayload))).not.toContain("81250");
+    const moved = await w.call(
+      treasurer,
+      "GET",
+      `/api/exports/shipments?branchId=${w.basra.id}&moves=true&format=xlsx`,
+    );
+    expect(moved.statusCode, moved.body.slice(0, 200)).toBe(200);
+    expect(JSON.stringify(await readXlsx(moved.rawPayload))).not.toMatch(/81,?250/);
     // مدير الشركة لا يعدّه، فيراه
     expect((await list(`q=${number}`))[0]?.codAmount).toBe(81_250);
     await w.must(treasurer, "POST", `/api/cash-transfers/${remit.id}/receive`, {
@@ -409,4 +416,23 @@ test("الملف فيه أعمدة المال كما في الشاشة، وفل�
     expect.stringContaining("أين مالها|استلام نقد المندوب|دفعة التاجر"),
   );
   expect(written).toContainEqual(expect.stringContaining(`60000|في صندوق الفرع|${closingId}|`));
+});
+
+test("حركة كل شحنة في القائمة تنزل ورقة ثانية إذا طُلبت، بلا شحنة خارجها", async () => {
+  const mine = await deliver();
+  const other = await w.create();
+  const read = async (cookie: string, query: string) => {
+    const res = await w.call(cookie, "GET", `/api/exports/shipments?format=xlsx&${query}`);
+    expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
+    return readXlsx(res.rawPayload);
+  };
+  const sheets = await read(w.cookies.admin, `q=${mine}&moves=true`);
+  const moves = sheets.find(({ sheet }) => sheet === "حركة الشحنات")?.data ?? [];
+  const steps = moves.filter((row) => row[0] === mine).map((row) => row[2]);
+  expect(steps[0]).toBe("أُنشئت الشحنة");
+  expect(steps.length).toBeGreaterThan(1);
+  expect(moves.flat()).not.toContain(other);
+
+  const plain = await read(w.cookies.admin, `q=${mine}`);
+  expect(plain.map(({ sheet }) => sheet)).not.toContain("حركة الشحنات");
 });

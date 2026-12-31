@@ -1,11 +1,12 @@
 /** ما يُقرأ ويُكتب في كل خطوة من نقل النقد */
 import { type AuditAction, type NoteCounts, type RemitSums, totalOf } from "@dahab/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { cashCounts, cashTransfers, cashTransferWitnesses } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { boxOf, lockBox } from "../../lib/ledger.ts";
+import { holdSender, isJustSent } from "../../lib/sent-twice.ts";
 import { remitSums } from "./remit-sums.ts";
 import type { TransferRow } from "./transfer-rules.ts";
 import { countsOf } from "./transfer-view.ts";
@@ -47,6 +48,29 @@ export const insert = (tx: Tx, values: typeof cashTransfers.$inferInsert) =>
     const [row] = await tx.insert(cashTransfers).values(values).onConflictDoNothing().returning();
     return row;
   });
+/** أمر التمويل نفسه من الشخص نفسه قبل لحظة، ولم يبدأ عدّه. لو كُتب مرتين لخرج النقد مرتين */
+export async function fundJustOrdered(
+  tx: Tx,
+  actor: Actor,
+  { branchId, amount }: { branchId: number; amount: number },
+): Promise<number | null> {
+  await holdSender(tx, actor.id);
+  const [before] = await tx
+    .select({ id: cashTransfers.id })
+    .from(cashTransfers)
+    .where(
+      and(
+        eq(cashTransfers.approvedBy, actor.id),
+        eq(cashTransfers.kind, "fund"),
+        eq(cashTransfers.status, "approved"),
+        isJustSent(cashTransfers.createdAt),
+        eq(cashTransfers.branchId, branchId),
+        eq(cashTransfers.required, amount),
+        isNull(cashTransfers.senderId),
+      ),
+    );
+  return before?.id ?? null;
+}
 export const save = (tx: Tx, id: number, values: Partial<typeof cashTransfers.$inferInsert>) =>
   elevated(tx, () => tx.update(cashTransfers).set(values).where(eq(cashTransfers.id, id)));
 export const dropWitnesses = (tx: Tx, transferId: number) =>

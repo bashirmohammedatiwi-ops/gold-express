@@ -31,7 +31,7 @@ const MESSAGES: Column<PhoneMessage>[] = [
   { label: "الهاتف", kind: "code", value: (m) => m.phone },
   { label: "النص", width: 60, value: (m) => m.text },
   { label: "الأجزاء", kind: "number", value: (m) => m.parts, total: true },
-  { label: "الحال", value: (m) => MESSAGE_STATUSES[m.status] },
+  { label: "الحالة", value: (m) => MESSAGE_STATUSES[m.status] },
   { label: "السبب", width: 30, value: (m) => m.reason && MESSAGE_REASONS[m.reason] },
   { label: "أُرسلت", kind: "moment", value: (m) => m.sentAt },
 ];
@@ -42,7 +42,7 @@ const STOPS: Column<MessageStop>[] = [
   { label: "متى", kind: "moment", value: (s) => s.at },
 ];
 const TEMPLATES: Column<MessageTemplate>[] = [
-  { label: "الحال", width: 26, value: (t) => MOMENTS[t.moment].label },
+  { label: "الحالة", width: 26, value: (t) => MOMENTS[t.moment].label },
   { label: "تُرسل", value: (t) => (t.isOn ? "نعم" : "لا") },
   { label: "النص", width: 60, value: (t) => t.text },
   { label: "شحنات في 30 يوماً", kind: "number", value: (t) => t.monthly },
@@ -58,7 +58,7 @@ const ANNOUNCEMENTS: Column<Announcement>[] = [
     width: 26,
     value: (a) => (a.merchantNames.length > 0 ? a.merchantNames.join("، ") : AUDIENCES[a.audience]),
   },
-  { label: "الحال", value: (a) => ANNOUNCEMENT_STATUSES[a.status] },
+  { label: "الحالة", value: (a) => ANNOUNCEMENT_STATUSES[a.status] },
   { label: "تجار", kind: "number", value: (a) => a.reach?.merchants ?? null },
   { label: "يصل تطبيقهم", kind: "number", value: (a) => a.reach?.people ?? null },
   { label: "فتحوه", kind: "number", value: (a) => a.read },
@@ -84,7 +84,7 @@ export function messageExports(
     permissions: ["messages.manage", "tickets.work", "audit.read"],
     query: phoneMessageListQuery.omit({ cursor: true }),
     filters: ({ status, q }) => [
-      ["الحال", status && MESSAGE_STATUSES[status]],
+      ["الحالة", status && MESSAGE_STATUSES[status]],
       ["البحث", q],
     ],
     read: async (actor, query, maxRows) => {

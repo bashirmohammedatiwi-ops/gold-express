@@ -23,7 +23,7 @@ export function MerchantTable({
     "التاجر",
     ...(isActive && seesOrders ? ["طلبات لم تصل بعد"] : []),
     ...(isActive && seesMoney ? ["لم يُدفع له بعد"] : []),
-    ...(isActive ? [] : ["الحال"]),
+    ...(isActive ? [] : ["الحالة"]),
   ];
   return (
     <Table head={head}>

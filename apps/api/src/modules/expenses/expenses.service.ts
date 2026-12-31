@@ -20,6 +20,7 @@ import { forbidden, notFound } from "../../lib/errors.ts";
 import { boxOf, boxTooSmall, lockBox, postEntry } from "../../lib/ledger.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchIdsOfRegion, branchNameOf, inBranches } from "../../lib/scope.ts";
+import { holdSender, isJustSent, same } from "../../lib/sent-twice.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { sumFields } from "../dashboard/figures.ts";
 import { branchName } from "../organization/branches.service.ts";
@@ -240,26 +241,24 @@ async function sentBefore(
   actor: Actor,
   { branchId, category, amount, description, receipt, spentOn }: z.output<typeof expenseBody>,
 ): Promise<number | null> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext('expense_by'), hashtext(${actor.id}))`,
-  );
-  const [same] = await tx
+  await holdSender(tx, actor.id);
+  const [before] = await tx
     .select({ id: expenses.id })
     .from(expenses)
     .where(
       and(
         eq(expenses.preparedBy, actor.id),
         eq(expenses.status, "requested"),
-        sql`${expenses.createdAt} > now() - interval '1 minute'`,
-        sql`${expenses.branchId} is not distinct from ${branchId}`,
-        sql`${expenses.receipt} is not distinct from ${receipt}`,
+        isJustSent(expenses.createdAt),
+        same(expenses.branchId, branchId),
+        same(expenses.receipt, receipt),
         eq(expenses.category, category),
         eq(expenses.amount, amount),
         eq(expenses.description, description),
         eq(expenses.spentOn, spentOn),
       ),
     );
-  return same?.id ?? null;
+  return before?.id ?? null;
 }
 
 const limitOf = async (tx: Tx, branchId: number | null) =>

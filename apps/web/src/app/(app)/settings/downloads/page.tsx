@@ -30,7 +30,7 @@ export default function DownloadsPage() {
         <BranchFilter value={filters.branchId} onChange={(branchId) => setFilters({ branchId })} />
       </div>
       {records.length > 0 && (
-        <Table head={["الملف", "من", "الأسطر", "الوقت", "الحال"]}>
+        <Table head={["الملف", "من", "الأسطر", "الوقت", "الحالة"]}>
           {records.map((record) => (
             <Download key={record.id} record={record} />
           ))}

@@ -56,7 +56,7 @@ const MOVES: Column<OpeningMove>[] = [
   { label: "وافق مدير الفرع", value: (m) => m.branchByName, excelOnly: true },
   { label: "وافقت الإدارة", value: (m) => m.officeByName },
   { label: "وافق التاجر", value: (m) => m.merchantByName, excelOnly: true },
-  { label: "الحال", value: (m) => OPENING_MOVE_STATUS_LABELS[m.status] },
+  { label: "الحالة", value: (m) => OPENING_MOVE_STATUS_LABELS[m.status] },
   { label: "سبب الرفض", value: (m) => m.refuseReason, excelOnly: true },
 ];
 
@@ -85,7 +85,7 @@ export function openingBalanceExports(
     query: openingMovesQuery.omit({ cursor: true }),
     filters: ({ branchId, status }) => [
       ["الفرع", named("branch", branchId)],
-      ["الحال", status && OPENING_MOVE_STATUS_LABELS[status]],
+      ["الحالة", status && OPENING_MOVE_STATUS_LABELS[status]],
     ],
     read: async (actor, query, maxRows) => {
       const { items, nextCursor } = await moves.list(actor, query, maxRows);

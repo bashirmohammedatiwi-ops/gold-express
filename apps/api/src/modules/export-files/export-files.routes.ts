@@ -26,7 +26,7 @@ const LOG: Column<ExportRecord>[] = [
   { label: "الفلاتر", width: 30, value: (f) => f.filters },
   { label: "الشكل", width: 8, value: (f) => FORMATS[f.format].label },
   { label: "الأسطر", kind: "number", value: (f) => f.rows, total: true },
-  { label: "الحال", width: 14, value: (f) => EXPORT_STATES[f.state] },
+  { label: "الحالة", width: 14, value: (f) => EXPORT_STATES[f.state] },
   { label: "هواتف كاملة", width: 12, value: (f) => (f.hasPhones ? "نعم" : null) },
   { label: "السبب", value: (f) => f.reason },
 ];

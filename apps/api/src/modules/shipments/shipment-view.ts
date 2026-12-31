@@ -118,7 +118,7 @@ const hidden = (values: unknown): unknown => {
   const { codAmount: _, ...rest } = values as Record<string, unknown>;
   return rest;
 };
-function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["details"] {
+export function withoutAmount(details: ShipmentEvent["details"]): ShipmentEvent["details"] {
   if (!details) return null;
   const { collected: _, feePaid: __, before, after, ...rest } = details;
   return {

@@ -16,6 +16,7 @@ import { branchDays, expenses, officialFees } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
+import { holdSender } from "../../lib/sent-twice.ts";
 
 const MONTHS_BACK = 11;
 
@@ -50,6 +51,21 @@ export class OfficialFeesService {
   add(actor: Actor, input: z.output<typeof officialFeeBody>, meta: RequestMeta) {
     onlyOffice(actor);
     return this.#db.asActor(actor, async (tx) => {
+      await holdSender(tx, actor.id);
+      // الرسم نفسه يبدأ في اليوم نفسه مرتين يُحسب مرتين. وهو خطأ ولو كُتب بعد ساعة
+      const [before] = await tx
+        .select({ id: officialFees.id })
+        .from(officialFees)
+        .where(
+          and(
+            eq(officialFees.name, input.name),
+            eq(officialFees.kind, input.kind),
+            eq(officialFees.value, input.value),
+            eq(officialFees.startsOn, input.startsOn),
+            isNull(officialFees.endsOn),
+          ),
+        );
+      if (before) return before;
       const { id } = onlyRow(await tx.insert(officialFees).values(input).returning());
       await writeAudit(tx, meta, {
         actor,

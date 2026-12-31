@@ -14,10 +14,12 @@ import {
   shipmentFiltersQuery,
   shipmentHolder,
 } from "@dahab/shared";
+import { z } from "zod";
 import { type Column, facts, sheet, UNTIL_COUNTED } from "../../exports/document.ts";
 import type { Exporter } from "../../exports/exporter.ts";
 import type { App } from "../../http/module.ts";
 import { ALL_COLUMNS, chosenColumns, describeConditions } from "./shipment-list-file.ts";
+import { movesSheet } from "./shipment-moves.ts";
 import type { ShipmentReader } from "./shipment-reader.service.ts";
 
 const EVENTS: Column<ShipmentEvent>[] = [
@@ -69,14 +71,27 @@ export function shipmentExports(app: App, exporter: Exporter, reader: ShipmentRe
     kind: "customers",
     hasPhones: true,
     permissions: ["shipments.read"],
-    query: shipmentFiltersQuery.extend({ columns: shipmentColumnsText.optional() }),
-    filters: ({ columns: _, ...filters }) => describeConditions(filters),
-    read: async (actor, { columns, ...query }, maxRows) => {
+    query: shipmentFiltersQuery.extend({
+      columns: shipmentColumnsText.optional(),
+      /** ومعها ورقة بكل ما حدث لكل شحنة */
+      moves: z.stringbool().optional(),
+    }),
+    filters: ({ columns: _, moves: __, ...filters }) => describeConditions(filters),
+    read: async (actor, { columns, moves, ...query }, maxRows) => {
       const { items, nextCursor } = await reader.list(actor, query, maxRows);
+      const listed = sheet("الشحنات", columns ? chosenColumns(columns) : ALL_COLUMNS, items);
+      const complete = nextCursor === null;
+      if (!moves || !complete) return { title: "الشحنات", sheets: [listed], complete };
+      const room = maxRows - items.length;
+      const happened = await reader.moves(
+        actor,
+        items.map(({ number }) => number),
+        room + 1,
+      );
       return {
-        title: "الشحنات",
-        sheets: [sheet("الشحنات", columns ? chosenColumns(columns) : ALL_COLUMNS, items)],
-        complete: nextCursor === null,
+        title: "الشحنات وحركتها",
+        sheets: [listed, movesSheet(happened)],
+        complete: happened.length <= room,
       };
     },
   });

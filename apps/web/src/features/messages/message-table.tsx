@@ -29,7 +29,7 @@ export const MessageTable = ({
   onRetry: ((id: number) => void) | undefined;
   busy: boolean;
 }) => (
-  <Table head={["الرسالة", "إلى", "الحال", "متى", ""]}>
+  <Table head={["الرسالة", "إلى", "الحالة", "متى", ""]}>
     {messages.map((one) => (
       <tr key={one.id}>
         <td className="sm:max-w-md">

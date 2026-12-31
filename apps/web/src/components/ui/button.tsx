@@ -7,7 +7,7 @@ import { type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useStat
 
 const BUTTONS = {
   primary:
-    "bg-brand text-white hover:brightness-90 over-blue:bg-white over-blue:text-[#1f2e9e] over-blue:hover:bg-on-brand-muted",
+    "bg-brand text-white hover:brightness-90 over-blue:bg-white over-blue:text-hero over-blue:hover:bg-on-brand-muted",
   secondary:
     "bg-brand-tint text-link hover:brightness-95 over-blue:bg-white/15 over-blue:text-white over-blue:hover:bg-white/25",
   danger:

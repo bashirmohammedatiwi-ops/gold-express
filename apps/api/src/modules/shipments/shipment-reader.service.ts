@@ -20,6 +20,7 @@ import { PAGE, pageOf } from "../../lib/page.ts";
 import { shipmentsInScope } from "../../lib/scope.ts";
 import { listedRows } from "./listed-rows.ts";
 import { numbersOfDays, wanted } from "./shipment-filters.ts";
+import { readMoves } from "./shipment-moves.ts";
 import {
   enoughAt,
   isBroad,
@@ -104,6 +105,10 @@ export class ShipmentReader {
         ...{ amount: isMore ? null : row.amount, hidden: row.hidden },
       };
     });
+  }
+
+  moves(actor: Actor, numbers: readonly string[], most: number) {
+    return this.#db.asActor(actor, (tx) => readMoves(tx, actor, numbers, most));
   }
 
   get(actor: Actor, number: string): Promise<Shipment> {

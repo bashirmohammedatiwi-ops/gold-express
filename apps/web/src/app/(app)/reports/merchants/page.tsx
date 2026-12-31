@@ -65,7 +65,7 @@ export default function MerchantsReportPage() {
       }
       choices={
         <FilterSelect
-          label="الحال"
+          label="الحالة"
           className="sm:w-60"
           value={silence}
           onChange={({ target }) => ask({ silence: target.value })}

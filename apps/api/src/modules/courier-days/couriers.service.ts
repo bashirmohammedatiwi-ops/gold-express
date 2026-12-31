@@ -26,6 +26,7 @@ import { invalidField, notFound } from "../../lib/errors.ts";
 import { branchesInScope, usersInScope } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { courierAt } from "../shipments/operations.service.ts";
+import { holdCourier } from "./duty.ts";
 import { type CourierAtWork, couriersOfBranch, type HeldRow, heldBy, viewHeld } from "./held.ts";
 
 interface Setup {
@@ -242,6 +243,18 @@ export class CouriersService {
   ): Promise<{ id: number }> {
     return this.#db.asActor(actor, async (tx) => {
       const courier = await courierInScope(tx, actor, courierId);
+      await holdCourier(tx, courierId);
+      const [before] = await tx
+        .select({ id: courierLeaves.id })
+        .from(courierLeaves)
+        .where(
+          and(
+            eq(courierLeaves.courierId, courierId),
+            eq(courierLeaves.from, input.from),
+            eq(courierLeaves.to, input.to),
+          ),
+        );
+      if (before) return before;
       const saved = onlyRow(
         await tx
           .insert(courierLeaves)
