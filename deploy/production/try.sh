@@ -14,7 +14,7 @@ fail() {
 # production.sh يحسبها، ونحن لا نبدأ القاعدة من هنا
 export DB_BUFFERS=0
 room=$(mktemp -d)
-cp -r ../. "$room"
+cp -R ../. "$room"
 cd "$room/production"
 
 # الصور مبنية، والمخزن وشهادته من هنا
@@ -124,7 +124,7 @@ is "alarms after both" "$(get app.localhost /api/health/alarms | sed 's/"disk_lo
 docker exec dahab-trial-store sh -c '! grep -rlE "Before|7701234567" /store/copies' || fail "the copy is readable at the company that keeps it"
 
 step "an update while the screens are asked"
-(while [[ ! -e stop ]]; do get app.localhost /api/health | grep -q '"ok":true' || echo missed; sleep 0.1; done) >missed &
+(while [[ ! -e stop ]]; do [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || echo missed; sleep 0.1; done) >missed &
 sed -i 's/^APP_NEWEST=.*/APP_NEWEST=2/' .env
 CHECK_ROUTES=yes ./production.sh update
 touch stop && wait $!

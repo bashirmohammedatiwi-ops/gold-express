@@ -17,6 +17,36 @@ export DB_BUFFERS
 
 source ../common.sh
 
+# كل بناء يعطي صورة جديدة ولو لم يتغير شيء، وصورة جديدة تعني إعادة حاويتها: القاعدة تقف ثوانٍ وتبرد ذاكرتها،
+# والبوابة تنقطع. فلا تُبنيان إلا إذا تغيّر ما يدخل فيهما، وupdate all يبنيهما على كل حال ليصل تحديث أمان نسختهما
+DB_INPUTS=
+GATEWAY_INPUTS=
+export DB_INPUTS GATEWAY_INPUTS
+
+# ما في git من هذه الملفات. تعديل لم يُحفظ فيه، أو مجلد بلا git، يعني أنها تغيرت
+inputs_of() {
+  local known
+  if [[ -z $(git -C ../.. status --porcelain -- "$@" 2>&1) ]] && known=$(git -C ../.. rev-parse "${@/#/HEAD:}" 2>/dev/null); then
+    sha256sum <<<"$known" | cut --characters=1-16
+  else
+    date +%s%N
+  fi
+}
+
+built_from() {
+  docker image inspect --format '{{index .Config.Labels "dahab.inputs"}}' "$1" 2>/dev/null || true
+}
+
+build_needed() {
+  DB_INPUTS=$(inputs_of deploy/Dockerfile deploy/production/db)
+  GATEWAY_INPUTS=$(inputs_of deploy/Dockerfile mobile)
+  local services=(api-a web)
+  if [[ ${1:-} == all || $(built_from dahab-gateway) != "$GATEWAY_INPUTS" ]]; then services+=(gateway); fi
+  if [[ ${1:-} == all || $(built_from dahab-db) != "$DB_INPUTS" ]]; then services+=(db); fi
+  echo "building: ${services[*]}"
+  build "${services[@]}"
+}
+
 check_settings() {
   [[ -f .env ]] || fail "copy settings.example to .env and fill it in first"
   chmod 600 .env
@@ -106,6 +136,9 @@ start_apis() (
 start() {
   start_apis
   up_one tasks
+  up_one web
+  # وحدها: مع غيرها تبقى مغلقة حتى يقف أبطأ حاوية معها، عشر ثوانٍ
+  up_one gateway
   compose up --detach --wait --wait-timeout 180
   # ملف Caddy يُقرأ من جديد بلا قطع
   compose exec gateway caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
@@ -116,7 +149,7 @@ install() {
   if has_database; then fail "already installed. Use: ./production.sh update"; fi
   check_server
   make_secrets
-  build
+  build_needed all
   migrate
   start
   cat <<DONE
@@ -132,8 +165,9 @@ DONE
 
 update() {
   installed
+  [[ -z ${1:-} || $1 == all ]] || fail "usage: ./production.sh update [all]"
   check_server
-  build
+  build_needed "${1:-}"
   local before
   before=$(TZ='<+03>-3' date '+%F %T%:::z')
   migrate
@@ -148,7 +182,7 @@ update() {
 restore() {
   installed
   check_server
-  build
+  build_needed
   local at=
   [[ -z ${1:-} ]] || at=$(in_backup check-time "$1")
   if has_database; then
@@ -166,11 +200,11 @@ restore() {
 
 case ${1:-} in
   install) install ;;
-  update) update ;;
+  update) update "${2:-}" ;;
   admin) installed && compose run --rm --no-deps tasks node src/cli/create-admin.ts "${@:2}" ;;
   backup) installed && compose exec backup backup.sh save "${2:-}" ;;
   restore-test) installed && compose exec backup backup.sh restore-test ;;
   restore) restore "${2:-}" ;;
   status) installed && compose ps --all && compose exec backup gosu postgres pgbackrest --stanza=dahab info ;;
-  *) fail "usage: ./production.sh install | update | admin | backup [accept-removed] | restore-test | restore [time] | status" ;;
+  *) fail "usage: ./production.sh install | update [all] | admin | backup [accept-removed] | restore-test | restore [time] | status" ;;
 esac

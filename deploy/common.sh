@@ -41,6 +41,7 @@ build_quota() {
 }
 
 # البناء في حاوية وحدها بحد للذاكرة والمعالج، ودورها بعد غيرها إذا ازدحم الخادم. تزول بعده ومعها ما خزنته
+# بلا أسماء بعده يبني الصور كلها.
 # وتوضع بجانب باقي الحاويات: buildx يضعها في مجموعة لها حصة كاملة فتضيع حصتها الصغيرة
 build() {
   trap 'docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true' EXIT
@@ -49,7 +50,7 @@ build() {
     --driver-opt memory=4g --driver-opt cpu-shares=256 --driver-opt cgroup-parent=/docker \
     --driver-opt cpu-period=100000 --driver-opt "cpu-quota=$(build_quota)" \
     --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
-  compose build --builder "$BUILDER"
+  compose build --builder "$BUILDER" "$@"
 }
 
 # بوسم المشروع الذي يضعه Compose. أمر Docker العام للتنظيف يحذف صور غيرنا

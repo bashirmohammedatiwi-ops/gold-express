@@ -64,7 +64,11 @@ services:
   db:
     <<: *common
     image: dahab-db
-    build: { context: ../.., dockerfile: deploy/Dockerfile, target: db }
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+      target: db
+      labels: { dahab.inputs: "${DB_INPUTS:-}" }
     # الأسباب والقياس في docs/deployment.md
     command:
       - postgres
@@ -176,7 +180,11 @@ services:
   gateway:
     <<: *common
     image: dahab-gateway
-    build: { context: ../.., dockerfile: deploy/Dockerfile, target: gateway }
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+      target: gateway
+      labels: { dahab.inputs: "${GATEWAY_INPUTS:-}" }
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     environment:

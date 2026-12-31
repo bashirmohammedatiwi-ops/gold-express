@@ -40,7 +40,7 @@ install() {
   done
   [[ -z $(printf '%s\n' "$dashboard" "$merchant" "$courier" "$portal" | sort | uniq --repeated) ]] ||
     fail "each of the four needs an address of its own"
-  [[ $port =~ ^[0-9]+$ ]] && ((port >= 1024 && port <= 65535)) || fail "$port is not a free port"
+  if [[ ! $port =~ ^[0-9]+$ ]] || ((port < 1024 || port > 65535)); then fail "$port is not a free port"; fi
   [[ ! -f .env ]] || fail "already installed, or stopped halfway. Use: ./training.sh update"
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     fail "port $port is taken. Give another one after the four addresses"
@@ -86,6 +86,15 @@ update() {
   echo "updated, and the training data is new"
 }
 
+status() {
+  installed
+  compose ps --all
+  local running
+  mapfile -t running < <(compose ps --quiet)
+  # بلا أسماء يعرض Docker حاويات غيرنا
+  ((${#running[@]} == 0)) || docker stats --no-stream "${running[@]}"
+}
+
 reset() {
   compose run --rm api node src/cli/reset-training.ts
 }
@@ -106,7 +115,7 @@ case ${1:-} in
   update) update ;;
   reset) installed && reset ;;
   password) installed && value TRAINING_PASSWORD ;;
-  status) installed && compose ps --all && docker stats --no-stream $(compose ps --quiet) ;;
+  status) status ;;
   remove) remove ;;
   *) fail "usage: ./training.sh install | update | reset | password | status | remove" ;;
 esac
