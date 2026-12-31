@@ -78,7 +78,7 @@ export function PayoutWork({
           </BigAmount>
           <div className="flex items-center gap-2.5">
             <Badge>{PAYOUT_STATUS_LABELS[payout.status]}</Badge>
-            <DownloadButton name="payout" filters={{ id }} />
+            <DownloadButton name="payout" filters={{ id }} label="نزّل الورقة" />
           </div>
         </div>
       }

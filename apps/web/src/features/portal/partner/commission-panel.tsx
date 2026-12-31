@@ -22,7 +22,9 @@ export function CommissionPanel({
   const peak = Math.max(0, ...months.map(({ amount }) => amount));
   return (
     <Panel>
-      <PanelTitle aside={<OwnDownload name="my-commission" />}>عمولتك من أجورنا</PanelTitle>
+      <PanelTitle aside={<OwnDownload name="my-commission" label="نزّل العمولة" />}>
+        عمولتك من أجورنا
+      </PanelTitle>
       <Rows>
         {terms.filter((one) => !isOver(one)).map(Terms)}
         {past.length === terms.length && (

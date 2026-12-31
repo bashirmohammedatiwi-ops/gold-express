@@ -55,7 +55,9 @@ export function RemitBranches() {
   const shown = found.slice(0, SHOWN);
   return (
     <Panel>
-      <PanelTitle aside={query.isSuccess && <DownloadButton name="remit-branches" filters={{}} />}>
+      <PanelTitle
+        aside={query.isSuccess && <DownloadButton name="remit-branches" label="نزّل المطلوب" />}
+      >
         المطلوب من كل فرع
       </PanelTitle>
       <div className="flex flex-wrap gap-2.5 px-5 pb-4">
