@@ -312,6 +312,17 @@ describe("أخبارها والحساب", () => {
     expect(await ledgerFailures()).toEqual([]);
   });
 
+  test("ما قبضته هو أجرتها فقط: تُسوّى بلا قيد، ويصير حق تاجرها جاهزاً", async () => {
+    const cheap = await b.stored({ codAmount: 4000 });
+    await giveTo(b, id, cheap);
+    await mustSay(cheap, "delivered");
+    expect((await file()).net).toBe(0);
+    const settled = await settle({ net: 0, way: null });
+    expect(settled.statusCode, settled.body).toBe(200);
+    expect(await linesOf()).toEqual([]);
+    expect(await ledgerFailures()).toEqual([]);
+  });
+
   test("الصافي لها: يُخصم ما عليها، ويخرج الباقي دفعة بموافقاتها", async () => {
     const theirs = await b.stored({ merchantId: id, codAmount: 200_000 });
     const { courier2 } = b.people;
