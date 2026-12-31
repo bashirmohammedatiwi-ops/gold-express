@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isShipmentNumber, type OwnShipment } from "@dahab/shared";
+import { isShipmentNumber, LABEL_PAPERS, type OwnShipment } from "@dahab/shared";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
 import { createMerchantWork, type MerchantWork } from "../../../test/merchant-work.ts";
@@ -28,13 +28,13 @@ test("دفعة واحدة عند تكرار الإصدار ولا تُنشأ ش�
   expect(first.numbers.every(isShipmentNumber)).toBe(true);
   expect(await m.counts()).toEqual(before);
   const url = `blank-labels/${requestId}?paper=`;
-  for (const paper of ["square", "label"]) {
+  for (const paper of LABEL_PAPERS) {
     const file = await m.owner.call("GET", url + paper);
     expect(file.statusCode, file.statusCode === 200 ? "" : file.body).toBe(200);
     expect(file.rawPayload.subarray(0, 4).toString()).toBe("%PDF");
     expect(file.headers["cache-control"]).toBe("no-store");
   }
-  expect((await m.owner.call("GET", `${url}a4`)).statusCode).toBe(422);
+  expect((await m.owner.call("GET", `${url}a5`)).statusCode).toBe(422);
   expect((await m.stranger.call("GET", `${url}square`)).statusCode).toBe(404);
   expect(
     (await m.owner.call("POST", "blank-labels", { requestId, storeId: null, count: 3 })).statusCode,

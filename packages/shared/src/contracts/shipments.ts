@@ -399,8 +399,11 @@ const labelNumbers = z
   .transform((v) => [...new Set(v.split(","))])
   .refine((v) => v.length <= LABELS_BY_NUMBER, `${LABELS_BY_NUMBER} ملصق كحد أقصى`)
   .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح");
-/** ملصق واحد لكل صفحة. label بقياس 100×150 ملم وsquare بقياس 100×100 ملم. */
-export const LABEL_PAPERS = ["label", "square"] as const;
+/**
+ * label بقياس 100×150 ملم وsquare بقياس 100×100، ملصق لكل صفحة في طابعة الملصقات. وa4 لمن عنده طابعة
+ * عادية: أربعة ملصقات في الورقة تُقص. تطلبه أيضاً نسخ التطبيق المنشورة، فلا يُحذف
+ */
+export const LABEL_PAPERS = ["label", "square", "a4"] as const;
 export type LabelPaper = (typeof LABEL_PAPERS)[number];
 const paper = z.enum(LABEL_PAPERS).default("label");
 export const labelsQuery = z.object({ numbers: labelNumbers, paper });

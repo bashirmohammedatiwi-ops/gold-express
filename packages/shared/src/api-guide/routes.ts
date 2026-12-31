@@ -55,10 +55,13 @@ export const API_ROUTES = {
     "الطلب بكل طروده، برقم أي طرد منه",
     "Read an order with all its parcels, by the number of any of them",
   ),
-  "GET /v1/shipments/{number}/label": both("الملصق PDF للطباعة", "Get the label as a PDF"),
+  "GET /v1/shipments/{number}/label": both(
+    "الملصق PDF للطباعة: ?paper=label (10×15 سم) أو square (10×10) أو a4 (أربعة في الورقة)",
+    "Get the label as a PDF: ?paper=label (10×15 cm), square (10×10) or a4 (four on a sheet)",
+  ),
   "GET /v1/labels": both(
-    "ملصقات حتى 100 شحنة في ملف: ?numbers=A,B",
-    "Get up to 100 labels in one PDF: ?numbers=A,B",
+    "ملصقات حتى 100 شحنة في ملف: ?numbers=A,B&paper=a4",
+    "Get up to 100 labels in one PDF: ?numbers=A,B&paper=a4",
   ),
   "GET /v1/returns": both(
     "ما يعود إليك الآن وأين هو، ومنه ما ينتظرك في مخزن فرعك",

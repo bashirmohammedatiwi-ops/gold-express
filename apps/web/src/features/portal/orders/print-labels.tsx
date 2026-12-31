@@ -84,8 +84,10 @@ function PrintDialog({
       <div className="grid gap-4">
         <LabelSizeCards paper={paper} />
         <p className="text-sm text-muted">
-          لكل طرد ملصق برمز <bdi dir="ltr">QR</bdi> للتتبّع وباركود للمسح. اختر المقاس نفسه في
-          الطابعة واطبع بالحجم الفعلي <bdi dir="ltr">100%</bdi>.
+          {paper === "a4"
+            ? "أربعة ملصقات في كل ورقة، تقصّها على الخط المنقّط وتلصقها. "
+            : "لكل طرد ملصق. اختر المقاس نفسه في الطابعة. "}
+          اطبع بالحجم الفعلي <bdi dir="ltr">100%</bdi>.
         </p>
         <ButtonLink
           className="whitespace-normal! text-center max-sm:px-3!"

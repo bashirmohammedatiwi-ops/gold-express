@@ -1,4 +1,4 @@
-import { LABEL_PAPERS, shipmentNumber } from "@dahab/shared";
+import { LABEL_PAPERS, type LabelPaper, shipmentNumber } from "@dahab/shared";
 import bwipjs from "bwip-js/node";
 import { afterEach, expect, test, vi } from "vitest";
 import * as typst from "../../exports/typst.ts";
@@ -17,10 +17,16 @@ function dimensions(pdf: Buffer) {
   );
 }
 
+/** أربعة على ورقة A4، وملصق لكل صفحة في غيرها */
+const sheetsOf = (paper: LabelPaper, count: number) =>
+  paper === "a4"
+    ? Array.from({ length: Math.ceil(count / 4) }, () => [210, 297])
+    : Array.from({ length: count }, () => [100, paper === "square" ? 100 : 150]);
+
 const numbers = [shipmentNumber(314), shipmentNumber(315)];
 const shop = "W".repeat(120);
 
-test.each(LABEL_PAPERS)("ملصق جاهز %s لكل صفحة، يحمل الرمزان الرقم نفسه فقط", (paper) => {
+test.each(LABEL_PAPERS)("ملصق جاهز %s يحمل الرمزان الرقم نفسه فقط", (paper) => {
   const encoder = vi.spyOn(bwipjs, "toSVG");
   const render = vi.spyOn(typst, "compileTypst");
   const pdf = printBlankLabels({ paper, numbers, isTraining: true });
@@ -33,7 +39,7 @@ test.each(LABEL_PAPERS)("ملصق جاهز %s لكل صفحة، يحمل الر�
       barcode: expect.any(String),
     })),
   });
-  expect(dimensions(pdf)).toEqual(numbers.map(() => [100, paper === "square" ? 100 : 150]));
+  expect(dimensions(pdf)).toEqual(sheetsOf(paper, numbers.length));
   expect(encoder.mock.calls.map(([{ bcid, text }]) => [bcid, text])).toEqual(
     numbers.flatMap((number) => [
       ["code128", number],
@@ -88,7 +94,7 @@ test.each(LABEL_PAPERS)(
         },
       ],
     });
-    expect(dimensions(pdf)).toEqual(numbers.map(() => [100, paper === "square" ? 100 : 150]));
+    expect(dimensions(pdf)).toEqual(sheetsOf(paper, numbers.length));
     expect(encoder.mock.calls.map(([{ bcid, text }]) => [bcid, text])).toEqual(
       labels.flatMap(({ number, trackingToken }) => [
         ["code128", number],
@@ -97,3 +103,9 @@ test.each(LABEL_PAPERS)(
     );
   },
 );
+
+test.each([1, 4, 5])("%s ملصقات على A4: أربعة في الورقة، والخامس يبدأ ورقة", (count) => {
+  const all = Array.from({ length: count }, (_, index) => shipmentNumber(400 + index));
+  const pdf = printBlankLabels({ paper: "a4", numbers: all, isTraining: false });
+  expect(dimensions(pdf)).toEqual(sheetsOf("a4", count));
+});
