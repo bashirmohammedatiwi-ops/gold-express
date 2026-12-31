@@ -23,7 +23,12 @@ export const PASSWORD = "dahab-demo-2026";
 export async function shot(page: Page, name: string, fullPage = false): Promise<void> {
   if (!process.env.SHOTS) return;
   await page.waitForLoadState("networkidle");
-  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+  // تغيير الشكل يمر بألوان الشكل قبله لحظة، والصورة تُؤخذ بعدها
+  await page.screenshot({
+    path: `${process.env.SHOTS}/${name}.png`,
+    fullPage,
+    animations: "disabled",
+  });
 }
 
 /** ملف للمراجعة بجانب الصور، كملصق أو كشف */
