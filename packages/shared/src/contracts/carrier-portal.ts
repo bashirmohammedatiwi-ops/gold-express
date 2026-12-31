@@ -159,6 +159,7 @@ export const portalParcelFileSchema = portalParcelSchema.extend({
 });
 export type PortalParcelFile = z.infer<typeof portalParcelFileSchema>;
 
+/** أرقام علّموها: ما استلموه، أو ما أعادوه */
 export const portalReceiveBody = z.object({
   numbers: z.array(text(40)).min(1).max(MOST_BULK),
 });
@@ -169,7 +170,6 @@ export const portalReceivedSchema = z.object({
 export type PortalReceived = z.infer<typeof portalReceivedSchema>;
 
 /** ما أعادوه إلى فرعنا دفعة واحدة. يبقى بعهدتهم حتى نمسحه نحن */
-export const portalSendBackBody = portalReceiveBody;
 export const portalSentBackSchema = z.object({
   sentBack: count,
   refused: portalReceivedSchema.shape.refused,

@@ -18,7 +18,6 @@ import {
   portalReceivedSchema,
   portalSaidSchema,
   portalSayBody,
-  portalSendBackBody,
   portalSentBackSchema,
   portalSettlementsSchema,
   reconcileFileQuery,
@@ -97,7 +96,7 @@ function parcelRoutes(app: App, db: Db, work: PortalWork): void {
   );
   app.post(
     "/api/carrier-app/parcels/send-back",
-    { onRequest, schema: { body: portalSendBackBody, response: { 200: portalSentBackSchema } } },
+    { onRequest, schema: { body: portalReceiveBody, response: { 200: portalSentBackSchema } } },
     async (request) => work.sendBack(carrierUserOf(request), request.body.numbers, metaOf(request)),
   );
   app.post(
