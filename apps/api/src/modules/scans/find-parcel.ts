@@ -1,6 +1,6 @@
 /** الشحنة التي أمام الماسح: من رقمنا، أو القديم، أو رقم شركة التوصيل، أو وصل التاجر */
 import { OUR_NUMBER, type ParcelChoice, SCAN_REFUSALS, usesOldSystem } from "@dahab/shared";
-import { and, asc, eq, inArray, ne, notInArray, or, type SQL } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -37,6 +37,12 @@ const known = ({ number, recipientName, merchantName }: ShipmentRow): ParcelChoi
   ...{ number, branchName: null, recipientName, merchantName },
 });
 
+/**
+ * الترتيب بالرقم نفسه، مكتوباً بحيث لا تمشي القاعدة على فهرسه. رقم واحد قد يكون على وصولات آلاف
+ * التجار، ومع «أول ثمانية بالترتيب» كانت تمر على شحنات الشركة كلها بدل أن تقرأ ما عليه الرقم.
+ */
+const BY_ID = sql`${shipments.id} + 0`;
+
 /** القفل بترتيب رقم السجل للجميع، والعرض يقدّم الملصقات على وصولات التجار. */
 function priority(row: ShipmentRow, code: string) {
   if (row.number === code) return 0;
@@ -54,7 +60,7 @@ async function inScope(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow[
       .select()
       .from(shipments)
       .where(and(where, shipmentsInScope(actor)))
-      .orderBy(asc(shipments.id))
+      .orderBy(BY_ID)
       .limit(limit)
       .for(SHIPMENT_LOCK);
   if (code.startsWith(OUR_NUMBER)) {
