@@ -169,6 +169,17 @@ class WorkDay {
       if (one.number != stop.number && one.isSameOrder(stop)) one,
   ];
 
+  /// أجرة الطلب واحدة. من سُلّم له طرد منه أخذها السيرفر معه، ولو لم يصل الجواب بعد
+  int? feeIfRefused(WorkStop stop) {
+    final isTaken = server.stops.any(
+      (one) =>
+          one.parcel != null &&
+          one.parcel?.order == stop.stop.parcel?.order &&
+          _latest[one.number]?.result == CourierResult.deliver,
+    );
+    return isTaken ? null : stop.stop.feeIfRefused;
+  }
+
   /// بقية الطلب عند الباب نفسه، ثم الحي نفسه، وإذا انتهى فأول حي بعده.
   /// done: ما سُجل الآن ولم يصل القائمة بعد
   WorkStop? nextAfter(WorkStop? last, {Iterable<WorkStop> done = const []}) {

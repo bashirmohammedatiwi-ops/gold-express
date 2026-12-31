@@ -1,5 +1,6 @@
 import 'package:courier/store/phone_store.dart';
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_server.dart';
@@ -134,6 +135,17 @@ void main() {
     await press(tester, 'أخذت 3,000، سجّلها');
     await passUndoTime(tester);
     expect(phone.results.single, containsPair('feePaid', 3000));
+  });
+
+  testWidgets('سُلّم طرد من الطلب بلا إنترنت: لا تُطلب أجرته ممن رفض الآخر', (tester) async {
+    const fee = {'feeIfRefused': 5000};
+    final phone = await openDay(tester, day([part(1), part(2, over: fee)]));
+    phone.isOffline = true;
+    await slide(tester, 'استلمت 50,000');
+    await openReasons(tester, 'لا يريدها');
+    await press(tester, 'رفض الطلب');
+    expect(find.text('سجّلها، والتالي'), findsOneWidget);
+    expect(find.text('هل دفع أجرة التوصيل؟'), findsNothing);
   });
 
   testWidgets('طلب من طرود: بقيته تُفتح بعده ولو كانت في آخر القائمة', (tester) async {

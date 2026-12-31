@@ -45,8 +45,8 @@ class _FailReasonScreenState extends ConsumerState<FailReasonScreen> with Record
         if (_date == null || _date!.compareTo(one.stop.postponeUntil ?? '') <= 0) one,
   ];
 
-  VoidCallback? _recorder(WorkStop stop, List<WorkStop> withIt) {
-    if (RefusalFee.problemOf(_feePaid, stop.stop.feeIfRefused ?? 0) != null) return null;
+  VoidCallback? _recorder(WorkDay day, WorkStop stop, List<WorkStop> withIt) {
+    if (RefusalFee.problemOf(_feePaid, day.feeIfRefused(stop) ?? 0) != null) return null;
     return switch ((_choice, _date)) {
       (final choice?, _) => () => record(
         stop,
@@ -87,7 +87,7 @@ class _FailReasonScreenState extends ConsumerState<FailReasonScreen> with Record
               final paid? => 'أخذت ${formatNumber(paid)}، سجّلها',
               null when withIt.isNotEmpty => 'سجّلها كلها، والتالي',
               null => 'سجّلها، والتالي',
-            }, onPressed: _recorder(stop, withIt)),
+            }, onPressed: _recorder(day, stop, withIt)),
           ],
           children: [
             Column(
@@ -97,7 +97,7 @@ class _FailReasonScreenState extends ConsumerState<FailReasonScreen> with Record
                   ? _dates(day.server.day, stop.stop.postponeUntil, known)
                   : [for (final choice in widget.group.choices(known)) ..._withDetails(choice)],
             ),
-            if (stop.stop.feeIfRefused case final fee? when _choice?.reason.mayPayFee ?? false)
+            if (day.feeIfRefused(stop) case final fee? when _choice?.reason.mayPayFee ?? false)
               RefusalFee(
                 key: ValueKey(_choice!.label),
                 fee: fee,
