@@ -59,7 +59,7 @@ async function measureMerchantDoor(who: string, session: Session) {
   await open("قوالبه وقنوات بيعه", "presets");
   await open("مفاتيح ربطه", "keys");
   await open("مستحقاته", "dues");
-  await open("ما يُدفع له الآن", "payout-offer");
+  await open("ما يُدفع له الآن", "payout-offer?amount=1000000");
   await open("تعويضاته", "compensations");
   await open("تذاكر تنتظره", "tickets/attention");
   await open("ما عندنا منها", "shipments?view=running&place=company");

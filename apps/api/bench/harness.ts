@@ -105,11 +105,12 @@ export async function timed(run: () => Promise<unknown>): Promise<number> {
   return performance.now() - started;
 }
 /**
- * ما يسبق القياس: كل مسار مرة على الأقل، فأول فتح يقيس القرص لا عملنا. وحتى تثبت خطط الاستعلامات:
- * تُحفظ بعد 20 مرة ثم 5 في كل اتصال (db/remembering-client.ts)، وقد تكون المحفوظة أبطأ عشرين ضعفاً.
- * سيرفر يعمل من ساعة ليس عنده إلا المحفوظة، فهي ما نقيسه. BENCH_COLD=1 يقيس أول الفتح
+ * ما يسبق القياس: كل مسار مرة على الأقل، فأول فتح يقيس القرص لا عملنا. وحتى يستقر ما يُحفظ من خطط
+ * الاستعلامات (db/remembering-client.ts): عشرون مرة قبل الحفظ، وخمس في كل اتصال، ثم حكم ثانٍ بعد
+ * عشرين. سيرفر يعمل من ساعة تجاوز هذا كله، فهو ما نقيسه. BENCH_COLD=1 يقيس أول الفتح
  */
-const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 30;
+const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 65;
+const SETTLING_MS = 10_000;
 /** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في ذاكرة السيرفر */
 export async function measure(
   name: string,
@@ -126,7 +127,11 @@ export async function measure(
   await owner.query("delete from rate_counters");
   const different = Math.min(ROUNDS, Math.max(urls.length, bodies.length));
   const before = SETTLED_AFTER && Math.max(SETTLED_AFTER, different);
-  for (let round = 0; round < before; round++) await ask(round);
+  const started = performance.now();
+  for (let round = 0; round < before; round++) {
+    if (round >= different && performance.now() - started > SETTLING_MS) break;
+    await ask(round);
+  }
   const times: number[] = [];
   const isEnough = (round: number) =>
     round >= ROUNDS || (round >= FEWEST_ROUNDS && times.reduce((a, b) => a + b, 0) > MS_FOR_EACH);
