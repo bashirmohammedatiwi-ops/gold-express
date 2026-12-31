@@ -30,12 +30,20 @@ export interface DownloadProps {
   filters?: Record<string, string | number | null | undefined>;
   /** فيها هواتف زبائن، ومن له الصلاحية يستطيع طلبها كاملة */
   hasPhones?: boolean;
+  /** ورقة تُضاف إلى الملف لمن يختارها */
+  more?: { filter: string; label: string };
   /** اسمه إذا كان في الشاشة ملف غير ملفها */
   label?: string;
 }
 
 /** زر التنزيل الواحد، في المكان نفسه من كل شاشة */
-export function DownloadButton({ name, filters = {}, hasPhones = false, label }: DownloadProps) {
+export function DownloadButton({
+  name,
+  filters = {},
+  hasPhones = false,
+  more,
+  label,
+}: DownloadProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -53,6 +61,7 @@ export function DownloadButton({ name, filters = {}, hasPhones = false, label }:
           name={name}
           filters={filters}
           hasPhones={hasPhones}
+          more={more}
           onClose={() => setOpen(false)}
         />
       )}
@@ -64,17 +73,25 @@ function DownloadDialog({
   name,
   filters,
   hasPhones,
+  more,
   onClose,
-}: Required<Omit<DownloadProps, "label">> & { onClose: () => void }) {
+}: Required<Pick<DownloadProps, "name" | "filters" | "hasPhones">> &
+  Pick<DownloadProps, "more"> & { onClose: () => void }) {
   const me = useMe();
   const client = useQueryClient();
   const [queuedId, setQueuedId] = useState<number>();
   const [showsPhones, setShowsPhones] = useState(false);
   const [phonesFor, setPhonesFor] = useState("");
+  const [addsMore, setAddsMore] = useState(false);
   const save = useMutation({
     mutationFn: (format: string) =>
       downloadFile(
-        `/exports/${name}${queryString({ ...filters, format, ...(showsPhones && { phonesFor }) })}`,
+        `/exports/${name}${queryString({
+          ...filters,
+          ...(more && addsMore && { [more.filter]: "true" }),
+          ...(showsPhones && { phonesFor }),
+          format,
+        })}`,
       ),
     onSuccess: async (fileId) => {
       if (fileId === null) return onClose();
@@ -100,6 +117,11 @@ function DownloadDialog({
           <p className="rounded-control bg-sand p-3 text-sm">
             يتضمن الملف أرقام هواتف الموظفين كاملة. شاركه فقط مع المخوّلين بالاطلاع عليها.
           </p>
+        )}
+        {more && (
+          <CheckLine checked={addsMore} onChange={setAddsMore}>
+            {more.label}
+          </CheckLine>
         )}
         {hasPhones && can(me, "exports.phones") && (
           <>

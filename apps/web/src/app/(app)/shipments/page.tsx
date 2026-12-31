@@ -197,6 +197,7 @@ function Results({
             name: "shipments",
             filters: { ...filters, columns: columns.join(",") },
             hasPhones: true,
+            more: { filter: "moves", label: "ومعها ورقة بكل ما حدث لكل شحنة" },
           },
         })}
       actions={
