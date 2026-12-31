@@ -19,7 +19,7 @@
 | إنهاء اليوم: ما بقي معه، والنقد              | `/day/closing`، `scan`، `lost`                     | `POST courier-app/shown`، `DELETE courier-app/shown/{}`، `POST courier-app/reports`، `POST cash-closings/{}/answer`                                                                                                   |
 | التجار: من يستلم منه                         | `/merchants`، `pickups/:id`، `miss`                | `GET courier-app/day`، `POST pickups/{}/set-out`، `POST pickups/{}/miss`                                                                                                                                              |
 | العد عند التاجر                              | `/merchants/counts/:id`، `/merchants/label`        | `POST handovers`، `POST handovers/by-label`، `GET handovers/{}`، `POST handovers/{}/items`، `POST handovers/{}/items/remove`، `POST handovers/{}/send`، `POST handovers/{}/without-app`، `POST handovers/{}/call-off` |
-| طرد يُسأل عنه: تغليفه أو قيمته               | `/merchants/counts/:id/:number`                    | `POST handovers/{}/packing`، `POST handovers/{}/packing/agreed`، `POST handovers/{}/value`، `POST handovers/{}/leave`، `PUT courier-app/photos/{}`                                                                    |
+| طرد يُسأل عنه: تغليفه أو قيمته                | `/merchants/counts/:id/:number`                    | `POST handovers/{}/packing`، `POST handovers/{}/packing/agreed`، `POST handovers/{}/value`، `POST handovers/{}/leave`، `PUT courier-app/photos/{}`                                                                    |
 | حسابي: أيامي وأجرتي ونقصي                    | `/account`، `me`، `objection/:id`                  | `GET courier-app/days`، `POST courier-app/closings/{}/objection`، `GET exports/my-days`، `POST auth/logout`                                                                                                           |
 | مندوبون يعملون معي، لمن تحته أحد وحده        | `/account/team`، `give/:courierId`، `take`         | `GET courier-app/team`، `POST courier-app/team/give`، `POST courier-app/taken-over`                                                                                                                                   |
 | كشوف التوزيع: كل قائمة خرج بها               | `/account/me/manifests`، `:id`                     | `GET courier-app/manifests`، `GET courier-app/manifests/{}`، `GET exports/my-manifest`                                                                                                                                |
@@ -35,9 +35,9 @@
 
 التنبيه خارج التطبيق لا يعمل بعد. السيرفر جاهز له بمسارين لا يناديهما التطبيق، وينتظران حساب Firebase:
 
-| الشيء                    | مساراته                                                           |
-| ------------------------ | ----------------------------------------------------------------- |
-| تنبيه الهاتف وهو مغلق    | `PUT courier-app/push-device`، `DELETE courier-app/push-device` |
+| الشيء                 | مساراته                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| تنبيه الهاتف وهو مغلق | `PUT courier-app/push-device`، `DELETE courier-app/push-device` |
 
 ## تطبيق التاجر
 

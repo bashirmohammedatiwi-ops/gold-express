@@ -50,8 +50,11 @@ test("مندوبون يعملون معي: يعطي حياً كاملاً، وي�
   const [taken] = (await dayOf(HELPER)).stops.filter((stop) => stop.recipientName === "ليث نعمة");
   expect(taken?.state).toBe("to_visit");
   await helper.tap("نقدي");
-  await helper.sees(/^تسلّم إلى ميثم/);
-  await helper.shot("team-helper-cash");
+  // ما قبضه قبل أن يصير تحته للمحاسب، وما بعده لمندوبه الرئيسي
+  await helper.sees(/^تسلّم للمحاسب/);
+  await helper.tap("حسابي");
+  await expect(helper.page.getByRole("button", { name: /مندوبك الرئيسي/ })).toBeVisible();
+  await helper.shot("team-helper");
 });
 
 test("رفضها ودفع أجرة التوصيل: تدخل نقده مرة واحدة، وتعود الشحنة إلى المخزن", async ({
