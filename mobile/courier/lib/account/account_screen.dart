@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
 import '../store/kept_lists.dart';
+import 'cash_split.dart';
 import 'commission_bars.dart';
 import 'past_day_row.dart';
 import 'past_days.dart';
@@ -21,12 +22,9 @@ class AccountScreen extends ConsumerWidget {
     final team = ref.watch(teamProvider).value;
     return AppScreen(
       title: 'نقدي',
-      below: _ToHandIn(
-        cash: day?.cash ?? 0,
-        commission: day?.server.commission ?? 0,
-        withOthers: team.cashOut,
-        toWhom: team.toWhom,
-      ),
+      below: day == null
+          ? null
+          : _ToHandIn(CashSplit(day.server, team, unsent: day.cash - day.server.cash)),
       actions: [
         DownloadAction('my-days', filters: {'cursor': ?past.oldestMonth}),
         HeaderAction(LucideIcons.userRound, 'حسابي', () => context.go('/account/me')),
@@ -64,18 +62,8 @@ class AccountScreen extends ConsumerWidget {
 
 /// ما يسلّمه هو الكبير، والباقي يشرحه
 class _ToHandIn extends StatelessWidget {
-  const _ToHandIn({
-    required this.cash,
-    required this.commission,
-    required this.withOthers,
-    required this.toWhom,
-  });
-
-  /// كل ما عليه، ومنه ما في جيوب من يعمل معه
-  final int cash;
-  final int commission;
-  final int withOthers;
-  final String toWhom;
+  const _ToHandIn(this.cash);
+  final CashSplit cash;
 
   @override
   Widget build(BuildContext context) {
@@ -92,17 +80,18 @@ class _ToHandIn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('تسلّم $toWhom', style: muted),
+          Text('تسلّم ${cash.toWhom}', style: muted),
           Text(
-            formatNumber(cash - commission),
+            formatNumber(cash.amount),
             style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
           ),
           Wrap(
             spacing: 24,
             children: [
-              part('النقد معك', cash - withOthers),
-              if (withOthers > 0) part('مع من يعمل معك', withOthers),
-              part('عمولتك منه', commission),
+              part('النقد معك', cash.inPocket),
+              if (cash.withOthers > 0) part('مع من يعمل معك', cash.withOthers),
+              if (!cash.isAllForMain) part('عمولتك منه', cash.commission),
+              if (cash.rest > 0) part('وتسلّم ${cash.toMain}', cash.rest),
             ],
           ),
         ],

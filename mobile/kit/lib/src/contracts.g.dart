@@ -3037,7 +3037,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.emergencyPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.highValueFrom, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
+  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.emergencyPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.cashForMain, required this.commission, required this.maxVisits, required this.highValueFrom, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -3051,6 +3051,7 @@ class CourierDay {
     offer: CourierDayOffer.fromJson(json['offer'] as Map<String, dynamic>),
     delivered: (json['delivered'] as num).toInt(),
     cash: (json['cash'] as num).toInt(),
+    cashForMain: json['cashForMain'] == null ? null : (json['cashForMain'] as num).toInt(),
     commission: (json['commission'] as num).toInt(),
     maxVisits: (json['maxVisits'] as num).toInt(),
     highValueFrom: json['highValueFrom'] == null ? null : (json['highValueFrom'] as num).toInt(),
@@ -3072,6 +3073,7 @@ class CourierDay {
   final CourierDayOffer offer;
   final int delivered;
   final int cash;
+  final int? cashForMain;
   final int commission;
   final int maxVisits;
   final int? highValueFrom;

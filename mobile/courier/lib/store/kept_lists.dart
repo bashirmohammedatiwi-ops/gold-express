@@ -19,12 +19,6 @@ final reasonsProvider = StreamProvider<List<CourierReason>>(
 );
 
 extension Hands on CourierTeam? {
-  /// من يقف أمام المحاسب بنقده: هو، أو من هو تحته
-  String get toWhom => switch (this?.main) {
-    final main? => 'إلى ${main.courierName}',
-    null => 'للمحاسب',
-  };
-
   List<CourierTeamMember> get members => this?.members ?? const [];
 
   Iterable<CourierTeamMember> get out => members.where((one) => one.state == DayState.working);

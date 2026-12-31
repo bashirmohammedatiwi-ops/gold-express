@@ -138,7 +138,11 @@ class WorkDay {
       stops.where((stop) => stop.recorded == null && stop.stop.needs == need).toList();
 
   int get delivered => server.delivered + _delivered.length;
-  int get notDelivered => inState(StopState.visited).length;
+
+  /// ومنه ما رُفض وتقرر راجعه في الزيارة نفسها
+  int get notDelivered =>
+      inState(StopState.visited).length +
+      inState(StopState.returning).where((one) => one.stop.failureReason != null).length;
   int get cash => _counted.fold(
     server.cash,
     (sum, one) =>

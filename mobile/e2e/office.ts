@@ -151,6 +151,16 @@ export async function supervisorCloses(courierId: string): Promise<void> {
   await supervisor.post(`/couriers/${courierId}/day/close`, { note: null, kept });
 }
 
+/** يضع المشرف مندوباً تحت آخر، فنقده عليه من التسليم القادم */
+export async function worksUnder(helper: string, main: string): Promise<void> {
+  const supervisor = await Desk.of(SUPERVISOR);
+  const idOf = async (phone: string) =>
+    (await (await Desk.of(phone)).get<{ user: { id: string } }>("/auth/me")).user.id;
+  await supervisor.put(`/couriers/${await idOf(helper)}/main`, {
+    mainCourierId: await idOf(main),
+  });
+}
+
 /** تصل صورة الغالية المدير، فيوافق أن يأخذها المندوب */
 export async function managerApproves(number: string): Promise<void> {
   const manager = await Desk.withCode(MANAGER);

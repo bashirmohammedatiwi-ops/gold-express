@@ -76,7 +76,7 @@ export async function viewOwnDay(
   );
   const owed = await balance(tx, "courier_cash", { userId: courier.id });
   // ما قبضه لمندوبه الرئيسي ليس عليه، لكنه في جيبه
-  const cash = owed + (await takenFor(tx, courier.id));
+  const cashForMain = await takenFor(tx, courier.id);
   const offered = day?.closedAt ? [] : rows.filter(({ row }) => isOffered(row, courier));
   const fresh = offered.filter(({ row }) => isListed(row, courier)).length;
   const places = await customerPlacesOf(tx, ids);
@@ -103,7 +103,8 @@ export async function viewOwnDay(
       amount: offered.reduce((sum, { row }) => sum + row.codAmount, 0),
     },
     delivered: day ? await deliveredSince(tx, courier.id, day.startedAt) : 0,
-    cash,
+    cash: owed + cashForMain,
+    cashForMain,
     commission: commissionNow(owed, await commissionAtClosing(tx, courier.id)),
     maxVisits: place.rules.maxVisits,
     highValueFrom: place.rules.proofFrom,

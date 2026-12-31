@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../account/cash_split.dart';
 import '../day/day_figures.dart';
 import '../day/day_header.dart';
 import '../day/day_sync.dart';
@@ -169,8 +170,8 @@ class _ToHandIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CourierDay(:cash, :commission) = day;
-    final withOthers = team.cashOut;
+    final cash = CashSplit(day, team);
+    final CashSplit(:commission, :withOthers, :rest) = cash;
     // السيرفر لا يفتح العدّ قبل أن ينتهي يوم كل من خرج منهم
     final stillOut = team.out.map((one) => one.courierName);
     return Column(
@@ -181,13 +182,14 @@ class _ToHandIn extends StatelessWidget {
           stub: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FactLine('النقد معك', formatNumber(cash - withOthers)),
+              FactLine('النقد معك', formatNumber(cash.inPocket)),
               if (withOthers > 0) FactLine('مع من يعمل معك', formatNumber(withOthers)),
               if (commission > 0) FactLine('عمولتك', '− ${formatNumber(commission)}'),
+              if (rest > 0) FactLine('وتسلّم ${cash.toMain}', formatNumber(rest)),
             ],
           ),
           children: [
-            _BigSum('سلّم ${team.toWhom}', cash - commission),
+            _BigSum('سلّم ${cash.toWhom}', cash.amount),
             if (commission > 0)
               Text(
                 'بعد أن تأخذ عمولتك ${formatNumber(commission)}.',
@@ -198,9 +200,9 @@ class _ToHandIn extends StatelessWidget {
         if (stillOut.isNotEmpty)
           Notice('لا يُعدّ نقدك قبل أن ينتهي يوم ${stillOut.join(' و')}.', tone: Tone.warn),
         Text(
-          team?.main == null
-              ? 'يعدّه أمامك. إذا طابق انتهى يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.'
-              : 'يُعدّ عند المحاسب مع نقده، وبعدها لا يبقى عليك شيء.',
+          cash.isAllForMain
+              ? 'يُعدّ عند المحاسب مع نقده، وبعدها لا يبقى عليك شيء.'
+              : 'يعدّه أمامك. إذا طابق انتهى يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.',
           textAlign: TextAlign.center,
           style: Texts.body.copyWith(color: Palette.onHeroMuted),
         ),

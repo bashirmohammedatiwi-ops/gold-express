@@ -190,7 +190,7 @@ Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => 
     'day': '2026-12-26',
   },
   ...{'state': state, 'delivered': 0, 'cash': 0, 'commission': 0, 'maxVisits': 3},
-  'highValueFrom': 500000,
+  ...{'highValueFrom': 500000, 'cashForMain': 0},
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,
   ...{'missing': <Json>[], 'cashClosing': null, 'errands': errands()},

@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_server.dart';
@@ -122,7 +123,7 @@ void main() {
   testWidgets('من هو تحت غيره يعرف لمن يسلّم نقده، ويتصل به', (tester) async {
     await openDay(
       tester,
-      day(const [], state: 'closed', over: {'cash': 40000}),
+      day(const [], state: 'closed', over: {'cash': 40000, 'cashForMain': 40000}),
       answers: {
         'GET /courier-app/team': (_) => {
           'main': {'courierName': 'علي جاسم', 'phone': '07705550199'},
@@ -136,6 +137,28 @@ void main() {
     await tester.tap(find.byTooltip('حسابي'));
     await tester.pumpAndSettle();
     expect(find.textContaining('مندوبك الرئيسي'), findsOneWidget);
+  });
+
+  testWidgets('صار تحت غيره في وسط يومه: ما قبله للمحاسب، وما بعده لمندوبه الرئيسي', (
+    tester,
+  ) async {
+    final phone = await openDay(
+      tester,
+      day(three, over: {'cash': 90000, 'cashForMain': 40000, 'commission': 2000}),
+      answers: {
+        'GET /courier-app/team': (_) => {
+          'main': {'courierName': 'علي جاسم', 'phone': '07705550199'},
+          'members': <Json>[],
+        },
+      },
+    );
+    phone.isOffline = true;
+    await slide(tester, 'استلمت 50,000');
+    await openAccount(tester);
+    expect(find.text('تسلّم للمحاسب'), findsOneWidget);
+    expect(find.text('48,000'), findsOneWidget);
+    expect(find.text('وتسلّم إلى علي جاسم 90,000', findRichText: true), findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
   });
 
   testWidgets('يوم من تحته لم ينته: يعرف لماذا لا يُعدّ نقده الآن', (tester) async {

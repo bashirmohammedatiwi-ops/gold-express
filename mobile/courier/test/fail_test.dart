@@ -99,6 +99,16 @@ void main() {
     expect(phone.results.single, isNot(contains('collected')));
   });
 
+  testWidgets('تقرر راجعها عند الباب: تُحسب مما زاره، لا كأنه لم يبدأ', (tester) async {
+    final refused = {
+      ...stop('DX-1', 'زهراء محمد'),
+      ...{'state': 'returning', 'failureReason': 'refused', 'reasonText': 'رفض الطلب'},
+    };
+    await openDay(tester, day([refused]));
+    expect(find.text('سلّمت 0، ولم تُسلَّم 1'), findsOneWidget);
+    expect(find.text('من 1'), findsOneWidget);
+  });
+
   testWidgets('دفع أقل من الأجرة: لا يُسجل ما لا يقبله السيرفر', (tester) async {
     final paying = stop('DX-1', 'زهراء محمد', over: {'feeIfRefused': 5000});
     final phone = await openDay(tester, day([paying]), answers: answers);
