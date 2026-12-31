@@ -10,7 +10,7 @@ import {
   isBeingCharged,
   type Line,
 } from "@dahab/shared";
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { cases, merchantDues } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
@@ -158,12 +158,12 @@ async function countedWith(tx: Tx, { shipmentId, openedAt }: CaseRow) {
           and(
             eq(merchantDues.shipmentId, shipmentId),
             eq(merchantDues.kind, "delivery"),
-            // التسليم الذي تركها، لا ما بعده. وما سلّمته شركة توصيل قد لا يكون نقدها وصل.
-            // الدقيقة لقضية فُتحت مع التسليم نفسه، فوقتاهما متقاربان
-            lte(merchantDues.at, new Date(openedAt.getTime() + 60_000)),
+            // أول ما كان قائماً حين فُتحت: هو الذي تركها، ولو سُلّمت من جديد بعدها بلحظة.
+            // والثواني لفرق ساعة القاعدة عن ساعتنا
+            deliveryStands(tx, new Date(openedAt.getTime() - 5000)),
           ),
         )
-        .orderBy(desc(merchantDues.id))
+        .orderBy(asc(merchantDues.id))
         .limit(1),
     );
     // رجعت قطعة أو قُبضت زيادة، والتوصيل تم: عمولته له كلها

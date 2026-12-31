@@ -43,7 +43,7 @@ async function cancelled(notes: object = SHORT_10) {
   await w.mustAct(manager, number, "cancel_delivery", { note: "الزبون لم يستلم" });
   const { items } = await w.must<{ items: Case[] }>(hq, "GET", `/api/cases?number=${number}`);
   const deposit = items.find(({ kind }) => kind === "cash_surplus")?.id ?? 0;
-  return { shortage, deposit };
+  return { number, shortage, deposit };
 }
 const read = (id: number, cookie = hq) => w.must<CaseDetail>(cookie, "GET", `/api/cases/${id}`);
 const decide = (cookie: string, id: number, decision: CaseDecision, over: object = {}) =>
@@ -65,6 +65,19 @@ describe("لم يُقبض النقد أصلاً", () => {
     expect(await balances(w)).toEqual({});
     expect(await read(shortage)).toMatchObject({ outcome: "never_collected" });
     expect(await read(deposit)).toMatchObject({ outcome: "never_collected", value: 50_000 });
+  });
+
+  test("سُلّمت من جديد في الدقيقة نفسها: القرار على التسليم الذي تركها، لا على الجديد", async () => {
+    const { number, shortage, deposit } = await cancelled(NOTHING);
+    await w.goOut(w.people.courier2, number);
+    await w.accept(w.people.courier2);
+    await w.mustAct(w.cookies.courier2, number, "deliver");
+    await mustDecide(hq, deposit, "never_collected");
+    expect(await read(shortage)).toMatchObject({ outcome: "never_collected" });
+    // بقي التسليم الثاني وحده
+    expect(await balances(w)).toMatchObject({ courier_cash: 50_000 });
+    expect(await balances(w)).not.toHaveProperty("customer_deposit");
+    expect(await unexplained()).toEqual([]);
   });
 
   test("ت12ج: جزء منه لم يُقبض، والباقي ينتظر صاحبه", async () => {
