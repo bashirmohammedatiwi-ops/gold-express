@@ -15,10 +15,7 @@ test.describe("رئيسية الإدارة", () => {
     });
     await page.goto("/");
     const links = page.getByRole("navigation", { name: "اختصارات العمل" });
-    await expect(links.getByRole("link", { name: "متابعة الفروع" })).toHaveAttribute(
-      "href",
-      "/branches",
-    );
+    await expect(links.getByRole("link", { name: "الفروع" })).toHaveAttribute("href", "/branches");
     const priorities = page.getByRole("group", { name: "حسب الأولوية" });
     const urgent = priorities.getByRole("button", { name: /^عاجلة/ });
     const all = priorities.getByRole("button", { name: /^الكل/ });
@@ -53,7 +50,7 @@ test.describe("رئيسية الفرع", () => {
     expect(await links.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
-    await links.getByRole("link", { name: "توزيع الشحنات" }).click();
+    await links.getByRole("link", { name: "التوزيع" }).click();
     await expect(page).toHaveURL(/\/dispatch(?:\?|$)/);
   });
 });

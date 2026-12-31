@@ -33,6 +33,7 @@ for (const width of [1440, 360])
       await page.screenshot({
         path: `${process.env.PREVIEW75}/${width === 360 ? "phone" : "desktop"}75.png`,
       });
+    if (width === 360) await page.getByRole("button", { name: /^تصفية/ }).click();
     await page.getByRole("combobox", { name: "النوع", exact: true }).selectOption("road_closed");
     await page.getByRole("button", { name: /إزالة تصفية النوع/ }).click();
     await expect(page).toHaveURL(/\/cases\?view=working$/);

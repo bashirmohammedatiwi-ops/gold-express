@@ -2,6 +2,7 @@
 
 import {
   can,
+  counted,
   PICKUP_MISSES,
   PICKUP_VIEWS,
   type Pickup,
@@ -240,11 +241,13 @@ function PickupRows({
               </Button>
             )}
           </div>
-          <p role="status" className="text-sm text-muted">
-            {shown.length
-              ? `المعروض ${formatNumber(shown.length)} من ${formatNumber(pickups.length)} طلباً محمّلاً · الشحنات ${formatNumber(shown.reduce((n, p) => n + p.count, 0))}`
-              : "لا طلب مطابق ضمن الطلبات المحمّلة."}
-          </p>
+          {filter && (
+            <p role="status" className="text-sm text-muted">
+              {shown.length
+                ? `المعروض ${formatNumber(shown.length)} من ${counted(pickups.length, "request", "object")}`
+                : "لا طلب مطابق ضمن الطلبات المحمّلة."}
+            </p>
+          )}
         </div>
       )}
       {query.isPaused && (
@@ -331,11 +334,11 @@ function PickupTable({
             <td>
               <PickupBadge pickup={pickup} />
             </td>
-            <td className="text-end">
+            <td className="md:text-end">
               {pickup.endedAt === null &&
               works &&
               !["done", "cancelled"].includes(pickup.status) ? (
-                <span className="inline-flex flex-wrap justify-end gap-1">
+                <span className="inline-flex flex-wrap gap-1 max-md:mt-1 md:justify-end">
                   <Button
                     disabled={busy}
                     variant="secondary"

@@ -25,6 +25,7 @@ test("الأرشيف يطلب عدد كل الفترات والنوع المخت
   await expect(selected).toBeInViewport({ ratio: 1 });
   const dir = process.env.PREVIEW41;
   if (dir) await page.screenshot({ path: `${dir}/archive41.png` });
+  await page.getByRole("button", { name: /^تصفية/ }).click();
   const filtered = (path: string) =>
     page.waitForResponse((response) => {
       const url = new URL(response.url());

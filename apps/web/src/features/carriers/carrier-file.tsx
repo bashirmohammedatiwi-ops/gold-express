@@ -247,7 +247,7 @@ function Attention({ carrier }: { carrier: CarrierFile }) {
 
 const span = (hours: number | null): string => {
   if (hours === null) return "لا يُعرف";
-  if (hours < 48) return `${formatNumber(Math.max(1, Math.round(hours)))} ساعة`;
+  if (hours < 48) return counted(Math.max(1, Math.round(hours)), "hour");
   const days = Math.round(hours / 24);
   if (days === 2) return "يومان";
   return `${formatNumber(days)} ${days <= 10 ? "أيام" : "يوماً"}`;

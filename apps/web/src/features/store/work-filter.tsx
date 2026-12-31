@@ -34,12 +34,15 @@ export function matchingWork(items: StoreWorkItem[], text: string) {
 }
 
 export function WorkFilter({
+  all,
   items,
   text,
   setText,
   view,
   setView,
 }: {
+  /** قبل البحث: منه تُعرف الأزرار التي لها عمل، فلا تتبدل وهو يكتب */
+  all: StoreWorkItem[];
   items: StoreWorkItem[];
   text: string;
   setText: (text: string) => void;
@@ -57,15 +60,12 @@ export function WorkFilter({
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="grid min-w-0 gap-1 max-sm:w-full">
-          <SearchInput label="ابحث عن فرع أو مندوب أو تاجر" value={text} onChange={setText} />
-          <span className="text-xs text-muted">يمكنك البحث برقم الرحلة أيضاً</span>
-        </div>
+        <SearchInput label="ابحث عن فرع أو مندوب أو تاجر أو رحلة" value={text} onChange={setText} />
         <fieldset
           aria-label="تصفية أعمال المسح"
           className="flex min-w-0 max-w-full flex-wrap gap-1 rounded-control bg-sand p-1.5"
         >
-          {VIEWS.map((option) => {
+          {VIEWS.filter((one) => one === view || all.some(one.matches)).map((option) => {
             const count = items.filter(option.matches).length;
             return (
               <button

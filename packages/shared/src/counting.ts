@@ -32,6 +32,7 @@ const masculine = (one: string, few: string): Forms => ({
 const NOUNS = {
   shipment: feminine("شحن", "شحنات"),
   task: feminine("مهم", "مهام"),
+  job: masculine("عمل", "أعمال"),
   case: feminine("قضي", "قضايا"),
   trip: feminine("رحل", "رحلات"),
   request: masculine("طلب", "طلبات"),

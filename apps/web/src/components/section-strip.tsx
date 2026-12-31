@@ -5,7 +5,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 const ARROW =
-  "grid size-11 shrink-0 place-items-center rounded-control hover:bg-white/10 disabled:cursor-default disabled:opacity-35";
+  "grid size-11 shrink-0 place-items-center rounded-control hover:bg-white/10 disabled:cursor-default disabled:opacity-35 max-sm:hidden";
+
+/** ما قبل أول كلمة في الشريط */
+const EDGE = 6;
+/** عرض ما يتلاشى عند الحافة التي بعدها كلمات */
+const FADE = "2.25rem";
 
 /** الأسهم تَنقل التركيز داخل القائمة فقط. يبقى فتح الرابط بـ Enter والخروج بـ Tab. */
 export function navigateLinks(
@@ -57,6 +62,15 @@ export function revealInSide(box: HTMLElement, link: HTMLElement) {
   else if (rect.bottom > frame.bottom - 4) box.scrollTop += rect.bottom - frame.bottom + 4;
 }
 
+/** ما فُتحت شاشته يظهر وقبله جاره، فيُعرف أن الشريط لا يبدأ به. وإن لم يتسعا بدأ الشريط به */
+function revealOpen(box: HTMLElement, item: Element) {
+  const frame = box.getBoundingClientRect();
+  const before = item.previousElementSibling ?? item;
+  const fits = before.getBoundingClientRect().right - item.getBoundingClientRect().left;
+  const first = fits < frame.width - EDGE * 2 ? before : item;
+  box.scrollLeft += first.getBoundingClientRect().right - (frame.right - EDGE);
+}
+
 function revealInStrip(box: HTMLElement, link: Element) {
   const rect = link.getBoundingClientRect();
   const frame = box.getBoundingClientRect();
@@ -65,7 +79,11 @@ function revealInStrip(box: HTMLElement, link: Element) {
   }
 }
 
-/** شريط يُسحب بالإصبع أو بالأسهم. لا نحرّك الصفحة كلها لإظهار القسم المفتوح */
+/**
+ * شريط يُسحب بالإصبع أو بالأسهم. لا نحرّك الصفحة كلها لإظهار القسم المفتوح.
+ * يقف دائماً عند أول كلمة، وما قصته الحافة يتلاشى، فلا تُقرأ نصف كلمة. وعلى الهاتف الإصبع يكفي، فمكان
+ * السهمين للكلمات.
+ */
 export function SectionStrip({
   label,
   active,
@@ -78,7 +96,12 @@ export function SectionStrip({
   className?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ before: false, after: false });
+  const [edges, setEdges] = useState({
+    before: false,
+    after: false,
+    cutBefore: false,
+    cutAfter: false,
+  });
   const overflows = edges.before || edges.after;
 
   useEffect(() => {
@@ -91,11 +114,19 @@ export function SectionStrip({
       const overflow = row.clientWidth > strip.clientWidth + 1;
       const before = overflow && box.scrollLeft < -1;
       const after = overflow && box.scrollWidth - box.clientWidth + box.scrollLeft > 1;
-      setEdges((old) => (old.before === before && old.after === after ? old : { before, after }));
+      const frame = box.getBoundingClientRect();
+      const cut = Array.from(row.children, (item) => item.getBoundingClientRect());
+      const next = {
+        before,
+        after,
+        cutBefore: cut.some(({ left, right }) => right > frame.right + 1 && left < frame.right - 1),
+        cutAfter: cut.some(({ left, right }) => left < frame.left - 1 && right > frame.left + 1),
+      };
+      setEdges((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     };
     const resize = new ResizeObserver(() => {
-      const link = row.querySelector("li[data-active], a[aria-current]");
-      if (link && active) revealInStrip(box, link);
+      const open = row.querySelector("li[data-active], a[aria-current]")?.closest("li");
+      if (open && active) revealOpen(box, open);
       update();
     });
     resize.observe(box);
@@ -132,7 +163,10 @@ export function SectionStrip({
       )}
       <div
         ref={track}
-        className="relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+        style={{
+          maskImage: `linear-gradient(to left, transparent, black ${edges.cutBefore ? FADE : "0px"}, black calc(100% - ${edges.cutAfter ? FADE : "0px"}), transparent)`,
+        }}
+        className="relative min-w-0 flex-1 snap-x snap-mandatory scroll-px-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&_li]:snap-start"
       >
         <ul className="flex w-max items-center gap-1 p-1.5">{children}</ul>
       </div>

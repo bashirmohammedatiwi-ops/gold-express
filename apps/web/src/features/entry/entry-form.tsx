@@ -1,26 +1,9 @@
 "use client";
 
-import {
-  ASSIGN_QUESTIONS,
-  type AssignQuestion,
-  can,
-  type ReceiptLookup,
-  type Shipment,
-} from "@dahab/shared";
-import { type UseMutationResult, useQuery } from "@tanstack/react-query";
-import { ExternalLink, TriangleAlert } from "lucide-react";
-import Link from "next/link";
-import { type KeyboardEvent, type RefObject, useEffect, useState } from "react";
-import {
-  Button,
-  FormError,
-  Notice,
-  Panel,
-  PanelTitle,
-  TextArea,
-  TextField,
-  textLink,
-} from "@/components/ui";
+import { ASSIGN_QUESTIONS, type AssignQuestion, type Shipment } from "@dahab/shared";
+import type { UseMutationResult } from "@tanstack/react-query";
+import { type RefObject, useEffect, useState } from "react";
+import { Button, FormError, Notice, Panel, PanelTitle, TextArea } from "@/components/ui";
 import { ACCEPT_LABELS } from "@/features/bulk/bulk-answer";
 import { type GoodsPhoto, GoodsPhotos } from "@/features/shipments/goods-photos";
 import { MoreParcelsPanels } from "@/features/shipments/more-parcels";
@@ -28,11 +11,11 @@ import { ParcelFields } from "@/features/shipments/parcel-fields";
 import { RecipientFields } from "@/features/shipments/recipient-fields";
 import { parcelOf, recipientOf } from "@/features/shipments/shipment-input";
 import type { MoreParcel, MoreParcels } from "@/features/shipments/use-more-parcels";
-import { api, queryString, RequestError } from "@/lib/api";
+import { RequestError } from "@/lib/api";
 import { formObject, numberOrNull } from "@/lib/form";
-import { useMe } from "@/lib/queries";
 import { originChanged, uncertainEntry } from "./entry-recovery";
-import { moveOnEnter } from "./next-field";
+import { stepThrough } from "./next-field";
+import { ReceiptField } from "./receipt-field";
 import type { Pins } from "./use-pins";
 
 /** حقول الوصل كما كُتبت. تعود كلها إذا تراجع عنه */
@@ -48,44 +31,6 @@ const questionOf = (error: unknown): AssignQuestion | undefined =>
   error instanceof RequestError && error.code in ASSIGN_QUESTIONS
     ? (error.code as AssignQuestion)
     : undefined;
-
-/** الرجوع يمرّ بالحقول الأساسية حتى الممتلئة، ولا يرسل الوصل من أول حقل. */
-function stepThrough(event: KeyboardEvent<HTMLFormElement>) {
-  if (
-    event.key !== "Enter" ||
-    event.defaultPrevented ||
-    event.nativeEvent.isComposing ||
-    event.altKey ||
-    event.metaKey ||
-    event.ctrlKey
-  )
-    return;
-  if (!event.shiftKey) return moveOnEnter(event);
-  const target = event.target;
-  if (
-    !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) ||
-    target.matches("[type=checkbox],[type=radio],[type=file]")
-  )
-    return;
-  event.preventDefault();
-  const fields = Array.from(
-    event.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input,select"),
-  );
-  const index = fields.indexOf(target);
-  for (let i = index - 1; i >= 0; i--) {
-    const field = fields[i];
-    if (
-      !field ||
-      field.matches(":disabled,[type=hidden],[type=checkbox],[type=radio],[type=file]") ||
-      !field.getClientRects().length
-    )
-      continue;
-    if (field.required || field.name === "reference" || field.name === "areaId") {
-      field.focus();
-      return;
-    }
-  }
-}
 
 /** وصل واحد. يبدأ مما ثُبّت، أو مما كُتب في وصل تراجع عنه */
 export function EntryForm({
@@ -201,18 +146,18 @@ export function EntryForm({
               <kbd dir="ltr" className="font-bold">
                 Enter
               </kbd>{" "}
-              للتقدّم ·{" "}
+              للحقل التالي، وعند آخرها يحفظ ·{" "}
               <kbd dir="ltr" className="font-bold">
                 Shift + Enter
               </kbd>{" "}
-              للرجوع إلى الحقل الأساسي السابق
+              للرجوع
             </p>
           }
         >
           الوصل والزبون
         </PanelTitle>
         <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:last-child]:col-span-2">
-          <Receipt
+          <ReceiptField
             scope={scope}
             value={written.reference}
             sender={pins.blocked ? undefined : sender}
@@ -252,7 +197,7 @@ export function EntryForm({
                   : "اختر التاجر قبل الحفظ."))}
           </p>
         )}
-        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2">
+        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2 xl:[&>:has(textarea):last-child]:col-span-4">
           <ParcelFields
             values={{
               codAmount: numberOrNull(written.codAmount),
@@ -339,9 +284,6 @@ export function EntryForm({
               </p>
             </div>
           )}
-          {!review && (
-            <p className="text-sm text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
-          )}
         </div>
         {review && isReady && (
           <Button
@@ -359,130 +301,5 @@ export function EntryForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-/** الوصل المكتوب من قبل يُعرف حالاً، لا بعد أن تُملأ بقية الحقول */
-function Receipt({
-  scope,
-  value,
-  sender,
-  error,
-}: {
-  scope: string;
-  value: string | undefined;
-  sender: Pins["sender"];
-  error: string | undefined;
-}) {
-  const me = useMe();
-  // Enter من القارئ ينقل المؤشر، فلا نبحث مع كل حرف. أول تعديل يلغي النتيجة فوراً.
-  const [reference, setReference] = useState(value?.trim() ?? "");
-  return (
-    <TextField
-      label="رقم الوصل"
-      name="reference"
-      autoComplete="off"
-      spellCheck={false}
-      enterKeyHint="next"
-      dir="ltr"
-      defaultValue={value}
-      placeholder="امسحه أو اكتبه"
-      onChange={() => setReference("")}
-      onBlur={(event) => setReference(event.target.value.trim())}
-      error={error}
-      hint={
-        sender && reference && reference.length <= 60 && can(me, "shipments.read") ? (
-          <ReceiptCheck scope={scope} reference={reference} sender={sender} />
-        ) : undefined
-      }
-    />
-  );
-}
-
-/** نطاق التكرار هو التاجر والمتجر معاً. يظل الحفظ هو التحقق النهائي. */
-function ReceiptCheck({
-  scope,
-  reference,
-  sender,
-}: {
-  scope: string;
-  reference: string;
-  sender: NonNullable<Pins["sender"]>;
-}) {
-  const { merchantId, storeId } = sender;
-  const query = useQuery({
-    queryKey: ["receipt", scope, merchantId, storeId, reference],
-    queryFn: ({ signal }) =>
-      api<ReceiptLookup>(
-        `/shipments/entries/receipt${queryString({ merchantId, reference, storeId })}`,
-        { signal },
-      ).then((data) => {
-        if (data.number !== null && (typeof data.number !== "string" || !data.number.trim()))
-          throw new Error("استجابة فحص الوصل غير صالحة");
-        return data;
-      }),
-    placeholderData: undefined,
-    staleTime: 0,
-    refetchOnMount: "always",
-    gcTime: 0,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  if (query.isPaused || (query.isError && !query.isFetching)) {
-    return (
-      <span role="status">
-        تعذّر التحقق من تكرار الوصل. يمكنك متابعة الإدخال.{" "}
-        <button
-          type="button"
-          className={textLink}
-          disabled={query.isPaused}
-          onClick={() => void query.refetch()}
-        >
-          أعد فحص الوصل
-        </button>
-      </span>
-    );
-  }
-  if (!query.data || query.isFetching || query.isPlaceholderData || !query.isFetchedAfterMount)
-    return <span role="status">جارٍ التحقق من رقم الوصل…</span>;
-  if (query.data.number === null) return <span role="status">لم نجد وصلاً مطابقاً.</span>;
-  const { number } = query.data;
-  return (
-    <span className="flex flex-wrap items-center justify-between gap-x-2 rounded-control bg-bad-wash px-2.5 py-1 text-sm">
-      <span
-        role="status"
-        aria-atomic="true"
-        className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-semibold text-bad"
-      >
-        <TriangleAlert aria-hidden className="size-4 shrink-0" />
-        <span>مسجل من قبل في</span>
-        <Link
-          href={`/shipments/${encodeURIComponent(number)}`}
-          target="_blank"
-          rel="noreferrer"
-          prefetch={false}
-          className={`${textLink} inline-flex min-h-10 min-w-0 items-center gap-1`}
-        >
-          <bdi dir="ltr" className="tabular-nums wrap-anywhere">
-            {number}
-          </bdi>
-          <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-          <span className="sr-only">في نافذة جديدة</span>
-        </Link>
-      </span>
-      <button
-        type="button"
-        className={`${textLink} min-h-10`}
-        onClick={(event) => {
-          const input = event.currentTarget.form?.elements.namedItem("reference");
-          if (input instanceof HTMLInputElement) {
-            input.focus();
-            input.select();
-          }
-        }}
-      >
-        صحّح رقم الوصل
-      </button>
-    </span>
   );
 }

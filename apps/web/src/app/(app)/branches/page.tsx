@@ -87,7 +87,7 @@ export default function BranchesPage() {
       }
     >
       {(overview.data?.regions.length ?? 0) > 1 && (
-        <ul className="grid gap-4 max-sm:-mx-4 max-sm:auto-cols-[14rem] max-sm:grid-flow-col max-sm:gap-2.5 max-sm:overflow-x-auto max-sm:px-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-4 max-sm:gap-2.5 xl:grid-cols-4">
           {overview.data?.regions.map((region) => (
             <RegionCard
               key={region.id}
@@ -195,13 +195,15 @@ function RegionCard({
         aria-pressed={selected}
         onClick={() => onSelect(!selected)}
         className={clsx(
-          "flex h-full w-full flex-col gap-3 rounded-panel border p-4 text-start",
+          "flex h-full w-full flex-col gap-3 rounded-panel border p-4 text-start max-sm:gap-1.5 max-sm:px-3 max-sm:py-2.5",
           selected ? "border-brand bg-brand-tint" : "border-line bg-panel hover:bg-sand",
         )}
       >
         <span className="flex w-full items-center justify-between gap-2">
-          <span className="font-display text-base font-bold">{region.name}</span>
-          <Badge>الفروع: {formatNumber(region.branchCount)}</Badge>
+          <span className="font-display text-base font-bold max-sm:text-sm">{region.name}</span>
+          <span className="max-sm:hidden">
+            <Badge>الفروع: {formatNumber(region.branchCount)}</Badge>
+          </span>
         </span>
         <AttemptSuccess period={region} />
       </button>

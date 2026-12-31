@@ -1,6 +1,6 @@
 "use client";
 
-import { type BranchRoute, CARRIED_BY, can, daysSaid, formatClock } from "@dahab/shared";
+import { type BranchRoute, CARRIED_BY, can, counted, daysSaid, formatClock } from "@dahab/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
@@ -141,7 +141,7 @@ function RouteRow({ route, onEdit }: { route: BranchRoute; onEdit?: () => void }
         {route.hours === null ? (
           <span className="text-muted">غير مكتوب</span>
         ) : (
-          `${formatNumber(route.hours)} ساعة`
+          counted(route.hours, "hour")
         )}
       </td>
       <td className="text-end">

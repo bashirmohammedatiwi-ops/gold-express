@@ -1,6 +1,6 @@
 "use client";
 
-import { BAG_STATUS_LABELS, type Bag, can, placeKey } from "@dahab/shared";
+import { BAG_STATUS_LABELS, type Bag, can, counted, placeKey } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
@@ -228,10 +228,15 @@ function BagList({
                 </Toggle>
               </>
             )}
-            <span role="status" className="text-sm text-muted lg:ms-auto">
-              الأكياس المعروضة {formatNumber(rows.length)} · الشحنات{" "}
-              {formatNumber(rows.reduce((n, b) => n + b.count, 0))}
-            </span>
+            {rows.length > 0 && (
+              <span role="status" className="text-sm text-muted lg:ms-auto">
+                في الأكياس المعروضة{" "}
+                {counted(
+                  rows.reduce((sum, bag) => sum + bag.count, 0),
+                  "shipment",
+                )}
+              </span>
+            )}
           </div>
           {filtered && (
             <p className="text-sm text-muted">
