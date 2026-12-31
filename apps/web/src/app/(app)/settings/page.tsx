@@ -3,7 +3,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { IconTile } from "@/components/ui";
-import { RecoveryPanel } from "@/features/settings/recovery-panel";
+import { WithRecovery } from "@/features/settings/recovery-panel";
 import { permitted } from "@/lib/nav";
 import { SETTINGS_TABS } from "@/lib/nav-tabs";
 import { useMe } from "@/lib/queries";
@@ -12,8 +12,7 @@ import { useMe } from "@/lib/queries";
 export default function SettingsPage() {
   const screens = permitted(useMe(), SETTINGS_TABS);
   return (
-    <>
-      <RecoveryPanel />
+    <WithRecovery>
       <ul className="grid gap-4.5 sm:grid-cols-2 xl:grid-cols-3">
         {screens.map(({ href, label, about, icon = SlidersHorizontal }) => (
           <li key={href}>
@@ -30,6 +29,6 @@ export default function SettingsPage() {
           </li>
         ))}
       </ul>
-    </>
+    </WithRecovery>
   );
 }
