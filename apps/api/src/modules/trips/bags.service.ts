@@ -6,7 +6,13 @@ import { type Db, onlyRow } from "../../db/client.ts";
 import { bags, branches, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, invalidField, notFound } from "../../lib/errors.ts";
-import { branchesInScope, branchNameOf, inBranches, openBranchName } from "../../lib/scope.ts";
+import {
+  branchesInScope,
+  branchNameOf,
+  inBranches,
+  openBranchName,
+  qualified,
+} from "../../lib/scope.ts";
 
 const LAST = 200;
 
@@ -31,7 +37,7 @@ export class BagsService {
           status: bags.status,
           tripId: bags.tripId,
           count: sql<number>`(select count(*)::int from ${shipments}
-            where ${shipments.bagId} = ${bags.id})`,
+            where ${qualified(shipments.bagId)} = ${qualified(bags.id)})`,
           createdAt: bags.createdAt,
         })
         .from(bags)
