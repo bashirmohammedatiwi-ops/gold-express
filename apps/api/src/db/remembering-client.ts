@@ -23,24 +23,24 @@ const HEAVY = 50;
 
 const names = new Map<string, string>();
 const heavy = new Set<string>();
-const runs = new Map<string, { count: number; fastest: number }>();
+const runs = new Map<string, number[]>();
 
 /**
- * بعد كل عشرين مرة نحكم على النص بأسرعها، فلا يظلمه قرص بارد ولا سيرفر مزدحم. ويبقى الحكم بعد التسمية:
- * ما كان سريعاً ثم ثقُل بخطته المحفوظة يعود إلى التخطيط، ولا يُسمى ثانية.
+ * بعد كل عشرين مرة نحكم على النص بأوسطها، فلا يظلمه قرص بارد ولا طلب انتظر غيره. ويبقى الحكم بعد
+ * التسمية: ما كان سريعاً ثم ثقُل بخطته المحفوظة يعود إلى التخطيط، ولا يُسمى ثانية.
  */
 export function learn(text: string, took: number): void {
   if (heavy.has(text)) return;
-  const before = runs.get(text);
-  const count = (before?.count ?? 0) + 1;
-  const fastest = Math.min(before?.fastest ?? took, took);
-  if (count < FREQUENT_AFTER) {
+  const times = runs.get(text) ?? [];
+  times.push(took);
+  if (times.length < FREQUENT_AFTER) {
     if (runs.size >= MOST_COUNTED) runs.clear();
-    runs.set(text, { count, fastest });
+    runs.set(text, times);
     return;
   }
   runs.delete(text);
-  if (fastest >= HEAVY) {
+  const usual = times.sort((a, b) => a - b)[FREQUENT_AFTER / 2] ?? 0;
+  if (usual >= HEAVY) {
     names.delete(text);
     if (heavy.size >= MOST_COUNTED) heavy.clear();
     heavy.add(text);

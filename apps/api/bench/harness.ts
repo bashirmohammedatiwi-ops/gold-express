@@ -109,7 +109,7 @@ export async function timed(run: () => Promise<unknown>): Promise<number> {
  * الاستعلامات (db/remembering-client.ts): عشرون مرة قبل الحفظ، وخمس في كل اتصال، ثم حكم ثانٍ بعد
  * عشرين. سيرفر يعمل من ساعة تجاوز هذا كله، فهو ما نقيسه. BENCH_COLD=1 يقيس أول الفتح
  */
-const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 65;
+const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 80;
 const SETTLING_MS = 10_000;
 /** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في ذاكرة السيرفر */
 export async function measure(

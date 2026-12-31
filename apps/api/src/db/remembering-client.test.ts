@@ -62,8 +62,9 @@ test("الاستعلام السريع المتكرر تُحفظ خطته، وا�
   expect(run("report", twenty(2))).toBeUndefined();
 });
 
-test("ما ثقُل بعد أن حُفظت خطته يعود إلى التخطيط، ومرة بطيئة وحدها لا تكفي", () => {
+test("ما ثقُل بعد أن حُفظت خطته يعود إلى التخطيط، ومرات بطيئة قليلة لا تكفي", () => {
   expect(run("turns", twenty(5))).toBeDefined();
-  expect(run("turns", [...twenty(800).slice(1), 5])).toBeDefined();
-  expect(run("turns", twenty(800))).toBeUndefined();
+  expect(run("turns", [...twenty(800).slice(12), ...twenty(5).slice(8)])).toBeDefined();
+  // اتصال جديد يخططها خمس مرات قبل أن يحفظها، فتختلط السريعة بالبطيئة
+  expect(run("turns", [...twenty(5).slice(12), ...twenty(800).slice(8)])).toBeUndefined();
 });
