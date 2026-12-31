@@ -9,7 +9,7 @@ import '../day/day_sync.dart';
 import '../store/kept_lists.dart';
 import 'closing_steps.dart';
 
-/// نقده عند المحاسب: إذا طابق أُقفل وحده، وإذا بقي فرق أجاب هنا
+/// نقده عند المحاسب: إذا طابق انتهى وحده، وإذا بقي فرق أجاب هنا
 class CashStep extends ConsumerStatefulWidget {
   const CashStep(this.day, {super.key});
   final CourierDay day;
@@ -32,11 +32,11 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
   Widget build(BuildContext context) => switch (widget.day.cashClosing) {
     null when widget.day.cash == 0 => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [DayDownload(widget.day.courierId)],
       children: const [
         Milestone(
-          'أُقفل يومك',
+          'انتهى يومك',
           stamp: Stamp.of(LucideIcons.moon, tone: Tone.warn),
           text: 'لا نقد عليك. نراك غداً.',
         ),
@@ -44,7 +44,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     ),
     null => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [DayDownload(widget.day.courierId)],
       isAtCash: true,
       children: [_ToHandIn(widget.day, ref.watch(teamProvider).value)],
@@ -59,7 +59,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     ),
     final closing => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [_paperOf(closing)],
       children: [_Closed(closing), _HowItWasCounted(closing)],
     ),
@@ -199,7 +199,7 @@ class _ToHandIn extends StatelessWidget {
           Notice('لا يُعدّ نقدك قبل أن ينتهي يوم ${stillOut.join(' و')}.', tone: Tone.warn),
         Text(
           team?.main == null
-              ? 'يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.'
+              ? 'يعدّه أمامك. إذا طابق انتهى يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.'
               : 'يُعدّ عند المحاسب مع نقده، وبعدها لا يبقى عليك شيء.',
           textAlign: TextAlign.center,
           style: Texts.body.copyWith(color: Palette.onHeroMuted),
@@ -223,7 +223,7 @@ class _Closed extends StatelessWidget {
       spacing: 22,
       children: [
         Milestone(
-          'أُقفل يومك',
+          'انتهى يومك',
           stamp: const Stamp.of(LucideIcons.moon, tone: Tone.warn),
           text: switch (difference) {
             0 => 'طابق نقدك المطلوب. نراك غداً.',

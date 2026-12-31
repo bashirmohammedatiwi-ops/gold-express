@@ -9,7 +9,7 @@ import '../day/work_day.dart';
 import 'cash_step.dart';
 import 'parcels_step.dart';
 
-/// إقفال اليوم: الشحنات أمام الشاهد، ثم النقد عند المحاسب
+/// إنهاء اليوم: الشحنات أمام الشاهد، ثم النقد عند المحاسب
 class ClosingScreen extends ConsumerStatefulWidget {
   const ClosingScreen({super.key});
 
@@ -31,10 +31,10 @@ class _ClosingScreenState extends ConsumerState<ClosingScreen> with WhileShown {
       DayState.working => ParcelsStep(day!),
       DayState.closed => CashStep(day!.server),
       _ => AppScreen(
-        title: 'إقفال اليوم',
+        title: 'إنهاء يومك',
         onBack: () => context.go('/account'),
         children: const [
-          AppCard(children: [Text('يبدأ الإقفال بعد أن توافق على قائمة اليوم وتعمل بها.')]),
+          AppCard(children: [Text('تنهي يومك بعد أن توافق على قائمة اليوم وتعمل بها.')]),
         ],
       ),
     };

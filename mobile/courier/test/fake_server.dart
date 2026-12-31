@@ -104,6 +104,7 @@ class Phone {
     'GET /courier-app/day' => day,
     'GET /courier-app/reasons' => <Json>[],
     'GET /courier-app/team' => {'main': null, 'members': <Json>[]},
+    'GET /courier-app/notices/unread' => {'unread': 0},
     'GET /courier-app/days' => {'items': <Json>[], 'nextCursor': null},
     'POST /courier-app/results' => [
       for (final one in (body['results'] as List).cast<Json>())
@@ -222,7 +223,7 @@ Future<void> press(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// الإقفال من «نقدي»
+/// إنهاء اليوم من «نقدي»
 Future<void> openClosingScreen(WidgetTester tester) async {
   await tester.tap(find.text('نقدي'));
   await tester.pumpAndSettle();

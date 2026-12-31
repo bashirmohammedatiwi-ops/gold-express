@@ -315,11 +315,11 @@ test("المساعدة: بلاغ خطر بموقعه، ورد المشرف في 
   await courier.shot("courier-help-take");
 });
 
-test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف", async ({ browser }) => {
+test("إنهاء اليوم: يمسح ما يبقى معه بالكاميرا، ويؤكده المشرف", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP, { hasCamera: true });
   await courier.enter();
   await courier.tap("نقدي");
-  await courier.tap("أقفل يومك");
+  await courier.tap("أنهِ يومك");
   await courier.sees(/بلا نتيجة اليوم$/);
   await courier.shot("courier-end-unanswered");
   await courier.tap(/^لم أصل إل/);
@@ -338,7 +338,7 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
     await courier.sees(`${recipientName} تبقى معك`);
   }
   await courier.shot("courier-scan");
-  await courier.tap("تم، أكمل الإقفال");
+  await courier.tap("تم، أكمل إنهاء يومك");
   await courier.sees(/^\d+ تبقى معك/);
   await courier.shot("courier-end-shown");
 
@@ -346,7 +346,7 @@ test("إقفال اليوم: يمسح ما يبقى معه بالكاميرا، 
   await expect(courier.page.getByText("سلّم للمحاسب")).toBeVisible({ timeout: 20_000 });
 });
 
-test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن الفرق ثم يعترض عليه", async ({ browser }) => {
+test("بعد إنهاء اليوم: عُدّ نقده ناقصاً، فيجيب عن الفرق ثم يعترض عليه", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
   await courier.sees("سلّم نقدك للمحاسب");
@@ -359,7 +359,7 @@ test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن ا
   await expect(courier.page.getByText("ناقص")).toBeVisible({ timeout: 20_000 });
   await courier.shot("courier-cash");
   await courier.tap(/^العدّ صحيح، /);
-  await courier.sees("أُقفل يومك");
+  await courier.sees("انتهى يومك");
   await courier.shot("courier-cash-closed");
 
   await courier.back();
@@ -374,7 +374,7 @@ test("بعد الإقفال: عُدّ نقده ناقصاً، فيجيب عن ا
   await courier.shot("courier-objected");
 });
 
-test("سند العدّ ليوم أُقفل، من حسابه", async ({ browser }) => {
+test("سند العدّ ليوم انتهى، من حسابه", async ({ browser }) => {
   const courier = await Phone.open(browser, COURIER, COURIER_APP);
   await courier.enter();
   await courier.tap("نقدي");

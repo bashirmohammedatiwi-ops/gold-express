@@ -129,7 +129,7 @@ class WorkDay {
       if (stop.isAnswerNear(DateTime.parse(server.at))) stop,
   ];
 
-  /// في الإقفال. ما سُجل في الهاتف ينتظر وصوله، فالسيرفر هو من يعرف أين يذهب
+  /// عند إنهاء اليوم. ما سُجل في الهاتف ينتظر وصوله، فالسيرفر هو من يعرف أين يذهب
   late final List<WorkStop> unanswered = _needing(ClosingNeed.result);
   late final List<WorkStop> toShow = _needing(ClosingNeed.scan);
   late final List<WorkStop> toReturn = _needing(ClosingNeed.returnValue);

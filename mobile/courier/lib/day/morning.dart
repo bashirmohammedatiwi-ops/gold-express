@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notices/notice_bell.dart';
 import '../stop/change_card.dart';
 import '../reach.dart';
 import 'day_figures.dart';
@@ -48,7 +49,7 @@ class _MorningState extends ConsumerState<Morning> with Submitting {
       title: 'أهلاً ${firstName(_server.courierName)}',
       subtitle: formatFullDay(_server.day),
       isBlue: true,
-      actions: [DayDownload(_server.courierId)],
+      actions: [const NoticeBell(), DayDownload(_server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: _count == 0
           ? const []

@@ -34,7 +34,7 @@ class AccountScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(pastDaysProvider.future),
       footer: [
         AppButton(
-          day?.server.state == DayState.closed ? 'إقفال اليوم' : 'أقفل يومك',
+          day?.server.state == DayState.closed ? 'إنهاء يومك' : 'أنهِ يومك',
           icon: LucideIcons.moon,
           onPressed: () => context.go('/day/closing'),
         ),

@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../..");
-const SOURCES = ["apps/web/src", "apps/api/src", "packages/shared/src"];
+const SOURCES = [
+  "apps/web/src",
+  "apps/api/src",
+  "packages/shared/src",
+  "mobile/courier/lib",
+  "mobile/kit/lib",
+];
 /** ما يفهمه النظام من كلام الناس وملفاتهم، لا ما يكتبه لهم */
 const READS_PEOPLE = /shipment-upload\.ts|shipment-sentence\.ts|customer-message\.ts|help\/screens/;
 
@@ -22,7 +28,7 @@ test("للشيء كلمة واحدة: لا نص فيه كلمة تركناها �
   expect(forbidden.length).toBeGreaterThan(15);
   const found = SOURCES.flatMap((folder) =>
     readdirSync(join(ROOT, folder), { recursive: true, encoding: "utf8" })
-      .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && !READS_PEOPLE.test(file))
+      .filter((file) => /\.(tsx?|dart)$/.test(file) && !/\.test\./.test(file) && !READS_PEOPLE.test(file))
       .flatMap((file) => {
         const text = withoutComments(readFileSync(join(ROOT, folder, file), "utf8"));
         return forbidden.filter((word) => text.includes(word)).map((word) => `${file}: ${word}`);

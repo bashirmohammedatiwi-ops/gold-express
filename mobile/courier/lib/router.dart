@@ -27,6 +27,7 @@ import 'merchants/first_label_screen.dart';
 import 'merchants/merchants_screen.dart';
 import 'merchants/pickup_miss_screen.dart';
 import 'merchants/pickup_screen.dart';
+import 'notices/notices_screen.dart';
 import 'scan/scan_any_screen.dart';
 import 'session/gate.dart';
 import 'stop/amount_screen.dart';
@@ -194,6 +195,7 @@ GoRoute _day({required GlobalKey<NavigatorState> over}) {
     builder: (context, state) => const DayScreen(),
     routes: [
       aboutDay('road', const RoadScreen()),
+      aboutDay('notices', const NoticesScreen()),
       // فوق الدرب ولو فُتحا من قسم آخر، فزر الرجوع في الهاتف يرجع إليه ولا يُخرج من التطبيق
       aboutDay('scan', const ScanAnyScreen()),
       aboutDay(

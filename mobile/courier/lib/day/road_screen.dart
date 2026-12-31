@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notices/notice_bell.dart';
 import '../store/kept_lists.dart';
 import 'current_stop.dart';
 import 'day_header.dart';
@@ -41,7 +42,7 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
       title: 'درب اليوم',
       subtitle: day.leftOfAll,
       onBack: () => context.go('/day'),
-      actions: [DayDownload(day.server.courierId)],
+      actions: [const NoticeBell(), DayDownload(day.server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         if (current != null)

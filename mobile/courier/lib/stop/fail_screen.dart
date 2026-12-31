@@ -25,7 +25,7 @@ class FailScreen extends ConsumerWidget {
       children: [
         ...choiceTiles(_tiles(context, ref.watch(reasonsProvider).value ?? const [])),
         Text(
-          'لم تزر العنوان؟ ارجع. الذي لم تصله يظهر وحده في الإقفال.',
+          'لم تزر العنوان؟ ارجع. الذي لم تصله يظهر وحده عند إنهاء يومك.',
           style: Texts.body.copyWith(color: context.palette.muted),
         ),
       ],
