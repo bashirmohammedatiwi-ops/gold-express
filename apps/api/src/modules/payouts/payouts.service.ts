@@ -19,7 +19,7 @@ import { PAGE } from "../../lib/page.ts";
 import { inBranches } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { courierAt } from "../shipments/operations.service.ts";
-import { lockMerchantMoney, release } from "./dues.ts";
+import { lockMerchantMoney, recountOpenPayout, release } from "./dues.ts";
 import { dropEarlyIfPaused, fitToCeiling } from "./early-dues.ts";
 import { openPayout } from "./open-payout.ts";
 import { assertMayLeave, assertRegistered, destinationOf } from "./payout-destination.ts";
@@ -219,6 +219,8 @@ export class PayoutsService {
         note,
       });
       await dropEarlyIfPaused(tx, row.merchantId);
+      // ما ظهر على التاجر والمبلغ في الطريق يُخصم قبل أن يخرج مرة ثانية
+      await recountOpenPayout(tx, row.merchantId);
       await log(tx, actor, meta, "payout.returned", row, { amount: row.amount, note });
     });
   }
