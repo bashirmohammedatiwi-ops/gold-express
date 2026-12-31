@@ -9,15 +9,15 @@ class CurrentStop extends Notifier<WorkStop?> {
   WorkStop? build() {
     final day = ref.watch(workDayProvider);
     final shown = stateOrNull;
-    if (day == null || shown == null) return day?.nextAfter('');
+    if (day == null || shown == null) return day?.nextAfter(null);
     final now = day.stopOf(shown.number);
     final isStillHis = now != null && now.state == StopState.toVisit && !now.isAsked;
-    return isStillHis ? now : day.nextAfter(shown.area);
+    return isStillHis ? now : day.nextAfter(shown);
   }
 
-  /// سُجلت نتيجة، فالتالي بعدها في حيها
-  void after(WorkStop stop) =>
-      state = ref.read(workDayProvider)?.nextAfter(stop.area, except: stop.number);
+  /// سُجلت نتيجة، فالتالي بعدها
+  void after(WorkStop stop, List<WorkStop> withIt) =>
+      state = ref.read(workDayProvider)?.nextAfter(stop, done: withIt);
 }
 
 final currentStopProvider = NotifierProvider<CurrentStop, WorkStop?>(

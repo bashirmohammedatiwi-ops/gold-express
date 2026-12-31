@@ -19,6 +19,9 @@ class WorkStop {
   int get amount => heard?.amount ?? stop.codAmount;
   String? get back => heard == null ? stop.back : heard?.back;
 
+  bool isSameOrder(WorkStop other) =>
+      stop.parcel != null && stop.parcel?.order == other.stop.parcel?.order;
+
   String get number => stop.number;
   String get name => stop.recipientName ?? 'زبون بلا اسم';
 
@@ -68,7 +71,9 @@ class WorkStop {
     if (recorded?.outcome == ResultOutcome.supervisor) return 'عند المشرف';
     final day = recorded == null ? stop.postponedTo : recorded.postponedTo;
     if (day != null) return 'الموعد: ${formatDay(day)}';
-    return (recorded == null ? stop.failureReason : recorded.reason)?.label;
+    return recorded == null
+        ? stop.reasonText ?? stop.failureReason?.label
+        : recorded.reasonText ?? recorded.reason?.label;
   }
 }
 
@@ -134,7 +139,11 @@ class WorkDay {
 
   int get delivered => server.delivered + _delivered.length;
   int get notDelivered => inState(StopState.visited).length;
-  int get cash => _delivered.fold(server.cash, (sum, one) => sum + (one.collected ?? 0));
+  int get cash => _counted.fold(
+    server.cash,
+    (sum, one) =>
+        sum + (one.result == CourierResult.deliver ? one.collected ?? 0 : one.feePaid ?? 0),
+  );
 
   /// لم تصل السيرفر بعد
   int get unsent => results.where((one) => one.outcome == null).length;
@@ -150,12 +159,23 @@ class WorkDay {
 
   WorkStop? stopOf(String number) => stops.where((stop) => stop.number == number).firstOrNull;
 
-  /// التالي في الحي نفسه، وإذا انتهى فأول حي بعده
-  WorkStop? nextAfter(String area, {String? except}) {
+  /// ما بقي من طلبه نفسه ولم يصله، والزبون واحد
+  List<WorkStop> restOfOrder(WorkStop stop) => [
+    for (final one in toVisit)
+      if (one.number != stop.number && one.isSameOrder(stop)) one,
+  ];
+
+  /// بقية الطلب عند الباب نفسه، ثم الحي نفسه، وإذا انتهى فأول حي بعده.
+  /// done: ما سُجل الآن ولم يصل القائمة بعد
+  WorkStop? nextAfter(WorkStop? last, {Iterable<WorkStop> done = const []}) {
+    final gone = {last?.number, for (final one in done) one.number};
     final ready = toVisit.where(
-      (stop) => !stop.isChanged && !stop.isAsked && stop.number != except,
+      (stop) => !stop.isChanged && !stop.isAsked && !gone.contains(stop.number),
     );
-    return ready.where((stop) => stop.area == area).firstOrNull ?? ready.firstOrNull;
+    if (last == null) return ready.firstOrNull;
+    return ready.where((stop) => stop.isSameOrder(last)).firstOrNull ??
+        ready.where((stop) => stop.area == last.area).firstOrNull ??
+        ready.firstOrNull;
   }
 }
 

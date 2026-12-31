@@ -17,6 +17,7 @@ const valueNeededAbove = 250000;
 const mostPhotos = 8;
 const photoSide = 1600;
 const resultsAtOnce = 50;
+const givenAtOnce = 200;
 const approvalCodeDigits = 6;
 const courierReminderMinutes = 5;
 const codeDigits = 4;
@@ -808,6 +809,18 @@ enum ClosingAnswer {
   static ClosingAnswer of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
+enum ManifestEnding {
+  delivered('delivered', 'سُلّمت'),
+  returned('returned', 'رجعت إلى المخزن'),
+  moved('moved', 'نُقلت إلى مندوب آخر'),
+  lost('lost', 'فُقدت أو تلفت'),
+  unknown('', '');
+  const ManifestEnding(this.code, this.label);
+  final String code;
+  final String label;
+  static ManifestEnding of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
+}
+
 enum CourierResult {
   deliver('deliver'),
   failAttempt('fail_attempt'),
@@ -862,24 +875,25 @@ enum FlawShot {
 }
 
 enum FailureReason {
-  noAnswer('no_answer', 'لا يرد', []),
-  phoneOff('phone_off', 'الهاتف لا يعمل', []),
-  wrongNumber('wrong_number', 'رقم خطأ', []),
-  refused('refused', 'رفض الطلب', []),
-  unsuitableProduct('unsuitable_product', 'المنتج غير مناسب', []),
-  damagedOrMissing('damaged_or_missing', 'تالفة أو ناقصة', [FlawShot.box, FlawShot.content, FlawShot.sticker]),
-  wrongContent('wrong_content', 'المحتوى غير المطلوب', [FlawShot.content, FlawShot.sticker]),
-  priceDifference('price_difference', 'اختلاف السعر', []),
-  addressProblem('address_problem', 'مشكلة عنوان', []),
-  notAvailable('not_available', 'غير متواجد', []),
-  courierProblem('courier_problem', 'مشكلة مع المندوب', []),
-  stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر', []),
-  noCode('no_code', 'لم يصل رمز التسليم', []),
-  unknown('', '', []);
-  const FailureReason(this.code, this.label, this.shots);
+  noAnswer('no_answer', 'لا يرد', [], false),
+  phoneOff('phone_off', 'الهاتف لا يعمل', [], false),
+  wrongNumber('wrong_number', 'رقم خطأ', [], false),
+  refused('refused', 'رفض الطلب', [], true),
+  unsuitableProduct('unsuitable_product', 'المنتج غير مناسب', [], true),
+  damagedOrMissing('damaged_or_missing', 'تالفة أو ناقصة', [FlawShot.box, FlawShot.content, FlawShot.sticker], false),
+  wrongContent('wrong_content', 'المحتوى غير المطلوب', [FlawShot.content, FlawShot.sticker], true),
+  priceDifference('price_difference', 'اختلاف السعر', [], true),
+  addressProblem('address_problem', 'مشكلة عنوان', [], false),
+  notAvailable('not_available', 'غير متواجد', [], false),
+  courierProblem('courier_problem', 'مشكلة مع المندوب', [], false),
+  stoppedByMerchant('stopped_by_merchant', 'أوقفها التاجر', [], false),
+  noCode('no_code', 'لم يصل رمز التسليم', [], false),
+  unknown('', '', [], false);
+  const FailureReason(this.code, this.label, this.shots, this.mayPayFee);
   final String code;
   final String label;
   final List<FlawShot> shots;
+  final bool mayPayFee;
   static FailureReason of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 
@@ -3022,7 +3036,7 @@ class CourierDayOffer {
 }
 
 class CourierDay {
-  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.emergencyPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
+  const CourierDay({required this.at, required this.courierId, required this.approvalKey, required this.courierName, required this.branchName, required this.branchPhone, required this.emergencyPhone, required this.day, required this.state, required this.offer, required this.delivered, required this.cash, required this.commission, required this.maxVisits, required this.highValueFrom, required this.stops, required this.missing, required this.cashClosing, required this.errands, required this.reports});
   factory CourierDay.fromJson(Map<String, dynamic> json) => CourierDay(
     at: json['at'] as String,
     courierId: json['courierId'] as String,
@@ -3038,6 +3052,7 @@ class CourierDay {
     cash: (json['cash'] as num).toInt(),
     commission: (json['commission'] as num).toInt(),
     maxVisits: (json['maxVisits'] as num).toInt(),
+    highValueFrom: json['highValueFrom'] == null ? null : (json['highValueFrom'] as num).toInt(),
     stops: [for (final one in json['stops'] as List<dynamic>) CourierStop.fromJson(one as Map<String, dynamic>)],
     missing: [for (final one in json['missing'] as List<dynamic>) NamedStop.fromJson(one as Map<String, dynamic>)],
     cashClosing: json['cashClosing'] == null ? null : OwnCashClosing.fromJson(json['cashClosing'] as Map<String, dynamic>),
@@ -3058,6 +3073,7 @@ class CourierDay {
   final int cash;
   final int commission;
   final int maxVisits;
+  final int? highValueFrom;
   final List<CourierStop> stops;
   final List<NamedStop> missing;
   final OwnCashClosing? cashClosing;
@@ -3251,6 +3267,90 @@ class GivenToTeam {
     moved: (json['moved'] as num).toInt(),
   );
   final int moved;
+}
+
+class Manifest {
+  const Manifest({required this.id, required this.branchId, required this.branchName, required this.courierId, required this.courierName, required this.day, required this.openedAt, required this.leftAt, required this.count, required this.delivered, required this.returned, required this.gone, required this.left});
+  factory Manifest.fromJson(Map<String, dynamic> json) => Manifest(
+    id: (json['id'] as num).toInt(),
+    branchId: (json['branchId'] as num).toInt(),
+    branchName: json['branchName'] as String,
+    courierId: json['courierId'] as String,
+    courierName: json['courierName'] as String,
+    day: json['day'] as String,
+    openedAt: json['openedAt'] as String,
+    leftAt: json['leftAt'] == null ? null : json['leftAt'] as String,
+    count: (json['count'] as num).toInt(),
+    delivered: (json['delivered'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+    gone: (json['gone'] as num).toInt(),
+    left: (json['left'] as num).toInt(),
+  );
+  final int id;
+  final int branchId;
+  final String branchName;
+  final String courierId;
+  final String courierName;
+  final String day;
+  final String openedAt;
+  final String? leftAt;
+  final int count;
+  final int delivered;
+  final int returned;
+  final int gone;
+  final int left;
+}
+
+class OwnManifestFileItem {
+  const OwnManifestFileItem({required this.number, required this.recipientName, required this.areaName, required this.ending, required this.endedAt, required this.codAmount});
+  factory OwnManifestFileItem.fromJson(Map<String, dynamic> json) => OwnManifestFileItem(
+    number: json['number'] as String,
+    recipientName: json['recipientName'] == null ? null : json['recipientName'] as String,
+    areaName: json['areaName'] == null ? null : json['areaName'] as String,
+    ending: json['ending'] == null ? null : ManifestEnding.of(json['ending'] as String),
+    endedAt: json['endedAt'] == null ? null : json['endedAt'] as String,
+    codAmount: (json['codAmount'] as num).toInt(),
+  );
+  final String number;
+  final String? recipientName;
+  final String? areaName;
+  final ManifestEnding? ending;
+  final String? endedAt;
+  final int codAmount;
+}
+
+class OwnManifestFile {
+  const OwnManifestFile({required this.id, required this.branchId, required this.branchName, required this.courierId, required this.courierName, required this.day, required this.openedAt, required this.leftAt, required this.count, required this.delivered, required this.returned, required this.gone, required this.left, required this.items});
+  factory OwnManifestFile.fromJson(Map<String, dynamic> json) => OwnManifestFile(
+    id: (json['id'] as num).toInt(),
+    branchId: (json['branchId'] as num).toInt(),
+    branchName: json['branchName'] as String,
+    courierId: json['courierId'] as String,
+    courierName: json['courierName'] as String,
+    day: json['day'] as String,
+    openedAt: json['openedAt'] as String,
+    leftAt: json['leftAt'] == null ? null : json['leftAt'] as String,
+    count: (json['count'] as num).toInt(),
+    delivered: (json['delivered'] as num).toInt(),
+    returned: (json['returned'] as num).toInt(),
+    gone: (json['gone'] as num).toInt(),
+    left: (json['left'] as num).toInt(),
+    items: [for (final one in json['items'] as List<dynamic>) OwnManifestFileItem.fromJson(one as Map<String, dynamic>)],
+  );
+  final int id;
+  final int branchId;
+  final String branchName;
+  final String courierId;
+  final String courierName;
+  final String day;
+  final String openedAt;
+  final String? leftAt;
+  final int count;
+  final int delivered;
+  final int returned;
+  final int gone;
+  final int left;
+  final List<OwnManifestFileItem> items;
 }
 
 class OwnCashClosing {

@@ -87,11 +87,39 @@ void main() {
     expect(await store.watchResults(courierId).first, isEmpty);
   });
 
+  test('تحديث التطبيق وفيه ما لم يُرسل: يبقى كما سجله، ويقبل الحقول الجديدة', () async {
+    final folder = Directory.systemTemp.createTempSync('phone-store');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/store.sqlite');
+    final fresh = PhoneStore(NativeDatabase(file));
+    await fresh.record(delivered('DX-1', noon));
+    await fresh.close();
+    // كما كانت في النسخة الأولى
+    final old = sqlite3.open(file.path);
+    for (final column in const ['reason_id', 'reason_text', 'fee_paid']) {
+      old.execute('alter table results drop column $column');
+    }
+    old
+      ..execute('drop table lists')
+      ..execute('pragma user_version = 1')
+      ..close();
+    final updated = PhoneStore(NativeDatabase(file));
+    addTearDown(updated.close);
+    final RecordedResult(:number, :collected) =
+        (await updated.watchResults(courierId).first).single;
+    expect((number, collected), ('DX-1', 50000));
+    await updated.record(delivered('DX-2', noon).copyWith(feePaid: const Value(5000)));
+    await updated.keepList(courierId, KeptList.reasons, const <Json>[]);
+    expect((await updated.watchResults(courierId).first).last.feePaid, 5000);
+  });
+
   test('الخروج يمسح الزبائن، ويبقي ما لم يصل السيرفر', () async {
     await store.keepAccount(courierId, me());
     await store.keepDay(courierId, day([stop('DX-1', 'زهراء')]));
     await store.record(delivered('DX-1', noon));
+    await store.keepList(courierId, KeptList.team, {'main': null, 'members': <Json>[]});
     await store.signOut();
+    expect(await store.watchList(courierId, KeptList.team).first, null);
     expect(await store.account(), null);
     expect(await store.watchDay(courierId).first, null);
     expect((await only()).number, 'DX-1');

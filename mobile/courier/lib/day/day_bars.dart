@@ -138,8 +138,9 @@ class _UndoBar extends StatelessWidget {
   String get _what => switch (result) {
     RecordedResult(:final collected?) when collected > 0 => 'استلمت ${formatNumber(collected)}',
     RecordedResult(result: CourierResult.deliver) => 'سُلّمت',
+    RecordedResult(:final feePaid?) => 'أخذت أجرة التوصيل ${formatNumber(feePaid)}',
     RecordedResult(:final postponedTo?) => 'الموعد ${formatDay(postponedTo)}',
-    _ => result.reason?.label ?? 'لم تُسلَّم',
+    _ => result.reasonText ?? result.reason?.label ?? 'لم تُسلَّم',
   };
 
   @override

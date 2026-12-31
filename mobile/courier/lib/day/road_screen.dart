@@ -97,6 +97,7 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
                   isCurrent: stop.number == current?.number,
                   isBent: index.isOdd,
                   maxVisits: day.server.maxVisits,
+                  highValueFrom: day.server.highValueFrom,
                 ),
           ],
         ],

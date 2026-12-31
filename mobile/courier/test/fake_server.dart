@@ -102,6 +102,8 @@ class Phone {
 
   Object? _usual(String call, Json body) => switch (call) {
     'GET /courier-app/day' => day,
+    'GET /courier-app/reasons' => <Json>[],
+    'GET /courier-app/team' => {'main': null, 'members': <Json>[]},
     'GET /courier-app/days' => {'items': <Json>[], 'nextCursor': null},
     'POST /courier-app/results' => [
       for (final one in (body['results'] as List).cast<Json>())
@@ -166,6 +168,7 @@ Json stop(
   ...{'pieces': 1, 'allowOpen': true, 'codAmount': amount, 'value': amount, 'visit': 1},
   ...{'isFromBefore': false, 'dayNumber': 1, 'failureReason': null, 'postponedTo': null},
   ...{'postponeUntil': '2026-12-29', 'returnReason': null, 'changes': <Json>[]},
+  ...{'feeIfRefused': null, 'reasonText': null, 'handling': null},
   ...{'parcel': null, 'customerPlace': null, 'trackingUrl': 'https://dahab.test/t/abc'},
   ...{
     ...{'needs': 'result', 'isShown': false},
@@ -186,6 +189,7 @@ Json day(List<Json> stops, {String state = 'working', Json over = const {}}) => 
     'day': '2026-12-26',
   },
   ...{'state': state, 'delivered': 0, 'cash': 0, 'commission': 0, 'maxVisits': 3},
+  'highValueFrom': 500000,
   'offer': {'fresh': 0, 'kept': 0, 'amount': 0},
   'stops': stops,
   ...{'missing': <Json>[], 'cashClosing': null, 'errands': errands()},

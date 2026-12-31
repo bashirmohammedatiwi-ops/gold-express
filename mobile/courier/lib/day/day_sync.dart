@@ -18,11 +18,15 @@ class DaySync extends Notifier<ApiFailure?> {
   /// قراءة كل دقيقة تكفي، ومن ينتظر رداً على خطر يُقرأ له مع كل دقة
   static const _calmBeats = 6;
 
+  /// ما تكتبه الإدارة ومن يعمل معه لا يتغيران كل دقيقة
+  static const _listsAge = Duration(minutes: 30);
+
   late String _courierId;
   Timer? _release;
   Future<void>? _running;
   Future<void>? _photos;
   bool _isWantedAgain = false;
+  DateTime? _listsAt;
 
   @override
   ApiFailure? build() {
@@ -75,6 +79,7 @@ class DaySync extends Notifier<ApiFailure?> {
             }
           });
         }
+        unawaited(_readLists());
         unawaited(_photos ??= _sendPhotos().whenComplete(() => _photos = null));
       } on ApiFailure catch (problem) {
         failure = problem;
@@ -103,6 +108,23 @@ class DaySync extends Notifier<ApiFailure?> {
       final results = await _store.toSend(_courierId, clock.now());
       if (results.isEmpty) return;
       await _store.keepAnswers(await _send(results));
+    }
+  }
+
+  /// ما لم يصل منها يبقى مكانه آخر ما وصل، وتُقرأ مرة أخرى في الدورة القادمة
+  Future<void> _readLists() async {
+    final now = clock.now();
+    if (_listsAt case final read? when now.difference(read).abs() < _listsAge) return;
+    _listsAt = now;
+    final (store, api, courierId) = (_store, _api, _courierId);
+    try {
+      final reasons = await api.getList('/courier-app/reasons');
+      final team = await api.get('/courier-app/team');
+      if (!ref.mounted) return;
+      await store.keepList(courierId, KeptList.reasons, reasons);
+      await store.keepList(courierId, KeptList.team, team);
+    } on ApiFailure {
+      _listsAt = null;
     }
   }
 
@@ -203,6 +225,8 @@ extension on RecordedResult {
     'collected': ?collected,
     'approvalCode': ?approvalCode,
     'reason': ?reason?.code,
+    'reasonId': ?reasonId,
+    'feePaid': ?feePaid,
     'postponedTo': ?postponedTo,
     'note': ?note,
     'lat': ?lat,

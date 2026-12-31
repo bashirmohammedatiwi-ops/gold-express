@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/stop_rows.dart';
+import '../store/kept_lists.dart';
 import 'choice_tiles.dart';
 import 'fail_group.dart';
 import 'record.dart';
@@ -22,7 +23,7 @@ class FailScreen extends ConsumerWidget {
       onBack: () => backToStop(context, ref, stop.number),
       fills: true,
       children: [
-        ...choiceTiles(_tiles(context)),
+        ...choiceTiles(_tiles(context, ref.watch(reasonsProvider).value ?? const [])),
         Text(
           'لم تزر العنوان؟ ارجع. الذي لم تصله يظهر وحده في الإقفال.',
           style: Texts.body.copyWith(color: context.palette.muted),
@@ -31,15 +32,19 @@ class FailScreen extends ConsumerWidget {
     ),
   );
 
-  List<Widget> _tiles(BuildContext context) {
+  /// ما أخفت الإدارة كل أسبابه يختفي مربعه
+  List<Widget> _tiles(BuildContext context, List<CourierReason> known) {
     ChoiceTile tile(String label, String path, IconData icon, [Tone tone = Tone.neutral]) =>
         ChoiceTile(label, icon: icon, tone: tone, onTap: () => context.go('/day/$number/$path'));
-    String of(FailGroup group) => 'fail/${group.path}';
+    Widget? of(FailGroup group, String label, IconData icon, [Tone tone = Tone.neutral]) =>
+        group != FailGroup.date && group.choices(known).isEmpty
+        ? null
+        : tile(label, 'fail/${group.path}', icon, tone);
     return [
-      tile('لا يرد أو غير موجود', of(FailGroup.noAnswer), LucideIcons.phoneMissed, Tone.warn),
-      tile('يريد موعداً', of(FailGroup.date), LucideIcons.calendarClock),
-      tile('لا يريدها', of(FailGroup.refuses), LucideIcons.circleX, Tone.bad),
-      tile('العنوان خطأ', of(FailGroup.address), LucideIcons.mapPinOff, Tone.warn),
+      ?of(FailGroup.noAnswer, 'لا يرد أو غير موجود', LucideIcons.phoneMissed, Tone.warn),
+      ?of(FailGroup.date, 'يريد موعداً', LucideIcons.calendarClock),
+      ?of(FailGroup.refuses, 'لا يريدها', LucideIcons.circleX, Tone.bad),
+      ?of(FailGroup.address, 'العنوان خطأ', LucideIcons.mapPinOff, Tone.warn),
       tile('السعر مختلف', 'amount', LucideIcons.badgePercent),
       tile('فيها مشكلة', 'flaw', LucideIcons.packageX, Tone.bad),
     ];

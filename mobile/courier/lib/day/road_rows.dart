@@ -60,6 +60,7 @@ class RoadRow extends StatelessWidget {
     required this.isCurrent,
     required this.isBent,
     required this.maxVisits,
+    required this.highValueFrom,
   });
   final WorkStop stop;
   final bool isCurrent;
@@ -67,6 +68,7 @@ class RoadRow extends StatelessWidget {
   /// الدرب يتعرج: سطر إلى اليمين وسطر إلى اليسار
   final bool isBent;
   final int maxVisits;
+  final int? highValueFrom;
 
   @override
   Widget build(BuildContext context) => _StopOnRoad(
@@ -78,7 +80,7 @@ class RoadRow extends StatelessWidget {
       WorkStop(isChanged: true) => (15, Palette.gold, false),
       _ => (15, context.palette.brand, true),
     },
-    more: StopPills(stop.stop, maxVisits: maxVisits),
+    more: StopPills(stop.stop, maxVisits: maxVisits, highValueFrom: highValueFrom),
   );
 }
 

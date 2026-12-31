@@ -10,7 +10,7 @@ interface Schema {
   required?: string[];
   additionalProperties?: Schema | boolean;
 }
-type FieldValue = string | number | { list: string; values: readonly string[] };
+type FieldValue = string | number | boolean | { list: string; values: readonly string[] };
 export interface DartEnum {
   name: string;
   values: readonly string[];
@@ -152,6 +152,7 @@ function enumText({ name, values, fields }: DartEnum): string {
   const types = keys.map((key) => {
     const sample = values[0] === undefined ? "" : fields[key]?.(values[0]);
     if (typeof sample === "object") return `List<${sample.list}>`;
+    if (typeof sample === "boolean") return "bool";
     return typeof sample === "number" ? "int" : "String";
   });
   const line = (value: string) =>
@@ -169,10 +170,10 @@ function enumText({ name, values, fields }: DartEnum): string {
   ].join("\n");
 }
 
-const BLANK: Record<string, string> = { String: "''", int: "0" };
+const BLANK: Record<string, string> = { String: "''", int: "0", bool: "false" };
 
 function literal(value: FieldValue): string {
   if (typeof value === "string") return quoted(value);
-  if (typeof value === "number") return String(value);
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
   return `[${value.values.map((one) => `${value.list}.${enumValue(one)}`).join(", ")}]`;
 }

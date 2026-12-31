@@ -106,6 +106,7 @@ export async function viewOwnDay(
     cash,
     commission: commissionNow(owed, await commissionAtClosing(tx, courier.id)),
     maxVisits: place.rules.maxVisits,
+    highValueFrom: place.rules.proofFrom,
     stops,
     missing: missing.map(({ row: { number, recipientName } }) => ({ number, recipientName })),
     cashClosing: await cashClosingOf(tx, actor, day),
