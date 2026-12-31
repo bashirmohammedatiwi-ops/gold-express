@@ -1,13 +1,13 @@
 // كشف التاجر من النظام القديم على ورق A4، كل تاجر من صفحة جديدة. البيانات من print-papers.ts
 #let papers = json(bytes(sys.inputs.data))
-#let muted = rgb("#5a5e78")
-#let brand = rgb("#1f2e9e")
+#let muted = rgb("#4b5f7c")
+#let brand = rgb("#16458d")
 #let gold = rgb("#c9962b")
-#let line = rgb("#e3ded2")
+#let line = rgb("#dce3ef")
 
 #set document(title: "كشف الرصيد من النظام القديم")
 #set page(paper: "a4", margin: (x: 14mm, top: 14mm, bottom: 15mm))
-#set text(font: "IBM Plex Sans Arabic", size: 9pt, lang: "ar", dir: rtl, fill: rgb("#12163a"))
+#set text(font: "IBM Plex Sans Arabic", size: 9pt, lang: "ar", dir: rtl, fill: rgb("#132341"))
 
 #let ltr(value) = box(text(dir: std.ltr, value))
 #let part(title, note: none) = block(above: 14pt, below: 7pt, {
@@ -38,8 +38,8 @@
     text(13pt, weight: "bold", fill: brand)[ذهب اكسبرس],
   )
   std.line(length: 100%, stroke: 1.2pt + gold)
-  text(fill: muted, it.about.map(((label, value)) => [#label: #text(fill: rgb("#12163a"), value)]).join(h(14pt)))
-  block(above: 12pt, width: 100%, fill: rgb("#f6f1e4"), inset: 10pt, radius: 4pt)[
+  text(fill: muted, it.about.map(((label, value)) => [#label: #text(fill: rgb("#132341"), value)]).join(h(14pt)))
+  block(above: 12pt, width: 100%, fill: rgb("#eff3fa"), inset: 10pt, radius: 4pt)[
     #it.owed #h(1fr) #text(17pt, weight: "bold", ltr(it.balance)) د.ع
   ]
   if it.lines.len() > 0 {
