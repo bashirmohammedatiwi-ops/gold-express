@@ -120,12 +120,12 @@ export default function UsersPage() {
               مسح البحث والشروط
             </Button>
           )}
-          <ButtonLink className="sm:ms-auto" variant="quiet" href="/users/covers?state=ending">
-            تغطيات تنتهي اليوم أو غدًا
-          </ButtonLink>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-          <fieldset aria-label="متابعة الحسابات" className="flex min-w-0 flex-wrap gap-2">
+          <fieldset
+            aria-label="متابعة الحسابات"
+            className="flex min-w-0 gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap"
+          >
             <Toggle pressed={!filters.pending} onChange={() => setFilters({ pending: "" })}>
               الكل
             </Toggle>
@@ -138,6 +138,9 @@ export default function UsersPage() {
                 {label}
               </Toggle>
             ))}
+            <ButtonLink variant="quiet" href="/users/covers?state=ending" className="shrink-0">
+              تغطيات تنتهي اليوم أو غدًا
+            </ButtonLink>
           </fieldset>
           <span role="status" className="text-sm text-muted sm:ms-auto">
             {waiting || query.isPending
