@@ -146,16 +146,20 @@ async function payNet(
   );
 }
 
-const post = (
+/** قبضت أجرتها فقط، أو تساوت أسطرها: تُسوّى بلا قيد، فلا نقد ولا دين تحرك */
+async function post(
   tx: Tx,
   actor: Actor,
   { id, at }: SettlementRow,
-  lines: Parameters<typeof postEntry>[1]["lines"],
-) =>
-  postEntry(tx, {
+  all: Parameters<typeof postEntry>[1]["lines"],
+): Promise<void> {
+  const lines = all.filter(({ change }) => change !== 0);
+  if (lines.length === 0) return;
+  await postEntry(tx, {
     ...{ kind: "carrier_settled", at, actor, branchId: null, note: `تسوية رقم ${id}` },
-    lines: lines.filter(({ change }) => change !== 0),
+    lines,
   });
+}
 
 /** ما سوّته الشركة وصل نقده، فيصير جاهزاً لتجاره */
 async function closeLines(tx: Tx, { carrier, open, settlement }: Settling): Promise<void> {

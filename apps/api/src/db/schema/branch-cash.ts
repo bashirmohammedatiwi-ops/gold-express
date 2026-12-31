@@ -44,7 +44,10 @@ export const boxChecks = pgTable(
   (t) => [
     index("box_checks_branch_idx").on(t.branchId, t.id),
     index("box_checks_owner_idx").on(t.ownerId, t.id),
-    uniqueIndex("box_checks_one_open").on(t.ownerId).where(sql`${t.closedAt} is null`),
+    // من يغطي فرعاً له فيه صندوق ثانٍ، ولكل صندوق جرده
+    uniqueIndex("box_checks_one_open")
+      .on(t.ownerId, sql`coalesce(${t.branchId}, 0)`)
+      .where(sql`${t.closedAt} is null`),
     // لا يُلغى إلا جرد انتهى، وبسبب مكتوب
     check(
       "box_checks_undone",

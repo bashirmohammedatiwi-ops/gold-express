@@ -80,8 +80,17 @@ export class BoxChecksService {
   /** بقي الفرق بعد إعادة العدّ. يُكتب في الدفتر وتُفتح له قضية */
   accept(actor: Actor, id: number, note: string, meta: RequestMeta): Promise<BoxCheck> {
     return this.#db.asActor(actor, async (tx) => {
-      await lockBox(tx, boxOf(actor));
-      const row = await openCheck(tx, actor.id);
+      const [seen] = await elevated(tx, () =>
+        tx
+          .select({ branchId: boxChecks.branchId })
+          .from(boxChecks)
+          .where(and(eq(boxChecks.id, id), eq(boxChecks.ownerId, actor.id))),
+      );
+      if (!seen) throw notFound("الجرد");
+      // قد يكون صندوقه في فرع غطّاه، فيُقفل هو لا صندوق عمله الآن
+      const owner = { id: actor.id, fullName: actor.fullName, branchId: seen.branchId };
+      await lockBox(tx, boxOf(owner));
+      const row = await openCheck(tx, owner);
       if (row?.id !== id) throw notFound("الجرد");
       if ((await counterOf(tx, id)) !== actor.id) {
         throw new AppError(409, "counted_by_other", "عدّه المدير في غيابك. عدّه أنت أولاً");
@@ -104,7 +113,7 @@ export async function countBox(
   const box = boxOf(owner);
   const expected = await lockBox(tx, box);
   const counted = totalOf(notes);
-  const open = await openCheck(tx, owner.id);
+  const open = await openCheck(tx, owner);
   const now = {
     expected,
     counted,
@@ -192,12 +201,22 @@ export async function countersOf(tx: Tx, ids: number[]) {
   return counters;
 }
 
-const openCheck = (tx: Tx, ownerId: string): Promise<CheckRow | undefined> =>
+/** جرد هذا الصندوق وحده: من يغطي فرعاً له صندوق في كل فرع، وعدّ أحدهما لا يمحو فرق الآخر */
+const openCheck = (
+  tx: Tx,
+  { id, branchId }: Pick<BoxOwner, "id" | "branchId">,
+): Promise<CheckRow | undefined> =>
   elevated(tx, async () => {
     const [row] = await tx
       .select()
       .from(boxChecks)
-      .where(and(eq(boxChecks.ownerId, ownerId), isNull(boxChecks.closedAt)));
+      .where(
+        and(
+          eq(boxChecks.ownerId, id),
+          branchId === null ? isNull(boxChecks.branchId) : eq(boxChecks.branchId, branchId),
+          isNull(boxChecks.closedAt),
+        ),
+      );
     return row;
   });
 
