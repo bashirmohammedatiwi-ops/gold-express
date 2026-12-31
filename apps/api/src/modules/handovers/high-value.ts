@@ -1,11 +1,11 @@
 /** ما قيمته عالية لا نستلمه من تاجر قبل أن يوافق المدير على قيمته كما هي الآن */
 import { can, formatMoney, type Priced, shipmentValue, valueToApprove } from "@dahab/shared";
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { pickupChecks } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesIn } from "../../lib/workplace.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { answerCheck, type CheckRow, openCheck } from "./check-rows.ts";
 import {
@@ -56,9 +56,8 @@ async function unapprovedValue(
   { branchId }: Pick<HandoverFile, "branchId">,
   row: ShipmentRow,
 ): Promise<number | null> {
-  const { rules } = await workplaceOf(tx, branchId);
-  const value = valueToApprove(row, rules);
-  return value === null || (await isApproved(tx, row.id, value)) ? null : value;
+  const waiting = await unapprovedValues(tx, [row], () => branchId);
+  return waiting.get(row.id) ?? null;
 }
 
 /**
@@ -68,8 +67,10 @@ async function unapprovedValue(
 export async function holdRaised(tx: Tx, file: HandoverFile): Promise<string[]> {
   if (file.kind !== "pickup") return [];
   const held: string[] = [];
-  for (const { row } of await lockItems(tx, file.id)) {
-    if ((await unapprovedValue(tx, file, row)) === null) continue;
+  const rows = (await lockItems(tx, file.id)).map(({ row }) => row);
+  const waiting = await unapprovedValues(tx, rows, () => file.branchId);
+  for (const row of rows) {
+    if (!waiting.has(row.id)) continue;
     await takeOut(tx, file.id, row.id);
     // ما رفضه المدير في هذا الكشف لا يُسأل عنه ثانية، ويبقى عند التاجر
     if (!(await wasRefused(tx, file.id, row.id))) {
@@ -81,32 +82,48 @@ export async function holdRaised(tx: Tx, file: HandoverFile): Promise<string[]> 
 }
 
 /** أرقام ما لم نستلمه منها، ولن نستلمه حتى يوافق المدير على قيمته */
-export const waitingApproval = (tx: Tx, rows: readonly ShipmentRow[]): Promise<Set<number>> =>
-  elevated(tx, async () => {
-    const waiting = new Set<number>();
-    const fresh = rows.filter(({ status }) => status === "new");
-    // أرقام العمل تُقرأ مرة لكل فرع، لا لكل شحنة في القائمة
-    for (const branchId of new Set(fresh.map(({ originBranchId }) => originBranchId))) {
-      const { rules } = await workplaceOf(tx, branchId);
-      for (const row of fresh.filter(({ originBranchId }) => originBranchId === branchId)) {
-        const value = valueToApprove(row, rules);
-        if (value !== null && !(await isApproved(tx, row.id, value))) waiting.add(row.id);
-      }
-    }
-    return waiting;
-  });
+export async function waitingApproval(tx: Tx, rows: readonly ShipmentRow[]): Promise<Set<number>> {
+  const fresh = rows.filter(({ status }) => status === "new");
+  if (!fresh.length) return new Set();
+  const waiting = await elevated(tx, () =>
+    unapprovedValues(tx, fresh, (row) => row.originBranchId),
+  );
+  return new Set(waiting.keys());
+}
 
-/** وافق المدير على هذه القيمة أو أكثر. إذا رفعها التاجر بعدها يُسأل من جديد */
-const isApproved = async (tx: Tx, shipmentId: number, value: number): Promise<boolean> =>
-  (await tx.$count(
-    pickupChecks,
-    and(
-      eq(pickupChecks.shipmentId, shipmentId),
-      eq(pickupChecks.kind, "value"),
-      eq(pickupChecks.answer, "agreed"),
-      gte(pickupChecks.value, value),
-    ),
-  )) > 0;
+/** قِيم كشف المندوب تتبع فرع الكشف، أما قائمة التاجر فقد تجمع فروعاً مختلفة.
+ * تكفي أعلى موافقة لكل شحنة وحدها، ولو وافق المدير عليها أكثر من مرة. */
+async function unapprovedValues(
+  tx: Tx,
+  rows: readonly ShipmentRow[],
+  branchOf: (row: ShipmentRow) => number,
+) {
+  const waiting = new Map<number, number>();
+  if (!rows.length) return waiting;
+  const at = await rulesIn(tx, [...new Set(rows.map(branchOf))]);
+  for (const row of rows) {
+    const value = valueToApprove(row, at(branchOf(row)));
+    if (value !== null) waiting.set(row.id, value);
+  }
+  if (!waiting.size) return waiting;
+  const { shipmentId, kind, answer, value } = pickupChecks;
+  const approved = await tx
+    .select({ id: shipmentId, amount: max(value) })
+    .from(pickupChecks)
+    .where(
+      and(
+        eq(kind, "value"),
+        eq(answer, "agreed"),
+        sql`${shipmentId} = any(${sql.param([...waiting.keys()])}::bigint[])`,
+      ),
+    )
+    .groupBy(shipmentId);
+  for (const { id, amount } of approved) {
+    const needed = waiting.get(id);
+    if (needed !== undefined && amount !== null && amount >= needed) waiting.delete(id);
+  }
+  return waiting;
+}
 
 /** جلبها التاجر إلى المخزن، فلا كشف لها: يُدخلها المدير نفسه، أو ما وافق عليه من قبل */
 export async function assertMayReceive(tx: Tx, actor: Actor, row: ShipmentRow): Promise<void> {
