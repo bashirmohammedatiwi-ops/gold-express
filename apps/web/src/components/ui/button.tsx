@@ -122,13 +122,15 @@ export function Toggle({
  */
 export function Strip({ children }: { children: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
-  const shown = useRef<Element>(null);
+  const shown = useRef("");
   useEffect(() => {
     const box = row.current;
-    const chosen = box?.querySelector("[aria-pressed=true]") ?? null;
-    if (!box || shown.current === chosen) return;
-    shown.current = chosen;
-    if (!chosen) return;
+    const chosen = box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!box || !chosen) return;
+    // عدد يصل بعد فتح الشاشة يوسّع الأزرار فيدفعه خارجها. ومن سحب السطر بيده لا نعيده
+    const place = `${[...box.children].indexOf(chosen)} ${chosen.offsetLeft} ${chosen.offsetWidth}`;
+    if (shown.current === place) return;
+    shown.current = place;
     const frame = box.getBoundingClientRect();
     const rect = chosen.getBoundingClientRect();
     if (rect.left < frame.left || rect.right > frame.right)

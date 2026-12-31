@@ -67,7 +67,12 @@ export async function measureScreens() {
   await measure("آخر الشحنات، فرع جديد", PAGE, company, ["/api/shipments?branchId=999999"]);
   await measure("المتأخرة، كل الشركة", PAGE, company, ["/api/shipments?late=true"]);
   await measure("في المخزن، فرع واحد", PAGE, manager, ["/api/shipments?status=at_warehouse"]);
-  await measureFilters({ "كل الشركة": company, إقليم: region, "فرع واحد": manager });
+  await measureFilters({
+    "كل الشركة": company,
+    إقليم: region,
+    "أكبر فرع": manager,
+    فرع: await signIn("role = 'branch_manager' and branch_id = 101"),
+  });
   await measure(
     "بحث برقم الشحنة",
     OPEN,
@@ -183,10 +188,8 @@ async function measureFilters(people: Record<string, string>) {
   };
   for (const [who, cookie] of Object.entries(people)) {
     for (const [name, query] of Object.entries(filters)) {
-      await measure(`${name}، ${who}`, PAGE, cookie, [
-        `/api/shipments?${query}`,
-        `/api/shipments/totals?${query}`,
-      ]);
+      await measure(`${name}، ${who}`, PAGE, cookie, [`/api/shipments?${query}`]);
+      await measure(`${name}: المجموع، ${who}`, PAGE, cookie, [`/api/shipments/totals?${query}`]);
     }
   }
 }

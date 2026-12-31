@@ -3,13 +3,18 @@
 import { can, noMoreParcels, type Shipment } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { PackagePlus } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Opening } from "@/components/ui";
 import { api } from "@/lib/api";
 import { goodsAskedQuery, useMe } from "@/lib/queries";
-import { AddParcelDialog } from "./add-parcel-dialog";
 import { type GoodsPhoto, GoodsPhotos } from "./goods-photos";
 import { LabelsLink } from "./labels-link";
+
+const AddParcelDialog = dynamic(
+  () => import("./add-parcel-dialog").then((module) => module.AddParcelDialog),
+  { loading: Opening },
+);
 
 /** لا يظهر بعد أن نستلمها: الطرد الجديد عندها زيارة أخرى بأجرتها */
 export function AddParcel({ shipment }: { shipment: Shipment }) {

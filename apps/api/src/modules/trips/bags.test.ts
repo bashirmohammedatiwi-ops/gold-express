@@ -37,6 +37,8 @@ test("يرى طرفا الكيس اتجاهه لكن مخزن الإرسال و�
   });
   expect(denied.statusCode).toBe(422);
   expect(denied.json().fields).toHaveProperty("bagId");
+  // شحنة قبلها خارج الكيس، فلا يتفق رقما الشحنة والكيس صدفة
+  await w.stored({}, w.najaf);
   const number = await w.stored({}, w.najaf);
   const session = await w.openSession(najafStore, "bag", { bagId }, w.najaf);
   expect((await w.scan(najafStore, session, number)).scan.ok).toBe(true);

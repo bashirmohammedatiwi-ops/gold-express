@@ -13,7 +13,7 @@ import { metaOf } from "../../http/guards.ts";
 import { createsShipments, memberOf } from "../../http/member-guard.ts";
 import type { App } from "../../http/module.ts";
 import { sendBlankLabels } from "../labels/label-file.ts";
-import { checkLabel, issueLabels, recentBatches, sheetOf } from "./blank-labels.ts";
+import { checkLabel, issueLabels, MOST_IN_BATCH, recentBatches, sheetOf } from "./blank-labels.ts";
 import type { OwnShipmentsWriter } from "./own-shipments.writer.ts";
 
 const base = "/api/merchant-app/blank-labels";
@@ -24,7 +24,7 @@ const code = z
   .max(32)
   .transform(normalizeCode)
   .refine((value) => /^\d{10,16}$/.test(value) && isShipmentNumber(value), "تحقق من رقم الملصق");
-const count = z.number().int().min(1).max(100);
+const count = z.number().int().min(1).max(MOST_IN_BATCH);
 
 export function blankLabelRoutes(app: App, db: Db, writer: OwnShipmentsWriter, config: Config) {
   app.get(
@@ -40,7 +40,7 @@ export function blankLabelRoutes(app: App, db: Db, writer: OwnShipmentsWriter, c
                 requestId,
                 createdAt: z.iso.datetime(),
                 count,
-                remaining: z.number().int().min(0).max(100),
+                remaining: z.number().int().min(0).max(MOST_IN_BATCH),
               }),
             ),
           }),

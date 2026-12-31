@@ -19,6 +19,8 @@ export const blankLabels = pgTable(
   },
   (t) => [
     index("blank_label_batch").on(t.issuedBy, t.batch),
+    /** آخر دفعاته بلا قراءة كل ما طبعه منذ بدأ */
+    index("blank_label_latest").on(t.issuedBy, t.createdAt, t.batch),
     foreignKey({
       name: "blank_label_issuer",
       columns: [t.issuedBy, t.merchantId],

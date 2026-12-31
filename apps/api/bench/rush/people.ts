@@ -23,6 +23,11 @@ export interface People {
 
 export const asStaff = (cookie: string) => ({ origin: ORIGIN, cookie: `dahab_session=${cookie}` });
 
+/** الغالية وما يُدفع لتاجرها مبكراً تحتاج رمزاً أو صورة، وما غيّره تاجره يحتاج أن يقرأه المندوب. يُقاسان في غيره */
+export const PLAIN = `cod_amount > 0 and greatest(cod_amount, declared_value) <= 500000
+  and merchant_id not in (select merchant_id from early_pays where status = 'active')
+  and not exists (select from shipment_changes c where c.shipment_id = shipments.id)`;
+
 const parcelsOf = async (query: string, values: unknown[]) =>
   (await owner.query<Parcel>(query, values)).rows;
 
@@ -43,11 +48,13 @@ const outOfWork = (branchId: number, what: string) =>
 
 async function gatherBranch(id: number, scans: number, visits: number): Promise<Branch> {
   const at = `branch_id = ${id}`;
-  // يعود بعض ما في المخزن إلى أصحابه ليُستلم من جديد
+  // ما ينتظر الاستلام، ويعود معه بعض ما في المخزن إلى أصحابه ليُستلم من جديد
   const received = await parcelsOf(
     `update shipments set status = 'new', holder_type = 'merchant', holder_user_id = null
      where id in (select id from shipments
-       where current_branch_id = $1 and origin_branch_id = $1 and status = 'at_warehouse' limit $2)
+       where origin_branch_id = $1 and (status = 'new' or (status = 'at_warehouse' and current_branch_id = $1))
+         and direction = 'forward' and parcel_no is null and holder_type in ('merchant', 'branch')
+         and number ~ '^[0-9]' limit $2)
      returning number, cod_amount::int as amount`,
     [id, scans],
   );
@@ -58,12 +65,14 @@ async function gatherBranch(id: number, scans: number, visits: number): Promise<
   );
   const courierId = couriers[0]?.id;
   if (!courierId) throw outOfWork(id, "لا مندوب معه شحنات");
-  // يحمل في قياسنا ما يحمله زملاؤه، فلا يدخل ألف مندوب. والتسليم يُحسب ليوم دخولها قائمته
+  // يحمل في قياسنا ما يحمله زملاؤه، فلا يدخل ألف مندوب، وإن قلّ فمن مخزنه. والتسليم يُحسب ليوم دخولها قائمته
   const carried = await parcelsOf(
-    `update shipments set holder_user_id = $2,
+    `update shipments set holder_user_id = $2, holder_type = 'courier', status = 'out_for_delivery',
        listed_at = coalesce(listed_at, status_changed_at), went_out_at = coalesce(went_out_at, status_changed_at)
      where id in (select id from shipments
-       where current_branch_id = $1 and status = 'out_for_delivery' order by id limit $3)
+       where current_branch_id = $1 and direction = 'forward' and parcel_no is null and carrier_id is null
+         and ${PLAIN} and status in ('out_for_delivery', 'at_warehouse') and postponed_to is null
+       order by status desc, id limit $3)
      returning number, cod_amount::int as amount`,
     [id, courierId, visits],
   );
