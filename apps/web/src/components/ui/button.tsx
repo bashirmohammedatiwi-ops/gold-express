@@ -3,7 +3,14 @@
 import clsx from "clsx";
 import { Check, ChevronLeft, Copy } from "lucide-react";
 import Link from "next/link";
-import { type ButtonHTMLAttributes, type ComponentProps, type ReactNode, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 const BUTTONS = {
   primary:
@@ -109,12 +116,33 @@ export function Toggle({
   );
 }
 
-/** خيارات فلتر في سطر واحد. على الهاتف يُسحب جانباً، فلا يأخذ ثلاثة أسطر */
-export const Strip = ({ children }: { children: ReactNode }) => (
-  <div className="flex gap-2 max-md:-mx-4 max-md:basis-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap">
-    {children}
-  </div>
-);
+/**
+ * خيارات فلتر في سطر واحد. على الهاتف يُسحب جانباً، فلا يأخذ ثلاثة أسطر.
+ * والمختار يُجلب إلى داخل الشاشة، وإلا قرأ الموظف قائمة لا يعرف بمَ صُفّيت.
+ */
+export function Strip({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const shown = useRef<Element>(null);
+  useEffect(() => {
+    const box = row.current;
+    const chosen = box?.querySelector("[aria-pressed=true]") ?? null;
+    if (!box || shown.current === chosen) return;
+    shown.current = chosen;
+    if (!chosen) return;
+    const frame = box.getBoundingClientRect();
+    const rect = chosen.getBoundingClientRect();
+    if (rect.left < frame.left || rect.right > frame.right)
+      box.scrollLeft += (rect.left + rect.right - frame.left - frame.right) / 2;
+  });
+  return (
+    <div
+      ref={row}
+      className="flex gap-2 max-md:-mx-4 max-md:basis-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:py-1 md:flex-wrap"
+    >
+      {children}
+    </div>
+  );
+}
 
 export const textLink =
   "font-semibold text-link underline decoration-transparent underline-offset-4 hover:decoration-current";
