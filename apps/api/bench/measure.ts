@@ -11,6 +11,7 @@ import { measureLink } from "./link.ts";
 import { measureMerchantApp } from "./merchant-app.ts";
 import { measureMoney } from "./money.ts";
 import { measureMoneyReports } from "./money-reports.ts";
+import { measureOffice } from "./office.ts";
 import { measurePages } from "./pages.ts";
 import { measurePartners } from "./partners.ts";
 import { measureProblems } from "./problems.ts";
@@ -25,6 +26,7 @@ const SECTIONS = {
   "merchant-app": measureMerchantApp,
   money: measureMoney,
   "money-reports": measureMoneyReports,
+  office: measureOffice,
   problems: measureProblems,
   advances: measureAdvances,
   handovers: measureHandovers,

@@ -19,7 +19,7 @@ export async function enterMerchant(phone: string): Promise<Session> {
   return { dahab_merchant: token };
 }
 
-async function enterCarrier(phone: string): Promise<Session> {
+export async function enterCarrier(phone: string): Promise<Session> {
   const userId = await onlyId("select id from carrier_users where phone = $1", [phone]);
   const deviceId = await onlyId(
     "insert into carrier_devices (user_id, token_hash) values ($1, $2) returning id",
@@ -52,6 +52,16 @@ async function measureMerchantDoor(who: string, session: Session) {
   await open("رسائل زبائنه", "phone-messages");
   await open("طلباته في شهر", `shipments?view=delivered&${MONTH}`);
   await open("طلباته في محافظة", "shipments?view=delivered&governorate=najaf");
+  await open("ما ينتظر أخذه", "ready-parcels");
+  await open("طلبات تأخرت", "late-shipments");
+  await open("فريقه", "team");
+  await open("سجل فريقه", "team-log");
+  await open("قوالبه وقنوات بيعه", "presets");
+  await open("مفاتيح ربطه", "keys");
+  await open("مستحقاته", "dues");
+  await open("ما يُدفع له الآن", "payout-offer");
+  await open("تعويضاته", "compensations");
+  await open("تذاكر تنتظره", "tickets/attention");
   await open("ما عندنا منها", "shipments?view=running&place=company");
 }
 

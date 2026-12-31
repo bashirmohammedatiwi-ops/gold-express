@@ -75,3 +75,17 @@ select m.id, 'active', 5000000, s.manager, 'مدير', now() - interval '40 days
   b.id, 'الإدارة', now() - interval '39 days'
 from (select * from merchants where is_active and phone <> '07999999999' order by id limit 800) m
 join office_staff s using (branch_id), office_boss b;
+
+-- outside تترك الشحنة في مخزننا وهي في قائمة الشركة. هذه بعهدتها فعلاً من مخزن واحد، وقرر تجارها إرجاعها
+update shipments s set status = 'out_for_delivery', direction = 'return', current_branch_id = 100,
+  station_id = null, holder_type = 'carrier', holder_user_id = null, holder_name = m.name,
+  courier_id = null, courier_name = null, carrier_id = p.carrier_id, carrier_name = m.name,
+  went_out_at = now() - interval '3 days', return_decided_at = now() - interval '1 day'
+from (select p.shipment_id, p.carrier_id, row_number() over (partition by p.carrier_id order by p.id desc) as n
+    from carrier_parcels p join shipments s on s.id = p.shipment_id
+    where p.status = 'held' and s.status = 'at_warehouse' and s.number ~ '^[0-9]') p
+join merchants m on m.id = p.carrier_id
+where s.id = p.shipment_id and p.n <= 3000;
+insert into carrier_statuses (carrier_id, code, meaning)
+select merchant_id, 'returned', 'returned' from carriers
+on conflict (carrier_id, code) do update set meaning = excluded.meaning;

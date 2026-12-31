@@ -13,7 +13,7 @@ import {
   totpStep,
 } from "../src/lib/crypto.ts";
 import { createSecrets } from "../src/modules/auth/secrets.ts";
-import { benchConfig, ORIGIN } from "./bench-config.ts";
+import { benchConfig, CARRIERS_ORIGIN, ORIGIN, PORTAL_ORIGIN } from "./bench-config.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
 const PASSWORD = "bench-only-password";
@@ -38,6 +38,10 @@ export const someAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;
 
 /** جلسة موظف، أو كوكي من يدخل من باب آخر باسمه */
 export type Session = string | Record<string, string>;
+const originOf = (url: string) => {
+  if (url.startsWith("/api/merchant-app/")) return PORTAL_ORIGIN;
+  return url.startsWith("/api/carrier-app/") ? CARRIERS_ORIGIN : ORIGIN;
+};
 export async function call(
   session: Session,
   method: "GET" | "POST",
@@ -48,7 +52,7 @@ export async function call(
     method,
     url,
     remoteAddress: someAddress(),
-    headers: { origin: ORIGIN },
+    headers: { origin: originOf(url) },
     cookies: typeof session === "string" ? { dahab_session: session } : session,
     ...(payload ? { payload } : {}),
   });
