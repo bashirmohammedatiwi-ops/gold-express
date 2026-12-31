@@ -55,6 +55,12 @@ export async function rulesIn(
   });
 }
 
+/** عتبات القيمة ونحوها لا تحتاج إلى تحميل تقويم العطل. */
+export async function rulesAtBranch(tx: Tx, branchId: number): Promise<WorkRules> {
+  const at = await rulesIn(tx, [branchId]);
+  return at(branchId);
+}
+
 /** يشمل ملف الإدارة العامة (null) عند طلبه، ولا يجلب العطل لحسابات لا تحتاجها. */
 export async function rulesForBranches(
   tx: Tx,

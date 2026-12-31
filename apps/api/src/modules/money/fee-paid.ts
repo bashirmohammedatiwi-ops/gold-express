@@ -35,17 +35,18 @@ export async function recordFeePaid(tx: Tx, happening: ShipmentHappening): Promi
 }
 
 /** قبضها هذا المندوب ولم يسلّم نقدها، فما زال يصححها */
-const uncountedFee = (tx: Tx, row: ShipmentRow) =>
-  elevated(tx, async () => {
-    const [due] =
-      row.returnDecidedAt === null || row.holderUserId === null
-        ? []
-        : await tx
-            .select()
-            .from(merchantDues)
-            .where(and(isPaidFor(row.id), takenBy(row.holderUserId), isNull(merchantDues.cashAt)));
+async function uncountedFee(tx: Tx, row: ShipmentRow) {
+  const { holderUserId } = row;
+  if (row.returnDecidedAt === null || holderUserId === null) return;
+  return elevated(tx, async () => {
+    const [due] = await tx
+      .select()
+      .from(merchantDues)
+      .where(and(isPaidFor(row.id), takenBy(holderUserId), isNull(merchantDues.cashAt)));
     return due;
   });
+}
+
 export const hasUncountedFee = async (tx: Tx, row: ShipmentRow): Promise<boolean> =>
   (await uncountedFee(tx, row)) !== undefined;
 

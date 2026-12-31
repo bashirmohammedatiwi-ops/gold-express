@@ -1,10 +1,9 @@
 /** الخروج مع مندوب قبل الموعد أو قبل بقية الطلب، وما يقرؤه من يمسح طرداً من طلب */
-import { formatDate, OPEN_STATUSES, parcelOf, parcelText } from "@dahab/shared";
+import { formatDate, isoDayOf, OPEN_STATUSES, parcelOf, parcelText } from "@dahab/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { branches, scans, shipments } from "../../db/schema/index.ts";
 import { IS_OPEN } from "../../lib/scope.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
 import { siblingsOf } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { refuse } from "./find-parcel.ts";
@@ -19,7 +18,7 @@ const WARNINGS = ["before_its_date", "order_apart"] as const;
  * لا قبله، فما يمنعه سبب آخر يظهر سببه أولاً، والرفض هنا يلغيه.
  */
 export async function assertMayLeave(tx: Tx, session: SessionRow, row: ShipmentRow) {
-  const { today } = await workplaceOf(tx, session.branchId);
+  const today = isoDayOf(new Date());
   const isEarly = row.postponedTo !== null && row.postponedTo > today;
   const apart = await apartFrom(tx, row, { session, today });
   if (!isEarly && apart.length === 0) return;

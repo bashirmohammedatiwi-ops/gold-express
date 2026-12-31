@@ -94,8 +94,10 @@ export async function followHandover(tx: Tx, { type, before, after }: ShipmentHa
   if (before === null || type === "pick_up" || type === "return_to_merchant") return;
   const hasMoved = before.status !== after.status || before.direction !== after.direction;
   if (!hasMoved) return;
-  await removeItem(tx, after.id);
-  await elevated(tx, () => closeChecks(tx, { shipmentId: after.id }));
+  await elevated(tx, async () => {
+    await removeItem(tx, after.id);
+    await closeChecks(tx, { shipmentId: after.id });
+  });
 }
 
 /** كما يراها المندوب أمامه: ما ينتظر، وما رفضه المدير في هذا الكشف */
