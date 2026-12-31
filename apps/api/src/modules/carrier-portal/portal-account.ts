@@ -28,6 +28,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import type { CarrierUser } from "../../lib/carrier-user.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
+import { qualified } from "../../lib/scope.ts";
 import { LINES_IN, lineView } from "../carriers/carrier-account.service.ts";
 import { carrierOf, saveCarrier } from "../carriers/carrier-file.ts";
 import { moneyOf } from "../carriers/carrier-money.ts";
@@ -45,6 +46,10 @@ import {
 } from "../carriers/reconciliation/reconciliation-view.ts";
 import { readTheirFile } from "../carriers/reconciliation/their-file.ts";
 import { countsOf } from "./portal-parcels.ts";
+
+/** لكل سطر في الصفحة وحده. ربطها بالجدول كان يقرأ شحنات الشركة كلها مع كل سطر: دقيقة لشركة لها 239 ألفاً */
+const NUMBER = sql<string>`coalesce((select p.number from ${seen} p
+  where p.shipment_id = ${qualified(carrierLines.shipmentId)}), '')`;
 
 export class PortalAccounts {
   readonly #db: Db;
@@ -83,9 +88,8 @@ export class PortalAccounts {
   ): Promise<{ items: CarrierLine[]; nextCursor: number | null }> {
     return this.#db.asCarrier(user, async (tx) => {
       const rows = await tx
-        .select({ line: carrierLines, number: sql<string>`coalesce(${seen.number}, '')` })
+        .select({ line: carrierLines, number: NUMBER })
         .from(carrierLines)
-        .leftJoin(seen, eq(seen.shipmentId, carrierLines.shipmentId))
         .where(
           and(
             LINES_IN[filter],
