@@ -1,33 +1,20 @@
 "use client";
 
-import {
-  CALL_PARTIES,
-  CALL_RESULTS,
-  CALLS,
-  can,
-  FOLLOW_UPS,
-  type FollowUpTask,
-  type NextFollowUp,
-  onlyReads,
-} from "@dahab/shared";
+import { CALL_RESULTS, can, FOLLOW_UPS, type NextFollowUp, onlyReads } from "@dahab/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Beside } from "@/components/beside";
 import { Page } from "@/components/page";
-import { Button, ButtonLink, FormError, ListState, Panel, WorkPanel } from "@/components/ui";
+import { Button, FormError, ListState, Panel, WorkPanel } from "@/components/ui";
 import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
 import { SilentCarriers } from "@/features/carriers/silent-carriers";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
-import { OperationDialog } from "@/features/shipments/operation-dialog";
 import { api, isOffline, RequestError } from "@/lib/api";
-import { formatMoment, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { useTicketScope } from "@/lib/ticket-scope";
 import { myFollowUpQuery } from "@/lib/work-queries";
-import { type CallInput, CallResults } from "./call-results";
-import { whatHappened, whyCall } from "./follow-up-text";
-import { HeldUntil, TaskDetails } from "./task-details";
+import type { CallInput } from "./call-results";
+import { NoTask, TaskCard } from "./task-card";
 
 /** مهمة واحدة أمام الموظف. النتيجة تُحفظ وتُفتح التي بعدها */
 export function TaskWork() {
@@ -244,7 +231,7 @@ function Queue({
         </WorkPanel>
       )}
       {task && (
-        <Task
+        <TaskCard
           // نتيجة جديدة تعني اتصالاً جديداً من أوله
           key={`${task.id} ${task.heldUntil} ${task.calls.length}`}
           task={task}
@@ -277,140 +264,5 @@ function Queue({
       )}
       <SilentCarriers />
     </Page>
-  );
-}
-
-function Task({
-  task,
-  busy,
-  error,
-  onCall,
-  onRelease,
-  onConfirmed,
-}: {
-  task: FollowUpTask;
-  busy: boolean;
-  error: Error | null;
-  onCall: (call: CallInput) => void;
-  onRelease: () => void;
-  onConfirmed: () => void;
-}) {
-  const [called, setCalled] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const { party, unanswered } = task;
-  const name = party === "customer" ? task.recipientName : task.merchantName;
-  const why = whyCall(task);
-  const isHeld = () => !busy && Date.parse(task.heldUntil) > Date.now();
-  return (
-    <Beside label="الشحنة والاتصالات السابقة" details={<TaskDetails task={task} />}>
-      {(folded) => (
-        <WorkPanel>
-          <HeldUntil until={task.heldUntil} />
-          <p className="leading-relaxed wrap-anywhere sm:text-lg">
-            {whatHappened(task)}
-            {why && <b className="block">{why}</b>}
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-            <div className="min-w-0 wrap-anywhere">
-              <p className="text-sm text-muted">
-                {CALL_PARTIES[party]} · شحنة{" "}
-                <bdi dir="ltr" className="tabular-nums">
-                  {task.number}
-                </bdi>
-              </p>
-              <p className="text-xl font-bold">{name ?? CALL_PARTIES[party]}</p>
-            </div>
-            {party === "customer" && unanswered < CALLS && (
-              <span className="rounded-pill bg-sand px-3 py-1 text-sm font-semibold">
-                الاتصال {formatNumber(unanswered + 1)} من {formatNumber(CALLS)}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            {task.phones.map((phone, index) => (
-              <ButtonLink
-                key={phone}
-                href={`tel:${phone}`}
-                size="main"
-                variant={called || index < task.phones.length - 1 ? "secondary" : "gold"}
-                className="grow max-sm:w-full max-sm:px-2!"
-                aria-disabled={busy}
-                onClick={(event) => {
-                  if (!isHeld()) event.preventDefault();
-                  else setCalled(true);
-                }}
-              >
-                <Phone aria-hidden className="size-5" />
-                اتصل
-                <bdi dir="ltr" className="tabular-nums">
-                  {phone}
-                </bdi>
-              </ButtonLink>
-            ))}
-          </div>
-          {!task.phones.length && <p role="alert">لا يتوفر رقم للاتصال. أعد المهمة إلى القائمة.</p>}
-          {called && <CallResults task={task} busy={busy} onSave={onCall} />}
-          <FormError error={error} />
-          {folded}
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
-            {task.canConfirmReturn && (
-              <Button
-                variant="secondary"
-                className="h-auto! min-h-11 max-w-full whitespace-normal!"
-                disabled={busy}
-                onClick={() => {
-                  if (isHeld()) setConfirming(true);
-                }}
-              >
-                انتهت زياراتها، أكّد راجعها
-              </Button>
-            )}
-            <Button variant="quiet" disabled={busy} onClick={onRelease}>
-              أعدها إلى القائمة
-            </Button>
-          </div>
-          {confirming && (
-            <OperationDialog
-              number={task.number}
-              operation="confirm_return"
-              onDone={onConfirmed}
-              onClose={() => setConfirming(false)}
-            />
-          )}
-        </WorkPanel>
-      )}
-    </Beside>
-  );
-}
-
-function NoTask({
-  state: { waiting, later, nextAt },
-  onTake,
-}: {
-  state: NextFollowUp;
-  onTake: () => void;
-}) {
-  return (
-    <WorkPanel
-      actions={
-        waiting > 0 && (
-          <Button variant="gold" size="main" onClick={onTake}>
-            خذ المهمة التالية
-          </Button>
-        )
-      }
-    >
-      <p>
-        <span className="figure block text-5xl leading-tight">{formatNumber(waiting)}</span>
-        <span className="text-lg font-semibold">
-          {waiting > 0 ? "تنتظر الآن، والأهم أولاً" : "لا مهمة تنتظر الآن"}
-        </span>
-      </p>
-      {later > 0 && nextAt && (
-        <p className="text-muted">
-          {formatNumber(later)} لم يحن وقتها، وأقربها {formatMoment(nextAt)}.
-        </p>
-      )}
-    </WorkPanel>
   );
 }
