@@ -12,9 +12,9 @@ test.describe("مهام محاسب الفرع", () => {
     await expect(tasks).not.toContainText("تعذّر التحديث");
     await expect(tasks).not.toContainText("د.ع");
     for (const [label, path] of [
-      ["جرد صندوقي", "/box"],
+      ["جرد الصندوق", "/box"],
       ["كشف الصندوق", "/box/statement"],
-      ["التوريد والتحويل", "/remit"],
+      ["التوريد", "/remit"],
       ["إنهاء يوم الفرع", "/branch-days"],
     ] as const) {
       await expect(tasks.getByRole("link", { name: new RegExp(label) })).toHaveAttribute(
@@ -33,7 +33,7 @@ test.describe("مهام محاسب الفرع", () => {
       "true",
     );
     await expect(page.getByLabel("اسم المندوب أو مندوبه الرئيسي")).toHaveValue("");
-    await tasks.getByRole("link", { name: /مستحقات التجار/ }).click();
+    await tasks.getByRole("link", { name: /حسابات التاجر/ }).click();
     await expect(page).toHaveURL(/\/payouts\?view=(review|approve|hand)$/);
   });
   test("تبقى المهام ضمن عرض الهاتف", async ({ page }) => {
