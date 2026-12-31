@@ -156,7 +156,11 @@ services:
 
   api-a:
     <<: *api
-    build: { context: ../.., dockerfile: deploy/Dockerfile, target: api }
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+      target: api
+      labels: { dahab.inputs: "${API_INPUTS:-}" }
     environment: { <<: *settings, BACKGROUND: "false" }
 
   api-b:
@@ -170,7 +174,11 @@ services:
   web:
     <<: *common
     image: dahab-web
-    build: { context: ../.., dockerfile: deploy/Dockerfile, target: web }
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+      target: web
+      labels: { dahab.inputs: "${WEB_INPUTS:-}" }
     cap_drop: [ALL]
     environment:
       PORTAL_ORIGIN: https://${PORTAL}

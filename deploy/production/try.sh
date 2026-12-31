@@ -20,7 +20,7 @@ cd "$room/production"
 # الصور مبنية، والمخزن وشهادته من هنا
 cat >>../common.sh <<'SH'
 build() { :; }
-check_server() { :; }
+check_room() { :; }
 compose() {
   # افحص إعداد البوابة الفعلي لحظة استبدال كل نسخة، ولو لم يصادفها طلب في تلك اللحظة.
   if [[ ${CHECK_ROUTES:-} == yes && $1 == up && ${!#} == api-[ab] ]]; then

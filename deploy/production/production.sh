@@ -18,32 +18,43 @@ export DB_BUFFERS
 source ../common.sh
 
 # كل بناء يعطي صورة جديدة ولو لم يتغير شيء، وصورة جديدة تعني إعادة حاويتها: القاعدة تقف ثوانٍ وتبرد ذاكرتها،
-# والبوابة تنقطع. فلا تُبنيان إلا إذا تغيّر ما يدخل فيهما، وupdate all يبنيهما على كل حال ليصل تحديث أمان نسختهما
-DB_INPUTS=
-GATEWAY_INPUTS=
-export DB_INPUTS GATEWAY_INPUTS
+# والبوابة تنقطع. فلا تُبنى صورة إلا إذا تغيّر ما يدخل فيها من git. وupdate all يبنيها كلها ليصل تحديث أمان ما تحتها
+readonly FOR_ALL=(.dockerignore deploy/Dockerfile)
+readonly FOR_NODE=("${FOR_ALL[@]}" package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json packages/shared
+  apps/api/package.json apps/web/package.json)
+API_INPUTS='' WEB_INPUTS='' GATEWAY_INPUTS='' DB_INPUTS=''
+export API_INPUTS WEB_INPUTS GATEWAY_INPUTS DB_INPUTS
 
-# ما في git من هذه الملفات. تعديل لم يُحفظ فيه، أو مجلد بلا git، يعني أنها تغيرت
+# تعديل لم يُحفظ في git، أو مجلد بلا git، يعني أنها تغيرت
 inputs_of() {
   local known
-  if [[ -z $(git -C ../.. status --porcelain -- "$@" 2>&1) ]] && known=$(git -C ../.. rev-parse "${@/#/HEAD:}" 2>/dev/null); then
+  if [[ -z $(git -C ../.. status --porcelain -- "$@" 2>&1) ]] &&
+    known=$(git -C ../.. rev-parse "${@/#/HEAD:}" 2>/dev/null); then
     sha256sum <<<"$known" | cut --characters=1-16
   else
     date +%s%N
   fi
 }
 
-built_from() {
-  docker image inspect --format '{{index .Config.Labels "dahab.inputs"}}' "$1" 2>/dev/null || true
+is_built() {
+  [[ $(docker image inspect --format '{{index .Config.Labels "dahab.inputs"}}' "$1" 2>/dev/null) == "$2" ]]
 }
 
 build_needed() {
-  DB_INPUTS=$(inputs_of deploy/Dockerfile deploy/production/db)
-  GATEWAY_INPUTS=$(inputs_of deploy/Dockerfile mobile)
-  local services=(api-a web)
-  if [[ ${1:-} == all || $(built_from dahab-gateway) != "$GATEWAY_INPUTS" ]]; then services+=(gateway); fi
-  if [[ ${1:-} == all || $(built_from dahab-db) != "$DB_INPUTS" ]]; then services+=(db); fi
-  echo "building: ${services[*]}"
+  API_INPUTS=$(inputs_of "${FOR_NODE[@]}" apps/api/migrations apps/api/src integrations/woocommerce/dahab-express)
+  WEB_INPUTS=$(inputs_of "${FOR_NODE[@]}" apps/web/next.config.ts apps/web/postcss.config.mjs \
+    apps/web/tsconfig.json apps/web/src apps/web/public)
+  GATEWAY_INPUTS=$(inputs_of "${FOR_ALL[@]}" mobile)
+  DB_INPUTS=$(inputs_of "${FOR_ALL[@]}" deploy/production/db)
+  local services=()
+  if [[ ${1:-} == all ]] || ! is_built dahab-api "$API_INPUTS"; then services+=(api-a); fi
+  if [[ ${1:-} == all ]] || ! is_built dahab-web "$WEB_INPUTS"; then services+=(web); fi
+  if [[ ${1:-} == all ]] || ! is_built dahab-gateway "$GATEWAY_INPUTS"; then services+=(gateway); fi
+  if [[ ${1:-} == all ]] || ! is_built dahab-db "$DB_INPUTS"; then services+=(db); fi
+  echo "building: ${services[*]:-nothing, no file changed}"
+  ((${#services[@]} > 0)) || return 0
+  # بعد أن عُرف أن هناك بناءً: استرجاع مستعجل على قرص ضيق لا يقف لأجل بناء لا يحتاجه
+  check_room
   build "${services[@]}"
 }
 
@@ -166,7 +177,7 @@ DONE
 update() {
   installed
   [[ -z ${1:-} || $1 == all ]] || fail "usage: ./production.sh update [all]"
-  check_server
+  check_docker
   build_needed "${1:-}"
   local before
   before=$(TZ='<+03>-3' date '+%F %T%:::z')
@@ -181,7 +192,7 @@ update() {
 
 restore() {
   installed
-  check_server
+  check_docker
   build_needed
   local at=
   [[ -z ${1:-} ]] || at=$(in_backup check-time "$1")

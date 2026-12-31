@@ -60,7 +60,7 @@ SECRETS_KEY=$(openssl rand -base64 32)
 TRAINING_PASSWORD=train-$(random 5)
 SETTINGS
   )
-  build
+  build api web gateway
   reset
   start
   cat <<DONE
@@ -79,7 +79,7 @@ DONE
 update() {
   installed
   check_server
-  build
+  build api web gateway
   reset
   start
   drop_images --filter dangling=true
