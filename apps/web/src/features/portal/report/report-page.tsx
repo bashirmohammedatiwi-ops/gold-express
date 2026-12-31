@@ -150,7 +150,10 @@ export function ReportPage() {
       {report && report.created > 0 && !query.error ? (
         <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="grid min-w-0 gap-4.5 max-lg:order-last">
-            <ChannelReport channels={report.channels} ordersOf={ordersOf} />
+            {/* من لا يكتب قناة البيع لا يستفيد من سطر واحد «غير محدد» فيه كل طلباته */}
+            {report.channels.some(({ channelId }) => channelId !== null) && (
+              <ChannelReport channels={report.channels} ordersOf={ordersOf} />
+            )}
             <Split
               title="المحافظات"
               rows={report.governorates.map(({ governorate, ...counts }) => ({

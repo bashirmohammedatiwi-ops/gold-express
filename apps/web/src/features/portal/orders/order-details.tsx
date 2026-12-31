@@ -51,9 +51,11 @@ export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Sa
             : reached(order, place)),
           ["ما في الطرد", order.description],
           ["عدد القطع", formatNumber(order.pieces)],
-          ["مناولة الطرد", parcelHandling(order)],
-          ["قناة البيع", order.channelName],
-          ...(isAbove ? [] : ([["ملاحظة للمندوب", order.notes]] as [string, string | null][])),
+          ...written([
+            ["مناولة الطرد", parcelHandling(order)],
+            ["قناة البيع", order.channelName],
+            ["ملاحظة للمندوب", isAbove ? null : order.notes],
+          ]),
           ["فتح الطرد قبل الدفع", order.allowOpen ? "مسموح" : "غير مسموح"],
           ...(order.declaredValue === null
             ? []
@@ -71,6 +73,9 @@ export function OrderFacts({ order, say = asIs }: { order: OwnShipment; say?: Sa
     </Panel>
   );
 }
+
+/** ما لا يلزم كتابته لا يُذكر إذا تركه فارغاً */
+const written = (items: [string, string | null][]) => items.filter(([, value]) => value);
 
 /** كيف نصل إلى زبونه */
 function reached(order: OwnShipment, place: (string | null)[]): [string, React.ReactNode][] {
