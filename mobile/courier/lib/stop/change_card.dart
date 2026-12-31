@@ -101,7 +101,11 @@ class ChangeAnswer extends ConsumerStatefulWidget {
 class _ChangeAnswerState extends ConsumerState<ChangeAnswer> with Submitting {
   Future<void> _seen() async {
     final sync = ref.read(daySyncProvider.notifier);
-    if (await submit(() => _answer(ref, widget.change.id, null))) await sync.now();
+    // يبقى مشغولاً حتى تصل القائمة، وإلا وقعت ضغطته التالية على التغيير نفسه
+    await submit(() async {
+      await _answer(ref, widget.change.id, null);
+      await sync.now();
+    });
   }
 
   Future<void> _cannot() async {

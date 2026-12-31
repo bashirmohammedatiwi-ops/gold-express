@@ -11,6 +11,9 @@ const settle = (phone: Phone) => phone.page.waitForTimeout(1400);
 const dayOf = async (phone: string) =>
   (await Desk.of(phone)).get<CourierAppDay>("/courier-app/day");
 
+const unanswered = async (phone: string) =>
+  (await dayOf(phone)).stops.reduce((sum, { changes }) => sum + changes.length, 0);
+
 async function open(browser: Browser, number: string): Promise<Phone> {
   const phone = await Phone.open(browser, number, COURIER_APP);
   await phone.enter();
@@ -41,9 +44,11 @@ test("مندوبون يعملون معي: يعطي حياً كاملاً، وي�
 
   const helper = await open(browser, HELPER);
   // معه من قبل تغييران لم يجب عنهما، ولا يوافق قبلهما
-  await helper.tap("شاهدته");
-  await expect(helper.page.getByRole("button", { name: "شاهدته" })).toHaveCount(1);
-  await helper.tap("شاهدته");
+  for (const left of [1, 0]) {
+    await helper.tap("شاهدته");
+    // الزر يعود للتغيير التالي بعد أن تصل القائمة، فلا تقع الضغطة على الأول مرتين
+    await expect.poll(() => unanswered(HELPER)).toBe(left);
+  }
   await expect(helper.page.getByRole("button", { name: "شاهدته" })).toHaveCount(0);
   await helper.tap(/^معي \d+ شحن/);
   await helper.sees(/^بقي /);
