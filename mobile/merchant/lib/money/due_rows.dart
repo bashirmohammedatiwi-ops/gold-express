@@ -25,7 +25,7 @@ class DueRows extends ConsumerWidget {
     final dues = duesProvider(filter);
     return PagedRows(
       ref.watch(dues),
-      emptyText: 'لا شحنات هنا الآن',
+      emptyText: 'لا طلبات هنا الآن',
       onRetry: () => ref.invalidate(dues),
       onMore: () => ref.read(dues.notifier).more(),
       row: (due) => _DueRow(due, mark: mark, asksFirst: asksAboutLines),

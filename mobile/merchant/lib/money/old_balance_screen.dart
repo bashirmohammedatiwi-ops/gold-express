@@ -158,7 +158,7 @@ class _OldBalanceScreenState extends ConsumerState<OldBalanceScreen> with Submit
         ]),
       if (isOpen)
         AppButton(
-          'لي شحنة ليست هنا',
+          'لي طلب ليس هنا',
           icon: LucideIcons.plus,
           kind: ButtonKind.plain,
           onPressed: _write,

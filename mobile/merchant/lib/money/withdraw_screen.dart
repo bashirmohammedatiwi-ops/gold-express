@@ -22,7 +22,7 @@ class WithdrawScreen extends ConsumerWidget {
       return _Withdraw(money);
     }
     return AppScreen(
-      title: 'اسحب مالك',
+      title: 'اطلب المبلغ',
       isBlue: true,
       onBack: () => _leave(context),
       children: [
@@ -30,9 +30,9 @@ class WithdrawScreen extends ConsumerWidget {
           found,
           onRetry: () => ref.invalidate(ownMoneyProvider),
           builder: (money) => Milestone(
-            money.open == null ? 'لا مال يُسحب الآن' : 'لك طلب لم ينتهِ بعد',
+            money.open == null ? 'لا مبلغ تطلبه الآن' : 'لك طلب لم ينتهِ بعد',
             stamp: const Stamp.waiting(),
-            text: 'تجد السبب في «مالي».',
+            text: 'تجد السبب في «المال».',
           ),
         ),
       ],
@@ -97,7 +97,7 @@ class _WithdrawState extends ConsumerState<_Withdraw> with Submitting {
     }
     final OwnMoney(:available, :minimum, :branchName, :replyBy, :destination) = money;
     return AppScreen(
-      title: 'اسحب مالك',
+      title: 'اطلب المبلغ',
       isBlue: true,
       onBack: () => _leave(context),
       footer: [SlideToConfirm('اطلب ${formatNumber(available)}', onConfirmed: () => _send(null))],

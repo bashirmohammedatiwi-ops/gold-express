@@ -49,7 +49,7 @@ class StatementScreen extends ConsumerWidget {
       ],
       children: [
         Loaded(found, onRetry: () => ref.invalidate(statement), builder: _Sums.new),
-        if (found.value case OwnPayout(:final lineCount)) SectionTitle(countParcels(lineCount)),
+        if (found.value case OwnPayout(:final lineCount)) SectionTitle(countOrders(lineCount)),
         DueRows(lines, asksAboutLines: true),
       ],
     );
