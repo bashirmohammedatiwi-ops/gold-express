@@ -14,7 +14,9 @@ import {
   OpenLink,
   Panel,
   SearchInput,
+  Strip,
   Table,
+  Toggle,
   textLink,
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
@@ -102,24 +104,20 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
         {couriers.length > 0 && (
           <div className="grid grid-cols-1 gap-2 border-b border-line p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <fieldset
-                className="flex min-w-0 flex-wrap gap-1 rounded-control bg-sand p-1"
-                aria-label="متابعة المندوبين"
-              >
-                {focusOptions.map(({ key, label, matches }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active.key === key}
-                    onClick={() => setFilters({ focus: key })}
-                    className="min-h-11 flex-auto rounded-field px-3 text-sm font-semibold text-muted aria-pressed:bg-panel aria-pressed:text-link aria-pressed:shadow-sm"
-                  >
-                    {label}{" "}
-                    <span className="tabular-nums">
-                      {formatNumber(matching.filter(matches).length)}
-                    </span>
-                  </button>
-                ))}
+              <fieldset className="min-w-0 max-sm:w-full" aria-label="متابعة المندوبين">
+                <Strip>
+                  {focusOptions
+                    .filter((one) => one === active || !one.key || couriers.some(one.matches))
+                    .map((one) => (
+                      <Toggle
+                        key={one.key}
+                        pressed={one === active}
+                        onChange={() => setFilters({ focus: one.key })}
+                      >
+                        {one.label} {formatNumber(matching.filter(one.matches).length)}
+                      </Toggle>
+                    ))}
+                </Strip>
               </fieldset>
               <SearchInput
                 label="اسم المندوب أو الرئيسي أو المنطقة"
