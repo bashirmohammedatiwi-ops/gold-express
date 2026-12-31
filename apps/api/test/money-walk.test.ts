@@ -3,7 +3,7 @@
  * التشغيل العادي بذور ثابتة. وللتشغيل الطويل: MONEY_WALKS=300 عدد البذور، وMONEY_SEED=1000 أولها.
  */
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { createMoneyWalk } from "./money-walk.ts";
+import { createMoneyWalk } from "./money-walk/index.ts";
 
 const WALKS = Number(process.env.MONEY_WALKS ?? 6);
 const FIRST_SEED = Number(process.env.MONEY_SEED ?? 1);
