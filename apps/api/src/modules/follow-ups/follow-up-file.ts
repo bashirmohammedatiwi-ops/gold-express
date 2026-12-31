@@ -18,7 +18,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ShipmentHappening } from "../../lib/events.ts";
 import { inBranches } from "../../lib/scope.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesAtBranch } from "../../lib/workplace.ts";
 import { planStep } from "../reasons/automatic-plan.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -140,7 +140,7 @@ export async function followShipments(tx: Tx, happening: ShipmentHappening): Pro
     case "fail_attempt": {
       // رفضها ودفع أجرتها، فلا يُسأل مرة أخرى
       if (happening.feePaid) return closeFollowUp(tx, after.id, "return", actor?.id ?? null);
-      const { rules } = await workplaceOf(tx, after.currentBranchId);
+      const rules = await rulesAtBranch(tx, after.currentBranchId);
       const kind = followUpAfter(after, rules);
       // ما له عمل تلقائي لا يتصل به أحد حتى تنتهي محاولاته
       if (kind && !(await planStep(tx, after, kind))) await needFollowUp(tx, after, kind);
@@ -153,7 +153,7 @@ export async function followShipments(tx: Tx, happening: ShipmentHappening): Pro
       if (after.direction !== "forward" || after.currentBranchId !== after.destinationBranchId) {
         return;
       }
-      const { rules } = await workplaceOf(tx, after.currentBranchId);
+      const rules = await rulesAtBranch(tx, after.currentBranchId);
       if (shipmentValue(after) > rules.keepValue) await needFollowUp(tx, after, "high_value");
       return;
     }

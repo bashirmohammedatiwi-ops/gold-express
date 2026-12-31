@@ -12,7 +12,7 @@ import {
   shipmentValue,
   type Workplace,
 } from "@dahab/shared";
-import { and, asc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Tx } from "../../db/client.ts";
 import {
@@ -59,6 +59,23 @@ export async function lockCourier(tx: Tx, courierId: string): Promise<CourierAtW
   return courierNow(tx, courierId);
 }
 
+const currentDay = (today: string) => or(isNull(courierDays.closedAt), eq(courierDays.day, today));
+
+/** تسليم العهدة يحتاج إلى يوم المندوب فقط. ننتظر قفله قبل تحديد تاريخ بغداد وقراءة اليوم المفتوح. */
+export async function lockDispatchDay(tx: Tx, courierId: string) {
+  await holdCourier(tx, courierId);
+  const today = isoDayOf(new Date());
+  const [row] = await tx
+    .select({ branchId: users.branchId, day: courierDays.day, closedAt: courierDays.closedAt })
+    .from(users)
+    .leftJoin(courierDays, and(eq(courierDays.courierId, users.id), currentDay(today)))
+    .where(and(eq(users.id, courierId), holdersOf("shipments.carry")))
+    .orderBy(desc(isNull(courierDays.closedAt)), asc(courierDays.day))
+    .limit(1);
+  if (!row || row.branchId === null) throw notFound("المندوب");
+  return { branchId: row.branchId, today, day: row.day, closedAt: row.closedAt };
+}
+
 export const couriersOfBranch = (tx: Tx, branchId: number, only?: string) =>
   couriersWhere(
     tx,
@@ -90,12 +107,7 @@ async function couriersWhere(tx: Tx, where: SQL | undefined): Promise<CourierAtW
   const days = await tx
     .select()
     .from(courierDays)
-    .where(
-      and(
-        mine(courierDays.courierId),
-        or(isNull(courierDays.closedAt), eq(courierDays.day, place.today)),
-      ),
-    )
+    .where(and(mine(courierDays.courierId), currentDay(place.today)))
     .orderBy(asc(courierDays.day));
   const leaves = await tx
     .select()

@@ -32,6 +32,7 @@ import {
   isShown,
   keptSoFar,
   lockCourier,
+  lockDispatchDay,
   viewHeld,
 } from "./held.ts";
 import { teamOf } from "./main-courier.ts";
@@ -311,11 +312,9 @@ export async function followDays(
   }
   if ((type !== "go_out" && type !== "hand_over") || after.holderUserId === null) return;
   const courierId = after.holderUserId;
-  const { day, branchId, place } = await lockCourier(tx, courierId);
-  if (day?.closedAt) throw dayClosed();
-  if (day && day.day < today()) throw previousDayOpen(day.day);
+  const { day, branchId, today, closedAt } = await lockDispatchDay(tx, courierId);
+  if (closedAt) throw dayClosed();
+  if (day && day < today) throw previousDayOpen(day);
   if (day) return;
-  onlyRow(
-    await tx.insert(courierDays).values({ courierId, branchId, day: place.today }).returning(),
-  );
+  onlyRow(await tx.insert(courierDays).values({ courierId, branchId, day: today }).returning());
 }

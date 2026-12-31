@@ -37,32 +37,43 @@ const known = ({ number, recipientName, merchantName }: ShipmentRow): ParcelChoi
   ...{ number, branchName: null, recipientName, merchantName },
 });
 
+/** القفل بترتيب رقم السجل للجميع، والعرض يقدّم الملصقات على وصولات التجار. */
+function priority(row: ShipmentRow, code: string) {
+  if (row.number === code) return 0;
+  if (row.oldNumber === code) return 1;
+  return row.carrierNumber === code ? 2 : 3;
+}
+
 /**
  * كل ما قد يكون أمامه: رقمنا، والقديم، ووصل التاجر. الأرقام الثلاثة يضعها ثلاثة لا يعرف أحدهم أرقام
  * الآخر، فقد تتشابه. والوصل يبقى على شحنات سُلّمت من زمن، فلا تُعرض إذا كانت له شحنة مفتوحة.
  */
 async function inScope(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow[]> {
-  const find = (where: SQL | undefined) =>
+  const find = (where: SQL | undefined, limit = MOST_CHOICES + 1) =>
     tx
       .select()
       .from(shipments)
       .where(and(where, shipmentsInScope(actor)))
       .orderBy(asc(shipments.id))
-      .limit(MOST_CHOICES + 1)
+      .limit(limit)
       .for(SHIPMENT_LOCK);
   if (code.startsWith(OUR_NUMBER)) {
     return find(eq(shipments.number, code.slice(OUR_NUMBER.length)));
   }
-  const labelled = [
-    ...(await find(eq(shipments.number, code))),
-    ...(await find(and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")))),
-    // رقم الشركة لا يخصنا بعد أن انتهت الشحنة، وقد تعيد استعماله
-    ...(await find(and(eq(shipments.carrierNumber, code), IS_OPEN))),
-  ];
   const byReference = eq(shipments.reference, code);
-  const open = await find(and(byReference, IS_OPEN));
-  if (labelled.length + open.length > 0) return [...labelled, ...open];
-  return find(byReference);
+  // قد يشير الرقمان الفريدان إلى أصلين سُلّما جزئياً ويظهر راجعهما في النتائج نفسها.
+  // نترك مكاناً لهما فوق الصف السادس الذي يكشف كثرة الخيارات بعد جمع المكرر.
+  const matching = await find(
+    or(
+      eq(shipments.number, code),
+      and(eq(shipments.oldNumber, code), ne(shipments.status, "cancelled")),
+      // لا نعرض وصل تاجر منتهياً مع المفتوح، ورقم الشركة قد يُستعمل من جديد.
+      and(IS_OPEN, or(eq(shipments.carrierNumber, code), byReference)),
+    ),
+    MOST_CHOICES + 1 + 2,
+  );
+  if (matching.length === 0) return find(byReference);
+  return matching.sort((a, b) => priority(a, code) - priority(b, code));
 }
 
 /** ما عليه هذا الرقم وليس في نطاقه: رقمنا والقديم وحدهما. وصل تاجر في فرع آخر لا يدل على شيء */
@@ -118,6 +129,8 @@ const hasOldSystem = (tx: Tx, actor: Actor, { currentBranchId }: ShipmentRow): P
 
 export async function findParcel(tx: Tx, actor: Actor, code: string): Promise<ShipmentRow> {
   const matching = await inScope(tx, actor, code);
+  // بعد اختيار رقمنا الفريد صراحةً لا يوجد له نظير في فرع آخر.
+  if (code.startsWith(OUR_NUMBER) && matching[0]) return inHand(tx, matching[0]);
   const mine = new Map<number, ShipmentRow>();
   for (const row of matching) {
     const parcel = await inHand(tx, row);

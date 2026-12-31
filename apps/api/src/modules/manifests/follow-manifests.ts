@@ -102,12 +102,14 @@ function endingOf({ status }: ShipmentRow): ManifestEnding {
 export async function followManifests(tx: Tx, happening: ShipmentHappening): Promise<void> {
   const { type, before, after } = happening;
   if (!before) return;
+  // أُلغي تسليمها فتعود إلى كشفها السابق حتى إن لم تكن مع مندوب الآن.
+  if (type === "correct_delivery") return elevated(tx, () => end(tx, happening, null));
+  if (type === "cancel_delivery") return elevated(tx, () => end(tx, happening, "returned"));
+  const from = isWithCourier(before);
+  const to = isWithCourier(after);
+  if (!from && !to) return;
+  if (from && to && before.holderUserId === after.holderUserId) return;
   await elevated(tx, async () => {
-    // أُلغي تسليمها: ترجع في كشفها كما كانت، ولا تدخل كشفاً جديداً
-    if (type === "correct_delivery") return end(tx, happening, null);
-    if (type === "cancel_delivery") return end(tx, happening, "returned");
-    const [from, to] = [isWithCourier(before), isWithCourier(after)];
-    if (from && to && before.holderUserId === after.holderUserId) return;
     if (from) await end(tx, happening, endingOf(after), before.holderUserId ?? undefined);
     if (!to || after.holderUserId === null) return;
     await holdCourier(tx, after.holderUserId);

@@ -80,7 +80,7 @@ export async function takeOut(tx: Tx, handoverId: number, shipmentId: number): P
 
 /** تحركت الشحنة بغير طريق كشفها. ما انتهى كشفه لا يتغير */
 export const removeItem = (tx: Tx, shipmentId: number) =>
-  elevated(tx, () => tx.delete(handoverItems).where(openItem(shipmentId)));
+  tx.delete(handoverItems).where(openItem(shipmentId));
 
 /** بترتيب القفل المعتمد، لتنفيذ العملية عليها كلها */
 export const lockItems = (tx: Tx, handoverId: number) =>

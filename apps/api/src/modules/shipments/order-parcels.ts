@@ -194,13 +194,13 @@ const SHARED = [
 /** ما تغيّر من بيانات الزبون في طرد يتغير في كل طرد من طلبه ما زال في طريقه إليه */
 export const shareWithOrder =
   (events: Pick<Events, "shipment">) =>
-  (tx: Tx, happening: ShipmentHappening): Promise<void> =>
-    elevated(tx, async () => {
-      const { type, before, after, at, actor } = happening;
-      if (after.orderNumber === null || before === null) return;
-      if (type !== "edit" && type !== "change") return;
-      const changed = SHARED.filter((key) => before[key] !== after[key]);
-      if (changed.length === 0) return;
+  async (tx: Tx, happening: ShipmentHappening): Promise<void> => {
+    const { type, before, after, at, actor } = happening;
+    if (after.orderNumber === null || before === null) return;
+    if (type !== "edit" && type !== "change") return;
+    const changed = SHARED.filter((key) => before[key] !== after[key]);
+    if (changed.length === 0) return;
+    await elevated(tx, async () => {
       const said: ShipmentPatch = Object.fromEntries(changed.map((key) => [key, after[key]]));
       if (PLACE.some((key) => changed.includes(key))) said.addressFailedAt = null;
       // الأجرة على الذي غُيّرت منطقته، أو أُخذت مع ما سُلّم
@@ -236,3 +236,4 @@ export const shareWithOrder =
         await events.shipment(tx, { type, at, actor, note, before: one, after: now });
       }
     });
+  };

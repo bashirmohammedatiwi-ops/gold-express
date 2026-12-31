@@ -13,13 +13,15 @@ import {
   totpStep,
 } from "../src/lib/crypto.ts";
 import { createSecrets } from "../src/modules/auth/secrets.ts";
+import { benchConfig, ORIGIN } from "./bench-config.ts";
 import { APP_URL, OWNER_URL } from "./env.ts";
 
 const PASSWORD = "bench-only-password";
 const KEY = randomBytes(32);
 /** لسيرفر منفصل يعرف من دخل من هنا */
 export const SECRETS_KEY = KEY.toString("base64");
-export const ORIGIN = "http://localhost:3000";
+export { ORIGIN };
+
 /** BENCH_ROUNDS=1 نظرة سريعة: هل يعمل كل مسار، وأيها بطيء جداً */
 const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 40);
 /** ما كان بطيئاً يكفيه عدد أقل، حتى ينتهي القياس كله في نحو دقيقة */
@@ -29,27 +31,7 @@ const MS_FOR_EACH = 3000;
 export const owner = new Client({ connectionString: OWNER_URL });
 await owner.connect();
 export const db = new Db(APP_URL);
-export const app = await buildApp({
-  NODE_ENV: "test",
-  APP_OLDEST: 1,
-  APP_NEWEST: 1,
-  DATABASE_URL: APP_URL,
-  SECRETS_KEYS: [KEY],
-  WEB_ORIGIN: ORIGIN,
-  PORT: 0,
-  DB_POOL_SIZE: 20,
-  HOST: "127.0.0.1",
-  TRUST_PROXY: "",
-  WEBHOOKS_LOCAL: true,
-  TRAINING: false,
-  FILES_DIR: join(tmpdir(), "dahab-bench-files"),
-  PHOTOS_DIR: join(tmpdir(), "dahab-bench-files"),
-  BUCKET_REGION: "auto",
-  MESSAGES: "off",
-  PUSH: "off" as const,
-  BACKGROUND: false,
-  ASSISTANT: "off" as const,
-});
+export const app = await buildApp(benchConfig(APP_URL, KEY, join(tmpdir(), "dahab-bench-files")));
 
 /** الناس في شبكات كثيرة، وحد الشبكة الواحدة ليس ما نقيسه */
 export const someAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;

@@ -5,17 +5,19 @@ import { app, db, owner, someAddress } from "../harness.ts";
 import { type DayBranch, enter, enterMerchants, type Load, PARCELS_EACH } from "./day-people.ts";
 import { type DaySaved, DayWork, shipmentForm } from "./day-work.ts";
 import { asStaff } from "./people.ts";
+import type { PilotSend } from "./pilot-http.ts";
 import type { pilotMode } from "./pilot-mode.ts";
 import { ledgerFailures, prove, proveCustody } from "./proof.ts";
 import type { Ask } from "./servers.ts";
 
 interface PilotLoad extends Load {
+  ask: (request: Ask) => ReturnType<typeof timedAsk>;
   managerId: string;
   offset: number;
   numbers: string[];
 }
 const BRANCHES = 50;
-const PARALLEL = 8;
+const DEFAULT_PARALLEL = 8;
 const received = new Map<
   string,
   { number: string; branch: number; merchant: number; amount: number }
@@ -23,26 +25,29 @@ const received = new Map<
 const saved: DaySaved = { orders: [], scans: [], delivered: [], counted: 0 };
 const times = new Map<string, number[]>();
 
-/** نفس المسارات والجلسات وعقد الطلب والجواب، من دون المرور بالشبكة */
-async function ask({ method, path, headers, payload }: Ask) {
+/** نقيس زمن الجواب كاملاً في الحالين، بما فيه قراءة آخر بايت عبر الشبكة المحلية. */
+async function timedAsk(request: Ask, send?: PilotSend) {
+  const { method, path, headers, payload } = request;
   const label = path.replaceAll(/\/(?:\d+|[0-9a-f-]{36})(?=\/|$)/g, "/:id");
   const samples = times.get(label) ?? [];
   times.set(label, samples);
   const start = performance.now();
-  const response = await app.inject({
-    method,
-    url: path,
-    headers,
-    remoteAddress: someAddress(),
-    ...(payload ? { payload } : {}),
-  });
+  const response = send
+    ? await send(request, someAddress())
+    : await app.inject({
+        method,
+        url: path,
+        headers,
+        remoteAddress: someAddress(),
+        ...(payload ? { payload } : {}),
+      });
   samples.push(performance.now() - start);
   const { statusCode: status, body } = response;
   assert.ok(status >= 200 && status < 300, `${label}: ${status} ${body.slice(0, 180)}`);
   return { status, body, cuts: 0 };
 }
 
-async function setup(couriers: number, perCourier: number): Promise<PilotLoad[]> {
+async function setup(couriers: number, perCourier: number, send?: PilotSend): Promise<PilotLoad[]> {
   await owner.query("select set_config('bench.branches',$1,false)", [String(BRANCHES)]);
   for (const file of ["company", "owners"])
     await owner.query(await readFile(new URL(`../${file}.sql`, import.meta.url), "utf8"));
@@ -99,6 +104,7 @@ async function setup(couriers: number, perCourier: number): Promise<PilotLoad[]>
         toReceive: [],
       };
       loads.push({
+        ask: (request) => timedAsk(request, send),
         branch,
         offset: round * perCourier,
         managerId: r.branch_manager,
@@ -127,9 +133,9 @@ async function create(load: PilotLoad, i: number) {
     headers: { cookie: `dahab_merchant=${branch.merchant}` },
     payload,
   };
-  const { number } = JSON.parse((await ask(request)).body);
+  const { number } = JSON.parse((await load.ask(request)).body);
   // ضاع جواب أول شحنة فأعاد الهاتف طلبها بالمفتاح نفسه.
-  if (i === 0) assert.equal(JSON.parse((await ask(request)).body).number, number);
+  if (i === 0) assert.equal(JSON.parse((await load.ask(request)).body).number, number);
   assert.ok(typeof number === "string" && number.length);
   received.set(reference, { number, branch: branch.id, merchant: branch.merchantId, amount });
   saved.orders.push(reference);
@@ -142,7 +148,7 @@ async function create(load: PilotLoad, i: number) {
 
 /** المدير يراجع أرقاماً قديمة مع شحنات لم تصل المخزن بعد، ثم يعيد الفحص بعد الخروج. */
 async function checkSelection(load: PilotLoad, expected: string[]) {
-  const { body } = await ask({
+  const { body } = await load.ask({
     method: "POST",
     path: "/api/shipments/selection?status=at_warehouse",
     headers: asStaff(load.branch.manager),
@@ -155,14 +161,14 @@ async function deliver(load: PilotLoad, retry: boolean) {
   // ضاعت أجوبة أول إدخال للمخزن وأول إخراج منه وأول تسليم في كل جولة.
   const repeated = new Set<string>();
   const withRetries = async (request: Ask) => {
-    const answer = await ask(request);
+    const answer = await load.ask(request);
     const { path } = request;
     if (
       retry &&
       !repeated.has(path) &&
       (path.endsWith("/scans") || path === "/api/courier-app/results")
     ) {
-      assert.deepEqual(JSON.parse((await ask(request)).body), JSON.parse(answer.body));
+      assert.deepEqual(JSON.parse((await load.ask(request)).body), JSON.parse(answer.body));
       repeated.add(path);
     }
     return answer;
@@ -241,18 +247,23 @@ async function verify(loads: Load[], start: Date, count: number) {
   console.log(JSON.stringify({ proofs, closed: rows.length, counted: saved.counted, failures }));
 }
 
-export async function runPilot(mode: ReturnType<typeof pilotMode>, afterSetup?: () => void) {
+export async function runPilot(
+  mode: ReturnType<typeof pilotMode>,
+  afterSetup?: () => void,
+  send?: PilotSend,
+) {
+  const parallel = send ? BRANCHES : DEFAULT_PARALLEL;
   const all = mode === "--all-delivered";
   const couriers = all ? 40 : 1;
   const each = mode ? 1000 : PARCELS_EACH;
   const perCourier = all ? each / couriers : PARCELS_EACH;
   assert.ok(Number.isInteger(perCourier) && perCourier <= MOST_BULK);
-  const loads = await setup(couriers, perCourier);
+  const loads = await setup(couriers, perCourier, send);
   afterSetup?.();
   const start = new Date();
   const begin = performance.now();
-  for (let at = 0; at < loads.length; at += PARALLEL) {
-    const batch = loads.slice(at, at + PARALLEL);
+  for (let at = 0; at < loads.length; at += parallel) {
+    const batch = loads.slice(at, at + parallel);
     const results = await Promise.allSettled(
       batch.map(async (load) => {
         for (let i = 0; i < each / couriers; i++) await create(load, i);
@@ -270,7 +281,8 @@ export async function runPilot(mode: ReturnType<typeof pilotMode>, afterSetup?: 
       each,
       couriers: loads.length,
       retries: loads.length * (mode === "--full" ? 1 : 4),
-      parallel: PARALLEL,
+      parallel,
+      transport: send ? "http" : "inject",
       seconds,
     }),
   );
