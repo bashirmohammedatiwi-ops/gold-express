@@ -8,10 +8,10 @@ import { formatMoment, formatNumber } from "@/lib/format";
 const detail = ({ number, areaName, codAmount }: CarrierShelfParcel) =>
   [number, areaName, formatNumber(codAmount)].filter(Boolean).join("، ");
 
-/** ما ينتظر تأكيدها، وما بقي على الرف لها، وما لا يُسلَّم ولماذا */
+/** ما ينتظر تأكيدها، وما تقول إنها أعادته، وما بقي على الرف لها، وما لا يُسلَّم ولماذا */
 export function CarrierShelf({
   id,
-  work: { given, ready, readyCount, barred },
+  work: { given, ready, readyCount, barred, sentBack, sentBackCount },
 }: {
   id: number;
   work: CarrierWork;
@@ -31,6 +31,27 @@ export function CarrierShelf({
                 aside={<ButtonLink href={`/carriers/${id}/batches/${batch.id}`}>افتحها</ButtonLink>}
               />
             ))}
+          </Rows>
+        </Panel>
+      )}
+      {sentBackCount > 0 && (
+        <Panel waiting>
+          <PanelTitle>تقول إنها أعادتها</PanelTitle>
+          <Rows>
+            {sentBack.map(({ saidAt, ...parcel }) => (
+              <Row
+                key={parcel.number}
+                mark={<Dot tone="warn" />}
+                title={parcel.number}
+                detail={[parcel.recipientName, parcel.areaName, `قالتها ${formatMoment(saidAt)}`]
+                  .filter(Boolean)
+                  .join("، ")}
+              />
+            ))}
+            {sentBackCount > sentBack.length && (
+              <Row title={`وكلها ${formatNumber(sentBackCount)}`} />
+            )}
+            <Row title="بعهدتها حتى تُمسح" detail="اختر «رجعت منها» وامسح كل واحدة أمام مندوبها" />
           </Rows>
         </Panel>
       )}

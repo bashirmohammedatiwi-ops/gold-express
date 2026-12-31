@@ -26,6 +26,7 @@ const FILTERS: Record<CarrierParcelFilter, SQL | undefined> = {
   held: IS_HELD,
   silent: and(IS_HELD, IS_SILENT),
   returning: and(IS_HELD, isNotNull(shipments.returnDecidedAt)),
+  sent_back: and(IS_HELD, isNotNull(carrierParcels.saidReturnedAt)),
   ended: eq(carrierParcels.status, "ended"),
 };
 

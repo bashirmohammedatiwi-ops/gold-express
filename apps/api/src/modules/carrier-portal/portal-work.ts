@@ -11,6 +11,7 @@ import {
   type PortalParcelFile,
   type PortalReceived,
   type PortalSaid,
+  type PortalSentBack,
   type portalSayBody,
   sayingsAt,
 } from "@dahab/shared";
@@ -32,7 +33,14 @@ import type { FileStore } from "../../lib/file-store.ts";
 import { carrierOf, lockParcel, saveCarrier } from "../carriers/carrier-file.ts";
 import type { NewsReader } from "../carriers/carrier-news.ts";
 import { assertRoom, keepPhoto, photoHash } from "../photos/photo-files.ts";
-import { parcelFile, parcelRow, refusalOf, takesPhoto } from "./portal-parcels.ts";
+import {
+  heldOf,
+  parcelFile,
+  parcelRow,
+  refusalOf,
+  takesPhoto,
+  whyNotBack,
+} from "./portal-parcels.ts";
 
 export class PortalWork {
   readonly #db: Db;
@@ -63,7 +71,7 @@ export class PortalWork {
         .filter((number) => found.every((row) => row.number !== number))
         .map((number) => ({ number, message: "ليست في ما سلّمناكم" }));
       const waiting = found.filter(({ place }) => place === "waiting");
-      const unheard = await elevated(tx, () => this.#receiveAll(tx, user, waiting));
+      const unheard = await elevated(tx, () => this.#hearAll(tx, user, waiting, "received"));
       const done = waiting.length - unheard.length;
       if (done > 0) {
         await this.#log(tx, user, meta, "carrier.parcels_received", {
@@ -75,21 +83,57 @@ export class PortalWork {
     });
   }
 
-  /** ما لم يُطبَّق منها. خرج من القائمة عندنا في اللحظة نفسها */
-  async #receiveAll(
+  /**
+   * أعادوها إلى فرعنا دفعة واحدة. تبقى بعهدتهم حتى نمسحها، وما قالوه من قبل لا يُرفض ولا يُكتب
+   * مرتين.
+   */
+  sendBack(
+    user: CarrierUser,
+    numbers: readonly string[],
+    meta: RequestMeta,
+  ): Promise<PortalSentBack> {
+    assertTells(user);
+    return this.#db.asCarrier(user, async (tx) => {
+      const found = await heldOf(tx, numbers);
+      const refused: PortalSentBack["refused"] = [];
+      const going = new Map<number, { id: number; number: string }>();
+      let known = 0;
+      for (const number of new Set(numbers)) {
+        const row = found.get(number);
+        if (row?.place === "to_return") going.set(row.id, row);
+        else if (row?.place === "on_way_back") known += 1;
+        else refused.push({ number, message: whyNotBack(row) });
+      }
+      // بترتيب واحد دائماً، فلا ينتظر اثنان أحدهما الآخر
+      const rows = [...going.values()].sort((one, other) => one.id - other.id);
+      const unheard = await elevated(tx, () => this.#hearAll(tx, user, rows, "returned"));
+      const done = rows.length - unheard.length;
+      if (done > 0) {
+        await this.#log(tx, user, meta, "carrier.parcels_sent_back", {
+          entity: { id: user.carrierId, label: user.carrierName },
+          after: { count: done },
+        });
+      }
+      return { sentBack: done + known, refused: [...refused, ...unheard] };
+    });
+  }
+
+  /** ما لم يُطبَّق منها. تغيّر حاله عندنا في اللحظة نفسها */
+  async #hearAll(
     tx: Tx,
     user: CarrierUser,
-    waiting: readonly { id: number; number: string }[],
+    parcels: readonly { id: number; number: string }[],
+    code: "received" | "returned",
   ): Promise<PortalReceived["refused"]> {
-    if (waiting.length === 0) return [];
+    if (parcels.length === 0) return [];
     const carrier = await carrierOf(tx, user.carrierId);
     const unheard: PortalReceived["refused"] = [];
-    for (const { id, number } of waiting) {
+    for (const { id, number } of parcels) {
       const outcome = await this.#news.hear(tx, carrier, id, {
-        ...{ externalId: `portal:received:${id}`, code: "received", saidAt: new Date() },
+        ...{ externalId: `portal:${code}:${id}`, code, saidAt: new Date() },
         ...{ amount: null, postponedTo: null, note: null, byName: user.fullName },
       });
-      if (outcome?.status === "refused") unheard.push({ number, message: refusalOf("received") });
+      if (outcome?.status === "refused") unheard.push({ number, message: refusalOf(code) });
     }
     await saveCarrier(tx, user.carrierId, { heardAt: new Date(), linkError: null });
     return unheard;

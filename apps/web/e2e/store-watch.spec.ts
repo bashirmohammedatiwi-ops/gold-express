@@ -40,7 +40,7 @@ async function open(page: Page, carriers: boolean, ...permissions: Permission[])
               { number: "S-490", mayAnswer: "self" },
               { number: "S-491", mayAnswer: "call" },
             ]
-          : [{ id: 49, name: "الناقل", ready: 1, listed: 0, given: 0 }];
+          : [{ id: 49, name: "الناقل", ready: 1, listed: 0, given: 0, sentBack: 0 }];
     return route.fulfill({ json: { items, nextCursor: null } });
   });
   await page.goto("/store");

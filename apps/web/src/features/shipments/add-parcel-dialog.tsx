@@ -52,7 +52,7 @@ export function AddParcelDialog({
           <Notice tone="warn">
             تغيّر العدد المكتوب على الملصقات: صار «من {no}». اطبعها كلها، وضعها مكان القديمة.
           </Notice>
-          <div className="flex flex-wrap gap-2.5 *:flex-1">
+          <div className="grid gap-2.5 sm:flex sm:*:flex-1">
             {print(orderNumbers(save.data))}
             <Button variant="secondary" onClick={onClose}>
               أغلق

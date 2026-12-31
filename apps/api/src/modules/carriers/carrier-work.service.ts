@@ -7,10 +7,10 @@ import {
   type carrierScanBody,
   normalizeCode,
 } from "@dahab/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { carrierBatches, carrierParcels, shipments } from "../../db/schema/index.ts";
+import { areas, carrierBatches, carrierParcels, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import { findParcel } from "../scans/find-parcel.ts";
@@ -63,21 +63,24 @@ export class CarrierWorkService {
           id: carrierParcels.carrierId,
           listed: sql<number>`count(*) filter (where ${carrierParcels.status} = 'listed')::int`,
           given: sql<number>`count(*) filter (where ${carrierParcels.status} = 'given')::int`,
+          sentBack: sql<number>`count(*) filter (where ${carrierParcels.status} = 'held')::int`,
         })
         .from(carrierParcels)
         .where(
           and(
             eq(carrierParcels.branchId, branchId),
-            inArray(carrierParcels.status, ["listed", "given"]),
+            or(inArray(carrierParcels.status, ["listed", "given"]), SENT_BACK),
           ),
         )
         .groupBy(carrierParcels.carrierId);
       const ids = [...new Set([...ready.keys(), ...listed.map(({ id }) => id)])];
       const items = (await carriersOf(tx, ids)).map(({ merchantId: id, name }) => ({
         ...{ id, name, ready: ready.get(id) ?? 0 },
-        ...(listed.find((one) => one.id === id) ?? { listed: 0, given: 0 }),
+        ...(listed.find((one) => one.id === id) ?? { listed: 0, given: 0, sentBack: 0 }),
       }));
-      return { items: items.filter((one) => one.ready + one.listed + one.given > 0) };
+      return {
+        items: items.filter((one) => one.ready + one.listed + one.given + one.sentBack > 0),
+      };
     });
   }
 
@@ -102,6 +105,7 @@ export class CarrierWorkService {
         open: batches.find(({ status }) => status === "open") ?? null,
         given: batches.filter(({ status }) => status === "given"),
         ...shelf,
+        ...(await sentBackTo(tx, carrierId, branchId)),
       };
     });
   }
@@ -224,6 +228,41 @@ export class CarrierWorkService {
     }
     return batch;
   }
+}
+
+/** تقول الشركة إنها أعادتها وما زالت بعهدتها: مسحنا وحده ينهيها */
+const SENT_BACK = and(eq(carrierParcels.status, "held"), isNotNull(carrierParcels.saidReturnedAt));
+/** ما يُكتب منها. الباقي يُعدّ، وكله في شاشة شحناتها */
+const SHOWN = 60;
+
+async function sentBackTo(
+  tx: Tx,
+  carrierId: number,
+  branchId: number,
+): Promise<Pick<CarrierWork, "sentBack" | "sentBackCount">> {
+  const here = and(
+    eq(carrierParcels.carrierId, carrierId),
+    eq(carrierParcels.branchId, branchId),
+    SENT_BACK,
+  );
+  const rows = await tx
+    .select({
+      number: shipments.number,
+      recipientName: shipments.recipientName,
+      areaName: areas.name,
+      codAmount: shipments.codAmount,
+      saidAt: sql<Date>`${carrierParcels.saidReturnedAt}`.mapWith(carrierParcels.saidReturnedAt),
+    })
+    .from(carrierParcels)
+    .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+    .leftJoin(areas, eq(areas.id, shipments.areaId))
+    .where(here)
+    .orderBy(asc(carrierParcels.saidReturnedAt), asc(carrierParcels.id))
+    .limit(SHOWN);
+  return {
+    sentBack: rows.map((row) => ({ ...row, saidAt: row.saidAt.toISOString() })),
+    sentBackCount: rows.length < SHOWN ? rows.length : await tx.$count(carrierParcels, here),
+  };
 }
 
 /** مقفلة حتى تدخلها الشحنة، فلا تُسلَّم القائمة بين فتحها والإضافة إليها */

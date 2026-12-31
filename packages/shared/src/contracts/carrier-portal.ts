@@ -168,6 +168,14 @@ export const portalReceivedSchema = z.object({
 });
 export type PortalReceived = z.infer<typeof portalReceivedSchema>;
 
+/** ما أعادوه إلى فرعنا دفعة واحدة. يبقى بعهدتهم حتى نمسحه نحن */
+export const portalSendBackBody = portalReceiveBody;
+export const portalSentBackSchema = z.object({
+  sentBack: count,
+  refused: portalReceivedSchema.shape.refused,
+});
+export type PortalSentBack = z.infer<typeof portalSentBackSchema>;
+
 export const portalSayBody = z
   .object({
     /** يولده من يضغط، فلا يُسجل الضغط مرتين خبرين */

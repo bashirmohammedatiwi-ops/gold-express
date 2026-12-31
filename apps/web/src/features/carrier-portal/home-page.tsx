@@ -100,9 +100,9 @@ function Next({ home: { counts, asked }, mayTell }: { home: PortalHome; mayTell:
       detail: "أجّلتموها إلى اليوم أو قبله",
     },
     {
-      ...{ count: counts.to_return, icon: PackageOpen, href: "/shipments?view=to_return" },
+      ...{ count: counts.to_return, icon: PackageOpen, href: "/returns" },
       title: `${counted(counts.to_return, "shipment")} ترجع إلينا`,
-      detail: "أعيدوها إلى فرعنا، ثم سجّلوا أنكم أعدتموها",
+      detail: "أعيدوها إلى فرعنا، وسجّلوها دفعة واحدة",
     },
     {
       ...{ count: asked, icon: FileDiff, href: "/reconciliation" },

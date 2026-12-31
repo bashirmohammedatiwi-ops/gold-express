@@ -199,6 +199,7 @@ export const AUDIT_ACTIONS = {
   "carrier.user_invited_again": "أعاد دعوة مستخدم إلى بوابة شركة توصيل",
   "carrier.user_password_given": "أعطى كلمة مؤقتة لمستخدم بوابة شركة توصيل",
   "carrier.parcels_received": "أكد استلام شحنات من بوابة شركة التوصيل",
+  "carrier.parcels_sent_back": "سجّل أن شركته أعادت شحنات إلينا، من بوابة شركة التوصيل",
   "carrier.said": "سجّل ما حدث لشحنة من بوابة شركة التوصيل",
   "carrier.photo_sent": "أرسل صورة إثبات من بوابة شركة التوصيل",
   "carrier.difference_answered": "أجاب عن فرق من بوابة شركة التوصيل",
