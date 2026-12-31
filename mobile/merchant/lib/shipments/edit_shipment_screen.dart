@@ -82,36 +82,6 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
     backToOrders(context);
   }
 
-  Future<void> _askCancel() async {
-    final isSure = await showSheet<bool>(
-      context,
-      title: 'تلغي هذا الطلب؟',
-      child: Column(
-        spacing: 10,
-        children: [
-          AppButton(
-            'نعم، ألغها',
-            kind: ButtonKind.danger,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-          AppButton('لا', kind: ButtonKind.plain, onPressed: () => Navigator.pop(context)),
-        ],
-      ),
-    );
-    if (isSure ?? false) await _cancel();
-  }
-
-  Future<void> _cancel() async {
-    final isDone = await submit(
-      () => ref.read(apiProvider).post('/merchant-app/shipments/${widget.shipment.number}/cancel'),
-    );
-    if (!mounted) return;
-    refreshReadyShipments(ref);
-    if (!isDone) return;
-    showToast(context, 'أُلغيت');
-    backToOrders(context);
-  }
-
   void _redraw() => setState(() {});
 
   @override
@@ -136,12 +106,6 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
         CustomerCard(_form, errorOf: _errorOf, spot: spot, looksUp: false, onChanged: _redraw),
         AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
-        AppButton(
-          'ألغِ الطلب',
-          icon: LucideIcons.x,
-          kind: ButtonKind.danger,
-          onPressed: isBusy ? null : _askCancel,
-        ),
       ],
     );
   }

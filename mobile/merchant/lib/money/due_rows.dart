@@ -41,7 +41,7 @@ class _DueRow extends ConsumerWidget {
 
   String? get _detail {
     final parts = [
-      if (due.kind != DueKind.delivery) due.note ?? due.kind.label,
+      if (due.kind != DueKind.delivery) inOrderWords(due.note ?? due.kind.label),
       if (due.merchantName case final merchant?) 'من $merchant',
     ];
     return parts.isEmpty ? null : parts.join('، ');
@@ -49,7 +49,7 @@ class _DueRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => LineRow(
-    title: due.recipientName ?? (due.number.isEmpty ? due.kind.label : due.number),
+    title: due.recipientName ?? (due.number.isEmpty ? inOrderWords(due.kind.label) : due.number),
     detail: _detail,
     note: [if (due.number.isNotEmpty) due.number, formatDate(due.at)].join('، '),
     mark: switch (mark) {

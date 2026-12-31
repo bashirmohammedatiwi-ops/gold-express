@@ -141,7 +141,7 @@ class _InboxState extends ConsumerState<_InboxScreen> with Submitting {
     final shown = page.items.where(_view.includes).where((item) {
       if (_topic != _Topic.all && !_topic.kinds.contains(item.opens.what)) return false;
       return term.isEmpty ||
-          normalizeCode('${item.title} ${item.text} ${item.opens.id}').contains(term);
+          normalizeCode(inOrderWords('${item.title} ${item.text} ${item.opens.id}')).contains(term);
     }).toList();
     final notifier = ref.read(inboxProvider(widget.member).notifier);
     final next = page.nextCursor != null;
@@ -205,12 +205,16 @@ class _InboxState extends ConsumerState<_InboxScreen> with Submitting {
 
   Widget _row(AppNotice item) {
     final target = destinationFor(ref.read(nowProvider), item.opens);
+    // ما كتبه موظف في إعلان يبقى بكلامه، وكلامنا عن الطلبات بكلمتها
+    final say = item.opens.what == AppNoticeOpensWhat.announcement
+        ? (String own) => own
+        : inOrderWords;
     return LineRow(
       key: ValueKey(item.id),
-      title: item.title,
+      title: say(item.title),
       label: item.isRead ? null : 'جديد',
       mark: Dot(item.isRead ? Tone.neutral : Tone.warn),
-      detail: item.text,
+      detail: say(item.text),
       note: formatMoment(item.at),
       aside: target == null ? const SizedBox.shrink() : null,
       onTap: isBusy || (item.isRead && target == null) ? null : () => _open(item),

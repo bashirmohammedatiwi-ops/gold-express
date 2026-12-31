@@ -86,3 +86,27 @@ String _sentence({
       return title == 'سُلّم' ? 'وصل $day' : '${title.replaceAll('سُلّم', 'وصل')}، $day';
   }
 }
+
+/// لماذا عليه هذه الخطوة، بجملة تحت مكان الطلب. نفس جمل بوابته: order-page.tsx
+String? whyNext(OwnStep? step) => switch (step) {
+  OwnStep.print => 'بلا ملصق لا يعرف المندوب أين يذهب به. اطبعه وألصقه على الطرد.',
+  OwnStep.askCourier => 'اطلب المندوب ليأخذه من عندك.',
+  OwnStep.release => 'لا يأخذه المندوب حتى تعيده له.',
+  OwnStep.fixPhone => 'لا يصل المندوب إلى الزبون بهذا الرقم.',
+  OwnStep.fixAddress => 'المندوب يحتاج نقطة دالة أوضح.',
+  OwnStep.answer => 'تعذّر ما طلبت تغييره. اطلب غيره، أو ألغِ التغيير.',
+  OwnStep.confirmCount => 'عدّه المندوب مع غيره. قارن العدد ثم أكّد.',
+  OwnStep.confirmReturn => 'أعدناه إليك في كشف. أكّد أنه وصلك.',
+  OwnStep.collect => 'رجع، وينتظرك في فرعنا.',
+  OwnStep.raiseAmount => 'المبلغ أقل من أجرة التوصيل.',
+  OwnStep.answerAmount || OwnStep.unknown || null => null,
+};
+
+/// اسم المكان وحده عنواناً. وما ينتظر جوابه يُقال بدلاً منه
+String whereTitle(OwnShipment order) => order.need != null
+    ? whereIsFile(order)
+    : order.isHeldBack
+    ? 'أبقيته عندك'
+    : order.place == OwnPlace.yours && order.next?.step != OwnStep.confirmCount
+    ? 'عندك، لم يُرسل بعد'
+    : order.place.label;

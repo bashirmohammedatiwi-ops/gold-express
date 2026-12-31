@@ -152,7 +152,11 @@ class _LabelReaderState extends ConsumerState<LabelReader> {
           ),
         ),
       if (widget.mayWrite && _isStopped)
-        AppButton('اكتب رقم الشحنة', icon: LucideIcons.keyboard, onPressed: _write),
+        AppButton(
+          ref.read(sayProvider)('اكتب رقم الشحنة'),
+          icon: LucideIcons.keyboard,
+          onPressed: _write,
+        ),
     ],
   );
 }
@@ -175,14 +179,14 @@ class _WriteCorner extends StatelessWidget {
   );
 }
 
-class _WrittenCode extends StatefulWidget {
+class _WrittenCode extends ConsumerStatefulWidget {
   const _WrittenCode();
 
   @override
-  State<_WrittenCode> createState() => _WrittenCodeState();
+  ConsumerState<_WrittenCode> createState() => _WrittenCodeState();
 }
 
-class _WrittenCodeState extends State<_WrittenCode> {
+class _WrittenCodeState extends ConsumerState<_WrittenCode> {
   final _code = TextEditingController();
 
   @override
@@ -198,7 +202,12 @@ class _WrittenCodeState extends State<_WrittenCode> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      AppField('رقم الشحنة', controller: _code, autofocus: true, onSubmitted: _done),
+      AppField(
+        ref.read(sayProvider)('رقم الشحنة'),
+        controller: _code,
+        autofocus: true,
+        onSubmitted: _done,
+      ),
       AppButton('تم', onPressed: _done),
     ],
   );

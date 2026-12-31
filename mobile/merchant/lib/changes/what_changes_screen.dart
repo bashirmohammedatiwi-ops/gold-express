@@ -51,7 +51,7 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(why ?? 'يرجع إليك مع الرواجع.', style: Texts.body),
+          Text(inOrderWords(why ?? 'يرجع إليك مع الرواجع.'), style: Texts.body),
           AppButton(
             'نعم، أرجعوه',
             kind: ButtonKind.danger,
@@ -75,7 +75,7 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
       title: 'ماذا يتغير؟',
       subtitle: shipment == null
           ? null
-          : '${shipment.recipientName ?? shipment.number}، ${shipment.title}',
+          : '${shipment.recipientName ?? shipment.number}، ${inOrderWords(shipment.title)}',
       onBack: () => backToOrders(context),
       children: [Loaded(found, onRetry: () => ref.invalidate(provider), builder: _choices)],
     );
@@ -120,12 +120,14 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
     if (!isOpen && waiting == null && option == null) return null;
     return LineRow(
       title: label,
-      note: isOpen ? _nowIn(shipment, kind) : waiting?.text ?? option?.why,
+      note: isOpen ? _nowIn(shipment, kind) : _said(waiting?.text ?? option?.why),
       mark: mark,
       onTap: isOpen ? () => _open(kind) : null,
     );
   }
 }
+
+String? _said(String? text) => text == null ? null : inOrderWords(text);
 
 String _nowIn(OwnShipment shipment, ChangeKind kind) => switch (kind) {
   ChangeKind.amount => priceText(shipment.codAmount),

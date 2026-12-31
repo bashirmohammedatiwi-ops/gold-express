@@ -47,6 +47,7 @@ import 'scan/find_screen.dart';
 import 'scan/paper_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
+import 'shipments/add_parcel_screen.dart';
 import 'shipments/edit_shipment_screen.dart';
 import 'shipments/moves_screen.dart';
 import 'shipments/order_screen.dart';
@@ -180,9 +181,9 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         builder: (context, state) => const PrepareScreen(),
       ),
       GoRoute(
+        // رابط من نسخة سابقة: البحث صار في «الطلبات» نفسها
         path: 'search',
-        parentNavigatorKey: over,
-        builder: (context, state) => const SearchScreen(),
+        redirect: (_, _) => '/orders',
       ),
       GoRoute(
         path: ':number',
@@ -193,6 +194,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             path: 'edit',
             parentNavigatorKey: over,
             builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
+          ),
+          GoRoute(
+            path: 'parcel',
+            parentNavigatorKey: over,
+            builder: (context, state) => AddParcelScreen(state.pathParameters['number']!),
           ),
           GoRoute(
             path: 'moves',

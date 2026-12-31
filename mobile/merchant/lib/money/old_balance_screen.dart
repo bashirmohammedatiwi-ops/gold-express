@@ -182,7 +182,8 @@ String _stateOf(OwnOpening statement, {required bool isOpen}) => switch (stateme
   _ => 'وافق ${statement.answeredByName} على الكشف، وصار رصيدك جاهزاً للدفع.',
 };
 
-String _nameOf(OwnDue due) => due.number.isEmpty ? due.note ?? due.kind.label : due.number;
+String _nameOf(OwnDue due) =>
+    due.number.isEmpty ? due.note ?? inOrderWords(due.kind.label) : due.number;
 
 String _side(int balance) => balance < 0 ? 'عليك' : 'لك';
 

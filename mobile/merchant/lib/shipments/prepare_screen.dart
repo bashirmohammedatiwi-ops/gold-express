@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../handovers/handover_data.dart';
-import '../handovers/print_labels.dart';
+import '../printing/print_screen.dart';
 import '../session/me.dart';
 import 'copied_phone.dart';
 import 'order_row.dart';
@@ -42,9 +42,15 @@ class PrepareScreen extends ConsumerWidget {
 }
 
 enum _Action {
-  printed('تأكيد الطباعة', 'أؤكد خروج الملصقات', 'نسجلها مطبوعة، فلا نذكّرك بها.'),
-  hold('أجّل النقل', 'نعم، أجّل النقل', 'تبقى عندك خارج عدّ المندوب حتى تعيدها للنقل.'),
-  release('أعد للنقل', 'نعم، أعد للنقل', 'تعود لعدّ المندوب. لا يطلب هذا الإجراء مندوباً جديداً.');
+  /// لها شاشتها: المقاس، ثم هل خرجت
+  print('', '', ''),
+  printed('طبعتها من قبل', 'نعم، طُبعت كلها', 'نسجلها مطبوعة، فلا نذكّرك بها.'),
+  hold('أبقها عندي', 'نعم، أبقها عندي', 'لا يأخذها المندوب حتى تعيدها له.'),
+  release(
+    'أعدها للمندوب',
+    'نعم، أعدها للمندوب',
+    'يأخذها المندوب مع غيرها. هذا لا يطلب مندوباً جديداً.',
+  );
 
   const _Action(this.label, this.confirm, this.note);
   final String label;
@@ -157,12 +163,15 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
             spacing: 12,
             children: [
               Text(
-                'بانتظار الطباعة: ${rows.where((r) => !r.isPrinted).length} · مطبوع: ${rows.where((r) => r.isPrinted).length}',
+                'بلا ملصق: ${rows.where((r) => !r.isPrinted).length} · مطبوع: ${rows.where((r) => r.isPrinted).length}',
                 style: Texts.small,
               ),
-              PrintLabels({
-                'numbers': numbers.join(','),
-              }, canPrint: () => mounted && _stillSelected(rows)),
+              AppButton(
+                'اطبع ملصقاتها',
+                icon: LucideIcons.printer,
+                kind: ButtonKind.gold,
+                onPressed: () => Navigator.pop(sheet, _Action.print),
+              ),
               if (rows.any((row) => !row.isPrinted))
                 AppButton(
                   _Action.printed.label,
@@ -188,6 +197,11 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       ),
     );
     if (!mounted || action == null || !_stillSelected(rows)) return;
+    if (action == _Action.print) {
+      final isPrinted = await openPrint(context, numbers);
+      if (isPrinted && mounted) _back();
+      return;
+    }
     final ok = await showSheet<bool>(
       context,
       title: '${action.label} (${numbers.length})',
@@ -220,7 +234,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       refreshHandovers(ref);
       _back();
       showToast(context, switch (action) {
-        _Action.printed => 'سُجّل تأكيد الطباعة',
+        _Action.print || _Action.printed => 'سجّلنا أن الملصقات طُبعت',
         _Action.hold => 'أبقيتها عندك، فلا يأخذها المندوب',
         _Action.release => 'رجعت إلى طلبات المندوب',
       });
@@ -318,7 +332,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
         if (hidden > 0 && _searching)
           Text('يشمل التحديد $hidden خارج نتائج البحث', style: Texts.small),
         AppButton(
-          'تجهيز المحدد (${selected.length})',
+          'ماذا تعمل بها؟ (${selected.length})',
           icon: LucideIcons.packageCheck,
           kind: ButtonKind.gold,
           isBusy: isBusy,
@@ -376,8 +390,8 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
                             Text(
                               [
                                 placeText(row.governorate, row.areaName),
-                                if (row.isHeldBack) 'مؤجلة',
-                                row.isPrinted ? 'مطبوع' : 'بانتظار الطباعة',
+                                if (row.isHeldBack) 'أبقيته عندك',
+                                row.isPrinted ? 'مطبوع' : 'بلا ملصق',
                               ].join(' · '),
                               style: Texts.small.copyWith(color: p.muted),
                             ),

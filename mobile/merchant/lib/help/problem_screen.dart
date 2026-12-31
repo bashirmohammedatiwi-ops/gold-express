@@ -28,7 +28,7 @@ String? _noteOf(OwnProblem kind) => switch (kind) {
   OwnProblem.person => 'لا يراها هو',
   OwnProblem.other => 'اكتب لفريق الدعم',
   OwnProblem.wrongLine => 'اذكر المبلغ الصحيح',
-  _ => 'طلب متابعة',
+  _ => 'رسالة إلينا',
 };
 
 /// «عندي مشكلة» في شحنة: يختار ما حدث، ثم صوره إذا احتاجها، والبقية عندنا
@@ -60,7 +60,7 @@ class ProblemScreen extends ConsumerWidget {
           if (found.isLoading)
             const Center(child: CircularProgressIndicator())
           else
-            AppButton('أعد تحميل الطلب', onPressed: () => ref.invalidate(provider)),
+            AppButton('حاول مرة ثانية', onPressed: () => ref.invalidate(provider)),
         ],
       );
     }
@@ -160,7 +160,7 @@ class _SelectState extends State<_Select> {
       children: [
         AppCard.rows([
           LineRow(
-            title: shipment.title,
+            title: inOrderWords(shipment.title),
             note: shipment.placeText,
             mark: const DiamondIcon(LucideIcons.package),
           ),
@@ -172,9 +172,9 @@ class _SelectState extends State<_Select> {
           TileGrid([
             for (final kind in widget.choices)
               ChoiceTile(
-                kind.label,
+                inOrderWords(kind.label),
                 note: widget.existing.containsKey(kind)
-                    ? 'تابع طلب ${widget.existing[kind]}'
+                    ? 'تابع رسالة ${widget.existing[kind]}'
                     : _noteOf(kind),
                 icon: _kinds.firstWhere((item) => item.$1 == kind).$2,
                 tone: _kinds.firstWhere((item) => item.$1 == kind).$3,
@@ -205,14 +205,11 @@ class _PreviousState extends State<_Previous> {
   bool _all = false;
   @override
   Widget build(BuildContext context) => AppCard.rows([
-    const LineRow(
-      title: 'رسائلك عن هذا الطلب',
-      note: 'تابع طلبك المفتوح من هنا قبل إرسال طلب جديد.',
-    ),
+    const LineRow(title: 'رسائلك عن هذا الطلب', note: 'تابعها هنا قبل أن تكتب رسالة جديدة.'),
     for (final ticket in widget.tickets.take(_all ? widget.tickets.length : 1)) TicketRow(ticket),
     if (widget.tickets.length > 1)
       LineRow(
-        title: _all ? 'عرض أول طلب فقط' : 'عرض بقية الطلبات الأخيرة',
+        title: _all ? 'آخر رسالة وحدها' : 'بقية رسائلك عنه',
         onTap: () => setState(() => _all = !_all),
       ),
   ]);
@@ -263,7 +260,7 @@ class _DetailsState extends ConsumerState<_Details> with Submitting, Reporting, 
     final missing = kind.photosNeeded - sentPhotos.length;
     final needsText = kind == OwnProblem.other || kind == OwnProblem.wrongLine;
     return AppScreen(
-      title: kind.label,
+      title: inOrderWords(kind.label),
       subtitle: name,
       onBack: _back,
       footer: [
@@ -332,7 +329,7 @@ class _DetailsState extends ConsumerState<_Details> with Submitting, Reporting, 
             ),
         AppField(
           switch (kind) {
-            OwnProblem.other => 'اكتب طلبك للدعم',
+            OwnProblem.other => 'اكتب ما تريده',
             OwnProblem.wrongLine => 'كم الصحيح، ولماذا؟',
             _ => 'أضف شرحاً، اختياري',
           },

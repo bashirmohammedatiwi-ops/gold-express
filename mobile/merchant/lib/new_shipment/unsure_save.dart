@@ -46,7 +46,7 @@ class UnsureSave extends ConsumerWidget {
               AppButton(
                 'راجع طلباتك',
                 kind: ButtonKind.plain,
-                onPressed: () => context.push('/orders/search'),
+                onPressed: () => context.go('/orders'),
               ),
           ],
         ],

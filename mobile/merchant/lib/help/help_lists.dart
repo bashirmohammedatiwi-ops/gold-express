@@ -68,7 +68,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
             ], page.nextCursor),
           );
     return AppScreen(
-      title: 'كل طلباتك',
+      title: 'رسائلك',
       onBack: () => backToHelp(context),
       actions: [
         if (filtered)
@@ -95,10 +95,10 @@ class _TicketsState extends ConsumerState<_Tickets> {
         isSliver: true,
         isApart: true,
         emptyText: !filtered
-            ? 'لا طلبات بعد'
+            ? 'لم تكتب لنا بعد'
             : more
-            ? 'لم يطابق طلب من المحمّل. اعرض الأقدم لمتابعة البحث.'
-            : 'لا طلبات تطابق التصفية',
+            ? 'ليست فيما عرضناه. اعرض الأقدم لنبحث فيها.'
+            : 'لا رسائل بهذه التصفية',
         onRetry: () => ref.invalidate(ticketsProvider),
         onMore: () => ref.read(ticketsProvider.notifier).more(),
         row: (row) => AppCard.rows([TicketRow(row)]),
@@ -137,7 +137,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
             liveRegion: true,
             child: Text(
               'المعروض: ${formatNumber(shown.value?.items.length ?? 0)} من ${formatNumber(items.length)}'
-              '${more ? ' · البحث والتصفية في الطلبات المحمّلة فقط' : ''}',
+              '${more ? ' · نبحث فيما عرضناه وحده' : ''}',
               style: Texts.small.copyWith(color: context.palette.muted),
             ),
           ),

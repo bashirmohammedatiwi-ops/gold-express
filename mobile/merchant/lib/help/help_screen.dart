@@ -49,7 +49,7 @@ class HelpScreen extends ConsumerWidget {
         title: 'المساعدة',
         onBack: () => context.go(Section.firstFor(now).path),
         children: [
-          const Notice('تعذّر عرض طلباتك في الحساب الحالي.'),
+          const Notice('تعذّر عرض رسائلك في الحساب الحالي.'),
           AppButton(
             'حاول مرة ثانية',
             onPressed: () {
@@ -77,7 +77,7 @@ class HelpScreen extends ConsumerWidget {
             'مشكلة في طلب',
             () => context.push('/help/shipments'),
           ),
-        HeaderAction(LucideIcons.history, 'سجل الطلبات', () => context.push('/help/tickets')),
+        HeaderAction(LucideIcons.history, 'كل رسائلك', () => context.push('/help/tickets')),
       ],
       onRefresh: () {
         ref.invalidate(attentionProvider(scope));
@@ -96,7 +96,7 @@ class HelpScreen extends ConsumerWidget {
         if (attention != null) AttentionCard(attention),
         for (final one in help?.decisions ?? const <OwnCompensation>[])
           DecisionCard(one, key: ValueKey(one.id)),
-        const SectionTitle('طلب جديد'),
+        const SectionTitle('رسالة جديدة'),
         TileGrid([
           if (canOpen)
             ChoiceTile(
@@ -164,7 +164,7 @@ class _Before extends StatelessWidget {
       for (final ticket in tickets) TicketRow(ticket),
       if (hasMore)
         LineRow(
-          title: 'كل طلباتك',
+          title: 'كل رسائلك',
           note: 'ابحث بالموضوع أو اسم الزبون',
           mark: const DiamondIcon(LucideIcons.search),
           onTap: () => context.push('/help/tickets'),
@@ -181,7 +181,7 @@ class _Before extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
-      children: [if (tickets.isNotEmpty) const SectionTitle('أحدث طلباتك'), AppCard.rows(rows)],
+      children: [if (tickets.isNotEmpty) const SectionTitle('آخر رسائلك'), AppCard.rows(rows)],
     );
   }
 }

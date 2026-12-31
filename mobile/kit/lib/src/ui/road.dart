@@ -35,7 +35,9 @@ class Road extends StatelessWidget {
           stop,
           state: switch (here) {
             null => index == 0 && calls ? _Reached.now : _Reached.later,
-            final here when index < here => _Reached.past,
+            // آخر محطة وصول لا انتظار
+            final here when index < here || here == index && index == stops.length - 1 =>
+              _Reached.past,
             final here when index == here => _Reached.now,
             _ => _Reached.later,
           },

@@ -24,9 +24,9 @@ class TicketScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     if (!now.usesHelp || now.isActivating) {
       return AppScreen(
-        title: 'طلبك',
+        title: 'رسالتك',
         onBack: () => backToHelp(context),
-        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
+        children: const [Notice('هذه الرسالة غير متاحة في حسابك الحالي.')],
       );
     }
     return _Thread(id, key: ValueKey((now.memberId, id)));
@@ -58,7 +58,7 @@ class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingP
   Future<void> _step(OwnTicketStep step, Json said) async {
     final current = ref.read(ticketProvider(widget.id));
     if (current.hasError || current.value?.steps.contains(step) != true) {
-      showToast(context, 'تحدّث الطلب. راجع حالته قبل الإرسال.');
+      showToast(context, 'تغيّرت الرسالة. راجعها قبل أن ترسل.');
       return;
     }
     final isDone = await submit(
@@ -129,15 +129,15 @@ class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingP
     final found = ref.watch(provider);
     if (found.error case ApiFailure(status: 401 || 403 || 404)) {
       return AppScreen(
-        title: 'طلبك',
+        title: 'رسالتك',
         onBack: () => backToHelp(context),
-        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
+        children: const [Notice('هذه الرسالة غير متاحة في حسابك الحالي.')],
       );
     }
     final ticket = found.value;
     final now = ref.watch(nowProvider);
     return AppScreen(
-      title: ticket?.title ?? 'طلبك',
+      title: ticket == null ? 'رسالتك' : inOrderWords(ticket.title),
       subtitle: ticket == null
           ? null
           : aboutText(
@@ -278,14 +278,14 @@ class _TicketSummary extends StatelessWidget {
       TicketStatus.solved when ticket.steps.contains(OwnTicketStep.confirm) =>
         'راجع الجواب ثم أكّد الحل أو اكتب ما بقي.',
       TicketStatus.closed when ticket.steps.contains(OwnTicketStep.reopen) =>
-        'يمكنك إعادة فتح الطلب إذا بقيت المشكلة.',
+        'بقيت المشكلة؟ اكتب لنا هنا فنفتحها من جديد.',
       TicketStatus.inCase => 'يتابع الفريق تفاصيل القضية هنا.',
       TicketStatus.open => 'تابع الرد في هذه المحادثة.',
       _ => null,
     };
     return AppCard.rows([
       LineRow(
-        title: 'طلب ${ticket.id} · ${ticket.status.label}',
+        title: 'رسالة ${ticket.id} · ${ticket.status.label}',
         detail: [
           if (ticket.number != null) 'طلب ${ticket.number}',
           formatMoment(ticket.openedAt),

@@ -215,7 +215,7 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
         label: 'عمله',
         title: _item.work.label,
         note: [
-          _item.work.text,
+          inOrderWords(_item.work.text),
           for (final power in _item.powers)
             if (_item.work.optional.contains(power)) power.label,
         ].join('، '),

@@ -64,7 +64,7 @@ class BusinessListScreen extends ConsumerWidget {
     }
     final provider = _pages(request);
     return AppScreen(
-      title: request.title,
+      title: inOrderWords(request.title),
       onBack: () => backFromBusiness(context),
       onRefresh: () => ref.refresh(provider.future),
       actions: [

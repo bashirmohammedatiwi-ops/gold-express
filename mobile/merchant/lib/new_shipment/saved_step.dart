@@ -1,5 +1,4 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,7 @@ import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import '../printing/print_screen.dart';
 import '../session/me.dart';
+import '../shipments/order_copy.dart';
 import '../shipments/order_row.dart';
 import '../shipments/pay_lines.dart';
 
@@ -160,15 +160,6 @@ class SavedItem extends StatelessWidget {
   const SavedItem(this.shipment, {super.key});
   final OwnShipment shipment;
 
-  Future<void> _copy(BuildContext context) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: shipment.number));
-      if (context.mounted) showToast(context, 'نُسخ رقم الطلب');
-    } on PlatformException {
-      if (context.mounted) showToast(context, 'تعذّر النسخ. حدّد الرقم وانسخه بيدك');
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
@@ -193,7 +184,7 @@ class SavedItem extends StatelessWidget {
               icon: LucideIcons.copy,
               isSmall: true,
               kind: ButtonKind.plain,
-              onPressed: () => _copy(context),
+              onPressed: () => copyOf(context, 'رقم الطلب', shipment.number),
             ),
           ],
         ),

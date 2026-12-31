@@ -63,7 +63,7 @@ class _AmountAskCardState extends ConsumerState<AmountAskCard> with Submitting {
           [widget.ask.recipientName ?? number, ?widget.ask.description].join('، '),
           style: Texts.strong,
         ),
-        Text(widget.ask.text, style: Texts.body.copyWith(color: palette.goldText)),
+        Text(inOrderWords(widget.ask.text), style: Texts.body.copyWith(color: palette.goldText)),
         if (back != null) Text('يرجع إليك $back', style: Texts.strong),
         Text.rich(
           TextSpan(

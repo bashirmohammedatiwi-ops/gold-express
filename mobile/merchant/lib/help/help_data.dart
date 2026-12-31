@@ -165,7 +165,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
             latest.place != verify.place ||
             latest.mayReport != verify.mayReport ||
             (isCourier && latest.courierName != verify.courierName)) {
-          showToast(context, 'تغيّر الطلب أو صلاحياتك. راجع ما اخترته قبل الإرسال.');
+          showToast(context, 'تغيّرت الرسالة أو صلاحياتك. راجع ما اخترته قبل الإرسال.');
           return;
         }
       }

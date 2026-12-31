@@ -45,7 +45,7 @@ class ChatMessage extends StatelessWidget {
           final day? => 'موعده ${formatDay(day)}',
           null => null,
         },
-        aside: Pill(parcel.title, tone: parcel.tone.pill),
+        aside: Pill(inOrderWords(parcel.title), tone: parcel.tone.pill),
         onTap: () => context.push('/orders/${parcel.number}'),
       ),
     if (fact.opens case final door?)

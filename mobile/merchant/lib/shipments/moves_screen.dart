@@ -49,9 +49,9 @@ class _Timeline extends StatelessWidget {
     return AppCard(
       spacing: 0,
       children: [
-        Text('الحالة الحالية', style: muted),
+        Text('الآن', style: muted),
         Text(
-          shipment.title,
+          inOrderWords(shipment.title),
           style: Texts.title.copyWith(color: shipment.tone.textColor(context.palette)),
         ),
         Text(formatMoment(shipment.statusChangedAt), style: muted),
@@ -59,7 +59,7 @@ class _Timeline extends StatelessWidget {
         ColoredBox(color: context.palette.line, child: const SizedBox(height: 1)),
         const SizedBox(height: 14),
         if (steps.isEmpty)
-          const Text('لا توجد حركات مسجّلة')
+          const Text('لم يحدث شيء بعد')
         else
           for (final (index, step) in steps.reversed.indexed)
             _Event(step, latest: index == 0, oldest: index == steps.length - 1),
@@ -106,8 +106,8 @@ class _Event extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 3,
               children: [
-                if (latest) const Pill('أحدث حركة', tone: PillTone.moving),
-                Text(step.title, style: Texts.strong),
+                if (latest) const Pill('آخر ما حدث', tone: PillTone.moving),
+                Text(inOrderWords(step.title), style: Texts.strong),
                 if (step.by case final by? when by.trim().isNotEmpty) Text(by, style: Texts.body),
                 Text(
                   formatMoment(step.at),

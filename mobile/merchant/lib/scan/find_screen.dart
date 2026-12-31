@@ -1,11 +1,12 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import '../shipments/order_copy.dart';
 import '../shipments/order_row.dart';
+import '../shipments/where.dart';
 import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
 import 'paper_screen.dart';
@@ -100,15 +101,6 @@ class _Found extends ConsumerWidget {
   const _Found(this.shipment);
   final OwnShipmentRow shipment;
 
-  Future<void> _copy(BuildContext context) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: shipment.number));
-      if (context.mounted) showToast(context, 'نُسخ رقم الطلب');
-    } on PlatformException {
-      if (context.mounted) showToast(context, 'تعذّر النسخ. حدّد الرقم وانسخه يدويًا');
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final OwnShipmentRow(:number, :recipientName, :governorate, :areaName) = shipment;
@@ -132,7 +124,7 @@ class _Found extends ConsumerWidget {
               icon: LucideIcons.copy,
               isSmall: true,
               kind: ButtonKind.plain,
-              onPressed: () => _copy(context),
+              onPressed: () => copyOf(context, 'رقم الطلب', number),
             ),
           ],
         ),
@@ -152,11 +144,14 @@ class _Found extends ConsumerWidget {
           '${placeText(governorate, areaName)}، ${priceText(shipment.codAmount)}',
           style: Texts.body.copyWith(color: palette.muted),
         ),
-        Text(shipment.title, style: Texts.strong.copyWith(color: shipment.tone.textColor(palette))),
-        StageLine(shipment.stage, showsNames: true),
-        AppButton('افتحها', kind: ButtonKind.gold, onPressed: () => Navigator.pop(context, true)),
+        Text(whereIs(shipment), style: Texts.strong),
+        if (road.contains(shipment.place))
+          Road([
+            for (final place in road) RoadStop(place.icon, place.label),
+          ], at: road.indexOf(shipment.place)),
+        AppButton('افتحه', kind: ButtonKind.gold, onPressed: () => Navigator.pop(context, true)),
         if (file?.mayPhoto ?? false) TakeParcelPhoto(number, name: recipientName ?? number),
-        AppButton('امسح غيرها', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context)),
+        AppButton('امسح غيره', kind: ButtonKind.quiet, onPressed: () => Navigator.pop(context)),
       ],
     );
   }

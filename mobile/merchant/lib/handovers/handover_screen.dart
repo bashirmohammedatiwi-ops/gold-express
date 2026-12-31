@@ -205,7 +205,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           }),
           aside: switch (_flaws[item.number]) {
             final flaw? => Text(
-              flaw.kind.label,
+              inOrderWords(flaw.kind.label),
               style: Texts.strong.copyWith(color: context.palette.bad),
             ),
             null => null,

@@ -179,7 +179,7 @@ class _Decision extends ConsumerWidget {
                 child: Text(formatNumber(amount), style: Texts.figure.copyWith(fontSize: 50)),
               ),
             ],
-            if (it.why case final why?) Text(why, style: Texts.strong),
+            if (it.why case final why?) Text(inOrderWords(why), style: Texts.strong),
             Text(it.state.label, style: muted),
           ],
         ),

@@ -68,13 +68,13 @@ class AttentionCard extends StatelessWidget {
         ),
         if (oldest != null) ...[
           Text(
-            waiting ? 'أقدم طلب ينتظر ردك' : 'أقدم جواب للمراجعة',
+            waiting ? 'أقدم رسالة تنتظر ردك' : 'أقدم جواب للمراجعة',
             style: Texts.small.copyWith(color: palette.muted),
           ),
           Text(oldest.title, style: Texts.title),
           Text(
             [
-              'طلب ${oldest.id}',
+              'رسالة ${oldest.id}',
               ?oldest.recipientName,
               if (oldest.number != null) 'طلب ${oldest.number}',
               formatMoment(oldest.openedAt),
@@ -82,7 +82,7 @@ class AttentionCard extends StatelessWidget {
             style: Texts.small.copyWith(color: palette.muted),
           ),
           AppButton(
-            waiting ? 'ننتظر ردك · افتح الطلب' : 'أجبنا عنه · راجع الجواب',
+            waiting ? 'ننتظر ردك · افتحها' : 'أجبنا عنها · اقرأ الجواب',
             icon: waiting ? LucideIcons.messageCircle : LucideIcons.circleCheck,
             kind: ButtonKind.gold,
             onPressed: () => context.push('/help/tickets/${oldest.id}'),

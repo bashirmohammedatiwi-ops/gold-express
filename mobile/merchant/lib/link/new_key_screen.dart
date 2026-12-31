@@ -140,7 +140,7 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
         for (final work in _works)
           ChoiceRow(
             work.label,
-            note: work.text,
+            note: inOrderWords(work.text),
             isChosen: work == _work,
             onTap: () => _choose(work: work),
           ),
