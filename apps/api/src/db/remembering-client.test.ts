@@ -1,0 +1,50 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { createWorld, type World } from "../../test/world.ts";
+import { withCodes } from "./remembering-client.ts";
+
+let w: World;
+beforeAll(async () => {
+  w = await createWorld();
+});
+afterAll(() => w.close());
+
+test("الرموز تُكتب في النص ويُعاد ترقيم ما بقي", () => {
+  expect(withCodes("a = $1 and b = $2 and c = $3 or a = $1", ["new", 7, true])).toEqual({
+    text: "a = 'new' and b = $1 and c = 'true' or a = 'new'",
+    values: [7],
+  });
+});
+
+test("ما يكتبه الناس يبقى قيمة", () => {
+  const typed = ["o'brien", "a b", "New", "x", "شحنة", "a;b", "a\\", "07701234567", "", null, 5];
+  for (const value of typed)
+    expect(withCodes("a = $1", [value])).toEqual({ text: "a = $1", values: [value] });
+});
+
+test("القاعدة تفهم الرمز كما كانت تفهم القيمة", async () => {
+  const [row] = await w.db.asSystem(async (tx) => {
+    const { rows } = await tx.execute(sql`select ${"new"} as code, ${true}::boolean as yes,
+      ${"ready"} = any(array['ready']) as listed, ${12}::int as number, ${"o'brien"}::text as name,
+      jsonb_build_object('state', ${"done"}::text) as json`);
+    return rows;
+  });
+  expect(row).toEqual({
+    ...{ code: "new", yes: true, listed: true, number: 12, name: "o'brien" },
+    json: { state: "done" },
+  });
+});
+
+// الخطة العامة لا ترى القيم، فلا تستعمل فهرساً شرطه حالة إلا إذا كانت الحالة في النص
+test("خطة محفوظة لحالة واحدة تقرأ من فهرسها", async () => {
+  const plan = await w.db.asSystem(async (tx) => {
+    await tx.execute(sql`set local plan_cache_mode = force_generic_plan`);
+    await tx.execute(sql`set local enable_seqscan = off`);
+    const { rows } = await tx.execute<{ "QUERY PLAN": string }>(
+      sql`explain (generic_plan) select id from shipments where status = ${"at_warehouse"}
+        and current_branch_id = ${w.basra.id}`,
+    );
+    return rows.map((row) => row["QUERY PLAN"]).join("\n");
+  });
+  expect(plan).toMatch(/shipments_(stored|open)_idx/);
+});
