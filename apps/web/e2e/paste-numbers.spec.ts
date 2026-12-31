@@ -1,6 +1,6 @@
 import { MOST_BULK, shipmentNumber } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
-import { createShipment, MANAGER, storeShipment } from "./helpers.ts";
+import { createShipment, fitsPhone, MANAGER, storeShipment } from "./helpers.ts";
 
 test.use({ storageState: MANAGER.session });
 const first = shipmentNumber(10701);
@@ -172,6 +172,57 @@ test("يستبعد الخادم شحنة لم تدخل المخزن عند ال�
     "href",
     new RegExp(`numbers=${stored}&`),
   );
+});
+
+test("عمود الأرقام من ملف Excel أو CSV: يُقرأ في الجهاز، وبالحد نفسه، وما لا يُفتح يُقال", async ({
+  page,
+}) => {
+  const stored = await storeShipment(page);
+  // ملفنا نحن: عنوان الكشف فوق الجدول، والأرقام في عمود من أعمدة كثيرة
+  const sheet = await page.request.get(`/api/exports/shipments?format=xlsx&q=${stored}`);
+  expect(sheet.ok(), await sheet.text()).toBe(true);
+  await page.goto(link);
+  await page.getByRole("button", { name: "حدد", exact: true }).click();
+  await page.getByRole("button", { name: "الصق أرقام الشحنات" }).click();
+  const dialog = page.getByRole("dialog", { name: "تحديد بالأرقام" });
+  const field = dialog.getByLabel("أرقام الشحنات");
+  const pick = (name: string, buffer: Buffer) =>
+    dialog.getByLabel("ملف الأرقام").setInputFiles({ name, mimeType: "", buffer });
+  const uploads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") uploads.push(new URL(request.url()).pathname);
+  });
+
+  await pick("شحناتنا.xlsx", await sheet.body());
+  await expect(field).toHaveValue(new RegExp(`^${stored}(\\n|$)`));
+  await expect(dialog.getByText(/أخذنا عمود الأرقام من «شحناتنا.xlsx»/)).toBeVisible();
+  await fitsPhone(page, "numbers-from-file");
+  expect(uploads).toEqual([]);
+
+  // يُسحب إلى النافذة. فيه عمود هواتف وعمود مبالغ، ورقم كتبه أحد ناقصاً
+  const csv = `الزبون;الهاتف;رقم الشحنة\nأم حسين;07701234567;${stored}\nعلي;07701234568;12345\n`;
+  await dialog.getByText("خذها من ملف").evaluate((button, text) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([text], "كشف.csv"));
+    button.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+  }, csv);
+  await expect(field).toHaveValue(`${stored}\n12345`);
+  await expect(dialog.getByText("غير صالحة (1)")).toBeVisible();
+
+  // فوق الحد، وبلا أرقام، وتالف: السبب مكتوب، وما في الحقل باقٍ
+  const many = Array.from({ length: MOST_BULK + 1 }, (_, i) => shipmentNumber(10800 + i));
+  await pick("كثير.csv", Buffer.from(many.join("\n")));
+  await expect(dialog.getByRole("alert")).toContainText(`افحص حتى ${MOST_BULK}`);
+  await pick("هواتف.csv", Buffer.from("الهاتف\n07701234567\n"));
+  await expect(dialog.getByRole("alert")).toContainText("لا أرقام شحنات في هذا الملف");
+  await pick("تالف.xlsx", Buffer.from("PK\u0003\u0004 not a sheet"));
+  await expect(dialog.getByRole("alert")).toContainText("لم نستطع فتح الملف");
+  await fitsPhone(page, "numbers-file-refused");
+  await expect(field).toHaveValue(`${stored}\n12345`);
+
+  await dialog.getByRole("button", { name: "افحص الأرقام" }).click();
+  await dialog.getByRole("button", { name: "أضف إلى التحديد (1)" }).click();
+  await expect(page.getByRole("checkbox", { name: `تحديد ${stored}` })).toBeChecked();
 });
 
 test("إذا تأخر الفحص ثم تغيّر النص فلا تدخل الأرقام السابقة في التحديد", async ({ page }) => {
