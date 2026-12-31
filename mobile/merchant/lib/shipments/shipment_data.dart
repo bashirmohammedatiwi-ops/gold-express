@@ -157,6 +157,13 @@ final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int
   return OwnQuote.fromJson(quote).fee;
 });
 
+/// تتبع الوجهة والمتجر وهو يكتب، ولا يُسأل السيرفر عنها لمن لا يراها
+int? watchFee(WidgetRef ref, {required int? storeId, required OwnArea? area}) {
+  if (area == null || !ref.watch(nowProvider).can(MemberPower.feeRead)) return null;
+  final quote = ref.watch(quoteProvider((storeId: storeId, areaId: area.id)));
+  return quote is AsyncData<int> ? quote.value : null;
+}
+
 /// بعد إنشاء شحنة أو تغييرها أو إلغائها
 void refreshShipments(WidgetRef ref) => ref
   ..invalidate(ordersProvider)

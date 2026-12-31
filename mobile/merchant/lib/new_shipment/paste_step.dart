@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shipments/shipment_data.dart';
-import 'step_frame.dart';
 
-/// يلصق رسالة الزبون كما وصلته، ثم يراجع ما قرأناه منها
+/// يلصق رسالة الزبون كما وصلته، فتمتلئ منها خانات الطلب ويراجعها
 class PasteStep extends ConsumerStatefulWidget {
-  const PasteStep({super.key, required this.onRead, required this.onBack});
+  const PasteStep({super.key, required this.ways, required this.onRead, required this.onBack});
+  final Widget ways;
   final void Function(String text, MessageReading message, List<OwnArea> areas) onRead;
   final VoidCallback onBack;
 
@@ -58,13 +58,15 @@ class _PasteStepState extends ConsumerState<PasteStep> with Submitting {
   }
 
   @override
-  Widget build(BuildContext context) => StepFrame(
-    at: 0,
+  Widget build(BuildContext context) => AppScreen(
+    title: 'طلب جديد',
     onBack: widget.onBack,
+    below: widget.ways,
     footer: [
       ?failureNotice,
       AppButton(
-        'رتّبها',
+        'املأ الطلب منها',
+        icon: LucideIcons.check,
         kind: ButtonKind.gold,
         isBusy: isBusy,
         onPressed: _message.text.trim().isEmpty ? null : _read,
@@ -74,10 +76,9 @@ class _PasteStepState extends ConsumerState<PasteStep> with Submitting {
       AppField(
         'رسالة الزبون',
         controller: _message,
-        isOnHero: true,
         lines: 6,
         error: errorOf('text'),
-        hint: 'الصقها كما وصلتك. نرتبها، وأنت تراجعها قبل الحفظ',
+        hint: 'نأخذ منها الهاتف والاسم والعنوان والمبلغ، وتراجعها قبل الحفظ.',
         onChanged: (_) => setState(() {}),
       ),
     ],

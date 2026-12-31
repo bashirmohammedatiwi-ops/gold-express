@@ -8,15 +8,29 @@ String areaText(OwnArea area) => '${area.name}، ${area.governorate.label}';
 
 /// المنطقة من قائمتنا دائماً، ومعها محافظتها، فلا يلتبس اسمان متشابهان
 class AreaField extends StatelessWidget {
-  const AreaField({super.key, required this.area, required this.onChosen, this.error});
+  const AreaField({
+    super.key,
+    required this.area,
+    required this.onChosen,
+    this.governorate,
+    this.error,
+  });
   final OwnArea? area;
+
+  /// مناطقها أولاً. ومن كتب اسم غيرها يجدها أيضاً
+  final Governorate? governorate;
   final ValueChanged<OwnArea> onChosen;
   final String? error;
 
   Future<void> _choose(BuildContext context) async {
-    final chosen = await showSheet<OwnArea>(context, title: 'المنطقة', child: const _AreaSearch());
+    final chosen = await showSheet<OwnArea>(context, title: _name, child: _AreaSearch(governorate));
     if (chosen != null && context.mounted) onChosen(chosen);
   }
+
+  String get _name => switch (governorate) {
+    final governorate? => 'المنطقة في ${governorate.label}',
+    null => 'المنطقة',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +40,7 @@ class AreaField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text('المنطقة', style: Texts.body.copyWith(fontWeight: FontWeight.w600)),
+        Text(_name, style: Texts.body.copyWith(fontWeight: FontWeight.w600)),
         Semantics(
           button: true,
           child: InkWell(
@@ -44,7 +58,11 @@ class AreaField extends StatelessWidget {
                 ),
               ),
               child: Text(
-                area == null ? 'اختر من القائمة' : areaText(area),
+                switch (area) {
+                  null => 'اختر المنطقة',
+                  final area when area.governorate == governorate => area.name,
+                  final area => areaText(area),
+                },
                 style: Texts.body.copyWith(
                   fontSize: 17,
                   color: area == null ? palette.muted : palette.ink,
@@ -60,7 +78,8 @@ class AreaField extends StatelessWidget {
 }
 
 class _AreaSearch extends ConsumerStatefulWidget {
-  const _AreaSearch();
+  const _AreaSearch(this.governorate);
+  final Governorate? governorate;
   @override
   ConsumerState<_AreaSearch> createState() => _AreaSearchState();
 }
@@ -74,15 +93,20 @@ class _AreaSearchState extends ConsumerState<_AreaSearch> {
 
   /// «البصرة حي الحسين» و«الحسين البصرة» يبحثان في الحقلين معاً.
   Iterable<OwnArea> _results(List<OwnArea> areas) {
-    if (_terms.isEmpty) return areas;
+    final own = widget.governorate;
+    if (_terms.isEmpty) return areas.where((area) => own == null || area.governorate == own);
     if (!identical(areas, _source)) {
       _labels.clear();
       _source = areas;
     }
-    return areas.where((area) {
+    final found = areas.where((area) {
       final label = _labels.putIfAbsent(area.id, () => foldArabic(areaText(area)));
       return _terms.every((term) => label.contains(term));
-    });
+    }).toList();
+    return [
+      ...found.where((area) => area.governorate == own),
+      ...found.where((area) => area.governorate != own),
+    ];
   }
 
   @override
@@ -91,7 +115,7 @@ class _AreaSearchState extends ConsumerState<_AreaSearch> {
     spacing: 10,
     children: [
       SearchBox(
-        hint: 'اسم المنطقة أو المحافظة',
+        hint: widget.governorate == null ? 'اسم المنطقة أو المحافظة' : 'اسم المنطقة',
         autofocus: true,
         onSearch: (text) => setState(() {
           _terms = foldArabic(text)

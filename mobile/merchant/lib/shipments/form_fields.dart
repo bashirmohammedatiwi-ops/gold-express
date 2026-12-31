@@ -1,15 +1,14 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../session/me.dart';
-import 'area_field.dart';
-import 'shipment_data.dart';
 import 'shipment_form.dart';
 
 typedef ErrorOf = String? Function(String field);
 
-/// ما بقي ناقصاً، فوق زر لا يعمل حتى يكتمل
+/// يعلّم مكان الخانة في الشاشة، فننزل إليها إذا كان الخطأ فيها
+typedef Spot = Widget Function(String field, Widget child);
+
+/// ما بقي ناقصاً، فوق زر الحفظ
 class Missing extends StatelessWidget {
   const Missing(this.text, {super.key});
   final String text;
@@ -21,119 +20,83 @@ class Missing extends StatelessWidget {
   );
 }
 
-/// من هو وأين. onChanged يعيد رسم الشاشة ليظهر ما بقي ناقصاً
-class CustomerFields extends StatelessWidget {
-  const CustomerFields(this.form, {super.key, required this.errorOf, required this.onChanged});
+/// خطأ في اختيار، تحته كما هو تحت خانات الكتابة
+class Fault extends StatelessWidget {
+  const Fault(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: Texts.small.copyWith(color: context.palette.bad, fontWeight: FontWeight.w700),
+  );
+}
+
+String missingText(int count) => switch (count) {
+  1 => 'بقيت خانة واحدة',
+  2 => 'بقيت خانتان',
+  _ when count <= 10 => 'بقيت $count خانات',
+  _ => 'بقيت $count خانة',
+};
+
+String belowFeeText(int fee, int amount) =>
+    'أقل من أجرة التوصيل ${formatNumber(fee)}. يُسجل عليك ${formatNumber(fee - amount)}';
+
+/// عليها يُحسب التعويض. لازمة لما لا مبلغ عليه، ولما زاد مبلغه
+class ValueField extends StatelessWidget {
+  const ValueField(this.form, {super.key, required this.errorOf, required this.onChanged});
   final ShipmentForm form;
   final ErrorOf errorOf;
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    spacing: 14,
-    children: [
-      AppField(
-        'اسم الزبون',
-        controller: form.name,
-        error: errorOf('recipientName'),
-        onChanged: (_) => onChanged(),
-      ),
-      AreaField(
-        area: form.area,
-        error: errorOf('areaId'),
-        onChosen: (area) {
-          form.area = area;
-          onChanged();
-        },
-      ),
-      AppField(
-        'أقرب نقطة دالة',
-        controller: form.address,
-        error: errorOf('address'),
-        hint: 'شارع أو جامع أو مدرسة، ولون الباب',
-        onChanged: (_) => onChanged(),
-      ),
-      AppField(
-        'رقم بديل، اختياري',
-        controller: form.phone2,
-        kind: FieldKind.phone,
-        error: errorOf('recipientPhone2'),
-        onChanged: (_) => onChanged(),
-      ),
-    ],
+  Widget build(BuildContext context) => AppField(
+    form.needsValue ? 'قيمة البضاعة' : 'قيمة البضاعة، اختيارية',
+    controller: form.value,
+    kind: FieldKind.amount,
+    error: errorOf('declaredValue'),
+    hint: 'نعوضك بها إذا ضاعت أو تلفت',
+    onChanged: (_) => onChanged(),
   );
 }
 
-/// كم يدفع الزبون، وكم يصل التاجر، وما يُكتب أحياناً
-class AmountFields extends StatelessWidget {
-  const AmountFields(this.form, {super.key, required this.errorOf, required this.onChanged});
+/// ما يُكتب أحياناً عن الطلب
+class DetailFields extends StatelessWidget {
+  const DetailFields(
+    this.form, {
+    super.key,
+    required this.errorOf,
+    required this.spot,
+    required this.onChanged,
+  });
   final ShipmentForm form;
   final ErrorOf errorOf;
+  final Spot spot;
   final VoidCallback onChanged;
-
-  void _set(TextEditingController field, int amount) {
-    field.text = formatNumber(amount);
-    onChanged();
-  }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      AppField(
-        'المبلغ من الزبون',
-        controller: form.amount,
-        kind: FieldKind.amount,
-        error: errorOf('codAmount'),
-        hint: 'مع أجرة التوصيل. اكتب 0 إذا كانت مدفوعة',
-        onChanged: (_) => onChanged(),
-      ),
-      if (form.likelyAmount case final amount?)
-        AppButton(
-          'تقصد ${formatNumber(amount)}؟',
-          kind: ButtonKind.plain,
-          onPressed: () => _set(form.amount, amount),
-        ),
-      if (form.needsValue)
+      spot(
+        'description',
         AppField(
-          form.codAmount == 0
-              ? 'قيمة البضاعة، لأن الشحنة بلا مبلغ'
-              : 'قيمة البضاعة، لأن المبلغ فوق ${formatNumber(valueNeededAbove)}',
-          controller: form.value,
-          kind: FieldKind.amount,
-          error: errorOf('declaredValue'),
-          hint: 'نعوضك بها إذا ضاعت أو تلفت',
+          'البضاعة',
+          controller: form.description,
+          error: errorOf('description'),
+          hint: 'مثل: قميص أزرق',
+        ),
+      ),
+      spot(
+        'pieces',
+        AppField(
+          'عدد القطع',
+          controller: form.pieces,
+          kind: FieldKind.count,
+          error: errorOf('pieces'),
           onChanged: (_) => onChanged(),
         ),
-      if (form.area case final area?) _Net(form, area),
-      Disclosure(
-        'تفاصيل أكثر',
-        children: [DetailFields(form, errorOf: errorOf, onChanged: onChanged)],
-      ),
-    ],
-  );
-}
-
-/// ما يُكتب أحياناً عن الشحنة
-class DetailFields extends StatelessWidget {
-  const DetailFields(this.form, {super.key, required this.errorOf, required this.onChanged});
-  final ShipmentForm form;
-  final ErrorOf errorOf;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
-    children: [
-      AppField('المحتوى', controller: form.description, error: errorOf('description')),
-      AppField(
-        'عدد القطع',
-        controller: form.pieces,
-        kind: FieldKind.count,
-        error: errorOf('pieces'),
-        onChanged: (_) => onChanged(),
       ),
       const Text('حجم الطرد', style: Texts.strong),
       ChoiceChips<ParcelSize?>(
@@ -149,77 +112,43 @@ class DetailFields extends StatelessWidget {
           onChanged();
         },
       ),
-      if (errorOf('parcelSize') case final error?) Missing(error),
-      AppCard.rows([
-        YesNoRow(
-          'قابل للكسر',
-          isOn: form.fragile,
-          onChange: (isOn) {
-            form.fragile = isOn;
-            onChanged();
-          },
-        ),
-        YesNoRow(
-          'يفتحها الزبون قبل الدفع',
-          isOn: form.allowOpen,
-          onChange: (isOn) {
-            form.allowOpen = isOn;
-            onChanged();
-          },
-        ),
-      ]),
-      if (errorOf('fragile') case final error?) Missing(error),
+      if (errorOf('parcelSize') case final error?) Fault(error),
+      YesNoRow(
+        'قابل للكسر',
+        isOn: form.fragile,
+        onChange: (isOn) {
+          form.fragile = isOn;
+          onChanged();
+        },
+      ),
+      if (errorOf('fragile') case final error?) Fault(error),
+      YesNoRow(
+        'الزبون يفتح الطلب قبل أن يدفع',
+        isOn: form.allowOpen,
+        onChange: (isOn) {
+          form.allowOpen = isOn;
+          onChanged();
+        },
+      ),
+      if (errorOf('allowOpen') case final error?) Fault(error),
       // إذا صارت لازمة سُئل عنها مع المبلغ
       if (!form.needsValue)
+        spot('declaredValue', ValueField(form, errorOf: errorOf, onChanged: onChanged)),
+      spot('notes', AppField('ملاحظة للمندوب', controller: form.notes, error: errorOf('notes'))),
+      spot(
+        'recipientPhone2',
         AppField(
-          'قيمة البضاعة، اختيارية',
-          controller: form.value,
-          kind: FieldKind.amount,
-          error: errorOf('declaredValue'),
-          hint: 'نعوضك بها إذا ضاعت أو تلفت',
+          'هاتف ثانٍ للزبون',
+          controller: form.phone2,
+          kind: FieldKind.phone,
+          error: errorOf('recipientPhone2'),
           onChanged: (_) => onChanged(),
         ),
-      AppField('ملاحظة للمندوب', controller: form.notes, error: errorOf('notes')),
-      AppField('رقم الوصل عندك', controller: form.reference, error: errorOf('reference')),
+      ),
+      spot(
+        'reference',
+        AppField('رقم الوصل عندك', controller: form.reference, error: errorOf('reference')),
+      ),
     ],
   );
-}
-
-String belowFeeText(int fee, int amount) =>
-    'أقل من أجرة التوصيل ${formatNumber(fee)}. يُسجل عليك ${formatNumber(fee - amount)}';
-
-/// الأجرة وما يصل التاجر، لمن يراهما. غيره لا يُسأل السيرفر عنهما أصلاً
-class _Net extends ConsumerWidget {
-  const _Net(this.form, this.area);
-  final ShipmentForm form;
-  final OwnArea area;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(nowProvider).can(MemberPower.feeRead)) return const SizedBox.shrink();
-    final palette = context.palette;
-    final quote = ref.watch(quoteProvider((storeId: form.storeId, areaId: area.id)));
-    final amount = form.codAmount ?? 0;
-    return switch (quote) {
-      AsyncData(value: final fee) when amount > 0 && amount < fee => Notice(
-        belowFeeText(fee, amount),
-        tone: Tone.warn,
-      ),
-      AsyncData(value: final fee) => AppCard(
-        spacing: 4,
-        children: [
-          AmountLine('أجرة التوصيل إلى ${area.governorate.label}', fee),
-          if (amount == 0)
-            const Text('تُحسب عليك، لأن الشحنة مدفوعة')
-          else
-            AmountLine('يصلك بعد التسليم', amount - fee, isMain: true),
-        ],
-      ),
-      AsyncError(:final error) => Notice(
-        error is ApiFailure ? error.message : 'تعذر حساب الأجرة',
-        tone: Tone.bad,
-      ),
-      _ => Text('نحسب الأجرة…', style: TextStyle(color: palette.muted)),
-    };
-  }
 }

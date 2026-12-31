@@ -25,6 +25,7 @@ class AppField extends StatelessWidget {
     this.isOnHero = false,
     this.onChanged,
     this.onSubmitted,
+    this.action,
   });
 
   final String label;
@@ -48,6 +49,9 @@ class AppField extends StatelessWidget {
   final bool isOnHero;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
+
+  /// زر في طرف الحقل، كلصق الرقم
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +127,7 @@ class AppField extends StatelessWidget {
                       widthFactor: 1.8,
                       child: Text('د.ع', style: Texts.body.copyWith(color: palette.muted)),
                     )
-                  : null,
+                  : action,
               contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isMain ? 12 : 15),
               enabledBorder: edge(error == null ? palette.controlLine : palette.bad),
               focusedBorder: edge(isOnHero ? Palette.gold : palette.link, 2),

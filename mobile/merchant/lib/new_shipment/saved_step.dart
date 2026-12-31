@@ -1,122 +1,161 @@
-import 'dart:async';
-
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../handovers/handover_data.dart';
+import '../handovers/tasks.dart';
+import '../printing/print_screen.dart';
+import '../session/me.dart';
 import '../shipments/order_row.dart';
-
-import 'step_frame.dart';
+import '../shipments/pay_lines.dart';
 
 /// ما حُفظ الآن: عند السيرفر برقمه، أو في الهاتف حتى يعود الإنترنت
-typedef JustSaved = ({String name, String place, OwnShipment? shipment});
+typedef JustSaved = ({String name, int? storeId, OwnShipment? shipment});
 
-/// لمحة أنها حُفظت، ثم هاتف التالية وحده. لمسة على الشاشة تتخطاها
-class SavedStep extends StatefulWidget {
-  const SavedStep(this.saved, {super.key, required this.count, required this.onNext, this.onDone});
+/// بعد الحفظ: أين الطلب، وما الذي بقي. كان التاجر لا يعرف هل أُرسل أم بقي عنده،
+/// فهنا جملة واحدة تقولها، وزر واحد للخطوة التالية
+class SavedStep extends ConsumerStatefulWidget {
+  const SavedStep(
+    this.saved, {
+    super.key,
+    required this.entered,
+    required this.onNext,
+    required this.onLater,
+  });
   final JustSaved saved;
-  final int count;
+
+  /// ما أدخله الآن وما زال يراه، الأحدث أولاً
+  final List<OwnShipment> entered;
   final VoidCallback onNext;
 
-  /// غائب لمن لا يطلب المندوب
-  final VoidCallback? onDone;
+  /// يترك الإضافة إلى ما يقصده
+  final ValueChanged<String> onLater;
 
   @override
-  State<SavedStep> createState() => _SavedStepState();
+  ConsumerState<SavedStep> createState() => _SavedStepState();
 }
 
-class _SavedStepState extends State<SavedStep> {
-  static const _glance = Duration(milliseconds: 1200);
-  late final Timer _moving = Timer(_glance, () => _leave(widget.onNext));
-  bool _leaving = false;
+class _SavedStepState extends ConsumerState<SavedStep> {
+  late bool _isPrinted = widget.saved.shipment?.isPrinted ?? false;
 
-  void _leave(VoidCallback action) {
-    if (_leaving) return;
-    _leaving = true;
-    _moving.cancel();
-    action();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _moving;
-  }
-
-  @override
-  void dispose() {
-    _moving.cancel();
-    super.dispose();
+  Future<void> _print(String number) async {
+    final isPrinted = await openPrint(context, [number]);
+    if (mounted && isPrinted) setState(() => _isPrinted = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final (:name, :place, :shipment) = widget.saved;
-    final muted = Texts.small.copyWith(color: context.palette.muted);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _leave(widget.onNext),
-      child: StepFrame(
-        at: 2,
-        footer: [
-          Text(
-            'هاتف الشحنة التالية يُفتح وحده',
-            textAlign: TextAlign.center,
-            style: Texts.small.copyWith(color: Palette.onHeroMuted),
+    final (:name, :storeId, :shipment) = widget.saved;
+    final now = ref.watch(nowProvider);
+    final handsOver = now.can(MemberPower.shipmentsHandover);
+    final place = handsOver && shipment != null
+        ? ref
+              .watch(handoverWorkProvider)
+              .value
+              ?.places
+              .where((one) => one.storeId == storeId)
+              .firstOrNull
+        : null;
+    final pickup = place?.pickup;
+    final next = AppButton(
+      'طلب آخر',
+      icon: LucideIcons.plus,
+      kind: ButtonKind.plain,
+      onPressed: widget.onNext,
+    );
+    return AppScreen(
+      isBlue: true,
+      title: shipment == null ? 'لا إنترنت الآن' : 'طلب رقم ${shipment.number}',
+      footer: [
+        if (shipment != null && !_isPrinted)
+          AppButton(
+            'اطبع الملصق',
+            icon: LucideIcons.printer,
+            kind: ButtonKind.gold,
+            onPressed: () => _print(shipment.number),
+          )
+        else if (shipment != null && handsOver)
+          AppButton(
+            pickup == null
+                ? 'اطلب المندوب (${countOrders(place?.ready ?? 1)})'
+                : 'افتح موعد المندوب',
+            icon: LucideIcons.bike,
+            kind: ButtonKind.gold,
+            onPressed: () => widget.onLater(handPath(storeId)),
           ),
-          if (widget.onDone case final onDone?)
-            AppButton(
-              'أنهيت (${widget.count})، اطبعها واطلب المندوب',
-              kind: ButtonKind.plain,
-              onPressed: () => _leave(onDone),
-            ),
-        ],
-        children: [
-          Center(
-            child: shipment == null
-                ? const Stamp.waiting()
-                : const Stamp.of(LucideIcons.check, tone: Tone.warn),
-          ),
-          Semantics(
-            liveRegion: true,
-            child: Ticket(
-              stub: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 12,
-                children: [
-                  Text(shipment?.number ?? 'في هاتفك، وتُرسل وحدها', style: muted),
-                  if (shipment?.net case final net? when net > 0)
-                    Text(
-                      'يصلك ${formatNumber(net)}',
-                      style: Texts.strong.copyWith(color: context.palette.good),
-                    ),
-                ],
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(child: next),
+            Expanded(
+              child: AppButton(
+                'لاحقاً',
+                kind: ButtonKind.plain,
+                onPressed: () => widget.onLater('/'),
               ),
-              children: [
-                Text('حُفظت $name', style: Texts.title),
-                Text(shipment == null ? 'لا إنترنت الآن' : place, style: muted),
-              ],
             ),
+          ],
+        ),
+      ],
+      children: [
+        Milestone(
+          'حُفظ طلب $name',
+          stamp: shipment == null ? const Stamp.waiting() : const Stamp(),
+          text: shipment == null
+              ? 'في هاتفك الآن. يُرسل إلينا وحده عندما يعود الإنترنت.'
+              : pickup != null && _isPrinted
+              ? 'الطلب عندك الآن، ويأخذه المندوب مع غيره'
+              : 'الطلب عندك الآن، ولم يُرسل بعد',
+        ),
+        AppCard(children: [NumberedSteps(_steps(shipment, pickup, handsOver: handsOver))]),
+        if (shipment case final order? when now.can(MemberPower.feeRead))
+          AppCard(
+            children: [PayLines(pays: order.codAmount, fee: order.fee, net: order.net)],
           ),
-          if (widget.count > 0)
-            AppCard(
-              children: [
-                Row(
-                  children: [
-                    const Expanded(child: Text('أدخلتها الآن', style: Texts.strong)),
-                    Text('${widget.count}', style: Texts.title),
-                  ],
-                ),
-              ],
-            ),
+        if (widget.entered.length > 1) ...[
+          SectionTitle('أضفتها الآن (${formatNumber(widget.entered.length)})', isOnHero: true),
+          AppCard.rows([for (final one in widget.entered.take(_most)) SavedItem(one)]),
         ],
-      ),
+      ],
     );
   }
+
+  static const _most = 5;
+
+  List<NumberedStep> _steps(
+    OwnShipment? shipment,
+    OwnPickup? pickup, {
+    required bool handsOver,
+  }) => [
+    NumberedStep('كتبت الطلب', state: StepMark.done, note: shipment == null ? 'في هاتفك' : null),
+    NumberedStep(
+      'اطبع ملصقه والصقه',
+      state: _isPrinted
+          ? StepMark.done
+          : shipment == null
+          ? StepMark.later
+          : StepMark.now,
+      note: _isPrinted
+          ? 'طُبع'
+          : shipment == null
+          ? 'بعد أن يعود الإنترنت'
+          : 'حتى يعرف المندوب لمن الطلب',
+    ),
+    NumberedStep(
+      'المندوب يأخذه منك',
+      state: _isPrinted && pickup == null && handsOver ? StepMark.now : StepMark.later,
+      note: switch (pickup) {
+        _ when !handsOver => 'يطلبه من يسلّم الطلبات عندكم',
+        null => 'لم تطلب المندوب بعد',
+        final pickup => '${pickupText(pickup)}. هذا الطلب ضمنه.',
+      },
+    ),
+  ];
 }
 
-/// يبقى الرقم متاحًا بعد انقضاء لمحة الحفظ ولا ينسخ بيانات الزبون معه.
+/// ما أضافه الآن: يفتحه، أو ينسخ رقمه ليرسله. لا ينسخ بيانات الزبون معه
 class SavedItem extends StatelessWidget {
   const SavedItem(this.shipment, {super.key});
   final OwnShipment shipment;
@@ -124,9 +163,9 @@ class SavedItem extends StatelessWidget {
   Future<void> _copy(BuildContext context) async {
     try {
       await Clipboard.setData(ClipboardData(text: shipment.number));
-      if (context.mounted) showToast(context, 'نُسخ رقم الشحنة');
+      if (context.mounted) showToast(context, 'نُسخ رقم الطلب');
     } on PlatformException {
-      if (context.mounted) showToast(context, 'تعذّر النسخ. حدّد الرقم وانسخه يدويًا');
+      if (context.mounted) showToast(context, 'تعذّر النسخ. حدّد الرقم وانسخه بيدك');
     }
   }
 
@@ -137,9 +176,9 @@ class SavedItem extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LineRow(
-          title: shipment.recipientName ?? 'شحنة',
+          title: shipment.recipientName ?? 'طلب',
           note: placeText(shipment.governorate, shipment.areaName),
-          label: shipment.codAmount == 0 ? 'مدفوعة' : formatNumber(shipment.codAmount),
+          label: priceText(shipment.codAmount),
           onTap: () => context.push('/orders/${shipment.number}'),
         ),
         Wrap(

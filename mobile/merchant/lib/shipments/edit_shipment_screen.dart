@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../handovers/handover_data.dart';
+import '../new_shipment/amount_card.dart';
+import '../new_shipment/customer_card.dart';
+import '../new_shipment/details_card.dart';
 import 'form_fields.dart';
+import 'form_spots.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
 import 'shipment_form.dart';
@@ -45,7 +49,7 @@ class _Edit extends ConsumerStatefulWidget {
   ConsumerState<_Edit> createState() => _EditState();
 }
 
-class _EditState extends ConsumerState<_Edit> with Submitting {
+class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
   late final _form = ShipmentForm.of(widget.shipment, widget.areas);
 
   @override
@@ -54,18 +58,25 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
     super.dispose();
   }
 
-  String? get _problem =>
-      (_form.isPhoneReady ? null : 'الهاتف 11 رقماً ويبدأ بـ07') ??
-      _form.customerProblem ??
-      _form.amountProblem;
+  bool _tried = false;
+
+  String? _errorOf(String field) => errorOf(field) ?? (_tried ? _form.problems[field] : null);
 
   Future<void> _save() async {
+    if (_form.problems.keys.firstOrNull case final missing?) {
+      setState(() => _tried = true);
+      return showSpot(missing);
+    }
     final isSaved = await submit(
       () => ref
           .read(apiProvider)
           .put('/merchant-app/shipments/${widget.shipment.number}', _form.toJson()),
     );
-    if (!isSaved || !mounted) return;
+    if (!mounted) return;
+    if (!isSaved) {
+      if (failure?.fields.keys.firstOrNull case final field?) showSpot(field);
+      return;
+    }
     refreshReadyShipments(ref);
     showToast(context, 'حُفظ التعديل');
     backToOrders(context);
@@ -104,36 +115,34 @@ class _EditState extends ConsumerState<_Edit> with Submitting {
   void _redraw() => setState(() {});
 
   @override
-  Widget build(BuildContext context) => AppScreen(
-    title: 'تعديل الشحنة',
-    subtitle: widget.shipment.recipientName ?? widget.shipment.number,
-    onBack: () => backToOrders(context),
-    footer: [
-      if (_problem case final problem?) Missing(problem),
-      AppButton(
-        'احفظ التعديل',
-        kind: ButtonKind.gold,
-        isBusy: isBusy,
-        onPressed: _problem == null ? _save : null,
-      ),
-    ],
-    children: [
-      AppField(
-        'هاتف الزبون',
-        controller: _form.phone,
-        kind: FieldKind.phone,
-        error: errorOf('recipientPhone'),
-        onChanged: (_) => _redraw(),
-      ),
-      CustomerFields(_form, errorOf: errorOf, onChanged: _redraw),
-      AmountFields(_form, errorOf: errorOf, onChanged: _redraw),
-      ?failureNotice,
-      AppButton(
-        'ألغِ الشحنة',
-        icon: LucideIcons.x,
-        kind: ButtonKind.danger,
-        onPressed: isBusy ? null : _askCancel,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    _form.fee = watchFee(ref, storeId: _form.storeId, area: _form.area);
+    return AppScreen(
+      title: 'تعديل الطلب',
+      subtitle: 'لم يأخذه المندوب بعد، فتعدّل ما تريد',
+      onBack: () => backToOrders(context),
+      footer: [
+        ?failureNotice,
+        if (_tried && _form.problems.isNotEmpty) Missing(missingText(_form.problems.length)),
+        AppButton(
+          'احفظ التعديل',
+          icon: LucideIcons.check,
+          kind: ButtonKind.gold,
+          isBusy: isBusy,
+          onPressed: _save,
+        ),
+      ],
+      children: [
+        CustomerCard(_form, errorOf: _errorOf, spot: spot, looksUp: false, onChanged: _redraw),
+        AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
+        DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
+        AppButton(
+          'ألغِ الشحنة',
+          icon: LucideIcons.x,
+          kind: ButtonKind.danger,
+          onPressed: isBusy ? null : _askCancel,
+        ),
+      ],
+    );
+  }
 }

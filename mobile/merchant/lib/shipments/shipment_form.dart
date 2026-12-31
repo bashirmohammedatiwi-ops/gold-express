@@ -15,7 +15,7 @@ class ShipmentForm {
     area = areas.where((one) => one.id == shipment.areaId).firstOrNull;
     address.text = shipment.address;
     phone2.text = shipment.recipientPhone2 ?? '';
-    amount.text = formatNumber(shipment.codAmount);
+    _total = shipment.codAmount;
     value.text = shipment.declaredValue == null ? '' : formatNumber(shipment.declaredValue!);
     pieces.text = '${shipment.pieces}';
     description.text = shipment.description ?? '';
@@ -36,7 +36,7 @@ class ShipmentForm {
     area = areas.where((one) => one.id == fields['areaId']).firstOrNull;
     address.text = fields['address'] as String;
     phone2.text = fields['recipientPhone2'] as String? ?? '';
-    amount.text = amountOf('codAmount');
+    _total = fields['codAmount'] as int?;
     value.text = amountOf('declaredValue');
     pieces.text = '${fields['pieces']}';
     description.text = fields['description'] as String;
@@ -57,30 +57,50 @@ class ShipmentForm {
   final notes = TextEditingController();
   final reference = TextEditingController();
   int? _storeId;
+
+  /// الزبون دفع للتاجر من قبل، فلا نأخذ منه شيئاً
+  bool isPrepaid = false;
+
+  /// كتب ثمن بضاعته وحده، فنزيد عليه أجرة [fee]
+  bool addsFee = false;
+
+  /// أجرة وجهته الآن. فارغة حتى تصل من السيرفر، ولمن لا يراها
+  int? fee;
   int? channelId;
   bool fragile = false;
   ParcelSize? parcelSize;
   OwnArea? _area;
-  int? _withFee;
 
   int? get storeId => _storeId;
   set storeId(int? id) {
     if (id == _storeId) return;
     channelId = null;
-    _dropQuote();
+    fee = null;
     _storeId = id;
   }
 
   OwnArea? get area => _area;
   set area(OwnArea? next) {
-    if (_area?.id != next?.id) _dropQuote();
+    // أجرة وجهة سابقة لا تدخل في مبلغ وجهة أخرى
+    if (_area?.id != next?.id) fee = null;
     _area = next;
+    if (next != null) _governorate = next.governorate;
   }
 
-  /// لا تبقى أجرة الوجهة السابقة ضمن المبلغ بعد تغيير المتجر أو المنطقة.
-  void _dropQuote() {
-    if (_withFee != null && codAmount == _withFee) amount.clear();
-    _withFee = null;
+  Governorate? _governorate;
+
+  /// يختارها أولاً، فتضيق قائمة المناطق
+  Governorate? get governorate => _governorate;
+  set governorate(Governorate? next) {
+    if (_area != null && _area!.governorate != next) area = null;
+    _governorate = next;
+  }
+
+  /// مبلغ محفوظ: يدخل فيه كل شيء، فلا أجرة تُزاد عليه
+  set _total(int? amount) {
+    addsFee = false;
+    isPrepaid = amount == 0;
+    this.amount.text = amount == null || amount == 0 ? '' : formatNumber(amount);
   }
 
   /// القالب يصف البضاعة فقط، ولا يحمل بيانات زبون أو وصل.
@@ -89,9 +109,13 @@ class ShipmentForm {
     if (template.addsFee && (fee == null || area == null)) {
       throw StateError('تحتاج أجرة التوصيل الحالية');
     }
-    final total = template.codAmount + (template.addsFee ? fee! : 0);
-    _withFee = template.addsFee ? total : null;
-    amount.text = formatNumber(total);
+    _total = template.codAmount;
+    if (template.addsFee) {
+      this.fee = fee;
+      isPrepaid = false;
+      addsFee = true;
+      amount.text = formatNumber(template.codAmount);
+    }
     value.clear();
     description.text = template.description ?? '';
     pieces.text = template.pieces.toString();
@@ -105,9 +129,6 @@ class ShipmentForm {
   /// بيانات الزبون بعد الموافقة، والهاتف الذي هي له. أكثر من واحد إذا اختلف الاسم أو العنوان
   List<CustomerAddress>? known;
   String? _knownPhone;
-
-  bool get hasCustomer =>
-      area != null || name.text.trim().isNotEmpty || address.text.trim().isNotEmpty;
 
   /// ما امتلأ من [used] وحده
   CustomerAddress? used;
@@ -163,20 +184,27 @@ class ShipmentForm {
     name.text = message.name ?? '';
     address.text = message.landmark ?? '';
     area = areas.where((one) => one.id == message.areaId).firstOrNull;
-    amount.text = message.codAmount == null ? '' : formatNumber(message.codAmount!);
+    _total = message.codAmount;
     _filled.clear();
     _isAreaFilled = false;
     dropOldCustomer();
   }
 
-  int? get codAmount => int.tryParse(digitsOf(amount.text));
+  int? get _typed => int.tryParse(digitsOf(amount.text));
+
+  /// ما يأخذه المندوب من الزبون. فارغ حتى يُكتب، وحتى تُعرف الأجرة إذا كانت تُزاد عليه
+  int? get codAmount => switch (_typed) {
+    _ when isPrepaid => 0,
+    final typed? when addsFee => fee == null ? null : typed + fee!,
+    final typed => typed,
+  };
   int? get _declaredValue => int.tryParse(digitsOf(value.text));
 
   bool get needsValue => codAmount == 0 || (codAmount ?? 0) > valueNeededAbove;
 
   /// «45» يقصد به صاحبه 45,000
-  int? get likelyAmount => switch (codAmount) {
-    final typed? when typed > 0 && typed < leastAmount => typed * leastAmount,
+  int? get likelyAmount => switch (_typed) {
+    final typed? when !isPrepaid && typed > 0 && typed < leastAmount => typed * leastAmount,
     _ => null,
   };
 
@@ -189,34 +217,35 @@ class ShipmentForm {
     return isRightSoFar ? null : 'الهاتف 11 رقماً ويبدأ بـ07';
   }
 
-  String? get customerProblem => switch (null) {
-    _ when name.text.trim().length < 2 => 'اكتب اسم الزبون',
-    _ when area == null => 'اختر المنطقة من القائمة',
-    _ when address.text.trim().length < 3 => 'اكتب أقرب نقطة دالة',
-    _ when phone2.text.isNotEmpty && !isMobile(phone2.text) => 'الرقم البديل 11 رقماً ويبدأ بـ07',
-    _ => null,
-  };
+  /// ما ينقص كل خانة، باسمها في السيرفر، وبترتيبها في الشاشة
+  Map<String, String> get problems {
+    final value = _declaredValue;
+    return {
+      if (!isPhoneReady) 'recipientPhone': 'اكتب 11 رقماً تبدأ بـ07',
+      if (name.text.trim().length < 2) 'recipientName': 'اكتب اسم الزبون',
+      if (area == null) 'areaId': 'اختر المنطقة من القائمة',
+      if (address.text.trim().length < 3) 'address': 'اكتب أقرب نقطة دالة',
+      'codAmount': ?codProblem,
+      if (needsValue && value == null)
+        'declaredValue': 'اكتب قيمة البضاعة'
+      else if (value != null && (value == 0 || value < (codAmount ?? 0) || value % cashStep != 0))
+        'declaredValue': 'قيمة البضاعة لا تقل عن المبلغ، ومن مضاعفات $cashStep',
+      if ((int.tryParse(pieces.text) ?? 0) < 1) 'pieces': 'اكتب عدد القطع',
+      if (phone2.text.isNotEmpty && !isMobile(phone2.text))
+        'recipientPhone2': 'اكتب 11 رقماً تبدأ بـ07',
+    };
+  }
 
   /// ما ينقص المبلغ من الزبون وحده
   String? get codProblem => switch (codAmount) {
-    null => 'اكتب المبلغ، أو 0 للمدفوعة',
+    _ when isPrepaid => null,
+    _ when _typed == null => 'اكتب المبلغ',
     _ when likelyAmount != null => 'اكتب المبلغ كاملاً',
+    // الأجرة لم تصل بعد، أو لا تصل بلا إنترنت
+    null => area == null ? 'اختر المنطقة لنزيد أجرتها' : 'لا نعرف الأجرة الآن. اكتب المبلغ معها',
     final amount when amount % cashStep != 0 => 'المبلغ من مضاعفات $cashStep',
     _ => null,
   };
-
-  String? get amountProblem {
-    final amount = codAmount ?? 0;
-    final value = _declaredValue;
-    return switch (null) {
-      _ when codProblem != null => codProblem,
-      _ when needsValue && value == null => 'اكتب قيمة البضاعة',
-      _ when value != null && (value == 0 || value < amount || value % cashStep != 0) =>
-        'قيمة البضاعة لا تقل عن المبلغ، ومن مضاعفات $cashStep',
-      _ when (int.tryParse(pieces.text) ?? 0) < 1 => 'اكتب عدد القطع',
-      _ => null,
-    };
-  }
 
   Map<String, Object?> toJson({bool creating = false}) => {
     if (creating && channelId != null) 'channelId': channelId,
