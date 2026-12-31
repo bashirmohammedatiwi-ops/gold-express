@@ -134,15 +134,18 @@ async function groupsOf(tx: Tx, actor: Actor, query: EnteredReportQuery): Promis
         max(${ENTRIES.lastId}) as sample
       from ${await entries(tx, actor, query)} group by ${key}`,
   );
-  // المفتوح قليل وله فهرسه، فيُبدأ منه
+  // المفتوح قليل وله فهرسه، فيُبدأ منه ويُسأل عن دخول كل واحدة. بلا lateral تقرأ القاعدة ما دخل في الشهر كله
   const one = KEY_OF_ONE[query.by];
   const { rows: waiting } = await tx.execute<{ key: string | null; n: number }>(
     sql`select ${one}::text as key, count(*)::int as n
       from (select ${shipmentFacts.id} from ${shipmentFacts}
         where ${shipmentFacts.status} in ('new', 'picked_up')
           and ${and(...onDays(shipmentFacts.createdAt, query.from, query.to))} offset 0) as fresh
-      join ${entryFacts} on ${entryFacts.shipmentId} = fresh.id
-      where ${and(wanted(actor, query)(entryFacts), ...onDays(entryFacts.at, query.from, query.to))}
+      cross join lateral (select * from ${entryFacts} where ${and(
+        sql`${entryFacts.shipmentId} = fresh.id`,
+        ...onDays(entryFacts.at, query.from, query.to),
+        wanted(actor, query)(entryFacts),
+      )} offset 0) as ${sql.identifier("entry_facts")}
       group by ${one}`,
   );
   const notStored = new Map(waiting.map((row) => [row.key, row.n]));

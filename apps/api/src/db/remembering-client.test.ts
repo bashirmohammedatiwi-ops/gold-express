@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createWorld, type World } from "../../test/world.ts";
-import { withCodes } from "./remembering-client.ts";
+import { learn, nameOf, withCodes } from "./remembering-client.ts";
 
 let w: World;
 beforeAll(async () => {
@@ -47,4 +47,23 @@ test("خطة محفوظة لحالة واحدة تقرأ من فهرسها", asy
     return rows.map((row) => row["QUERY PLAN"]).join("\n");
   });
   expect(plan).toMatch(/shipments_(stored|open)_idx/);
+});
+
+const run = (text: string, times: number[]) => {
+  for (const took of times) learn(text, took);
+  return nameOf(text);
+};
+const twenty = (took: number) => Array.from({ length: 20 }, () => took);
+
+test("الاستعلام السريع المتكرر تُحفظ خطته، والثقيل يُخطط كل مرة", () => {
+  expect(run("quick", twenty(2).slice(1))).toBeUndefined();
+  expect(run("quick", [900])).toMatch(/^q_[0-9a-f]{32}$/);
+  expect(run("report", twenty(300))).toBeUndefined();
+  expect(run("report", twenty(2))).toBeUndefined();
+});
+
+test("ما ثقُل بعد أن حُفظت خطته يعود إلى التخطيط، ومرة بطيئة وحدها لا تكفي", () => {
+  expect(run("turns", twenty(5))).toBeDefined();
+  expect(run("turns", [...twenty(800).slice(1), 5])).toBeDefined();
+  expect(run("turns", twenty(800))).toBeUndefined();
 });
