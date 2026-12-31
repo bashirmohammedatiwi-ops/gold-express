@@ -13,15 +13,18 @@
 // فراغ أبيض من كل جانب لا يقل عن أربع وحدات حتى لرمز الرقم القصير (21×21).
 #let qr(svg, side) = box(inset: side / 5, fill: white, drawing(svg, width: side, height: side))
 
-// لا يزاحم النص الطويل رقم الطرد أو رموزه. تُقاس الأحرف بعد وصلها في الخط نفسه.
+// لا يزاحم النص الطويل رقم الطرد أو رموزه. يصغر نقطتين أولاً، فنهاية العنوان هي ما يوصل المندوب إلى
+// الباب، ثم يُقص. تُقاس الأحرف بعد وصلها في الخط نفسه.
 #let fit(value, width, height, size) = context {
-  let render(s) = text(size, s)
+  let render(s, of: size - 2pt) = text(of, s)
   // قد يبقى اسم المتجر أو رقم الوصل كلمة واحدة أعرض من العمود.
-  let fits(s) = {
-    measure(render(s), width: width).height <= height and s.split().all(word =>
-      measure(render(word)).width <= width)
+  let fits(s, ..of) = {
+    measure(render(s, ..of), width: width).height <= height and s.split().all(word =>
+      measure(render(word, ..of)).width <= width)
   }
-  if fits(value) { return render(value) }
+  for of in (size, size - 1pt, size - 2pt) {
+    if fits(value, of: of) { return render(value, of: of) }
+  }
   let letters = value.clusters()
   let (low, high) = (0, letters.len())
   while high - low > 1 {

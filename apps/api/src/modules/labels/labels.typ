@@ -68,7 +68,7 @@
   width: 100%, height: 100%, stroke: (top: 0.25mm),
   align(horizon, {
     let rows = (("البضاعة", it.goods), ("ملاحظة", it.notes)).filter(row => row.last() != none)
-    let height = variant(10mm, 18mm) / calc.max(1, rows.len())
+    let height = variant(10mm, 17mm) / calc.max(1, rows.len())
     stack(spacing: variant(1.4mm, 2.5mm),
       ..rows.map(row => field(row.first(), row.last(), height)))
   }),
@@ -96,8 +96,8 @@
   let more = it.goods != none or it.notes != none
   grid(
     rows: (
-      variant(9mm, 13mm), variant(13mm, 17mm), 1fr,
-      if more { variant(12mm, 23mm) } else { 0mm },
+      variant(9mm, 11mm), variant(13mm, 17mm), 1fr,
+      if more { variant(12mm, 21mm) } else { 0mm },
       variant(11mm, 16mm), variant(16mm, 27mm),
     ),
     align: horizon,
