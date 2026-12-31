@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../store/kept_lists.dart';
 import 'current_stop.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -61,9 +62,16 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
           shown: _shown,
           onShow: (state) => setState(() => _shown = state),
         ),
-        if (_shown == StopState.toVisit)
-          ..._toVisit(day, current)
-        else
+        if (_shown == StopState.toVisit) ...[
+          ..._toVisit(day, current),
+          if (day.toVisit.isNotEmpty && ref.watch(teamProvider).value.members.isNotEmpty)
+            AppButton(
+              'أعطِ من يعمل معي',
+              icon: LucideIcons.users,
+              kind: ButtonKind.plain,
+              onPressed: () => context.go('/account/team'),
+            ),
+        ] else
           VisitedRoad(day.inState(_shown)),
       ],
     );

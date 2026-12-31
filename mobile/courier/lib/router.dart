@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'account/manifest_screen.dart';
+import 'account/manifests_screen.dart';
 import 'account/me_screen.dart';
 import 'account/objection_screen.dart';
 import 'closing/closing_screen.dart';
@@ -35,6 +37,8 @@ import 'stop/fail_reason_screen.dart';
 import 'stop/fail_screen.dart';
 import 'stop/flaw_screen.dart';
 import 'stop/stop_screen.dart';
+import 'team/give_screen.dart';
+import 'team/team_screen.dart';
 
 /// الأقسام أسفل الشاشة، بترتيبها. زر المسح بين الثاني والثالث
 List<AppTab> _tabs(int errands) => [
@@ -70,7 +74,26 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: '/account',
                     builder: (context, state) => const AccountScreen(),
                     routes: [
-                      over('me', const MeScreen()),
+                      GoRoute(
+                        path: 'me',
+                        parentNavigatorKey: behindGate,
+                        builder: (context, state) => const MeScreen(),
+                        routes: [
+                          over('manifests', const ManifestsScreen()),
+                          GoRoute(
+                            path: 'manifests/:id',
+                            parentNavigatorKey: behindGate,
+                            builder: (context, state) => ManifestScreen(_idIn(state)),
+                          ),
+                        ],
+                      ),
+                      over('team', const TeamScreen()),
+                      over('team/take', const TakeScreen(back: '/account/team')),
+                      GoRoute(
+                        path: 'team/give/:courierId',
+                        parentNavigatorKey: behindGate,
+                        builder: (context, state) => GiveScreen(state.pathParameters['courierId']!),
+                      ),
                       GoRoute(
                         path: 'objection/:id',
                         parentNavigatorKey: behindGate,

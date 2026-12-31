@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/work_day.dart';
+import '../store/kept_lists.dart';
 import 'commission_bars.dart';
 import 'past_day_row.dart';
 import 'past_days.dart';
@@ -17,9 +18,15 @@ class AccountScreen extends ConsumerWidget {
     final day = ref.watch(workDayProvider);
     final pages = ref.watch(pastDaysProvider);
     final past = ref.read(pastDaysProvider.notifier);
+    final team = ref.watch(teamProvider).value;
     return AppScreen(
       title: 'نقدي',
-      below: _ToHandIn(cash: day?.cash ?? 0, commission: day?.server.commission ?? 0),
+      below: _ToHandIn(
+        cash: day?.cash ?? 0,
+        commission: day?.server.commission ?? 0,
+        withOthers: team.cashOut,
+        toWhom: team.toWhom,
+      ),
       actions: [
         DownloadAction('my-days', filters: {'cursor': ?past.oldestMonth}),
         HeaderAction(LucideIcons.userRound, 'حسابي', () => context.go('/account/me')),
@@ -33,6 +40,15 @@ class AccountScreen extends ConsumerWidget {
         ),
       ],
       children: [
+        if (team.members.isNotEmpty)
+          AppCard.rows([
+            LineRow(
+              mark: const DiamondIcon(LucideIcons.users),
+              title: 'مندوبون يعملون معي',
+              note: team.members.map((one) => firstName(one.courierName)).join('، '),
+              onTap: () => context.go('/account/team'),
+            ),
+          ]),
         if (pages.value case final page? when page.items.length > 1) CommissionBars(page.items),
         PagedRows(
           pages,
@@ -48,9 +64,18 @@ class AccountScreen extends ConsumerWidget {
 
 /// ما يسلّمه هو الكبير، والباقي يشرحه
 class _ToHandIn extends StatelessWidget {
-  const _ToHandIn({required this.cash, required this.commission});
+  const _ToHandIn({
+    required this.cash,
+    required this.commission,
+    required this.withOthers,
+    required this.toWhom,
+  });
+
+  /// كل ما عليه، ومنه ما في جيوب من يعمل معه
   final int cash;
   final int commission;
+  final int withOthers;
+  final String toWhom;
 
   @override
   Widget build(BuildContext context) {
@@ -67,12 +92,19 @@ class _ToHandIn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('تسلّم للمحاسب', style: muted),
+          Text('تسلّم $toWhom', style: muted),
           Text(
             formatNumber(cash - commission),
             style: Texts.figure.copyWith(fontSize: 46, color: Palette.onHero),
           ),
-          Wrap(spacing: 24, children: [part('النقد معك', cash), part('عمولتك منه', commission)]),
+          Wrap(
+            spacing: 24,
+            children: [
+              part('النقد معك', cash - withOthers),
+              if (withOthers > 0) part('مع من يعمل معك', withOthers),
+              part('عمولتك منه', commission),
+            ],
+          ),
         ],
       ),
     );

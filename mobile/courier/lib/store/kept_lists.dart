@@ -18,6 +18,21 @@ final reasonsProvider = StreamProvider<List<CourierReason>>(
   dependencies: [courierProvider],
 );
 
+extension Hands on CourierTeam? {
+  /// من يقف أمام المحاسب بنقده: هو، أو من هو تحته
+  String get toWhom => switch (this?.main) {
+    final main? => 'إلى ${main.courierName}',
+    null => 'للمحاسب',
+  };
+
+  List<CourierTeamMember> get members => this?.members ?? const [];
+
+  Iterable<CourierTeamMember> get out => members.where((one) => one.state == DayState.working);
+
+  /// ما في جيوب من لم ينته يومهم. مكتوب عليه، ولم يصل يده بعد
+  int get cashOut => out.fold(0, (sum, one) => sum + one.cash);
+}
+
 /// من يعمل معه، أو من هو تحته. null قبل أول قراءة
 final teamProvider = StreamProvider<CourierTeam?>(
   (ref) => ref

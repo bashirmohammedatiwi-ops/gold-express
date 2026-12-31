@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../day/day_figures.dart';
 import '../day/day_header.dart';
 import '../day/day_sync.dart';
+import '../store/kept_lists.dart';
 import 'closing_steps.dart';
 
 /// نقده عند المحاسب: إذا طابق أُقفل وحده، وإذا بقي فرق أجاب هنا
@@ -46,7 +47,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
       title: 'إقفال اليوم',
       actions: [DayDownload(widget.day.courierId)],
       isAtCash: true,
-      children: [_ToHandIn(widget.day)],
+      children: [_ToHandIn(widget.day, ref.watch(teamProvider).value)],
     ),
     OwnCashClosing(closedAt: null) && final closing => _screen(
       title: 'في العدّ فرق',
@@ -162,12 +163,16 @@ class _BigSum extends StatelessWidget {
 
 /// قبل العدّ: كم يضع أمام المحاسب، ومن أين جاء الرقم
 class _ToHandIn extends StatelessWidget {
-  const _ToHandIn(this.day);
+  const _ToHandIn(this.day, this.team);
   final CourierDay day;
+  final CourierTeam? team;
 
   @override
   Widget build(BuildContext context) {
     final CourierDay(:cash, :commission) = day;
+    final withOthers = team.cashOut;
+    // السيرفر لا يفتح العدّ قبل أن ينتهي يوم كل من خرج منهم
+    final stillOut = team.out.map((one) => one.courierName);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 18,
@@ -176,12 +181,13 @@ class _ToHandIn extends StatelessWidget {
           stub: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FactLine('النقد معك', formatNumber(cash)),
+              FactLine('النقد معك', formatNumber(cash - withOthers)),
+              if (withOthers > 0) FactLine('مع من يعمل معك', formatNumber(withOthers)),
               if (commission > 0) FactLine('عمولتك', '− ${formatNumber(commission)}'),
             ],
           ),
           children: [
-            _BigSum('سلّم للمحاسب', cash - commission),
+            _BigSum('سلّم ${team.toWhom}', cash - commission),
             if (commission > 0)
               Text(
                 'بعد أن تأخذ عمولتك ${formatNumber(commission)}.',
@@ -189,8 +195,12 @@ class _ToHandIn extends StatelessWidget {
               ),
           ],
         ),
+        if (stillOut.isNotEmpty)
+          Notice('لا يُعدّ نقدك قبل أن ينتهي يوم ${stillOut.join(' و')}.', tone: Tone.warn),
         Text(
-          'يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.',
+          team?.main == null
+              ? 'يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.'
+              : 'يُعدّ عند المحاسب مع نقده، وبعدها لا يبقى عليك شيء.',
           textAlign: TextAlign.center,
           style: Texts.body.copyWith(color: Palette.onHeroMuted),
         ),

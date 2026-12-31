@@ -27,6 +27,7 @@ class DaySync extends Notifier<ApiFailure?> {
   Future<void>? _photos;
   bool _isWantedAgain = false;
   DateTime? _listsAt;
+  bool _hasTeam = false;
 
   @override
   ApiFailure? build() {
@@ -111,17 +112,20 @@ class DaySync extends Notifier<ApiFailure?> {
     }
   }
 
-  /// ما لم يصل منها يبقى مكانه آخر ما وصل، وتُقرأ مرة أخرى في الدورة القادمة
+  /// ما لم يصل منها يبقى مكانه آخر ما وصل، وتُقرأ مرة أخرى في الدورة القادمة.
+  /// من تحته مندوبون يقرأ ما معهم مع كل قائمة، فنقدهم عليه
   Future<void> _readLists() async {
     final now = clock.now();
-    if (_listsAt case final read? when now.difference(read).abs() < _listsAge) return;
-    _listsAt = now;
+    final isFresh = _listsAt != null && now.difference(_listsAt!).abs() < _listsAge;
+    if (isFresh && !_hasTeam) return;
+    _listsAt = isFresh ? _listsAt : now;
     final (store, api, courierId) = (_store, _api, _courierId);
     try {
-      final reasons = await api.getList('/courier-app/reasons');
+      final reasons = isFresh ? null : await api.getList('/courier-app/reasons');
       final team = await api.get('/courier-app/team');
       if (!ref.mounted) return;
-      await store.keepList(courierId, KeptList.reasons, reasons);
+      _hasTeam = (team['members'] as List).isNotEmpty;
+      if (reasons != null) await store.keepList(courierId, KeptList.reasons, reasons);
       await store.keepList(courierId, KeptList.team, team);
     } on ApiFailure {
       _listsAt = null;

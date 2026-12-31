@@ -756,12 +756,13 @@ enum Permission {
 }
 
 enum DayState {
-  notStarted('not_started'),
-  working('working'),
-  closed('closed'),
-  unknown('');
-  const DayState(this.code);
+  notStarted('not_started', 'لم يوافق على قائمته'),
+  working('working', 'يعمل الآن'),
+  closed('closed', 'انتهى يومه'),
+  unknown('', '');
+  const DayState(this.code, this.label);
   final String code;
+  final String label;
   static DayState of(String code) => values.firstWhere((one) => one.code == code, orElse: () => unknown);
 }
 

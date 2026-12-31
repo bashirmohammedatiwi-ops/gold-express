@@ -59,7 +59,9 @@ import {
   courierTeamSchema,
   customerAddressSchema,
   customerLookupSchema,
+  DAY_STATE_LABELS,
   DAY_STATES,
+  type DayState,
   DELIVERY_CODE,
   DELIVERY_STATUSES,
   DISCOUNT_PER_DAY,
@@ -620,7 +622,11 @@ const ENUMS: DartEnum[] = [
   },
   { name: "SignInStage", values: STAGES, fields: {} },
   { name: "Permission", values: PERMISSIONS, fields: {} },
-  { name: "DayState", values: DAY_STATES, fields: {} },
+  {
+    name: "DayState",
+    values: DAY_STATES,
+    fields: { label: (state) => DAY_STATE_LABELS[state as DayState] },
+  },
   { name: "StopState", values: STOP_STATE_CODES, fields: {} },
   {
     name: "ClosingNeed",
