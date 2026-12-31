@@ -252,7 +252,7 @@ export function EntryForm({
                   : "اختر التاجر قبل الحفظ."))}
           </p>
         )}
-        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2">
+        <div className="grid items-start gap-x-4 gap-y-3 px-4 pt-1 pb-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4 xl:[&>:has(input[name=description])]:col-span-2 xl:[&>:has(textarea)]:col-span-2 xl:[&>:has(textarea):last-child]:col-span-4">
           <ParcelFields
             values={{
               codAmount: numberOrNull(written.codAmount),

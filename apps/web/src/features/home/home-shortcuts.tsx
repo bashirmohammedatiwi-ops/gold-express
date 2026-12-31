@@ -66,7 +66,10 @@ export function HomeShortcuts({ branchOnly = false }: { branchOnly?: boolean }) 
     .slice(0, 4);
   if (!links.length) return null;
   return (
-    <nav aria-label="اختصارات العمل" className={branchOnly ? "px-5 pb-4" : "card p-4"}>
+    <nav
+      aria-label="اختصارات العمل"
+      className={branchOnly ? "border-t border-line px-5 py-4" : "card p-4"}
+    >
       <p className="mb-2 text-sm font-bold">اختصارات العمل</p>
       <div className={branchOnly ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 md:flex"}>
         {links.map(([href, Icon]) => (
