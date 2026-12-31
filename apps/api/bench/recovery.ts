@@ -17,9 +17,9 @@ import {
 import { setTimeout as pause } from "node:timers/promises";
 import { Client } from "pg";
 import { migrateDatabase } from "../src/db/migrate.ts";
-import { pilotMode } from "./rush/pilot-mode.ts";
+import { restoreOptions } from "./rush/pilot-mode.ts";
 
-const mode = pilotMode("restore");
+const { mode, http } = restoreOptions();
 // لا نرث عنوان قاعدة أو إعداد مستودع نسخ عبر بيئة المشغّل.
 for (const key of Object.keys(process.env)) {
   if (key.startsWith("PG") || key.startsWith("BENCH_")) delete process.env[key];
@@ -144,10 +144,19 @@ async function snapshot(client: Client) {
 }
 
 async function exercise() {
-  const { owner, closeAll } = await import("./harness.ts");
+  const { owner, closeAll, SECRETS_KEY } = await import("./harness.ts");
   try {
     const { runPilot } = await import("./rush/pilot.ts");
-    await runPilot(mode, () => backup("--type=full", "backup"));
+    const fullBackup = () => backup("--type=full", "backup");
+    if (http) {
+      const { withPilotHttp, pilotHost } = await import("./rush/pilot-http.ts");
+      await withPilotHttp(
+        () => pilotHost(APP_URL, SECRETS_KEY),
+        (send) => runPilot(mode, fullBackup, send),
+      );
+    } else {
+      await runPilot(mode, fullBackup);
+    }
     await owner.query(
       "insert into system_signs(key,ok_at) values ('restore_mark',clock_timestamp())",
     );
