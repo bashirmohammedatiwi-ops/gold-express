@@ -99,7 +99,6 @@ export default function UsersPage() {
               filters.branchId &&
                 (branches.find(({ id }) => String(id) === filters.branchId)?.name ?? "فرع محدد"),
               STATES[filters.status as keyof typeof STATES],
-              PENDING[filters.pending as keyof typeof PENDING],
             ]}
           >
             <RoleFilter value={filters.role} onChange={(role) => setFilters({ role })} />
@@ -114,14 +113,6 @@ export default function UsersPage() {
             >
               <option value="">كل الحالات</option>
               <LabelOptions labels={STATES} />
-            </SelectField>
-            <SelectField
-              label="ما لم يكمله"
-              value={filters.pending}
-              onChange={(event) => setFilters({ pending: event.target.value })}
-            >
-              <option value="">الكل</option>
-              <LabelOptions labels={PENDING} />
             </SelectField>
           </FiltersButton>
           {active && (
@@ -152,13 +143,13 @@ export default function UsersPage() {
             {waiting || query.isPending
               ? "جارٍ البحث…"
               : ready &&
-                (query.hasNextPage
-                  ? `المعروض حتى الآن · ${formatNumber(users.length)}`
-                  : `عدد النتائج · ${formatNumber(users.length)}`)}
+                // عدد أول صفحة لا يعني شيئاً، ويُكتب حين نعرف العدد كله
+                !query.hasNextPage &&
+                `عدد النتائج · ${formatNumber(users.length)}`}
           </span>
         </div>
         {users.length > 0 && (
-          <Table head={["الاسم", "الدور", "النطاق", "التحقق بخطوتين", "آخر دخول", ""]}>
+          <Table head={["الاسم", "الدور", "مكان عمله", "التحقق بخطوتين", "آخر دخول", ""]}>
             {users.map((user) => (
               <tr key={user.id}>
                 <td>
