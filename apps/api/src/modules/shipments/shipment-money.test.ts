@@ -1,4 +1,5 @@
 /** فلاتر المال في قائمة الشحنات: مكانه الآن، ومستنداته، وما لا يعرفه من يعدّه */
+import { randomUUID } from "node:crypto";
 import {
   dayOfText,
   type ListedShipment,
@@ -356,6 +357,44 @@ describe("من يعدّ النقد", () => {
       hidden: 1,
       amount: 0,
     });
+  });
+
+  test("ولا من تحديد الشحنات بمدى المبلغ، ولا من ملفها بكل أعمدته وحركتها، ولو رُفضت ودُفعت أجرتها", async () => {
+    const number = await deliver(73_250);
+    const refused = await w.stored({ codAmount: 40_000 });
+    await w.goOut(w.people.courier, refused);
+    await w.accept(w.people.courier);
+    const at = new Date().toISOString();
+    const result = { requestId: randomUUID(), number: refused, result: "fail_attempt", at };
+    const [saved] = await w.must<[{ outcome: string }]>(
+      w.cookies.courier,
+      "POST",
+      "/api/courier-app/results",
+      { sentAt: at, results: [{ ...result, knownAt: at, reason: "refused", feePaid: 5000 }] },
+    );
+    expect(saved.outcome).toBe("saved");
+
+    const chosen = async (cookie: string, filters: string) => {
+      const me = await w.must<{ user: { id: string } }>(cookie, "GET", "/api/auth/me");
+      const body = { expectedUserId: me.user.id, numbers: [number] };
+      return w.must(cookie, "POST", `/api/shipments/selection?${filters}`, body);
+    };
+    for (const range of ["minAmount=73250", "maxAmount=73250", "minAmount=1"]) {
+      expect(await chosen(cashier, range), range).toEqual({ numbers: [] });
+      expect(await chosen(w.cookies.admin, range), range).toEqual({ numbers: [number] });
+    }
+    const file = async (cookie: string) => {
+      const path = `/api/exports/shipments?branchId=${w.basra.id}&moves=true&format=xlsx`;
+      const res = await w.call(cookie, "GET", path);
+      expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
+      return JSON.stringify(await readXlsx(res.rawPayload));
+    };
+    const [hidden, shown] = [await file(cashier), await file(w.cookies.admin)];
+    expect(shown).toContain("73250");
+    expect(shown).toContain(number);
+    expect(hidden).toContain(number);
+    expect(hidden).not.toMatch(/73,?250/);
+    expect(hidden).not.toContain("دفع الزبون");
   });
 
   test("محاسب الإدارة لا يجمع ما في الطريق إليه من شحناته", async () => {
