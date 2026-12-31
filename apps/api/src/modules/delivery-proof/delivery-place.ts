@@ -10,7 +10,7 @@ import { and, desc, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { deliveryPlaces, merchantDues } from "../../db/schema/index.ts";
 import type { DueProof } from "../../lib/events.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesAtBranch } from "../../lib/workplace.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import type { DoorProof } from "./proof.ts";
 
@@ -39,7 +39,9 @@ export async function recordPlace(
       .values({ shipmentId: row.id, ...values })
       .onConflictDoUpdate({ target: deliveryPlaces.shipmentId, set: values }),
   );
-  const { rules } = await workplaceOf(tx, row.currentBranchId);
+  // نسجّل الزيارة حتى عند غياب الموقع. لا تُثبت الدفع المبكر مهما كان حد المسافة.
+  if (!place) return NOT_PROVEN;
+  const rules = await rulesAtBranch(tx, row.currentBranchId);
   if (!isPlaceProven({ place, meters, hasCode }, rules.nearMeters)) return NOT_PROVEN;
   return dueProof(door);
 }
@@ -121,7 +123,8 @@ export async function viewPlace(tx: Tx, row: ShipmentRow): Promise<DeliveryProof
     tx.select().from(deliveryPlaces).where(eq(deliveryPlaces.shipmentId, row.id)),
   );
   if (!kept) return null;
-  const { rules } = await workplaceOf(tx, row.currentBranchId);
   const { meters } = kept;
-  return { place: placeOf(kept), meters, isFar: meters !== null && meters > rules.nearMeters };
+  const isFar =
+    meters !== null && meters > (await rulesAtBranch(tx, row.currentBranchId)).nearMeters;
+  return { place: placeOf(kept), meters, isFar };
 }

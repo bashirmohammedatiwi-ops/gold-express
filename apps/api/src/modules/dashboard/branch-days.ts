@@ -38,6 +38,34 @@ const known = (at: Date | null): Date => {
   return at;
 };
 
+/** يُحتسب النجاح على يوم الخروج، والنقد على يوم التسليم. نحدّث الصف مرة واحدة إذا اتفق اليومان. */
+async function countDelivery(
+  tx: Tx,
+  row: NonNullable<ShipmentHappening["before"]>,
+  at: Date,
+  courier: string | null,
+  forced: boolean,
+  delta: 1 | -1,
+) {
+  const listed = known(row.listedAt);
+  const sameDay = isoDayOf(listed) === isoDayOf(at);
+  const branch = row.currentBranchId;
+  if (!sameDay) await bump(tx, listed, branch, { deliveredOfOut: delta });
+  return bump(
+    tx,
+    at,
+    branch,
+    {
+      deliveredOfOut: sameDay ? delta : 0,
+      delivered: delta,
+      forced: forced ? delta : 0,
+      collected: delta * row.codAmount,
+      fees: delta * (row.fee ?? 0),
+    },
+    courier,
+  );
+}
+
 /** ما دخل قوائم المندوبين بلا عملية، كشحنات فرع نُقل وهي معهم. السالب رجوع عن ذلك */
 export const countListed = (tx: Tx, at: Date, branchId: number, n: number): Promise<void> =>
   bump(tx, at, branchId, { out: n });
@@ -68,35 +96,11 @@ export async function countShipment(tx: Tx, happening: ShipmentHappening): Promi
       if (before.attemptFailedAt) {
         await bump(tx, before.attemptFailedAt, branch, { failed: -1 }, courier);
       }
-      await bump(tx, known(before.listedAt), branch, { deliveredOfOut: 1 });
-      return bump(
-        tx,
-        at,
-        branch,
-        {
-          delivered: 1,
-          forced: type === "force_deliver" ? 1 : 0,
-          collected: before.codAmount,
-          fees: before.fee ?? 0,
-        },
-        courier,
-      );
+      return countDelivery(tx, before, at, courier, type === "force_deliver", 1);
     case "correct_delivery":
     case "cancel_delivery":
       // يُطرح من يوم التسليم نفسه، فلا يظهر رقم سالب في يوم التصحيح
-      await bump(tx, known(before.listedAt), branch, { deliveredOfOut: -1 });
-      return bump(
-        tx,
-        before.statusChangedAt,
-        branch,
-        {
-          delivered: -1,
-          forced: before.wasForced ? -1 : 0,
-          collected: -before.codAmount,
-          fees: -(before.fee ?? 0),
-        },
-        courier,
-      );
+      return countDelivery(tx, before, before.statusChangedAt, courier, before.wasForced, -1);
     case "take_back":
       return bump(tx, before.statusChangedAt, branch, {
         collected: after.codAmount - before.codAmount,
