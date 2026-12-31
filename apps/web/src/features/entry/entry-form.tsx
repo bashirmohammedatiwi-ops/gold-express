@@ -201,11 +201,11 @@ export function EntryForm({
               <kbd dir="ltr" className="font-bold">
                 Enter
               </kbd>{" "}
-              للتقدّم ·{" "}
+              للحقل التالي، وعند آخرها يحفظ ·{" "}
               <kbd dir="ltr" className="font-bold">
                 Shift + Enter
               </kbd>{" "}
-              للرجوع إلى الحقل الأساسي السابق
+              للرجوع
             </p>
           }
         >
@@ -338,9 +338,6 @@ export function EntryForm({
                 {pins.isHere && " · دخول المخزن"}
               </p>
             </div>
-          )}
-          {!review && (
-            <p className="text-sm text-muted">Enter ينقلك إلى الحقل التالي، وعند آخرها يحفظ.</p>
           )}
         </div>
         {review && isReady && (

@@ -114,7 +114,7 @@ function MainCells({ shipment: s }: { shipment: ListedShipment }) {
           <StatusBadge status={s.status} direction={s.direction} />
           {holderText(s)}
         </span>
-        <span className="text-xs text-muted max-md:ms-2 md:block">
+        <span className="inline-block text-xs text-muted max-md:ms-2 md:block">
           <Remark shipment={s} />
         </span>
       </td>

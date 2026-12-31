@@ -99,7 +99,7 @@ for (const width of [1440, 360]) {
       "href",
       new RegExp(`numbers=${first},${second},${outside}&`),
     );
-    await expect(page.getByText(/المحمّل 2/)).toBeVisible();
+    await expect(page.getByText(/المعروض 2/)).toBeVisible();
     await page.getByText(/^محددة خارج المعروض/).click();
     await page.getByRole("button", { name: `أزل ${outside} من التحديد` }).click();
     await expect(labels).toHaveAttribute("href", new RegExp(`numbers=${first},${second}&`));
