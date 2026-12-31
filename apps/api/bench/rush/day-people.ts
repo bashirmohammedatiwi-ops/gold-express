@@ -2,7 +2,7 @@
 import { newToken, sha256 } from "../../src/lib/crypto.ts";
 import { owner } from "../harness.ts";
 import { addKey } from "../link.ts";
-import type { Parcel } from "./people.ts";
+import { type Parcel, PLAIN } from "./people.ts";
 
 /** ما يخرج به المندوب في يومه. من يخرج بأقل يُقفل يومه أسرع، فيكثر العدّ */
 export const PARCELS_EACH = 15;
@@ -137,7 +137,8 @@ type Staff = Record<
 const IN_STORE = `status = 'at_warehouse' and direction = 'forward' and parcel_no is null
   and area_id is not null and postponed_to is null and planned_courier_id is null`;
 /** لعنوان عند الفرع نفسه، فيخرج بلا نقل */
-const GOES_OUT = `${IN_STORE} and destination_branch_id = current_branch_id`;
+const GOES_OUT = `${IN_STORE} and destination_branch_id = current_branch_id
+  and ${PLAIN}`;
 
 /** أنشأه تاجر ولم يصل المخزن */
 const NOT_RECEIVED = `status = 'new' and direction = 'forward' and parcel_no is null
@@ -185,7 +186,6 @@ async function gatherLoads(branches: DayBranch[], deliveries: number): Promise<L
     `select number, cod_amount::int as amount, current_branch_id as "branchId" from shipments
      where ${GOES_OUT} and current_branch_id = any($1)
        and not exists (select from cases c where c.shipment_id = shipments.id and c.closed_at is null)
-       and not exists (select from shipment_changes c where c.shipment_id = shipments.id)
      order by id`,
     [ids],
   );

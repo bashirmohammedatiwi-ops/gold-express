@@ -18,7 +18,7 @@ const BRANCHES = 100;
 const SCANS = Math.ceil(SECONDS * LOAD * 0.275);
 const VISITS = Math.ceil(SECONDS * LOAD * 0.075);
 /** يبدأ السيرفر بارداً كبعد كل نشر، فلا نقيس ثوانيه الأولى */
-const WARM_UP = 5;
+const WARM_UP = 15;
 /** الجهاز ينطفئ بعد ثلث المدة، ويعود بعد عشر ثوانٍ */
 const CRASH_AT = SECONDS / 3;
 const RETURN_AFTER = 10_000;
