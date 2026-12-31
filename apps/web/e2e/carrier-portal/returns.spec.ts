@@ -1,5 +1,6 @@
 import type { CarrierRow, PortalParcel, PortalParcelFile } from "@dahab/shared";
 import { expect, type Page, test } from "@playwright/test";
+import { fakeCamera, hold } from "../camera.ts";
 import { fitsPhone, MANAGER } from "../helpers.ts";
 import { COMPANY, own, staffSite, WORKER } from "./company.ts";
 
@@ -13,6 +14,7 @@ test("الراجع بطرفيه: تعلّم الشركة ما أعادته، و�
   test.setTimeout(180_000);
   const theirs = await browser.newContext({ storageState: WORKER.session });
   const worker = await theirs.newPage();
+  await fakeCamera(worker);
   await worker.goto("/");
   // شحنة ثانية ترجع، فيبقى في القائمة ما لم يُعلَّم
   const [open] = await parcels(worker, "with_you");
@@ -30,8 +32,10 @@ test("الراجع بطرفيه: تعلّم الشركة ما أعادته، و�
   await code.fill("99999999");
   await code.press("Enter");
   await expect(worker.getByText(/ليست في ما ترجعونه/)).toBeVisible();
-  await code.fill(open.number);
-  await code.press("Enter");
+  // وبكاميرا هاتفهم بدل الماسح
+  await worker.getByRole("button", { name: "امسح بالكاميرا" }).click();
+  await hold(worker, open.number);
+  await expect(worker.getByText("علّمناها")).toBeVisible();
   await expect(worker.getByRole("button", { name: "سجّل أنكم أعدتم شحنة واحدة" })).toBeVisible();
   await fitsPhone(worker, "carrier-returns");
   await worker.getByRole("button", { name: "سجّل أنكم أعدتم شحنة واحدة" }).click();

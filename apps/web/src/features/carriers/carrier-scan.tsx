@@ -11,6 +11,7 @@ import {
   TextField,
   Toggle,
 } from "@/components/ui";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { ScannerInput } from "@/features/scan/scanner-input";
 import { useFilters } from "@/lib/filters";
 import { formObject } from "@/lib/form";
@@ -50,6 +51,7 @@ export function CarrierScan({ id, branchId }: { id: number; branchId: number }) 
             <Notice tone="neutral">الماسح جاهز. يُقبل ملصقنا، ورقمها إن وُجد.</Notice>
           )}
         </div>
+        <CameraScan paused={typing} onScan={scan} className="max-w-none" />
         <Button variant="secondary" onClick={() => setTyping(true)}>
           <Keyboard aria-hidden className="size-5" />
           اكتب الرقم

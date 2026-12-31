@@ -18,8 +18,10 @@ import {
   StickyBar,
   TextField,
 } from "@/components/ui";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { formObject } from "@/lib/form";
 import { useSave } from "@/lib/queries";
+import { playResult } from "@/lib/sound";
 import { type portalParcelsQuery, useCarrierUser } from "../queries";
 
 export type Refused = PortalReceived["refused"];
@@ -186,18 +188,21 @@ function Scan({
   onScan: (number: string) => void;
 }) {
   const [last, setLast] = useState<{ number: string; problem: string | null }>();
+  const read = (code: string) => {
+    const number = find(code);
+    const problem = number ? (isTicked(number) ? "معلَّمة من قبل" : null) : notHere;
+    setLast({ number: number ?? code, problem });
+    playResult(problem === null);
+    if (number) onScan(number);
+  };
   return (
     <form
-      className="grid gap-1 sm:max-w-lg"
+      className="grid gap-2 sm:max-w-lg"
       onSubmit={(event) => {
         const form = event.currentTarget;
         const code = (formObject(event).number ?? "").trim();
         form.reset();
-        if (!code) return;
-        const number = find(code);
-        if (!number) return setLast({ number: code, problem: notHere });
-        setLast({ number, problem: isTicked(number) ? "معلَّمة من قبل" : null });
-        onScan(number);
+        if (code) read(code);
       }}
     >
       <div className="flex items-end gap-2.5">
@@ -216,6 +221,7 @@ function Scan({
           علّمها
         </Button>
       </div>
+      <CameraScan onScan={read} />
       <p role="status">
         {last && (
           <span className={last.problem ? "font-semibold text-bad" : "font-semibold text-good"}>
