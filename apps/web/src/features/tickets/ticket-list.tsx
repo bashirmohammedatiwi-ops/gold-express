@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useEffect, useReducer } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PhoneFilters } from "@/components/phone-filters";
 import {
   Badge,
   Button,
@@ -24,6 +25,7 @@ import {
   LoadMore,
   Notice,
   Panel,
+  Strip,
   Table,
   Toggle,
 } from "@/components/ui";
@@ -60,7 +62,7 @@ export function TicketList() {
   return (
     <Page
       title="تذاكر الدعم"
-      description={overall ? summaryOf(overall, !!branchId) : undefined}
+      description={overall ? summaryOf(overall) : undefined}
       download={ready ? { name: "tickets", filters: shown } : undefined}
       actions={
         <>
@@ -74,21 +76,23 @@ export function TicketList() {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        <div className="flex w-full flex-wrap gap-1.5">
-          {TICKET_VIEW_CODES.map((code) => (
-            <Toggle
-              key={code}
-              pressed={code === view}
-              onChange={() =>
-                setFilters({ view: code, late: code === "open" || code === "mine" ? late : "" })
-              }
-            >
-              {TICKET_VIEWS[code]}
-              {code !== "closed" && overall && (
-                <b className="ms-2 tabular-nums">{formatNumber(overall.views[code])}</b>
-              )}
-            </Toggle>
-          ))}
+        <div className="w-full min-w-0">
+          <Strip>
+            {TICKET_VIEW_CODES.map((code) => (
+              <Toggle
+                key={code}
+                pressed={code === view}
+                onChange={() =>
+                  setFilters({ view: code, late: code === "open" || code === "mine" ? late : "" })
+                }
+              >
+                {TICKET_VIEWS[code]}
+                {code !== "closed" && overall && (
+                  <b className="ms-2 tabular-nums">{formatNumber(overall.views[code])}</b>
+                )}
+              </Toggle>
+            ))}
+          </Strip>
         </div>
         {active && (
           <Toggle
@@ -98,28 +102,30 @@ export function TicketList() {
             المتأخرة فقط
           </Toggle>
         )}
-        <FilterSelect
-          label="الموضوع"
-          value={topic}
-          onChange={(event) => setFilters({ topic: event.target.value })}
-        >
-          <option value="">كل المواضيع</option>
-          {Object.entries(TICKET_TOPICS).map(([code, { label }]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </FilterSelect>
-        {me.scope !== "branch" ? (
-          <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
-        ) : (
-          !issue &&
-          branchId && (
-            <Button variant="secondary" onClick={() => setFilters({ branchId: "" })}>
-              إزالة تصفية الفرع <bdi dir="ltr">{branchId}</bdi>
-            </Button>
-          )
-        )}
+        <PhoneFilters chosen={[topic, me.scope !== "branch" && branchId]}>
+          <FilterSelect
+            label="الموضوع"
+            value={topic}
+            onChange={(event) => setFilters({ topic: event.target.value })}
+          >
+            <option value="">كل المواضيع</option>
+            {Object.entries(TICKET_TOPICS).map(([code, { label }]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+          {me.scope !== "branch" ? (
+            <BranchFilter value={branchId} onChange={(id) => setFilters({ branchId: id })} />
+          ) : (
+            !issue &&
+            branchId && (
+              <Button variant="secondary" onClick={() => setFilters({ branchId: "" })}>
+                إزالة تصفية الفرع <bdi dir="ltr">{branchId}</bdi>
+              </Button>
+            )
+          )}
+        </PhoneFilters>
         {number && !issue && (
           <Button variant="secondary" onClick={() => setFilters({ number: "" })}>
             شحنة <bdi dir="ltr">{number}</bdi> ×
@@ -154,15 +160,9 @@ export function TicketList() {
             </div>
           )}
           {ready && tickets.length > 0 && (
-            <div className="flex flex-wrap justify-between gap-2 px-4 py-3 text-sm">
-              <b>
-                {TICKET_VIEWS[view]}
-                {late === "true" ? " · المتأخرة فقط" : ""} · {formatNumber(tickets.length)} معروضة
-              </b>
-              <span className="text-muted">
-                {refreshing ? "نحدّث التذاكر…" : active ? "الأقرب موعداً أولاً" : "الأحدث أولاً"}
-              </span>
-            </div>
+            <p className="px-4 py-3 text-sm text-muted">
+              {refreshing ? "نحدّث التذاكر…" : active ? "الأقرب موعداً أولاً" : "الأحدث أولاً"}
+            </p>
           )}
           {tickets.length > 0 && <TicketTable tickets={tickets} refreshing={refreshing} />}
           <ListState
@@ -178,15 +178,14 @@ export function TicketList() {
 }
 
 /** ما لا تقوله أزرار القائمة تحته */
-function summaryOf({ late, rated }: TicketCounts, branch: boolean): string {
+function summaryOf({ late, rated }: TicketCounts): string {
   const all = rated.good + rated.bad;
-  const details = [
-    late > 0 && `${formatNumber(late)} تجاوزت مهلتها`,
-    all > 0 && `${formatNumber(rated.good)} من ${formatNumber(all)} تقييمها جيد خلال آخر 30 يوماً`,
+  return [
+    late > 0 && `تجاوزت مهلتها: ${formatNumber(late)}`,
+    all > 0 && `تقييم جيد في 30 يوماً: ${formatNumber(rated.good)} من ${formatNumber(all)}`,
   ]
     .filter(Boolean)
     .join("، ");
-  return [branch ? "إجمالي الفرع" : "إجمالي نطاقك", details].filter(Boolean).join(" · ");
 }
 
 function TicketTable({ tickets, refreshing }: { tickets: Ticket[]; refreshing: boolean }) {

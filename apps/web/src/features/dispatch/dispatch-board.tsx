@@ -158,6 +158,11 @@ function DailyBoard({
   const selected = list.filter(view.matches);
   const unknown = !filtered ? selected.find(views[2].matches) : undefined;
   const cards = selected.filter((area) => area !== unknown || area.planned.length > 0);
+  // «بلا مندوب 0» خبر يُنتظر. وما عداه إذا كان صفراً لا يفتح شيئاً
+  const shownViews = views.filter(
+    (option) =>
+      option === view || option.id === "waiting" || index.some(({ area }) => option.matches(area)),
+  );
   const clear = () => {
     setText("");
     setView(views[0]);
@@ -213,25 +218,25 @@ function DailyBoard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SearchInput label="اسم المنطقة أو المندوب" value={text} onChange={setText} />
             <fieldset aria-label="حالة مناطق التوزيع" className="flex min-w-0 flex-wrap gap-1">
-              {views.map((option) => (
+              {shownViews.map((option) => (
                 <Toggle key={option.id} pressed={view === option} onChange={() => setView(option)}>
                   {option.title} {formatNumber(list.filter(option.matches).length)}
                 </Toggle>
               ))}
             </fieldset>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
-            <p role="status">
-              {selected.length
-                ? `المناطق: ${formatNumber(selected.length)} · شحنات بلا مندوب: ${formatNumber(selected.reduce((sum, area) => sum + area.unplanned, 0))}`
-                : "لا منطقة بهذا الاختيار."}
-            </p>
-            {filtered && (
+          {filtered && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <p role="status">
+                {selected.length
+                  ? `المناطق: ${formatNumber(selected.length)} · شحنات بلا مندوب: ${formatNumber(selected.reduce((sum, area) => sum + area.unplanned, 0))}`
+                  : "لا منطقة بهذا الاختيار."}
+              </p>
               <Button variant="quiet" onClick={clear}>
                 مسح التصفية
               </Button>
-            )}
-          </div>
+            </div>
+          )}
           {filtered && mayPlan && canSuggest && (
             <p className="text-sm text-muted">
               التوزيع التلقائي يشمل كل المناطق. امسح التصفية لإتاحته.

@@ -1,6 +1,13 @@
 "use client";
 
-import { can, dayOfText, type Manifest, STILL_WITH_HIM, toLatinDigits } from "@dahab/shared";
+import {
+  can,
+  counted,
+  dayOfText,
+  type Manifest,
+  STILL_WITH_HIM,
+  toLatinDigits,
+} from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, useTransition } from "react";
 import { NamedOptions } from "@/components/choices";
@@ -187,21 +194,16 @@ export function ManifestList() {
         <Panel>
           {manifests.length > 0 && (
             <>
-              <div
-                className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-sm text-muted"
-                role="status"
-              >
-                <span>
-                  الكشوف المحمّلة <b>{formatNumber(manifests.length)}</b>
-                </span>
-                <span>
-                  الشحنات <b>{formatNumber(manifests.reduce((n, m) => n + m.count, 0))}</b>
-                </span>
-                <span>
-                  ما زالت مع المندوبين{" "}
-                  <b>{formatNumber(manifests.reduce((n, m) => n + m.left, 0))}</b>
-                </span>
-              </div>
+              <p role="status" className="px-4 py-3 text-sm text-muted">
+                {counted(
+                  manifests.reduce((sum, one) => sum + one.count, 0),
+                  "shipment",
+                )}{" "}
+                في الكشوف المعروضة، وما زال مع المندوبين منها{" "}
+                <b className="text-ink tabular-nums">
+                  {formatNumber(manifests.reduce((sum, one) => sum + one.left, 0))}
+                </b>
+              </p>
               <ManifestTable manifests={manifests} />
             </>
           )}

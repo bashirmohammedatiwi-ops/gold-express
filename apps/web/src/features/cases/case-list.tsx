@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useState } from "react";
 import { BranchFilter, LabelOptions } from "@/components/choices";
 import { Page } from "@/components/page";
+import { PhoneFilters } from "@/components/phone-filters";
 import {
   Button,
   Dot,
@@ -30,6 +31,7 @@ import {
   Picks,
   Row,
   Rows,
+  Strip,
   Toggle,
   textLink,
   WorkColumns,
@@ -172,32 +174,36 @@ function ScopedList({ scope }: { scope: string }) {
       }
     >
       <div className="flex flex-wrap gap-2.5">
-        <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="حالة القضية">
-          {views.map((code) => (
-            <Toggle
-              key={code}
-              pressed={code === view}
-              onChange={() => setFilters({ view: code, id: "" })}
-            >
-              {CASE_VIEWS[code]}
-              {(code !== "closed" || archive) && counts && (
-                <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
-              )}
-            </Toggle>
-          ))}
+        <fieldset className="min-w-0 max-sm:w-full" aria-label="حالة القضية">
+          <Strip>
+            {views.map((code) => (
+              <Toggle
+                key={code}
+                pressed={code === view}
+                onChange={() => setFilters({ view: code, id: "" })}
+              >
+                {CASE_VIEWS[code]}
+                {(code !== "closed" || archive) && counts && (
+                  <b className="ms-2 tabular-nums">{formatNumber(counts.views[code])}</b>
+                )}
+              </Toggle>
+            ))}
+          </Strip>
         </fieldset>
-        <FilterSelect
-          label="النوع"
-          value={kind}
-          onChange={(event) => setFilters({ kind: event.target.value, id: "", view })}
-        >
-          <option value="">كل الأنواع</option>
-          <LabelOptions labels={CASE_KIND_LABELS} />
-        </FilterSelect>
-        <BranchFilter
-          value={branchId}
-          onChange={(id) => setFilters({ branchId: id, id: "", view })}
-        />
+        <PhoneFilters chosen={[kind, branchId]}>
+          <FilterSelect
+            label="النوع"
+            value={kind}
+            onChange={(event) => setFilters({ kind: event.target.value, id: "", view })}
+          >
+            <option value="">كل الأنواع</option>
+            <LabelOptions labels={CASE_KIND_LABELS} />
+          </FilterSelect>
+          <BranchFilter
+            value={branchId}
+            onChange={(id) => setFilters({ branchId: id, id: "", view })}
+          />
+        </PhoneFilters>
         {kind && (
           <Button
             variant="secondary"
