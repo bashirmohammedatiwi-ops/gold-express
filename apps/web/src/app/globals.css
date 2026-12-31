@@ -251,13 +251,13 @@
     td:nth-child(11)::before {
       content: var(--column-11);
     }
+    td:empty {
+      display: none;
+    }
     /* عنوان البطاقة وما بجانبه في وسط سطرهما */
     td[data-beside],
     &[data-actions] td:last-child {
       align-self: center;
-    }
-    td:empty {
-      display: none;
     }
     /* عنوان البطاقة وأفعالها وما بجانب عنوانها بلا اسم. */
     :first-child:is(td, th),
