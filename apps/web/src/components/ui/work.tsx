@@ -154,7 +154,7 @@ export function WorkPanel({
         {actions && (
           <StickyBar
             stick={!readFirst && "sticky bottom-0 max-lg:bottom-15"}
-            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-32 *:flex-1 max-sm:*:px-3 *:whitespace-normal! [&>[role=alert]]:basis-full"
+            className="flex flex-wrap gap-2.5 rounded-b-panel border-t border-line bg-panel p-4 *:min-w-32 *:flex-1 max-sm:*:flex-auto max-sm:*:px-3 *:whitespace-normal! [&>[role=alert]]:basis-full"
           >
             {actions}
           </StickyBar>
