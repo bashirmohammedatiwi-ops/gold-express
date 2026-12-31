@@ -103,6 +103,38 @@ describe("جرد الصندوق", () => {
     expect((await w.call(manager, "GET", "/api/cases?open=true")).json().items).toEqual([]);
   });
 
+  test("من يغطي فرعاً له فيه صندوق: عدّ صندوق فرعه لا يمحو نقص الآخر", async () => {
+    const person = await w.addPerson("accountant", "branch", { branchId: w.basra.id });
+    const cookie = await w.signIn(person);
+    await putInBox(w, person.id, w.basra.id, 300_000);
+    await putInBox(w, person.id, w.najaf.id, 50_000);
+    const { rows } = await w.owner.query<{ id: number }>(
+      `insert into branch_covers(user_id,role,branch_id,starts_on,ends_on,reason,given_by,given_by_name)
+       values ($1,'accountant',$2,current_date - 1,current_date + 2,'إجازة زميله',$3,'مدير')
+       returning id`,
+      [person.id, w.najaf.id, w.people.courier2.id],
+    );
+    const workAt = async (coverId: number | null) =>
+      expect((await w.call(cookie, "PUT", "/api/auth/work", { coverId })).statusCode).toBe(200);
+    await workAt(rows[0]?.id ?? 0);
+    const there = await check(40_000, cookie);
+    expect(there).toMatchObject({ branchId: w.najaf.id, difference: -10_000, closedAt: null });
+    await workAt(null);
+    const here = await check(300_000, cookie);
+    expect(here).toMatchObject({ branchId: w.basra.id, closedAt: expect.any(String) });
+    expect(here.counts.map(({ total }) => total)).toEqual([300_000]);
+    const day = await w.must<BranchDayNow>(
+      w.cookies.admin,
+      "GET",
+      `/api/branch-day?branchId=${w.najaf.id}`,
+    );
+    expect(day.boxes).toMatchObject([{ ownerId: person.id, state: "difference" }]);
+    // ويثبّته من مكانه، فيُكتب في الفرع الذي نقص صندوقه
+    const accepted = await post(cookie, `box-checks/${there.id}/accept`, { note: "نقص" });
+    expect(accepted.json()).toMatchObject({ branchId: w.najaf.id, closedAt: expect.any(String) });
+    expect(await openCases()).toMatchObject([{ value: 10_000, boxCheckId: there.id }]);
+  });
+
   test("ما تحرك بعد الجرد لا يُثبّت فرقه", async () => {
     await putInBox(w, cashier.id, w.basra.id, 300_000);
     const { id } = await check(290_000);
