@@ -44,6 +44,7 @@ for (const file of [
   "branch-days",
   "owners",
   "outside",
+  "office",
 ])
   await run(file);
 console.log(`${days * perDay} shipments in ${Math.round((Date.now() - started) / 1000)} s`);

@@ -100,7 +100,13 @@ export async function timed(run: () => Promise<unknown>): Promise<number> {
   await run();
   return performance.now() - started;
 }
-/** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في الذاكرة */
+/**
+ * ما يسبق القياس: كل مسار مرة على الأقل، فأول فتح يقيس القرص لا عملنا. وحتى تثبت خطط الاستعلامات:
+ * تُحفظ بعد 20 مرة ثم 5 في كل اتصال (db/remembering-client.ts)، وقد تكون المحفوظة أبطأ عشرين ضعفاً.
+ * سيرفر يعمل من ساعة ليس عنده إلا المحفوظة، فهي ما نقيسه. BENCH_COLD=1 يقيس أول الفتح
+ */
+const SETTLED_AFTER = process.env.BENCH_COLD || process.env.BENCH_ROUNDS ? 0 : 30;
+/** مسار ثابت، أو مسار مختلف في كل مرة حتى لا نقيس ما بقي في ذاكرة السيرفر */
 export async function measure(
   name: string,
   target: number,
@@ -108,14 +114,19 @@ export async function measure(
   urls: string[],
   bodies: object[] = [],
 ) {
+  const ask = (round: number) => {
+    const body = bodies[round % bodies.length];
+    return call(session, body ? "POST" : "GET", urls[round % urls.length] ?? "", body);
+  };
+  // حد الموظف الواحد 1200 طلب في الدقيقة، ونحن نطلب بلا توقف
+  await owner.query("delete from rate_counters");
+  const different = Math.min(ROUNDS, Math.max(urls.length, bodies.length));
+  const before = SETTLED_AFTER && Math.max(SETTLED_AFTER, different);
+  for (let round = 0; round < before; round++) await ask(round);
   const times: number[] = [];
   const isEnough = (round: number) =>
     round >= ROUNDS || (round >= FEWEST_ROUNDS && times.reduce((a, b) => a + b, 0) > MS_FOR_EACH);
-  for (let round = 0; !isEnough(round); round++) {
-    const url = urls[round % urls.length] ?? "";
-    const body = bodies[round % bodies.length];
-    times.push(await timed(() => call(session, body ? "POST" : "GET", url, body)));
-  }
+  for (let round = 0; !isEnough(round); round++) times.push(await timed(() => ask(round)));
   record(name, target, times);
 }
 
