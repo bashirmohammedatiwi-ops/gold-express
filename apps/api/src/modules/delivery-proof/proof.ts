@@ -12,7 +12,7 @@ import { and, desc, eq, gte, inArray, isNotNull, type SQL, sql } from "drizzle-o
 import { elevated, type Tx } from "../../db/client.ts";
 import { deliveryCodes, earlyPays, shipmentPhotos, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesAtBranch } from "../../lib/workplace.ts";
 import { IS_RUNNING } from "../payouts/early-dues.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -72,7 +72,7 @@ export async function proofsOf(
 }
 
 export async function proofOf(tx: Tx, row: ShipmentRow): Promise<StopProof> {
-  const { rules } = await workplaceOf(tx, row.currentBranchId);
+  const rules = await rulesAtBranch(tx, row.currentBranchId);
   return (await proofsOf(tx, [row], rules)).get(row.id) ?? { need: "none", code: null };
 }
 

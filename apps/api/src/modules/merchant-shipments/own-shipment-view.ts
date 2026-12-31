@@ -7,6 +7,7 @@ import {
   FEE_PAID,
   formatDate,
   formatMoney,
+  isoDayOf,
   isWithUs,
   mayReportShipment,
   memberCan,
@@ -18,13 +19,15 @@ import {
   ownState,
   PHOTO_LIMITS,
   parcelOf,
+  postponeUntil,
 } from "@dahab/shared";
 import { and, asc, eq, gte, type SQL, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.ts";
+import { elevated, type Tx } from "../../db/client.ts";
 import { areas, merchantMembers, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import { notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
 import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
+import { rulesAtBranch } from "../../lib/workplace.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import { goodsOf } from "../merchant-shop/shipment-goods.ts";
@@ -179,11 +182,29 @@ export async function stepsOf(tx: Tx, row: ShipmentRow): Promise<OwnShipmentStep
   });
 }
 
+/** قبل اعتماد المعاملة لا أحد آخر يستطيع طلب تغيير أو إضافة صورة لهذه الشحنة.
+ * من يستطيع التعديل المباشر لا تُعرض له خيارات الطلب، لكنه يحتاج مهلة التأجيل نفسها.
+ */
+async function atCreation(
+  tx: Tx,
+  row: ShipmentRow,
+): Promise<Pick<OwnShipment, "changes" | "options" | "dates" | "amount">> {
+  const rules = await elevated(tx, () => rulesAtBranch(tx, row.currentBranchId));
+  const today = isoDayOf(new Date());
+  return {
+    changes: [],
+    options: [],
+    dates: { from: today, until: postponeUntil(row, { rules, today }) },
+    amount: { mayAsk: false, ask: null, text: null, tone: "plain" },
+  };
+}
+
 export async function viewOwnShipment(
   tx: Tx,
   member: Member,
   number: string,
   trackingBase: string,
+  newPlainId?: number,
 ): Promise<OwnShipment> {
   const [found] = await tx
     .select(summaryFor(member))
@@ -195,7 +216,9 @@ export async function viewOwnShipment(
   const summary = toOwnSummary(member, found);
   const fee = memberCan(member, "fee.read") ? row.fee : null;
   const mayPrint = row.status === "new" && PRINTERS.some((power) => memberCan(member, power));
-  const taken = await parcelPhotosOf(tx, row.id);
+  const editable = mayEdit(member, row);
+  const fresh = editable && row.id === newPlainId;
+  const taken = fresh ? [] : await parcelPhotosOf(tx, row.id);
   return {
     ...summary,
     storeId: row.storeId,
@@ -207,7 +230,7 @@ export async function viewOwnShipment(
     declaredValue: row.declaredValue,
     pieces: row.pieces,
     description: row.description,
-    goods: await goodsOf(tx, row),
+    goods: fresh ? [] : await goodsOf(tx, row),
     notes: row.notes,
     allowOpen: row.allowOpen,
     fee,
@@ -227,12 +250,16 @@ export async function viewOwnShipment(
       day: row.postponedTo && formatDate(row.postponedTo),
       link: `${trackingBase}${row.trackingToken}`,
     }),
-    mayEdit: mayEdit(member, row),
+    mayEdit: editable,
     mayReport: isWithUs(row.status) && mayReportShipment(member),
     mayPrint,
     photos: taken,
     mayPhoto: mayPrint && taken.length < PHOTO_LIMITS.perParcel,
-    ...(await ownChangesOf(tx, member, row, mayEdit(member, row))),
-    amount: await ownAmountOf(tx, member, row),
+    ...(fresh
+      ? await atCreation(tx, row)
+      : {
+          ...(await ownChangesOf(tx, member, row, editable)),
+          amount: await ownAmountOf(tx, member, row),
+        }),
   };
 }

@@ -9,11 +9,11 @@ import {
 } from "@dahab/shared";
 import { elevated, type Tx } from "../../db/client.ts";
 import { invalidField } from "../../lib/errors.ts";
-import { workplaceOf } from "../../lib/workplace.ts";
+import { rulesAtBranch } from "../../lib/workplace.ts";
 
 /** أرقام الفرع لا يراها التاجر ولا موظف فرع آخر، وهذا ما يخصهما منها */
 export const goodsAskedAt = (tx: Tx, branchId: number): Promise<GoodsAsked> =>
-  elevated(tx, async () => goodsAsked((await workplaceOf(tx, branchId)).rules));
+  elevated(tx, async () => goodsAsked(await rulesAtBranch(tx, branchId)));
 
 interface Goods {
   codAmount: number;

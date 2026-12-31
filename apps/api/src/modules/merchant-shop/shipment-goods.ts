@@ -52,8 +52,10 @@ export async function putGoods(
   tx: Tx,
   { id: shipmentId, merchantId }: Pick<ShipmentRow, "id" | "merchantId">,
   lines: Lines,
+  operation: "create" | "edit",
 ): Promise<void> {
-  await tx.delete(shipmentGoods).where(eq(shipmentGoods.shipmentId, shipmentId));
+  if (operation === "edit")
+    await tx.delete(shipmentGoods).where(eq(shipmentGoods.shipmentId, shipmentId));
   if (lines.length === 0) return;
   await tx
     .insert(shipmentGoods)

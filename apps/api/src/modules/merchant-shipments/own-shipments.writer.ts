@@ -122,10 +122,12 @@ export class OwnShipmentsWriter {
         this.insertIn(tx, member, parcel, meta, { goods: { photoIds }, order, labelNumber }),
     );
     if (!row) throw new Error("an order has no parcels");
-    await putGoods(tx, row, lines);
+    await putGoods(tx, row, lines, "create");
     await linkGoodsPhotos(tx, row, photoIds ?? [], eq(photos.memberId, member.id));
     await completeRequest(tx, requestId, row.id);
-    return viewOwnShipment(tx, member, row.number, this.#trackingBase);
+    // لا يمر الطلب المعاد من هنا. نحافظ على القراءة الكاملة للطرود والملحقات.
+    const plain = !moreParcels.length && !lines.length && !photoIds?.length;
+    return viewOwnShipment(tx, member, row.number, this.#trackingBase, plain ? row.id : undefined);
   }
 
   async insertIn(
@@ -185,7 +187,7 @@ export class OwnShipmentsWriter {
           const { lines, text } = await pickGoods(tx, member, goods, row);
           const description = text || fields.description;
           // نسخة قديمة من التطبيق تعيد الوصف كما هو ولا تعرف البضاعة، فتبقى
-          if (description !== row.description) await putGoods(tx, row, lines);
+          if (description !== row.description) await putGoods(tx, row, lines, "edit");
           return { ...fields, description };
         },
         meta,
