@@ -11,7 +11,7 @@ import {
   type SetupResult,
   type sharesSetBody,
 } from "@dahab/shared";
-import { asc, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { feeShares, merchants, priceLists, prices } from "../../db/schema/index.ts";
@@ -20,6 +20,7 @@ import { writeAudit } from "../../lib/audit.ts";
 import { invalidField } from "../../lib/errors.ts";
 import { rehearse } from "../../lib/rehearsal.ts";
 import { branchNameOf } from "../../lib/scope.ts";
+import { holdSender, isJustSent, same } from "../../lib/sent-twice.ts";
 import { SetupFiles } from "../../lib/tables/setup-file.ts";
 import { zoneName } from "../areas/areas.service.ts";
 import { branchName } from "../organization/branches.service.ts";
@@ -267,6 +268,25 @@ export class PricesService {
     return this.#db.asActor(actor, async (tx) => {
       const effectiveFrom = startOf(input.effectiveFrom);
       const label = input.branchId ? await branchName(tx, input.branchId) : "كل الفروع";
+      await holdSender(tx, actor.id);
+      // «من الآن» يختلف وقته بين الضغطتين، فنقارن آخر ما وُضع لهذا المكان
+      const [last] = await tx
+        .select()
+        .from(feeShares)
+        .where(
+          and(
+            isJustSent(feeShares.createdAt),
+            same(feeShares.branchId, input.branchId),
+            eq(feeShares.isCenter, input.isCenter),
+          ),
+        )
+        .orderBy(desc(feeShares.id))
+        .limit(1);
+      const isSameStart =
+        input.effectiveFrom === null
+          ? last && last.effectiveFrom <= effectiveFrom
+          : last?.effectiveFrom.getTime() === effectiveFrom.getTime();
+      if (last?.destinationShare === input.destinationShare && isSameStart) return { id: last.id };
       const row = onlyRow(
         await tx
           .insert(feeShares)

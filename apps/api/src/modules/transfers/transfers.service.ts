@@ -74,6 +74,10 @@ export class TransfersService {
       if ((await openBranchName(tx, input.branchId)) === null) {
         throw invalidField("branchId", "الفرع مغلق");
       }
+      if (input.kind === "fund") {
+        const before = await store.fundJustOrdered(tx, actor, input);
+        if (before !== null) return viewTransfer(tx, actor, before);
+      }
       const row = await store.insert(tx, {
         kind: input.kind,
         branchId: input.branchId,
