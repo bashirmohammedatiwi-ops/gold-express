@@ -212,7 +212,7 @@ describe("الشحنة بعهدة من يحملها، والنقد على الر
     expect([await cashOn(main), await cashOn(helper)]).toEqual([50_000, 50_000]);
     // في جيبه المئة كلها، وعليه هو نصفها
     const day = await ownDay(w.cookies.courier2);
-    expect([day.cash, day.commission]).toEqual([100_000, 2000]);
+    expect([day.cash, day.cashForMain, day.commission]).toEqual([100_000, 50_000, 2000]);
     await assertLedgerIsRight();
   });
 

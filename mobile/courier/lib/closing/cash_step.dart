@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../account/cash_split.dart';
 import '../day/day_figures.dart';
 import '../day/day_header.dart';
 import '../day/day_sync.dart';
+import '../store/kept_lists.dart';
 import 'closing_steps.dart';
 
-/// نقده عند المحاسب: إذا طابق أُقفل وحده، وإذا بقي فرق أجاب هنا
+/// نقده عند المحاسب: إذا طابق انتهى وحده، وإذا بقي فرق أجاب هنا
 class CashStep extends ConsumerStatefulWidget {
   const CashStep(this.day, {super.key});
   final CourierDay day;
@@ -31,11 +33,11 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
   Widget build(BuildContext context) => switch (widget.day.cashClosing) {
     null when widget.day.cash == 0 => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [DayDownload(widget.day.courierId)],
       children: const [
         Milestone(
-          'أُقفل يومك',
+          'انتهى يومك',
           stamp: Stamp.of(LucideIcons.moon, tone: Tone.warn),
           text: 'لا نقد عليك. نراك غداً.',
         ),
@@ -43,10 +45,10 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     ),
     null => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [DayDownload(widget.day.courierId)],
       isAtCash: true,
-      children: [_ToHandIn(widget.day)],
+      children: [_ToHandIn(widget.day, ref.watch(teamProvider).value)],
     ),
     OwnCashClosing(closedAt: null) && final closing => _screen(
       title: 'في العدّ فرق',
@@ -58,7 +60,7 @@ class _CashStepState extends ConsumerState<CashStep> with Submitting {
     ),
     final closing => _screen(
       isBlue: true,
-      title: 'إقفال اليوم',
+      title: 'إنهاء يومك',
       actions: [_paperOf(closing)],
       children: [_Closed(closing), _HowItWasCounted(closing)],
     ),
@@ -162,12 +164,16 @@ class _BigSum extends StatelessWidget {
 
 /// قبل العدّ: كم يضع أمام المحاسب، ومن أين جاء الرقم
 class _ToHandIn extends StatelessWidget {
-  const _ToHandIn(this.day);
+  const _ToHandIn(this.day, this.team);
   final CourierDay day;
+  final CourierTeam? team;
 
   @override
   Widget build(BuildContext context) {
-    final CourierDay(:cash, :commission) = day;
+    final cash = CashSplit(day, team);
+    final CashSplit(:commission, :withOthers, :rest) = cash;
+    // السيرفر لا يفتح العدّ قبل أن ينتهي يوم كل من خرج منهم
+    final stillOut = team.out.map((one) => one.courierName);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 18,
@@ -176,12 +182,14 @@ class _ToHandIn extends StatelessWidget {
           stub: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FactLine('النقد معك', formatNumber(cash)),
+              FactLine('النقد معك', formatNumber(cash.inPocket)),
+              if (withOthers > 0) FactLine('مع من يعمل معك', formatNumber(withOthers)),
               if (commission > 0) FactLine('عمولتك', '− ${formatNumber(commission)}'),
+              if (rest > 0) FactLine('وتسلّم ${cash.toMain}', formatNumber(rest)),
             ],
           ),
           children: [
-            _BigSum('سلّم للمحاسب', cash - commission),
+            _BigSum('سلّم ${cash.toWhom}', cash.amount),
             if (commission > 0)
               Text(
                 'بعد أن تأخذ عمولتك ${formatNumber(commission)}.',
@@ -189,8 +197,12 @@ class _ToHandIn extends StatelessWidget {
               ),
           ],
         ),
+        if (stillOut.isNotEmpty)
+          Notice('لا يُعدّ نقدك قبل أن ينتهي يوم ${stillOut.join(' و')}.', tone: Tone.warn),
         Text(
-          'يعدّه أمامك. إذا طابق أُقفل يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.',
+          cash.isAllForMain
+              ? 'يُعدّ عند المحاسب مع نقده، وبعدها لا يبقى عليك شيء.'
+              : 'يعدّه أمامك. إذا طابق انتهى يومك وحده، وإذا بقي فرق يظهر هنا لتجيب.',
           textAlign: TextAlign.center,
           style: Texts.body.copyWith(color: Palette.onHeroMuted),
         ),
@@ -213,7 +225,7 @@ class _Closed extends StatelessWidget {
       spacing: 22,
       children: [
         Milestone(
-          'أُقفل يومك',
+          'انتهى يومك',
           stamp: const Stamp.of(LucideIcons.moon, tone: Tone.warn),
           text: switch (difference) {
             0 => 'طابق نقدك المطلوب. نراك غداً.',

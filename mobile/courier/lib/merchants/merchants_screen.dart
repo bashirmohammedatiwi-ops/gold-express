@@ -64,7 +64,7 @@ class MerchantsScreen extends ConsumerWidget {
           AppCard.rows([for (final count in returns) _CountRow(count)]),
         ],
         if (taken > 0)
-          Notice('معك $taken من التجار. سلّمها للمخزن، فلا يُقفل يومك وهي معك.', tone: Tone.warn),
+          Notice('معك $taken من التجار. سلّمها للمخزن، فلا ينتهي يومك وهي معك.', tone: Tone.warn),
       ],
     );
   }

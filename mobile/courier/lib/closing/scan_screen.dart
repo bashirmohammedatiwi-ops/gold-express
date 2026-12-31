@@ -31,7 +31,7 @@ class ScanScreen extends ConsumerWidget {
       onBack: () => context.go('/day/closing'),
       footer: [
         AppButton(
-          left == 0 ? 'تم، أكمل الإقفال' : 'انتهيت الآن',
+          left == 0 ? 'تم، أكمل إنهاء يومك' : 'انتهيت الآن',
           kind: left == 0 ? ButtonKind.gold : ButtonKind.plain,
           onPressed: () => context.go('/day/closing'),
         ),

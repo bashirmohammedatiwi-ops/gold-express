@@ -52,6 +52,13 @@ class Results extends Table {
   /// الرمز الذي سمعه إذا قبض ما وافق عليه التاجر وهو بلا إنترنت
   TextColumn get approvalCode => text().nullable()();
   TextColumn get reason => textEnum<FailureReason>().nullable()();
+
+  /// ما اختاره من أسباب الإدارة، ونصه كما قرأه. أُضيفا في النسخة الثانية
+  IntColumn get reasonId => integer().nullable()();
+  TextColumn get reasonText => text().nullable()();
+
+  /// ما دفعه من أجرة التوصيل من رفضها
+  IntColumn get feePaid => integer().nullable()();
   TextColumn get postponedTo => text().nullable()();
   TextColumn get note => text().nullable()();
 
@@ -86,13 +93,39 @@ class Photos extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// ما يحمله من السيرفر غير قائمة يومه، ليعمل بلا إنترنت
+enum KeptList { reasons, team }
+
+/// آخر ما وصل من كل واحدة، كما وصلت
+@DataClassName('KeptContent')
+class Lists extends Table {
+  TextColumn get courierId => text()();
+  TextColumn get name => textEnum<KeptList>()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {courierId, name};
+}
+
 /// كل ما يحمله الهاتف. النتيجة تُحفظ هنا أولاً، فلا تضيع مهما حدث للاتصال
-@DriftDatabase(tables: [Accounts, Days, Results, Photos, Reports, Approvals])
+@DriftDatabase(tables: [Accounts, Days, Results, Photos, Reports, Approvals, Lists])
 class PhoneStore extends _$PhoneStore {
   PhoneStore([QueryExecutor? opened]) : super(opened ?? openPhoneStore());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// التحديث يصل وفي الهاتف نتائج لم تُرسل، فتبقى كما هي
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (made, from, to) async {
+      if (from >= 2) return;
+      await made.createTable(lists);
+      for (final added in [results.reasonId, results.reasonText, results.feePaid]) {
+        await made.addColumn(results, added);
+      }
+    },
+  );
 
   Future<StaffMe?> account() async {
     final saved = await select(accounts).getSingleOrNull();
@@ -109,7 +142,18 @@ class PhoneStore extends _$PhoneStore {
     await delete(accounts).go();
     await delete(days).go();
     await delete(approvals).go();
+    await delete(lists).go();
   });
+
+  Stream<Object?> watchList(String courierId, KeptList name) =>
+      (select(lists)..where((one) => one.courierId.equals(courierId) & one.name.equalsValue(name)))
+          .watchSingleOrNull()
+          .map((saved) => saved == null ? null : jsonDecode(saved.content));
+
+  Future<void> keepList(String courierId, KeptList name, Object content) => into(lists)
+      .insertOnConflictUpdate(
+        ListsCompanion.insert(courierId: courierId, name: name, content: jsonEncode(content)),
+      );
 
   Stream<CourierDay?> watchDay(String courierId) =>
       (select(days)..where((day) => day.courierId.equals(courierId))).watchSingleOrNull().map(

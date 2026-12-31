@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notices/notice_bell.dart';
+import '../store/kept_lists.dart';
 import 'current_stop.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -40,7 +42,7 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
       title: 'درب اليوم',
       subtitle: day.leftOfAll,
       onBack: () => context.go('/day'),
-      actions: [DayDownload(day.server.courierId)],
+      actions: [const NoticeBell(), DayDownload(day.server.courierId)],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         if (current != null)
@@ -61,9 +63,16 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
           shown: _shown,
           onShow: (state) => setState(() => _shown = state),
         ),
-        if (_shown == StopState.toVisit)
-          ..._toVisit(day, current)
-        else
+        if (_shown == StopState.toVisit) ...[
+          ..._toVisit(day, current),
+          if (day.toVisit.isNotEmpty && ref.watch(teamProvider).value.members.isNotEmpty)
+            AppButton(
+              'أعطِ من يعمل معي',
+              icon: LucideIcons.users,
+              kind: ButtonKind.plain,
+              onPressed: () => context.go('/account/team'),
+            ),
+        ] else
           VisitedRoad(day.inState(_shown)),
       ],
     );
@@ -97,6 +106,7 @@ class _RoadScreenState extends ConsumerState<RoadScreen> {
                   isCurrent: stop.number == current?.number,
                   isBent: index.isOdd,
                   maxVisits: day.server.maxVisits,
+                  highValueFrom: day.server.highValueFrom,
                 ),
           ],
         ],

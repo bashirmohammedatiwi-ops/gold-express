@@ -8,6 +8,7 @@ import '../day/day_figures.dart';
 import '../day/work_day.dart';
 import '../session/session.dart';
 import '../session/sign_out.dart';
+import '../store/kept_lists.dart';
 
 /// من هو، وفرعه، والخروج
 class MeScreen extends ConsumerWidget {
@@ -20,6 +21,13 @@ class MeScreen extends ConsumerWidget {
     final branch = day?.server.branchName ?? me.branchName;
     final branchPhone = day?.server.branchPhone;
     final unsent = day?.unsent ?? 0;
+    final main = ref.watch(teamProvider).value?.main;
+    LineRow call(IconData icon, String title, String note, String phone) => LineRow(
+      mark: DiamondIcon(icon),
+      title: title,
+      note: '$note، ${formatPhone(phone)}',
+      onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+    );
     return AppScreen(
       title: me.fullName,
       subtitle: [me.roleLabel, ?branch].join('، '),
@@ -33,15 +41,18 @@ class MeScreen extends ConsumerWidget {
         const SignOutButton(kind: ButtonKind.danger),
       ],
       children: [
-        if (branchPhone != null)
-          AppCard.rows([
-            LineRow(
-              mark: const DiamondIcon(LucideIcons.phone),
-              title: branch ?? 'فرعك',
-              note: 'اتصل بالفرع، ${formatPhone(branchPhone)}',
-              onTap: () => launchUrl(Uri(scheme: 'tel', path: branchPhone)),
-            ),
-          ]),
+        AppCard.rows([
+          if (branchPhone != null)
+            call(LucideIcons.phone, branch ?? 'فرعك', 'اتصل بالفرع', branchPhone),
+          if (main != null)
+            call(LucideIcons.users, main.courierName, 'مندوبك الرئيسي، تسلّمه نقدك', main.phone),
+          LineRow(
+            mark: const DiamondIcon(LucideIcons.clipboardList),
+            title: 'كشوف التوزيع',
+            note: 'كل قائمة خرجت بها، وكيف انتهت',
+            onTap: () => context.go('/account/me/manifests'),
+          ),
+        ]),
         AppCard(
           spacing: 0,
           children: [

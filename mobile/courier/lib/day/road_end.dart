@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../notices/notice_bell.dart';
 import 'day_figures.dart';
 import 'day_header.dart';
 import 'day_sync.dart';
@@ -22,12 +23,15 @@ class RoadEnd extends ConsumerWidget {
       title: isOver ? 'انتهى دربك' : 'ما بقي ينتظر جواباً',
       subtitle: day.soFar,
       isBlue: true,
-      actions: [HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road'))],
+      actions: [
+        const NoticeBell(),
+        HeaderAction(LucideIcons.listOrdered, 'درب اليوم', () => context.go('/day/road')),
+      ],
       onRefresh: ref.read(daySyncProvider.notifier).now,
       footer: [
         if (isOver)
           AppButton(
-            'إلى إقفال اليوم',
+            'أنهِ يومك',
             kind: ButtonKind.gold,
             icon: LucideIcons.moon,
             onPressed: () => context.go('/day/closing'),
