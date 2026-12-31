@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { Client } from "pg";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
+import { observeQueries } from "../../../test/queries.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -9,27 +9,15 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-function textOf(query: unknown) {
-  if (typeof query === "string") return query;
-  if (query && typeof query === "object" && "text" in query && typeof query.text === "string")
-    return query.text;
-  return "";
-}
-
-/** نعدّ القراءات المكلفة نفسها. وقت التنفيذ يتأثر بالأعمال الأخرى على جهاز الفحص. */
 async function scanReads(cookie: string, session: number, code: string) {
-  const spy = vi.spyOn(Client.prototype, "query");
-  try {
-    const result = await w.scan(cookie, session, code);
-    expect(result.scan.ok, result.scan.message).toBe(true);
-    const sql = spy.mock.calls.map(([q]) => textOf(q));
-    const locks = sql.filter((q) => /from "shipments" .*for no key update/is.test(q));
-    expect(locks).toHaveLength(1);
-    expect(sql.filter((q) => /from "(holidays|courier_leaves)"/i.test(q))).toEqual([]);
-    return sql;
-  } finally {
-    spy.mockRestore();
-  }
+  const { value: result, statements: sql } = await observeQueries(() =>
+    w.scan(cookie, session, code),
+  );
+  expect(result.scan.ok, result.scan.message).toBe(true);
+  const locks = sql.filter((q) => /from "shipments" .*for no key update/is.test(q));
+  expect(locks).toHaveLength(1);
+  expect(sql.filter((q) => /from "(holidays|courier_leaves)"/i.test(q))).toEqual([]);
+  return sql;
 }
 
 test("تُقفل الشحنة مرة واحدة في الاستلام والخروج بلا تحميل العطل والإجازات", async () => {
