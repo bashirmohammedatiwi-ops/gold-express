@@ -6,6 +6,7 @@ import {
   type LucideIcon,
   Package,
   PackageCheck,
+  PackageOpen,
   Users,
   Wallet,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const SECTIONS: readonly CarrierSection[] = [
   { href: "/", label: "الرئيسية", icon: House },
   { href: "/receive", label: "تأكيد الاستلام", short: "الاستلام", icon: PackageCheck },
   { href: "/shipments", label: "الشحنات", icon: Package },
+  { href: "/returns", label: "الراجع", icon: PackageOpen },
   { href: "/account", label: "الحساب", icon: Wallet, forManager: true },
   { href: "/reconciliation", label: "المطابقة", icon: FileDiff, forManager: true },
   { href: "/users", label: "المستخدمون", icon: Users, forManager: true },
@@ -57,5 +59,11 @@ export const closedAt = (me: Worker, pathname: string): CarrierSection | undefin
 /** العدد الذهبي بجانب القسم: ما عليهم هم */
 export function useWaiting(): Partial<Record<string, number>> {
   const home = useQuery(portalHomeQuery).data;
-  return home ? { "/receive": home.counts.waiting, "/reconciliation": home.asked } : {};
+  return home
+    ? {
+        "/receive": home.counts.waiting,
+        "/returns": home.counts.to_return,
+        "/reconciliation": home.asked,
+      }
+    : {};
 }

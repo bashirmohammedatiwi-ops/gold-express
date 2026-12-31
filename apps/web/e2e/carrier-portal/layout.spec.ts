@@ -18,6 +18,7 @@ const BOSS_PAGES = {
   "carrier-shipments-ended": "/shipments?view=ended",
   "carrier-shipment": parcelIn("with_you"),
   "carrier-shipment-ended": parcelIn("ended"),
+  "carrier-returns": "/returns",
   "carrier-money": "/account",
   "carrier-money-settled": "/account?filter=settled",
   "carrier-matching": "/reconciliation",
@@ -49,7 +50,7 @@ test.describe("القائمة", () => {
   test("اسم كل شاشة في القائمة هو عنوانها، ولكل واحدة شرحها", async ({ page }) => {
     await page.goto("/");
     const links = page.getByRole("navigation", { name: "الأقسام" }).first().getByRole("link");
-    await expect(links).toHaveCount(6);
+    await expect(links).toHaveCount(7);
     const screens = await links.evaluateAll((all) =>
       all.map((link) => ({
         href: link.getAttribute("href") ?? "",

@@ -157,6 +157,17 @@ test("كل صفحة محمية ولو انتهى رابطها بما يشبه ا
     expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
     expect(headers["x-frame-options"], path).toBe("DENY");
   }
+  // الكاميرا لمن يمسح وحده، والموقع لصفحة الزبون وحدها
+  for (const [path, camera, place] of [
+    ["/scans", "camera=(self)", "geolocation=()"],
+    ["/portal/orders", "camera=(self)", "geolocation=()"],
+    ["/t/a1B2c3D4e5F6g7H8", "camera=()", "geolocation=(self)"],
+    ["/developers", "camera=()", "geolocation=()"],
+  ] as const) {
+    const policy = (await request.get(path)).headers()["permissions-policy"];
+    expect(policy, path).toContain(camera);
+    expect(policy, path).toContain(place);
+  }
   // وصور الموقع تُفتح بأي اسم من أسمائه
   expect((await request.get("/diamond.svg")).status()).toBe(200);
 });

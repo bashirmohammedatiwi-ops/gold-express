@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { readCsv } from "@dahab/shared";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
-import { readCsv, readTableFile } from "./table-file.ts";
+import { readTableFile } from "./table-file.ts";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 

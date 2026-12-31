@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, ButtonLink, ListState } from "@/components/ui";
 import { useOpeningScanner } from "@/features/openings/use-opening-scanner";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { CodeDialog } from "@/features/scan/code-dialog";
 import { ResultText, surfaceOf } from "@/features/scan/scan-result";
 import { ScannerInput } from "@/features/scan/scanner-input";
@@ -80,6 +81,7 @@ function Scanning({
       >
         <ResultText last={last} />
       </div>
+      <CameraScan paused={typing} onScan={scan} className="mx-auto px-5" />
       <footer className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
         <Button variant="quiet" onClick={() => setTyping(true)}>
           <Keyboard aria-hidden className="size-5" />

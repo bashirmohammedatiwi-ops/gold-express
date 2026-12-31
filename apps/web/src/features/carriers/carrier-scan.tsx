@@ -11,13 +11,17 @@ import {
   TextField,
   Toggle,
 } from "@/components/ui";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { ScannerInput } from "@/features/scan/scanner-input";
+import { useFilters } from "@/lib/filters";
 import { formObject } from "@/lib/form";
 import { type CarrierScanWay, useCarrierScanner } from "./use-carrier-scanner";
 
 /** نسلّمها لها أو رجعت منها، بالماسح أو بالكتابة */
 export function CarrierScan({ id, branchId }: { id: number; branchId: number }) {
-  const [way, setWay] = useState<CarrierScanWay>("scan");
+  const [{ way: asked }, setFilters] = useFilters("way");
+  const way: CarrierScanWay = asked === "returns" ? "returns" : "scan";
+  const setWay = (next: CarrierScanWay) => setFilters({ way: next === "scan" ? "" : next });
   const [typing, setTyping] = useState(false);
   const { last, scan } = useCarrierScanner(id, branchId, way);
   return (
@@ -47,6 +51,7 @@ export function CarrierScan({ id, branchId }: { id: number; branchId: number }) 
             <Notice tone="neutral">الماسح جاهز. يُقبل ملصقنا، ورقمها إن وُجد.</Notice>
           )}
         </div>
+        <CameraScan paused={typing} onScan={scan} className="max-w-none" />
         <Button variant="secondary" onClick={() => setTyping(true)}>
           <Keyboard aria-hidden className="size-5" />
           اكتب الرقم

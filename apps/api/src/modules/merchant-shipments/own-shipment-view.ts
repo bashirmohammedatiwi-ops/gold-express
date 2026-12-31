@@ -122,10 +122,15 @@ export const mayEdit = (member: Member, row: ShipmentRow): boolean =>
 type EventRow = typeof shipmentEvents.$inferSelect;
 const isFeeAlone = (details: EventRow["details"]): boolean =>
   Object.keys(details?.after ?? {}).join() === "fee";
+const isMoreParcels = (details: EventRow["details"]): boolean =>
+  Object.keys(details?.after ?? {}).join() === "parcelCount";
 const STEPS: Partial<Record<EventRow["type"], (event: EventRow) => string | null>> = {
   create: () => "أُنشئت",
   // أجرة الطلب انتقلت بين طروده، ولم يعدّل أحد شيئاً
-  edit: ({ details }) => (isFeeAlone(details) ? null : "عُدّلت بياناتها"),
+  edit: ({ details }) => {
+    if (isFeeAlone(details)) return null;
+    return isMoreParcels(details) ? "أُضيف طرد إلى الطلب" : "عُدّلت بياناتها";
+  },
   change: ({ details }) => changed(details),
   cancel: () => "أُلغيت",
   pick_up: () => "استلمناها منك",

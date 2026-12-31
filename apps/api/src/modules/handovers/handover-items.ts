@@ -1,6 +1,6 @@
 /** ما في الكشف من شحنات: إضافتها بعد فحصها، وخروجها إذا تحركت بغير طريقه */
 import { type HandoverKind, REFUSAL_LABELS, refusal } from "@dahab/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { handoverItems, type handovers, shipments } from "../../db/schema/index.ts";
 import { accountActor } from "../../lib/accounts.ts";
@@ -57,6 +57,14 @@ export async function assertBelongs(
 
 export const hasOpenItem = async (tx: Tx, shipmentId: number): Promise<boolean> =>
   (await tx.$count(handoverItems, openItem(shipmentId))) > 0;
+
+/** عدّها المندوب، وينتظر تأكيد التاجر */
+export const isBeingCounted = (tx: Tx, rows: readonly Pick<ShipmentRow, "id">[]) =>
+  elevated(tx, async () => {
+    const ids = rows.map(({ id }) => id);
+    const open = and(inArray(handoverItems.shipmentId, ids), eq(handoverItems.isOpen, true));
+    return (await tx.$count(handoverItems, open)) > 0;
+  });
 
 /** الشحنة مقفلة */
 export async function addItem(tx: Tx, actor: Actor, file: HandoverFile, row: ShipmentRow) {

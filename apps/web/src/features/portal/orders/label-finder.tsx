@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Dialog, ListState, LoadMore, TextField } from "@/components/ui";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { ordersQuery } from "./queries";
 import { whereIs } from "./where";
 
@@ -61,6 +62,13 @@ function ReadLabel({ storeId, onClose }: { storeId: string; onClose: () => void 
           ابحث
         </Button>
       </form>
+      <CameraScan
+        className="mt-3 max-w-none"
+        onScan={(seen) => {
+          setWritten(seen);
+          setCode(seen);
+        }}
+      />
       {tooLong && <p role="alert">الرمز أطول من 120 حرفاً. تأكد من رقم الملصق أو الوصل.</p>}
       {code && <Matches key={code} code={code} storeId={storeId} />}
     </Dialog>

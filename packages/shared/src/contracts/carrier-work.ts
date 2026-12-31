@@ -51,6 +51,9 @@ export const carrierWorkSchema = z.object({
   readyCount: z.number().int(),
   /** في محافظاتها ولا تُسلَّم لها، ولماذا */
   barred: z.array(parcel.extend({ why: z.string() })),
+  /** تقول إنها أعادتها، ولم نمسحها بعد. الأقدم أولاً */
+  sentBack: z.array(parcel.extend({ saidAt: instant })),
+  sentBackCount: z.number().int(),
 });
 export type CarrierWork = z.infer<typeof carrierWorkSchema>;
 
@@ -63,6 +66,7 @@ export const carrierWaitingSchema = z.object({
       ready: z.number().int(),
       listed: z.number().int(),
       given: z.number().int(),
+      sentBack: z.number().int(),
     }),
   ),
 });
@@ -105,11 +109,12 @@ export const CARRIER_PARCEL_FILTERS = {
   held: "بعهدتها",
   silent: "بلا خبر منذ يوم",
   returning: "راجعة إلينا",
+  sent_back: "تقول أعادتها",
   ended: "انتهت",
 } as const;
 export type CarrierParcelFilter = keyof typeof CARRIER_PARCEL_FILTERS;
 export const carrierParcelsQuery = z.object({
-  filter: z.enum(["held", "silent", "returning", "ended"]).default("held"),
+  filter: z.enum(["held", "silent", "returning", "sent_back", "ended"]).default("held"),
   cursor: idText.optional(),
 });
 export const carrierParcelSchema = parcel.extend({

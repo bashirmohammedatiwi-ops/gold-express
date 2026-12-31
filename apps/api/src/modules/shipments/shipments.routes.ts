@@ -1,5 +1,6 @@
 /** الشحنات وعملياتها */
 import {
+  addParcelBody,
   goodsAskedQuery,
   goodsAskedSchema,
   internalNoteBody,
@@ -146,6 +147,18 @@ export const shipmentsModule: Module = {
       },
       async (request) =>
         writer.update(actorOf(request), request.params.number, request.body, metaOf(request)),
+    );
+    app.post(
+      "/api/shipments/:number/parcels",
+      {
+        onRequest: allow("shipments.write"),
+        schema: { params: numberParam, body: addParcelBody, response: { 201: shipmentSchema } },
+      },
+      async (request, reply) => {
+        const { number } = request.params;
+        const added = writer.addParcel(actorOf(request), number, request.body, metaOf(request));
+        return reply.status(201).send(await added);
+      },
     );
     app.post(
       "/api/shipments/:number/operations",

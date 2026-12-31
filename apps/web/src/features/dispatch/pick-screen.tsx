@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Button, ButtonLink, Dialog, Row, Rows } from "@/components/ui";
 import { BulkDialog } from "@/features/bulk/bulk-dialog";
+import { CameraScan } from "@/features/scan/camera-scan";
 import { CodeDialog } from "@/features/scan/code-dialog";
 import { ParcelChoiceDialog } from "@/features/scan/parcel-choice-dialog";
 import { ResultText, surfaceOf } from "@/features/scan/scan-result";
@@ -171,6 +172,7 @@ export function PickScreen({
           <p role="alert">تعذّر حفظ القائمة على الجهاز. أكمل الإسناد قبل مغادرة الصفحة.</p>
         )}
       </div>
+      <CameraScan paused={paused} onScan={scan} className="mx-auto px-4 pb-3" />
       <footer
         ref={controls}
         className="mx-auto grid w-full max-w-6xl gap-3 px-4 pb-4 sm:px-8 sm:pb-6"
