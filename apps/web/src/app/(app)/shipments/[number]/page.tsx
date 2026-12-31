@@ -2,17 +2,17 @@
 
 import { GOVERNORATES, onlyReads, orderNumbers, type Phones } from "@dahab/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Page } from "@/components/page";
-import { ListState, Notice, Panel } from "@/components/ui";
+import { ListState, Notice, Opening, Panel } from "@/components/ui";
 import { ShipmentAmountsPanel } from "@/features/amounts/shipment-amounts";
 import { ShipmentCases } from "@/features/cases/shipment-cases";
 import { ShipmentChangesPanel } from "@/features/changes/shipment-changes";
 import { DeliveryProofPanel } from "@/features/delivery-proof/delivery-proof-panel";
 import { ShipmentPickupChecks } from "@/features/handovers/shipment-pickup-checks";
 import { AddParcel } from "@/features/shipments/add-parcel";
-import { EditDialog } from "@/features/shipments/edit-dialog";
 import { JourneyFull } from "@/features/shipments/journey";
 import { LabelsLink } from "@/features/shipments/labels-link";
 import { OrderParcels } from "@/features/shipments/order-parcels";
@@ -23,6 +23,11 @@ import { ShipmentTicket } from "@/features/shipments/shipment-ticket";
 import { SplitNotice } from "@/features/shipments/split-notice";
 import { api } from "@/lib/api";
 import { shipmentQuery, useMe } from "@/lib/queries";
+
+const EditDialog = dynamic(
+  () => import("@/features/shipments/edit-dialog").then((module) => module.EditDialog),
+  { loading: Opening },
+);
 
 export default function ShipmentPage() {
   const me = useMe();

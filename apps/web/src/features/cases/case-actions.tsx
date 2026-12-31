@@ -11,14 +11,27 @@ import {
   problemOf,
 } from "@dahab/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Button, FormError } from "@/components/ui";
-import { OpenChargeDialog } from "@/features/charges/open-charge-dialog";
-import { ProposeDialog } from "@/features/compensations/propose-dialog";
+import { Button, FormError, Opening } from "@/components/ui";
 import { api, RequestError } from "@/lib/api";
 import { useMe } from "@/lib/queries";
-import { DecideDialog } from "./case-dialogs";
-import { LateCashDialog } from "./late-cash-dialog";
+
+const OpenChargeDialog = dynamic(
+  () => import("@/features/charges/open-charge-dialog").then((module) => module.OpenChargeDialog),
+  { loading: Opening },
+);
+const ProposeDialog = dynamic(
+  () => import("@/features/compensations/propose-dialog").then((module) => module.ProposeDialog),
+  { loading: Opening },
+);
+const DecideDialog = dynamic(() => import("./case-dialogs").then((module) => module.DecideDialog), {
+  loading: Opening,
+});
+const LateCashDialog = dynamic(
+  () => import("./late-cash-dialog").then((module) => module.LateCashDialog),
+  { loading: Opening },
+);
 
 export type DraftStep = Exclude<CaseStep, "take">;
 type Asked = "decide" | "propose" | "charge" | "late_cash";

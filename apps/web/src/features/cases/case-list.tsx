@@ -12,6 +12,7 @@ import {
 } from "@dahab/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,6 +26,7 @@ import {
   Headline,
   ListState,
   LoadMore,
+  Opening,
   Panel,
   PanelTitle,
   Row,
@@ -43,10 +45,14 @@ import { useChosen } from "@/lib/use-chosen";
 import { useIsWide } from "@/lib/use-is-wide";
 import { caseCountsQuery, casesQuery } from "@/lib/work-queries";
 import { CasePicks } from "./case-picks";
-import { openCases, stateOf, toneOf } from "./case-state";
+import { openCases } from "./case-state";
 import { CaseContent } from "./case-work";
-import { ReportDialog } from "./report-dialog";
 import { useCaseDetail } from "./use-case-detail";
+
+const ReportDialog = dynamic(
+  () => import("./report-dialog").then((module) => module.ReportDialog),
+  { loading: Opening },
+);
 
 const EMPTY: Record<CaseView, string> = {
   mine: "لا شيء ينتظرك الآن.",
@@ -278,30 +284,6 @@ function ChosenCase({ id }: { id: number }) {
     </>
   );
 }
-
-const detailOf = (item: Case, withOwner: boolean): string =>
-  [
-    item.branchName ?? "الإدارة العامة",
-    stateOf(item),
-    withOwner && !item.closedAt && item.ownerName,
-  ]
-    .filter(Boolean)
-    .join("، ");
-
-export const CaseRows = ({ cases }: { cases: Case[] }) =>
-  cases.length > 0 && (
-    <Rows>
-      {cases.map((item) => (
-        <Row
-          key={item.id}
-          mark={<Dot tone={toneOf(item)} />}
-          title={CASE_KIND_LABELS[item.kind]}
-          detail={detailOf(item, true)}
-          href={`/cases/${item.id}`}
-        />
-      ))}
-    </Rows>
-  );
 
 /** مشكلة تتكرر في مكان واحد سببها غير سبب القضية الواحدة */
 const RepeatedPanel = ({

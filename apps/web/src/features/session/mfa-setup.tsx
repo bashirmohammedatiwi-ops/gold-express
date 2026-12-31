@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import QRCode from "qrcode";
 import { useState } from "react";
 import { Button, CopyButton, FormError, fieldErrors, Notice, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formObject } from "@/lib/form";
+import { qrImage } from "@/lib/qr";
 import { CodeField } from "./code-field";
 
 /** askPassword لمن دخل سابقاً: يثبت أنه صاحب الحساب قبل ربط هاتف به */
@@ -23,7 +23,7 @@ export function MfaSetup({
         method: "POST",
         body,
       });
-      setImage(await QRCode.toDataURL(setup.uri, { margin: 1, width: 400 }));
+      setImage(await qrImage(setup.uri));
       return setup;
     },
   });

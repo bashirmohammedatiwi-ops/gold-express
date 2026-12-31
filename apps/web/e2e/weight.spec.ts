@@ -1,5 +1,5 @@
 import type { ShipmentList } from "@dahab/shared";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { ADMIN, MANAGER } from "./helpers.ts";
 import { weighAll } from "./weight.ts";
 
@@ -7,7 +7,7 @@ import { weighAll } from "./weight.ts";
 const ONLY = process.env.PAGES?.split(",");
 
 /** كيلوبايت مضغوطة. من يتجاوزه يحمّل ما لا يحتاجه عند فتحها، كقائمة لا تظهر إلا بضغطة */
-const MOST = 400;
+const MOST = 360;
 
 for (const { user, session, more } of [
   {
@@ -45,6 +45,28 @@ for (const { user, session, more } of [
     await context.close();
   });
 }
+
+// علامة في برنامج قارئ Excel نفسه، فتبقى صحيحة مهما تغيّر اسم ملفه بعد البناء
+const EXCEL = "sharedStrings";
+
+test("قارئ Excel ينزل حين يُختار ملف، لا مع صفحة الشحنات", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    storageState: ADMIN.session,
+    ...(baseURL && { baseURL }),
+  });
+  const page = await context.newPage();
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") scripts.push(response.text());
+  });
+  await page.goto("/shipments");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const read = await Promise.all(scripts);
+  expect(read.length).toBeGreaterThan(5);
+  expect(read.filter((script) => script.includes(EXCEL))).toHaveLength(0);
+  await context.close();
+});
 
 test("صفحة الزبون خفيفة", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
