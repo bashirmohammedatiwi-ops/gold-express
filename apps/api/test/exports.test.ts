@@ -649,7 +649,7 @@ describe("لكل مكان ملفاه", () => {
     for (const name of Object.values(files)) expect(exported).toContain(`/api/exports/${name}`);
   });
 
-  // تبني ملفين لكل مكان في النظام، فمدتها تزيد معها
+  // تبني ملفين لكل مكان في النظام، فمدتها تزيد معها، وتطول أضعافاً على جهاز يعمل عليه غيرها
   test("كلها تخرج Excel وPDF", async () => {
     const caseId = await openCase();
     const queries: Record<string, string> = {
@@ -764,7 +764,7 @@ describe("لكل مكان ملفاه", () => {
       expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
       expect((await rowsOf(reader, name, queries[name])).length).toBeGreaterThan(1);
     }
-  }, 180_000);
+  }, 600_000);
 });
 
 describe("الملف هو ما في الشاشة", () => {

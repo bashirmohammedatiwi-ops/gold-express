@@ -74,7 +74,7 @@ const LISTED: Column<CarrierBatchParcel>[] = [
   { label: "الزبون", width: 24, value: ({ recipientName }) => recipientName },
   { label: "المنطقة", value: ({ areaName }) => areaName },
   { label: "المبلغ (د.ع)", kind: "number", total: true, value: ({ codAmount }) => codAmount },
-  { label: "الحال", value: ({ status }) => CARRIER_PARCEL_STATUSES[status] },
+  { label: "الحالة", value: ({ status }) => CARRIER_PARCEL_STATUSES[status] },
 ];
 const SETTLEMENTS: Column<CarrierSettlement>[] = [
   { label: "الرقم", kind: "number", value: ({ id }) => id },
@@ -189,7 +189,7 @@ export function carrierExports(
         sheets: [
           facts("القائمة", [
             ["عدد الشحنات", batch.parcels.length],
-            ["الحال", CARRIER_BATCH_STATUSES_TEXT[batch.status]],
+            ["الحالة", CARRIER_BATCH_STATUSES_TEXT[batch.status]],
             ["الفرع", batch.branchName],
             ["سلّمها", batch.openedByName],
             ["استلمها من الشركة", batch.receiverName],

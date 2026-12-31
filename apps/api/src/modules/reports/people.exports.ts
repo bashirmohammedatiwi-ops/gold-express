@@ -172,7 +172,7 @@ export function peopleExports(app: App, exporter: Exporter, db: Db): void {
   exporter.route(app, {
     ...reportFile("merchants"),
     query: merchantsReportQuery,
-    filters: (query) => [...placeFilters(query), ["الحال", SILENCES[query.silence]]],
+    filters: (query) => [...placeFilters(query), ["الحالة", SILENCES[query.silence]]],
     read: async (actor, query) => ({
       title: REPORTS.merchants.label,
       sheets: [

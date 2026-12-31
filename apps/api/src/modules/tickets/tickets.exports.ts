@@ -31,7 +31,7 @@ const TICKETS: Column<Ticket>[] = [
   { label: "من يعمل عليها", value: (t) => t.ownerName },
   { label: "موعدها", kind: "moment", value: (t) => t.dueAt },
   { label: "وصلت", kind: "moment", value: (t) => t.openedAt },
-  { label: "الحال", value: (t) => TICKET_STATUSES[t.status] },
+  { label: "الحالة", value: (t) => TICKET_STATUSES[t.status] },
   { label: "التقييم", value: (t) => t.rating && TICKET_RATINGS[t.rating] },
   { label: "القناة", value: (t) => TICKET_CHANNELS[t.channel], excelOnly: true },
   { label: "أُغلقت", kind: "moment", value: (t) => t.closedAt, excelOnly: true },
@@ -79,7 +79,7 @@ export function ticketExports(app: App, exporter: Exporter, tickets: TicketViewS
           facts("التذكرة", [
             ["الموضوع", TICKET_TOPICS[ticket.topic].label],
             ["الأولوية", TICKET_PRIORITIES[ticket.priority].label],
-            ["الحال", TICKET_STATUSES[ticket.status]],
+            ["الحالة", TICKET_STATUSES[ticket.status]],
             [TICKET_ASKERS[ticket.asker], ticket.askerName],
             ["هاتفه", ticket.phone],
             ["الشحنة", ticket.number],

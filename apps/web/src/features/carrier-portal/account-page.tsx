@@ -129,7 +129,7 @@ function Items({ filters }: { filters: { filter: LineFilter; settlementId: strin
     <>
       {lines.length > 0 && (
         <Table
-          head={["الشحنة", "البند", "قبضتم", "أجرتكم", "عليكم", ...(hasState ? ["الحال"] : [])]}
+          head={["الشحنة", "البند", "قبضتم", "أجرتكم", "عليكم", ...(hasState ? ["الحالة"] : [])]}
         >
           {lines.map((line) => (
             <tr key={line.id}>

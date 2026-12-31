@@ -38,7 +38,7 @@ const PICKUPS: Column<Pickup>[] = [
   { label: "العنوان", width: 24, value: (p) => p.address },
   { label: "الموعد", width: 18, value: (p) => `${p.day} ${PICKUP_PARTS[p.part]}` },
   { label: "الشحنات", kind: "number", value: (p) => p.count },
-  { label: "الحال", value: (p) => (p.isLate ? "متأخر" : PICKUP_STATUSES[p.status]) },
+  { label: "الحالة", value: (p) => (p.isLate ? "متأخر" : PICKUP_STATUSES[p.status]) },
   { label: "المندوب", value: (p) => p.courierName },
   { label: "آخر زيارة", value: (p) => p.missed && PICKUP_MISSES[p.missed], excelOnly: true },
   { label: "ملاحظة", value: (p) => p.note, excelOnly: true },
@@ -55,7 +55,7 @@ const HANDOVERS: Column<HandoverRow>[] = [
   { label: "الشحنات", kind: "number", value: (h) => h.count },
   { label: "لم تصله", kind: "number", value: (h) => h.notReceived },
   { label: "فيها مشكلة", kind: "number", value: (h) => h.flawed },
-  { label: "الحال", value: (h) => HANDOVER_STATUSES[h.status] },
+  { label: "الحالة", value: (h) => HANDOVER_STATUSES[h.status] },
   { label: "أكده", value: confirmer },
   { label: "فُتح", kind: "moment", value: (h) => h.openedAt },
   { label: "انتهى", kind: "moment", value: (h) => h.endedAt, excelOnly: true },
@@ -144,7 +144,7 @@ export function handoverExports(
       return paper(h, [
         ["التاجر", h.merchantName],
         ["الفرع", h.branchName],
-        ["الحال", HANDOVER_STATUSES[h.status]],
+        ["الحالة", HANDOVER_STATUSES[h.status]],
         ["فُتح", formatDateTime(h.openedAt)],
       ]);
     },

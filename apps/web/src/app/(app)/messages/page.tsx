@@ -93,7 +93,7 @@ export default function MessagesPage() {
       <div className="flex flex-wrap gap-2.5">
         <SearchInput label="هاتف كامل أو رقم شحنة" value={search.text} onChange={search.setText} />
         <FilterSelect
-          label="الحال"
+          label="الحالة"
           value={filters.status}
           onChange={(event) => setFilters({ status: event.target.value })}
         >
