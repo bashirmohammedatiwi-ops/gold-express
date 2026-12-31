@@ -27,9 +27,9 @@ class PrepareScreen extends ConsumerWidget {
     final scope = ref.watch(orderSelectionProvider);
     if (slice == null || !mayPrepare(now, slice) || view != OwnView.running) {
       return AppScreen(
-        title: 'تجهيز الشحنات',
+        title: 'تجهيز الطلبات',
         onBack: () => context.go('/'),
-        children: const [Notice('افتح قائمة متاحة لك من شحناتك أولاً.')],
+        children: const [Notice('افتح قائمة من طلباتك أولاً.')],
       );
     }
     return _Prepare(
@@ -42,7 +42,7 @@ class PrepareScreen extends ConsumerWidget {
 }
 
 enum _Action {
-  printed('تأكيد الطباعة', 'أؤكد خروج الملصقات', 'تُرفع الشحنات التي طُبعت من قائمة جاهز للطباعة.'),
+  printed('تأكيد الطباعة', 'أؤكد خروج الملصقات', 'نسجلها مطبوعة، فلا نذكّرك بها.'),
   hold('أجّل النقل', 'نعم، أجّل النقل', 'تبقى عندك خارج عدّ المندوب حتى تعيدها للنقل.'),
   release('أعد للنقل', 'نعم، أعد للنقل', 'تعود لعدّ المندوب. لا يطلب هذا الإجراء مندوباً جديداً.');
 
@@ -133,7 +133,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
   void _toggle(String number) {
     if (isBusy) return;
     if (!_selected.contains(number) && _selected.length == _limit) {
-      showToast(context, 'اختر حتى $_limit شحنة في الدفعة الواحدة');
+      showToast(context, 'تختار حتى $_limit طلب معاً');
       return;
     }
     setState(() {
@@ -148,7 +148,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
     final numbers = [for (final row in rows) row.number];
     final action = await showSheet<_Action>(
       context,
-      title: 'الشحنات المحددة (${numbers.length})',
+      title: 'ما اخترته (${numbers.length})',
       child: Builder(
         builder: (sheet) {
           final mixed = rows.any((row) => row.isHeldBack) && rows.any((row) => !row.isHeldBack);
@@ -171,7 +171,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
                 ),
               if (mixed)
                 const Text(
-                  'لتغيير موعد النقل، اختر الشحنات المؤجلة وحدها أو الجاهزة وحدها.',
+                  'اختر ما أبقيته عندك وحده، أو ما يأخذه المندوب وحده.',
                   style: Texts.small,
                 )
               else
@@ -221,8 +221,8 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       _back();
       showToast(context, switch (action) {
         _Action.printed => 'سُجّل تأكيد الطباعة',
-        _Action.hold => 'تأجّل نقل الشحنات المحددة',
-        _Action.release => 'عادت الشحنات المحددة للنقل',
+        _Action.hold => 'أبقيتها عندك، فلا يأخذها المندوب',
+        _Action.release => 'رجعت إلى طلبات المندوب',
       });
     }
   }
@@ -245,7 +245,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
               current[r.number]?.isHeldBack != r.isHeldBack ||
               current[r.number]?.isPrinted != r.isPrinted,
         )) {
-      showToast(context, 'تغيّرت القائمة. راجع الشحنات المحددة أولاً.');
+      showToast(context, 'تغيّرت القائمة. راجع ما اخترته أولاً.');
       return false;
     }
     return true;
@@ -284,7 +284,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
       actions: [
         HeaderAction(
           _searching ? LucideIcons.x : LucideIcons.search,
-          _searching ? 'إغلاق البحث' : 'بحث في الشحنات المحمّلة',
+          _searching ? 'إغلاق البحث' : 'ابحث فيما عرضناه',
           isBusy ? null : _toggleSearch,
         ),
       ],
@@ -332,9 +332,9 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
         moreLabel: 'عرض المزيد',
         emptyText: narrowed
             ? more
-                  ? 'لا تطابق في الشحنات المحمّلة. اعرض المزيد لتوسيع البحث.'
-                  : 'لا شحنة تطابق البحث'
-            : 'لا توجد شحنات في هذه القائمة الآن',
+                  ? 'ليس فيما عرضناه. اعرض المزيد ليشمله البحث.'
+                  : 'لا طلب بهذا البحث'
+            : 'لا طلبات في هذه القائمة الآن',
         onRetry: () => ref.invalidate(_pages),
         onMore: () => ref.read(_pages.notifier).more(),
         row: (row) {
@@ -484,7 +484,7 @@ class _SelectionMeter extends StatelessWidget {
               borderRadius: Shape.pill,
               color: Palette.gold,
               backgroundColor: Palette.onHero.withValues(alpha: 0.20),
-              semanticsLabel: 'نسبة التحديد من الشحنات المحمّلة',
+              semanticsLabel: 'ما اخترته مما عرضناه',
             ),
             if (onRemaining != null)
               Align(

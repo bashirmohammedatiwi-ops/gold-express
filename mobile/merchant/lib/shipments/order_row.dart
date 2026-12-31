@@ -24,11 +24,11 @@ extension ToneOf on OwnTone {
 }
 
 String placeText(Governorate governorate, String? area) => [governorate.label, ?area].join('، ');
-String priceText(int codAmount) => codAmount == 0 ? 'مدفوعة' : formatNumber(codAmount);
+String priceText(int codAmount) => codAmount == 0 ? 'مدفوع' : formatNumber(codAmount);
 
 /// ما يهمه بعد الحال: موعدها، أو من يحملها، أو متى تغيرت
 String _whenOf({String? postponedTo, String? courier, required String changedAt}) => switch (null) {
-  _ when postponedTo != null => 'موعدها ${formatDay(postponedTo)}',
+  _ when postponedTo != null => 'موعده ${formatDay(postponedTo)}',
   _ when courier != null => 'مع ${firstName(courier)}',
   _ => formatMoment(changedAt),
 };
@@ -121,7 +121,7 @@ class OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = Texts.small.copyWith(color: context.palette.muted);
     final identity = [
-      'شحنة ${shipment.number}',
+      'طلب ${shipment.number}',
       if (shipment.reference case final ref? when ref.isNotEmpty && ref != shipment.number)
         'وصل $ref',
       if (shipment.oldNumber case final old?
@@ -194,7 +194,7 @@ class _Recipient extends StatelessWidget {
           ],
         ),
         if (order.codAmount == 0)
-          const Pill('مدفوعة', tone: PillTone.good)
+          const Pill('مدفوع', tone: PillTone.good)
         else
           Column(
             mainAxisSize: MainAxisSize.min,

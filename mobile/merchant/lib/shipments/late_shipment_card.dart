@@ -38,11 +38,11 @@ class _LateShipmentCardState extends ConsumerState<LateShipmentCard> with Submit
   @override
   Widget build(BuildContext context) {
     final late = widget.shipment;
-    final amount = late.codAmount == 0 ? 'مدفوعة' : formatNumber(late.codAmount);
+    final amount = late.codAmount == 0 ? 'مدفوع' : formatNumber(late.codAmount);
     return AppCard(
       tone: CardTone.waiting,
       children: [
-        const Text('شحنة تنتظر قبولك', style: Texts.title),
+        const Text('طلب ينتظر قبولك', style: Texts.title),
         Text('${late.recipientName}: $amount', style: Texts.strong),
         Text(
           'كتبها ${late.memberName} بلا إنترنت ${formatMoment(late.writtenAt)}، ووصلت بعد خروجه من العمل.',
@@ -63,7 +63,7 @@ class _LateShipmentCardState extends ConsumerState<LateShipmentCard> with Submit
               child: AppButton(
                 'أنشئها',
                 isBusy: isBusy,
-                onPressed: () => _answer('create', 'أُنشئت شحنة ${late.recipientName}'),
+                onPressed: () => _answer('create', 'أُضيف طلب ${late.recipientName}'),
               ),
             ),
             Expanded(

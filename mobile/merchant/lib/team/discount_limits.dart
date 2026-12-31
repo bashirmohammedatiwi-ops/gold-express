@@ -44,7 +44,7 @@ class _DiscountLimitsState extends State<DiscountLimits> {
       Row(
         spacing: 12,
         children: [
-          for (final (label, field) in [('للشحنة', _shipment), ('في اليوم', _day)])
+          for (final (label, field) in [('للطلب', _shipment), ('في اليوم', _day)])
             Expanded(
               child: AppField(
                 label,

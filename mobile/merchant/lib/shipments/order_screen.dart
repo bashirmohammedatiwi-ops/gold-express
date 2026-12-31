@@ -29,23 +29,23 @@ class OrderScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     if (now.isActivating || !now.can(MemberPower.shipmentsRead)) {
       return AppScreen(
-        title: 'الشحنة',
+        title: 'الطلب',
         onBack: () => context.canPop() ? context.pop() : context.go('/'),
-        children: const [Notice('هذه الشحنة غير متاحة في حسابك الحالي.')],
+        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
       );
     }
     final provider = shipmentProvider(number);
     final found = ref.watch(provider);
     if (found.error case ApiFailure(status: 401 || 403 || 404)) {
       return AppScreen(
-        title: 'الشحنة',
+        title: 'الطلب',
         onBack: () => backToOrders(context),
-        children: const [Notice('هذه الشحنة غير متاحة في حسابك الحالي.')],
+        children: const [Notice('هذا الطلب غير متاح في حسابك الحالي.')],
       );
     }
     final shipment = found.value;
     return AppScreen(
-      title: shipment?.recipientName ?? 'الشحنة',
+      title: shipment?.recipientName ?? 'الطلب',
       subtitle: shipment == null ? null : placeText(shipment.governorate, shipment.areaName),
       isBlue: true,
       onBack: () => backToOrders(context),
@@ -74,8 +74,8 @@ class OrderScreen extends ConsumerWidget {
               for (final change in shipment.changes) ChangeNote(shipment, change),
               AppButton(
                 shipment.photos.isEmpty && !shipment.mayPhoto
-                    ? 'الحركات ورقم الشحنة'
-                    : 'الحركات والرقم وصورة الطرد',
+                    ? 'ما حدث للطلب'
+                    : 'ما حدث للطلب وصوره',
                 icon: LucideIcons.history,
                 kind: ButtonKind.plain,
                 onPressed: () => context.push('/orders/$number/moves'),
@@ -84,8 +84,8 @@ class OrderScreen extends ConsumerWidget {
               if (now.can(MemberPower.ticketsOpen) && (!shipment.mayReport || shipment.mayPrint))
                 AppCard.rows([
                   LineRow(
-                    title: 'طلبات هذه الشحنة',
-                    note: 'تابع طلباً سابقاً أو اكتب لفريق الدعم',
+                    title: 'رسائلك عن هذا الطلب',
+                    note: 'تابع رسالة سابقة، أو اكتب لنا',
                     mark: const DiamondIcon(LucideIcons.headset),
                     onTap: () => context.push('/orders/$number/problem'),
                   ),
@@ -108,7 +108,7 @@ class OrderScreen extends ConsumerWidget {
     final buttons = [
       if (edits != null)
         AppButton(
-          'عدّلها',
+          'عدّله',
           icon: LucideIcons.pencil,
           // الذهبي لبطاقة الموافقة إذا ظهرت
           kind: shipment.amount.ask == null ? ButtonKind.gold : ButtonKind.plain,
@@ -117,7 +117,7 @@ class OrderScreen extends ConsumerWidget {
       // ما لا يُعدَّل يُكتب عنه، في كل حال
       else if (mayWrite)
         AppButton(
-          'اكتب طلبك عنها',
+          'اكتب ما تريده عنه',
           icon: LucideIcons.penLine,
           kind: ButtonKind.plain,
           onPressed: () => context.push('/help/write?number=$number'),
@@ -251,11 +251,11 @@ class _ShipmentNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = Text(
-      'رقم الشحنة',
+      'رقم الطلب',
       style: Texts.small.copyWith(color: context.palette.muted, fontWeight: FontWeight.w700),
     );
     final code = Text(number, textDirection: TextDirection.ltr, style: Texts.title);
-    final copy = OrderCopy('رقم الشحنة', number);
+    final copy = OrderCopy('رقم الطلب', number);
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

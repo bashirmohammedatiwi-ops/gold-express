@@ -247,7 +247,7 @@ class _Tried extends StatelessWidget {
     return AppCard(
       tone: CardTone.good,
       children: [
-        const Text('سُلّمت الشحنة التجريبية', style: Texts.title),
+        const Text('وصل الطلب التجريبي', style: Texts.title),
         Text(number, textDirection: TextDirection.ltr, textAlign: TextAlign.right),
         Text(
           hasAddress
@@ -274,7 +274,7 @@ class _StopQuestion extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      const Text('يتوقف نظامك عن العمل معنا الآن، ولا يعود هذا المفتاح. شحناته تكمل طريقها.'),
+      const Text('يتوقف نظامك عن العمل معنا الآن، ولا يعود هذا المفتاح. طلباته تكمل طريقها.'),
       AppButton(
         'أوقفه',
         icon: LucideIcons.ban,

@@ -29,7 +29,7 @@ class ActivationHome extends ConsumerWidget {
       onRefresh: () => ref.refresh(_activationProvider.future),
       footer: [
         AppButton(
-          'شحنة جديدة',
+          'طلب جديد',
           icon: LucideIcons.plus,
           kind: ButtonKind.gold,
           onPressed: () => context.go('/new'),
@@ -74,7 +74,7 @@ class _Waiting extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('حسابك ينتظر موافقة الإدارة', style: Texts.strong),
-                    Text('سجّل شحناتك الآن. سحب المال يُفتح بعد أن نتصل بك.'),
+                    Text('أضف طلباتك الآن. طلب المال يُفتح بعد أن نتصل بك.'),
                   ],
                 ),
               ),

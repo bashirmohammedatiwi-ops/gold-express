@@ -127,8 +127,8 @@ class _NewKeyScreenState extends ConsumerState<NewKeyScreen> with Submitting {
           const Notice('الآن مفاتيح تجريبية فقط. الحقيقي يُفتح عندما تصل رموزنا إلى هاتفك.')
         else
           for (final (mode, note) in const [
-            (KeyMode.test, 'ابدأ به. شحناته لا يراها أحد عندنا، ولا تدخل حسابك'),
-            (KeyMode.live, 'شحنات يستلمها المندوب. نطلب رمزك قبل إنشائه'),
+            (KeyMode.test, 'ابدأ به. طلباته لا يراها أحد عندنا، ولا تدخل حسابك'),
+            (KeyMode.live, 'طلبات يستلمها المندوب. نطلب رمزك قبل إنشائه'),
           ])
             ChoiceRow(
               mode.label,

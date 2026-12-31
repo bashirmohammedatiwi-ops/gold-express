@@ -25,7 +25,7 @@ class EditShipmentScreen extends ConsumerWidget {
       return _Edit(shipment: shipment, areas: areas);
     }
     return AppScreen(
-      title: 'تعديل الشحنة',
+      title: 'تعديل الطلب',
       onBack: () => backToOrders(context),
       children: [
         Loaded(
@@ -85,7 +85,7 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
   Future<void> _askCancel() async {
     final isSure = await showSheet<bool>(
       context,
-      title: 'تلغي هذه الشحنة؟',
+      title: 'تلغي هذا الطلب؟',
       child: Column(
         spacing: 10,
         children: [
@@ -137,7 +137,7 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
         AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         AppButton(
-          'ألغِ الشحنة',
+          'ألغِ الطلب',
           icon: LucideIcons.x,
           kind: ButtonKind.danger,
           onPressed: isBusy ? null : _askCancel,

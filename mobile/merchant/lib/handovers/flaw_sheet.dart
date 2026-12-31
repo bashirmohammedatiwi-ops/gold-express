@@ -7,7 +7,7 @@ typedef Flaw = ({ReturnFlaw kind, String? note});
 Future<({Flaw? flaw})?> askFlaw(BuildContext context, OwnHandoverItem item, Flaw? before) =>
     showSheet<({Flaw? flaw})>(
       context,
-      title: 'ماذا في شحنة ${item.recipientName ?? item.number}؟',
+      title: 'ماذا في طلب ${item.recipientName ?? item.number}؟',
       child: _FlawChoice(before),
     );
 

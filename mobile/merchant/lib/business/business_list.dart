@@ -57,7 +57,7 @@ class BusinessListScreen extends ConsumerWidget {
         now.isActivating ||
         !now.can(MemberPower.shipmentsRead)) {
       return AppScreen(
-        title: 'الشحنات',
+        title: 'الطلبات',
         onBack: () => backFromBusiness(context),
         children: const [Notice('أعد فتح القائمة من حسابك الحالي.', tone: Tone.neutral)],
       );
@@ -75,7 +75,7 @@ class BusinessListScreen extends ConsumerWidget {
         ref.watch(provider),
         isSliver: true,
         isApart: true,
-        emptyText: 'لا توجد شحنات بهذا الاختيار',
+        emptyText: 'لا طلبات بهذا الاختيار',
         onRetry: () => ref.invalidate(provider),
         onMore: () => ref.read(provider.notifier).more(),
         row: OrderCard.new,

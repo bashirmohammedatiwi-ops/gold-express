@@ -25,20 +25,20 @@ class OrdersScreen extends ConsumerWidget {
     final scope = ref.watch(orderSelectionProvider);
     return AppScreen(
       key: ValueKey((filter, scope)),
-      title: 'شحناتي',
+      title: 'الطلبات',
       onBack: hasHome ? () => context.go(Section.home.path) : null,
       // لموظف الإدخال زر الإنشاء في شريطه. صاحب الرئيسية يستعمل وسط الشريط للمسح.
       footer: [
         if (hasHome && Section.add.isFor(now) && !now.isActivating)
           AppButton(
-            'شحنة جديدة',
+            'طلب جديد',
             icon: LucideIcons.plus,
             kind: ButtonKind.gold,
             onPressed: () => context.go(Section.add.path),
           ),
       ],
       actions: [
-        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        HeaderAction(LucideIcons.scanBarcode, 'امسح ملصقاً', () => context.push('/scan')),
         HeaderAction(LucideIcons.search, 'ابحث', () => context.push(searchPath)),
         if (now.can(MemberPower.exportsDownload))
           DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
@@ -47,7 +47,7 @@ class OrdersScreen extends ConsumerWidget {
       sliver: _Found(
         filter,
         scope,
-        emptyText: scope == allOrders ? 'لا شحنات هنا الآن' : 'لا شحنات في هذا القسم بهذه التصفية',
+        emptyText: scope == allOrders ? 'لا طلبات هنا الآن' : 'لا طلبات هنا بهذه التصفية',
       ),
       children: [
         OrderSections(
@@ -98,7 +98,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       title: 'ابحث',
       onBack: () => context.canPop() ? context.pop() : context.go('/orders'),
       actions: [
-        HeaderAction(LucideIcons.scanBarcode, 'امسح شحنة', () => context.push('/scan')),
+        HeaderAction(LucideIcons.scanBarcode, 'امسح ملصقاً', () => context.push('/scan')),
         if (_q.isNotEmpty && ref.watch(nowProvider).can(MemberPower.exportsDownload))
           DownloadAction('my-shipments', filters: orderParameters(filter, scope)),
       ],
@@ -114,7 +114,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               filter,
               scope,
               emptyText: scope == allOrders
-                  ? 'لا شحنة بهذا الاسم أو الرقم'
+                  ? 'لا طلب بهذا الاسم أو الرقم'
                   : 'لا نتائج بهذا البحث والتصفية',
             ),
       children: [
@@ -122,9 +122,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         if (_q.isEmpty)
           const AppCard(
             children: [
-              Text('ابحث في كل الأقسام باسم الزبون أو هاتفه أو رقم الشحنة أو الوصل.'),
+              Text('نبحث في كل طلباتك، أينما كانت.'),
               Text(
-                'يكفي جزء من الاسم أو أربعة أرقام من الهاتف. للشحنات القديمة استخدم رقم الشحنة أو الوصل.',
+                'يكفي جزء من الاسم أو أربعة أرقام من الهاتف. وللطلبات القديمة اكتب رقم الطلب أو الوصل.',
               ),
             ],
           )

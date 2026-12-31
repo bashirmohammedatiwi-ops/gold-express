@@ -25,7 +25,7 @@ class OrderFilters extends ConsumerWidget {
     final me = ref.read(nowProvider);
     final chosen = await showSheet<OrderScope>(
       context,
-      title: 'تصفية الشحنات',
+      title: 'صفِّ الطلبات',
       child: _ChooseScope(scope, me),
     );
     if (chosen != null && context.mounted && ref.read(nowProvider).memberId == me.memberId) {
@@ -48,7 +48,7 @@ class OrderFilters extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         AppButton(
-          parts.isEmpty ? 'تصفية الشحنات' : parts.join(' · '),
+          parts.isEmpty ? 'صفِّ الطلبات' : parts.join(' · '),
           icon: LucideIcons.slidersHorizontal,
           kind: ButtonKind.plain,
           isSmall: true,
@@ -134,7 +134,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
           wraps: true,
           onChoose: (province) => setState(() => _province = province),
         ),
-        const SectionTitle('ترتيب الشحنات'),
+        const SectionTitle('الترتيب'),
         ChoiceChips<OwnOrderSort?>(
           chosen: _sort,
           options: [
@@ -159,7 +159,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
             onChoose: (descending) => setState(() => _descending = descending),
           ),
         AppButton(
-          'اعرض الشحنات',
+          'اعرض الطلبات',
           onPressed: () => Navigator.pop(context, (
             province: _province,
             storeId: _storeId,

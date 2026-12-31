@@ -35,7 +35,7 @@ class OrderFacts extends StatelessWidget {
             _Fact('حجم الطرد', size.label),
           _Fact('عدد القطع', formatNumber(shipment.pieces)),
           if (shipment.description case final description? when description.trim().isNotEmpty)
-            _Fact('المحتوى', description),
+            _Fact('البضاعة', description),
           for (final good in shipment.goods) _Fact(good.name, '× ${formatNumber(good.count)}'),
           _Fact('فتح الطرد قبل الدفع', shipment.allowOpen ? 'مسموح' : 'غير مسموح'),
           if (declaredValue != null) _Fact('قيمة البضاعة', formatNumber(declaredValue)),

@@ -40,9 +40,9 @@ class ChatMessage extends StatelessWidget {
     if (fact.shipment case final parcel?)
       LineRow(
         label: [parcel.number, ?parcel.areaName].join('، '),
-        title: parcel.recipientName ?? 'الشحنة',
+        title: parcel.recipientName ?? 'الطلب',
         note: switch (parcel.postponedTo) {
-          final day? => 'موعدها ${formatDay(day)}',
+          final day? => 'موعده ${formatDay(day)}',
           null => null,
         },
         aside: Pill(parcel.title, tone: parcel.tone.pill),

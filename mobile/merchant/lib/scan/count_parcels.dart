@@ -85,7 +85,7 @@ class _CountScreenState extends State<CountScreen> {
           widget.parcels,
           onRetry: widget.onRetry,
           builder: (parcels) => parcels.isEmpty
-              ? const Milestone('لا شحنات هنا الآن', stamp: Stamp())
+              ? const Milestone('لا طلبات هنا الآن', stamp: Stamp())
               : _counting(parcels, left),
         ),
       ],

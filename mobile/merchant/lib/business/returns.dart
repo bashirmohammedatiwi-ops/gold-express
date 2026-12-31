@@ -38,7 +38,7 @@ class ReturnsScreen extends ConsumerWidget {
       return AppScreen(
         title: 'الرواجع',
         onBack: () => backFromBusiness(context),
-        children: const [Notice('تحتاج صلاحية قراءة الشحنات لعرض الرواجع.')],
+        children: const [Notice('الرواجع لمن يرى الطلبات في حسابكم.')],
       );
     }
     final canReceive = now.can(MemberPower.shipmentsHandover);
@@ -60,7 +60,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
   int _limit = _batch;
 
   Widget _receipt(OwnHandoverRow receipt, String title) => LineRow(
-    title: '$title · ${formatNumber(receipt.count)} شحنة',
+    title: '$title · ${countOrders(receipt.count)}',
     note: [
       ?receipt.storeName,
       ?receipt.courierName,
@@ -112,7 +112,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
           : pages,
       isApart: true,
       isSliver: true,
-      emptyText: ready ? 'لا توجد شحنة جاهزة ضمن المحمّل.' : 'لا توجد شحنات راجعة الآن.',
+      emptyText: ready ? 'لا راجع جاهز فيما عرضناه.' : 'لا طلبات راجعة الآن.',
       moreLabel: 'تحميل المزيد',
       onRetry: () => ref.invalidate(_orders),
       onMore: () => ref.read(_orders.notifier).more(),
@@ -158,7 +158,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
                     formatNumber(counts.returning),
                     style: Texts.figure.copyWith(fontSize: 34, color: context.palette.back),
                   ),
-                  const Text('شحنات راجعة إليك الآن', style: Texts.strong),
+                  const Text('طلبات راجعة إليك الآن', style: Texts.strong),
                 ],
               ),
             ],
@@ -201,8 +201,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
             chosen: _view,
             onChoose: (view) => setState(() => _view = view),
           ),
-          if (_view == _View.ready)
-            const Notice('الجاهز من الشحنات المحمّلة فقط. حمّل المزيد لفحص بقية الرواجع.'),
+          if (_view == _View.ready) const Notice('الجاهز مما عرضناه فقط. اعرض المزيد لترى الباقي.'),
         ],
       ],
     );

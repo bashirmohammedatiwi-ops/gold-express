@@ -33,7 +33,7 @@ class CompensationRow extends StatelessWidget {
 }
 
 String decisionTitle(OwnCompensation compensation) => switch (compensation) {
-  OwnCompensation(state: OwnCompensationState.found) => 'وجدنا شحنتك بعد تعويضها',
+  OwnCompensation(state: OwnCompensationState.found) => 'وجدنا طلبك بعد تعويضه',
   OwnCompensation(:final amount?) => 'قررنا تعويضك ${formatNumber(amount)}',
   _ => 'قررنا تعويضكم',
 };

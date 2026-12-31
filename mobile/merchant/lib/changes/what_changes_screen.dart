@@ -46,14 +46,14 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
   Future<void> _stop(OwnShipment shipment, String? why) async {
     final isSure = await showSheet<bool>(
       context,
-      title: 'نوقفها ونرجعها إليك؟',
+      title: 'نوقفه ونرجعه إليك؟',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(why ?? 'تعود إليك مع الرواجع.', style: Texts.body),
+          Text(why ?? 'يرجع إليك مع الرواجع.', style: Texts.body),
           AppButton(
-            'نعم، أوقفها',
+            'نعم، أرجعوه',
             kind: ButtonKind.danger,
             onPressed: () => Navigator.pop(context, true),
           ),
@@ -100,7 +100,7 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
         ?failureNotice,
         if (stop != null)
           AppButton(
-            'أوقف الشحنة وأرجعها',
+            'أرجعوا الطلب إليّ',
             icon: LucideIcons.x,
             kind: ButtonKind.danger,
             isBusy: isBusy,

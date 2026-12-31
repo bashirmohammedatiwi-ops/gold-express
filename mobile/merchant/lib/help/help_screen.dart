@@ -74,7 +74,7 @@ class HelpScreen extends ConsumerWidget {
         if (canOpen)
           HeaderAction(
             LucideIcons.packagePlus,
-            'تذكرة جديدة لشحنة',
+            'مشكلة في طلب',
             () => context.push('/help/shipments'),
           ),
         HeaderAction(LucideIcons.history, 'سجل الطلبات', () => context.push('/help/tickets')),
@@ -100,8 +100,8 @@ class HelpScreen extends ConsumerWidget {
         TileGrid([
           if (canOpen)
             ChoiceTile(
-              'شحنة',
-              note: 'تذكرة حسب حالة الشحنة',
+              'طلب',
+              note: 'تختار الطلب، ثم ما حدث',
               icon: LucideIcons.package,
               onTap: () => context.push('/help/shipments'),
             ),
@@ -165,7 +165,7 @@ class _Before extends StatelessWidget {
       if (hasMore)
         LineRow(
           title: 'كل طلباتك',
-          note: 'ابحث حسب الحالة أو الموضوع أو الشحنة',
+          note: 'ابحث بالموضوع أو اسم الزبون',
           mark: const DiamondIcon(LucideIcons.search),
           onTap: () => context.push('/help/tickets'),
         ),

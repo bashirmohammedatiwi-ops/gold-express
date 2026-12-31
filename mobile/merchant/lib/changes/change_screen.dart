@@ -30,7 +30,7 @@ class ChangeScreen extends ConsumerWidget {
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),
-          builder: (_) => const Notice('لا يتغير هذا في الشحنة الآن.'),
+          builder: (_) => const Notice('لا يتغير هذا في الطلب الآن.'),
         ),
       ],
     );

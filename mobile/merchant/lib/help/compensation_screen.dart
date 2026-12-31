@@ -66,7 +66,7 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
       onPressed: () => _answer(answer),
     ),
     OwnCompensationAnswer.takeBack => AppButton(
-      'أسترجع الشحنة وأعيد المبلغ',
+      'أسترجع الطلب وأعيد المبلغ',
       kind: ButtonKind.plain,
       isBusy: isBusy,
       onPressed: () => _answer(answer),
@@ -162,7 +162,7 @@ class _Decision extends ConsumerWidget {
               if (it.paidAmount case final paid? when paid > 0)
                 FactRow('دخل حسابك', formatNumber(paid)),
               FactRow(
-                'الشحنة',
+                'الطلب',
                 it.number,
                 onTap: ref.watch(nowProvider).can(MemberPower.shipmentsRead)
                     ? () => context.push('/orders/${it.number}')

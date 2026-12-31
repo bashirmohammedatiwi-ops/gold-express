@@ -34,7 +34,7 @@ class OrderSections extends ConsumerWidget {
     final options = places ? _places() : _statuses();
     final selected = await showSheet<OrderSection>(
       context,
-      title: places ? 'الشحنات الجارية' : 'كل الحالات',
+      title: places ? 'لم تصل بعد' : 'كل الحالات',
       child: Builder(
         builder: (sheet) => AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 12),

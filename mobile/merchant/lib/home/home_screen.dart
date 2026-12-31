@@ -16,7 +16,7 @@ import 'needs.dart';
 import 'next_card.dart';
 import 'where_now.dart';
 
-/// رئيسية صاحب الحساب ومدير المتجر: ما يعمله الآن، ثم ما ينتظر جوابه، ثم أين طلباته، ثم ماله
+/// رئيسية صاحب الحساب ومدير المتجر: أين طلباته، ثم ما يعمله الآن، ثم ما ينتظر جوابه، ثم ماله
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -49,7 +49,9 @@ class HomeScreen extends ConsumerWidget {
       children: [
         if (!now.isMerchantActive)
           const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
-        // مندوب واقف عند زبون ينتظر كلمته، فقبل كل شيء
+        const SectionTitle('أين طلباتك الآن'),
+        const WhereNow(),
+        // مندوب واقف عند زبون ينتظر كلمته، فقبل كل ما يُعمل
         for (final need in urgent) need.card(isFirst: need == urgent.first),
         const NextCard(),
         if (missing != null && (needs.isEmpty || missing.hasError)) MissingNeeds(missing),
@@ -61,15 +63,13 @@ class HomeScreen extends ConsumerWidget {
           ),
           for (final need in calm.take(_shownNeeds)) need.card(isFirst: false),
         ],
-        const SectionTitle('أين طلباتك الآن'),
-        const WhereNow(),
         if (now.can(MemberPower.moneyUse)) const _Money(),
         const QuickTools(),
       ],
     );
   }
 
-  /// ما بعدها في شاشته، فلا تنزل أماكن الطلبات تحت قائمة طويلة
+  /// ما بعدها في شاشته، فلا ينزل ماله تحت قائمة طويلة
   static const _shownNeeds = 3;
 }
 

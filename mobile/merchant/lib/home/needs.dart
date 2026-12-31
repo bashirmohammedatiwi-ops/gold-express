@@ -95,7 +95,7 @@ Needs needsOf(WidgetRef ref) {
         'رصيدك من النظام القديم',
         Need('رصيدك من النظام القديم', ({required isFirst}) => OldBalanceCard(old)),
       ),
-    for (final one in late) privateNeed('شحنة وصلت متأخرة', _late(one)),
+    for (final one in late) privateNeed('طلب وصل متأخراً', _late(one)),
     for (final one in links?.asks ?? const <PartnerAsk>[]) _partner(one),
     for (final one in help?.decisions ?? const <OwnCompensation>[])
       privateNeed('تعويض ينتظر قرارك', _decision(one)),
@@ -120,7 +120,7 @@ Need _amount(OwnAmountAsk ask) => Need(
 );
 
 Need _packing(OwnPackingCheck one) => Need(
-  'تغليف ضعيف لشحنة ${one.recipientName ?? one.number}',
+  'تغليف ضعيف لطلب ${one.recipientName ?? one.number}',
   ({required isFirst}) => PackingCard(one, key: ValueKey(('packing', one.id))),
 );
 
@@ -130,7 +130,7 @@ Need _stoppedPayout(OwnPayout open, OwnMoney money) => Need(
 );
 
 Need _late(LateShipment one) => Need(
-  'شحنة ${one.recipientName} وصلت متأخرة',
+  'طلب ${one.recipientName} وصل متأخراً',
   ({required isFirst}) => LateShipmentCard(one, key: ValueKey(('late', one.id))),
 );
 

@@ -29,7 +29,7 @@ class TicketRow extends StatelessWidget {
     ),
     note: [
       'طلب ${ticket.id}',
-      if (ticket.number != null && ticket.recipientName != null) 'شحنة ${ticket.number}',
+      if (ticket.number != null && ticket.recipientName != null) 'طلب ${ticket.number}',
       formatMoment(ticket.openedAt),
       ?ticket.byName,
     ].join(' · '),

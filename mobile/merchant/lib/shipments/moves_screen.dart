@@ -18,7 +18,7 @@ class MovesScreen extends ConsumerWidget {
     final provider = shipmentProvider(number);
     final found = ref.watch(provider);
     return AppScreen(
-      title: 'حركات الشحنة',
+      title: 'ما حدث للطلب',
       subtitle: number,
       onBack: () => backToOrders(context),
       onRefresh: () => ref.refresh(provider.future),

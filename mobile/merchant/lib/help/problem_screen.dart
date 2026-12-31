@@ -60,7 +60,7 @@ class ProblemScreen extends ConsumerWidget {
           if (found.isLoading)
             const Center(child: CircularProgressIndicator())
           else
-            AppButton('أعد تحميل الشحنة', onPressed: () => ref.invalidate(provider)),
+            AppButton('أعد تحميل الطلب', onPressed: () => ref.invalidate(provider)),
         ],
       );
     }
@@ -165,11 +165,10 @@ class _SelectState extends State<_Select> {
             mark: const DiamondIcon(LucideIcons.package),
           ),
         ]),
-        if (!shipment.mayReport)
-          const Notice('لم نستلم هذه الشحنة، فلا يمكن فتح بلاغ فقدان أو تلف.'),
+        if (!shipment.mayReport) const Notice('لم نستلم هذا الطلب، فلا يضيع عندنا ولا يتلف.'),
         if (widget.tickets.isNotEmpty) _Previous(widget.tickets),
         if (widget.choices.isNotEmpty) ...[
-          const SectionTitle('اختر سبب التذكرة'),
+          const SectionTitle('اختر ما حدث'),
           TileGrid([
             for (final kind in widget.choices)
               ChoiceTile(
@@ -189,7 +188,7 @@ class _SelectState extends State<_Select> {
               ),
           ]),
         ] else if (shipment.mayReport)
-          const Notice('لا توجد أسباب متاحة لهذه الشحنة حالياً.'),
+          const Notice('لا شيء يُكتب عن هذا الطلب الآن.'),
       ],
     );
   }
@@ -206,7 +205,10 @@ class _PreviousState extends State<_Previous> {
   bool _all = false;
   @override
   Widget build(BuildContext context) => AppCard.rows([
-    const LineRow(title: 'طلبات هذه الشحنة', note: 'تابع طلبك المفتوح من هنا قبل إرسال طلب جديد.'),
+    const LineRow(
+      title: 'رسائلك عن هذا الطلب',
+      note: 'تابع طلبك المفتوح من هنا قبل إرسال طلب جديد.',
+    ),
     for (final ticket in widget.tickets.take(_all ? widget.tickets.length : 1)) TicketRow(ticket),
     if (widget.tickets.length > 1)
       LineRow(
@@ -342,8 +344,8 @@ class _DetailsState extends ConsumerState<_Details> with Submitting, Reporting, 
         ),
         Text(
           needsText
-              ? 'رقم الشحنة مرفق تلقائياً. اكتب فقط ما تريد مراجعته.'
-              : 'عندنا القيمة المعلنة وكل حركات الشحنة. لا تكتبها.',
+              ? 'رقم الطلب معها. اكتب فقط ما تريد أن نراجعه.'
+              : 'عندنا قيمة البضاعة وكل ما حدث للطلب. لا تكتبها.',
           style: Texts.small.copyWith(color: context.palette.muted),
         ),
       ],
@@ -413,10 +415,10 @@ class _PhotoGuide extends StatelessWidget {
 }
 
 List<String> _prompts(OwnPlace place) => switch (place) {
-  OwnPlace.yours => ['متى يمكن تسليم الشحنة للمندوب؟'],
+  OwnPlace.yours => ['متى يأخذه المندوب؟'],
   OwnPlace.arrived => ['أريد مراجعة تفاصيل التسليم.'],
   OwnPlace.back || OwnPlace.ended => ['أريد معرفة سبب عدم التسليم.', 'كيف أستلم الراجع؟'],
-  _ => ['متى يُتوقع وصول الشحنة؟', 'أريد مراجعة آخر حركة للشحنة.'],
+  _ => ['متى يصل الطلب؟', 'أريد أن تراجعوا آخر ما حدث له.'],
 };
 
 /// مكان الصورة المطلوبة بين ما وصل

@@ -152,10 +152,10 @@ class _Starts extends ConsumerWidget {
   final String? number;
   final ValueChanged<String> onChoose;
 
-  static const _any = ['أين شحنة ', 'أجّل شحنة ', 'غيّر عنوان شحنة '];
+  static const _any = ['أين طلب ', 'أجّل طلب ', 'غيّر عنوان طلب '];
   static const _changes = [
-    (ChangeKind.date, 'أجّلها إلى غد'),
-    (ChangeKind.address, 'غيّر عنوانها إلى '),
+    (ChangeKind.date, 'أجّله إلى غد'),
+    (ChangeKind.address, 'غيّر عنوانه إلى '),
     (ChangeKind.phone, 'غيّر هاتف الزبون إلى '),
     (ChangeKind.note, 'قل للمندوب '),
   ];

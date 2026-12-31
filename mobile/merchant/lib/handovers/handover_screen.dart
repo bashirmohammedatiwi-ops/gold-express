@@ -332,7 +332,7 @@ class _Items extends StatelessWidget {
         note: [item.number, ?item.areaName].join('، '),
         mark: Dot(item.flaw == null ? Tone.good : Tone.bad),
         aside: Text(
-          item.codAmount == 0 ? 'مدفوعة' : formatNumber(item.codAmount),
+          item.codAmount == 0 ? 'مدفوع' : formatNumber(item.codAmount),
           style: Texts.strong,
         ),
         onTap: onObject == null || item.flaw != null ? null : () => onObject!(item),

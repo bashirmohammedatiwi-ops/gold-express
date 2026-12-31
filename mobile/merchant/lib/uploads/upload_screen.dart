@@ -71,7 +71,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
     final state = ref.watch(uploadProvider(widget.id));
     final upload = state.value;
     return AppScreen(
-      title: upload?.name ?? 'ملف الشحنات',
+      title: upload?.name ?? 'ملف الطلبات',
       subtitle: upload?.storeName,
       onBack: () => context.go('/uploads'),
       actions: [
@@ -149,7 +149,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
         AppCard.rows([
           YesNoRow(
             'أنشئ المكررة أيضاً: ${formatNumber(upload.doubtful)}',
-            note: 'هاتفها ومبلغها مثل شحنة قريبة',
+            note: 'هاتفه ومبلغه مثل طلب قريب',
             isOn: _withDoubtful,
             onChange: isBusy ? null : (isOn) => setState(() => _withDoubtful = isOn),
           ),

@@ -76,7 +76,7 @@ class AttentionCard extends StatelessWidget {
             [
               'طلب ${oldest.id}',
               ?oldest.recipientName,
-              if (oldest.number != null) 'شحنة ${oldest.number}',
+              if (oldest.number != null) 'طلب ${oldest.number}',
               formatMoment(oldest.openedAt),
             ].join(' · '),
             style: Texts.small.copyWith(color: palette.muted),

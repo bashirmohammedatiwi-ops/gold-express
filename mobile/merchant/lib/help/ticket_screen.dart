@@ -249,7 +249,7 @@ class _Opens extends ConsumerWidget {
     final rows = [
       if (ticket.number case final number? when now.can(MemberPower.shipmentsRead))
         LineRow(
-          title: 'افتح الشحنة',
+          title: 'افتح الطلب',
           note: ticket.recipientName ?? number,
           mark: const DiamondIcon(LucideIcons.package),
           onTap: () => context.push('/orders/$number'),
@@ -287,7 +287,7 @@ class _TicketSummary extends StatelessWidget {
       LineRow(
         title: 'طلب ${ticket.id} · ${ticket.status.label}',
         detail: [
-          if (ticket.number != null) 'شحنة ${ticket.number}',
+          if (ticket.number != null) 'طلب ${ticket.number}',
           formatMoment(ticket.openedAt),
         ].join(' · '),
         note: next,
