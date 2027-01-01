@@ -144,6 +144,7 @@ cd dahab/deploy/production && git pull && ./production.sh update
 | ضاع الخادم            | خادم جديد، ومعه `.env`، ثم `./production.sh restore`             |
 | مُسحت بيانات بخطأ شامل | `./production.sh restore '2027-03-01 14:25'`، وما كُتب بعدها يضيع |
 | أريد أن أتأكد         | `./production.sh restore-test`، ويعمل وحده كل 30 يوماً            |
+| هل يكفي `.env` المحفوظ؟ | `./production.sh rehearse` على خادم فارغ آخر، لا `restore`       |
 
 بمن يُتصل، وكم يأخذ كل واحد، وماذا يفعل الفرع حتى يرجع النظام: [خطة الطوارئ](deployment.md#خطة-الطوارئ). ومعنى كل تنبيه: [المراقبة](deployment.md#المراقبة).
 
