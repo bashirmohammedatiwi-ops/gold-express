@@ -38,16 +38,16 @@ class _OldRequestCardState extends ConsumerState<OldRequestCard> with Submitting
         Text(
           shipment == null
               ? 'نريد أن ننقص ${formatNumber((amount ?? 0).abs())} من رصيدك'
-              : 'هل الشحنة ${shipment.oldNumber} لك؟',
+              : 'هل الطلب ${shipment.oldNumber} لك؟',
           style: Texts.strong,
         ),
         if (shipment != null)
           Text(
             shipment.wasPaid
-                ? 'مبلغها ${formatNumber(shipment.cash)}، ونقول إنك قبضت ثمنها من قبل. '
-                      'إذا وافقت نوصلها ولا ندفعه ثانية.'
-                : 'وجدناها بعد النقل، ومبلغها ${formatNumber(shipment.cash)}. إذا وافقت نوصلها '
-                      'وتأخذ حقك منها.',
+                ? 'مبلغه ${formatNumber(shipment.cash)}، ونقول إنك قبضت ثمنه من قبل. '
+                      'إذا وافقت نوصله ولا ندفعه ثانية.'
+                : 'وجدناه بعد النقل، ومبلغه ${formatNumber(shipment.cash)}. إذا وافقت نوصله '
+                      'وتأخذ حقك منه.',
           ),
         Text(reason),
         if (amount != null)

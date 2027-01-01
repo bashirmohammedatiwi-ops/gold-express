@@ -34,8 +34,8 @@ void main() {
       ],
     });
     await open(tester, server);
-    await tap(tester, 'شحناتي');
-    await tap(tester, 'جرد الوصولات');
+    await tap(tester, 'للمندوب');
+    await tap(tester, 'طابق أوراق الوصولات');
     await tap(tester, 'الكرادة');
     await tester.enterText(find.byType(TextField).last, '١٢٣\n123\nZ-3');
     await tester.pumpAndSettle();
@@ -52,9 +52,9 @@ void main() {
       'codes': ['١٢٣', 'Z-3', 'SHARED'],
     });
     expect(find.text('1 مطابق من 4'), findsOneWidget);
-    expect(find.text('افتح الشحنة 260000101'), findsOneWidget);
+    expect(find.text('افتح الطلب 260000101'), findsOneWidget);
     await tap(tester, 'للمراجعة (3)');
-    expect(find.text('افتح الشحنة 260000101'), findsNothing);
+    expect(find.text('افتح الطلب 260000101'), findsNothing);
     expect(find.text('مكرر من سطر 1'), findsOneWidget);
     expect(find.text('أكثر من تطابق'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -72,8 +72,8 @@ void main() {
       ],
     });
     await open(tester, server);
-    await tap(tester, 'شحناتي');
-    await tap(tester, 'جرد الوصولات');
+    await tap(tester, 'للمندوب');
+    await tap(tester, 'طابق أوراق الوصولات');
     tester.view.physicalSize = const Size(320, 680);
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
@@ -82,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tap(tester, 'طابق الوصولات (1)');
-    expect(find.text('افتح الشحنة 260000101'), findsOneWidget);
+    expect(find.text('افتح الطلب 260000101'), findsOneWidget);
     await tap(tester, 'عدّل القائمة');
     expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, '260000101');
     expect(tester.takeException(), isNull);
@@ -91,10 +91,11 @@ void main() {
   testWidgets('المطّلع يملك البحث والمسح عن شحنة دون جرد', (tester) async {
     final server = FakeServer({'GET /me': (_) => me(job: 'viewer', powers: [])});
     await open(tester, server);
-    expect(find.text('جرد الوصولات'), findsNothing);
-    await tester.tap(find.byTooltip('امسح شحنة'));
+    expect(find.text('للمندوب'), findsNothing);
+    await tap(tester, 'الطلبات');
+    await tester.tap(find.byTooltip('امسح ملصقاً'));
     await tester.pumpAndSettle();
-    expect(find.text('جرد الوصولات'), findsNothing);
+    expect(find.text('طابق أوراق الوصولات'), findsNothing);
     expect(server.allTo('POST /paper-check'), isEmpty);
   });
 }

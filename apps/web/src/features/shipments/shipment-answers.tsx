@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconTile, type TileTone } from "@/components/ui";
-import { formatMoment, formatNumber, namedDay } from "@/lib/format";
+import { formatMoment, formatNumber, toDay } from "@/lib/format";
 import { MoneyPapers } from "./money-papers";
 import { WhatHappened } from "./what-happened";
 
@@ -125,7 +125,7 @@ function progressOf(s: Shipment): string {
     return [`آخر محاولة: ${reasonShown(s)}`, next].filter(Boolean).join(". ");
   }
   if (s.postponedTo) {
-    return [`مؤجلة إلى ${namedDay(s.postponedTo)}`, s.reasonText].filter(Boolean).join("، ");
+    return [`مؤجلة إلى ${toDay(s.postponedTo)}`, s.reasonText].filter(Boolean).join("، ");
   }
   if (s.direction === "return" && s.status !== "returned") return "راجعة إلى التاجر";
   if (s.attempts > 0) return `محاولات التوصيل: ${formatNumber(s.attempts)}`;

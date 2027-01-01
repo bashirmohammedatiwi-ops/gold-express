@@ -12,7 +12,7 @@ const papersPath = '/papers';
 bool mayCheckPapers(MemberNow now) =>
     now.can(MemberPower.shipmentsCreate) || now.can(MemberPower.shipmentsHandover);
 
-/// لا تتبع قائمة جرد مؤقتة المستخدم إلى عضوية أخرى.
+/// لا تتبع قائمة أوراق مؤقتة المستخدم إلى عضوية أخرى.
 class PapersScreen extends ConsumerWidget {
   const PapersScreen({super.key});
 
@@ -21,9 +21,9 @@ class PapersScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     if (!mayCheckPapers(now)) {
       return AppScreen(
-        title: 'جرد الوصولات',
+        title: 'طابق أوراق الوصولات',
         onBack: () => backToOrders(context),
-        children: const [Notice('الجرد لمن يجهّز الشحنات أو ينشئها.', tone: Tone.neutral)],
+        children: const [Notice('مطابقة الأوراق لمن يجهّز الطلبات أو يضيفها.', tone: Tone.neutral)],
       );
     }
     return _Check(now, key: ValueKey(now.memberId));
@@ -125,7 +125,7 @@ class _CheckState extends ConsumerState<_Check> with Submitting {
           ? rows.where((row) => row.status != PaperStatus.matched).toList()
           : rows;
       screen = AppScreen(
-        title: 'نتيجة الجرد',
+        title: 'نتيجة المطابقة',
         onBack: _close,
         footer: [AppButton('عدّل القائمة', kind: ButtonKind.plain, onPressed: _close)],
         sliver: SliverList.builder(
@@ -147,7 +147,7 @@ class _CheckState extends ConsumerState<_Check> with Submitting {
       );
     } else {
       screen = AppScreen(
-        title: 'جرد الوصولات',
+        title: 'طابق أوراق الوصولات',
         onBack: _close,
         footer: [
           AppButton(
@@ -158,7 +158,7 @@ class _CheckState extends ConsumerState<_Check> with Submitting {
           ),
         ],
         children: [
-          const Text('طابق أرقام الورق مع شحناتك من دون تسجيل استلام أو تغيير حالتها.'),
+          const Text('طابق أرقام الورق مع طلباتك. لا يتغير شيء فيها.'),
           if (stores.length > 1)
             IgnorePointer(
               ignoring: isBusy,
@@ -266,7 +266,7 @@ class _Result extends StatelessWidget {
         ),
         if (canOpen && number != null && row.status == PaperStatus.matched)
           AppButton(
-            'افتح الشحنة $number',
+            'افتح الطلب $number',
             kind: ButtonKind.quiet,
             isSmall: true,
             onPressed: () => context.push('/orders/$number'),

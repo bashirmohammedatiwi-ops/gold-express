@@ -123,6 +123,6 @@ class _PartScreenState extends ConsumerState<PartScreen> with Submitting {
     }
     return amount == _wanted
         ? 'يصلك كما كتبت'
-        : 'حق الشحنة لا يُقسم، فيصلك ${formatNumber(amount)} من ${countParcels(lineCount)} كاملة';
+        : 'مبلغ الطلب لا يُقسم، فيصلك ${formatNumber(amount)}: ${countOrders(lineCount)}';
   }
 }

@@ -202,6 +202,25 @@ describe("طلب المندوب", () => {
     expect((await packing.call("POST", `pickups/${id}/cancel`)).statusCode).toBe(200);
   });
 
+  test("بلا مندوب: ينبه عليه الفرع قبل أن يفوت موعده، ويختفي التنبيه عندما يُسند", async () => {
+    await create();
+    const { id } = (await ask(packing)).json<{ id: number }>();
+    await b.owner.query("update pickups set due_at = now() + interval '1 hour'");
+    const open = async () =>
+      (
+        await b.must<{ kind: string; count: number }[]>(
+          b.cookies.admin,
+          "GET",
+          `/api/branch-alerts?branchId=${b.najaf.id}`,
+        )
+      )
+        .filter(({ kind }) => kind.endsWith("_pickups"))
+        .map(({ kind, count }) => [kind, count]);
+    expect(await open()).toEqual([["open_pickups", 1]]);
+    await b.must(b.cookies.najafStore, "PUT", `/api/pickups/${id}/courier`, { courierId });
+    expect(await open()).toEqual([]);
+  });
+
   test("فات موعده: يظهر متأخراً في قائمة الفرع وتنبيهاته، ولا يراه فرع آخر", async () => {
     await create();
     const { id } = (await ask(packing)).json<{ id: number }>();

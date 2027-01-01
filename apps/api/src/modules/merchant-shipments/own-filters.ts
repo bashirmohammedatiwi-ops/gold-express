@@ -24,7 +24,14 @@ import type { z } from "zod";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { escapeLike, IS_DELIVERED, IS_OPEN, IS_READY, inStoresOf } from "../../lib/scope.ts";
+import {
+  escapeLike,
+  IS_DELIVERED,
+  IS_OPEN,
+  IS_READY,
+  IS_UNPRINTED,
+  inStoresOf,
+} from "../../lib/scope.ts";
 import { endOf, startOf, TODAY } from "../../lib/today.ts";
 import { numbersOfDays } from "../shipments/shipment-filters.ts";
 import { IS_COMING_BACK, needOf } from "./own-shipment-view.ts";
@@ -109,7 +116,7 @@ export const MARKED: Record<OwnMark, SQL | undefined> = {
   going: IS_READY,
   created: isNull(shipments.splitFromId),
   held_back: and(eq(shipments.status, "new"), sql`${shipments.heldBackAt} is not null`),
-  unprinted: and(IS_READY, sql`${shipments.labelPrintedAt} is null`),
+  unprinted: IS_UNPRINTED,
   // ما وصل اليوم يُبحث عنه في شحنات آخر 45 يوماً، ولا تبقى مفتوحة بعدها
   today: and(
     sql`${shipments.createdAt} > now() - interval '45 days'`,

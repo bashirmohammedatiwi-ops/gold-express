@@ -192,7 +192,7 @@ class _IssueState extends ConsumerState<_Issue> with Submitting {
           Text('المتجر · ${widget.name}', style: Texts.strong),
           if (!review) ...[
             const Text(
-              'كل ملصق يحجز رقم شحنة لهذا المتجر. تُنشأ الشحنة عند ربط الرقم وحفظها.',
+              'كل ملصق يحجز رقماً لهذا المتجر. تربطه بالطلب عند حفظه.',
               style: Texts.small,
             ),
             TextFormField(

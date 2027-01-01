@@ -9,9 +9,12 @@
  *
  * والثقيل لا يُحفظ: التخطيط له جزء صغير من وقته، والخطة التي ترى الأيام والفرع أسرع منه مرتين وأكثر
  * (تقرير المندوبين 126 م.ث يخططها كل مرة، و553 بخطة محفوظة).
+ *
+ * وترحيل يغيّر ما ترجعه دالة أو نوع عمود يُبطل الخطة المحفوظة، والاتصال بالقاعدة يبقى عليها ساعة خلف
+ * PgBouncer ولو بُدّل السيرفر. PgBouncer يعرف الاستعلام بنصه، فأول رفض يغيّر النص، وما بعده خطة جديدة.
  */
 import { createHash } from "node:crypto";
-import { Client } from "pg";
+import { Client, DatabaseError } from "pg";
 
 /** ما يتكرر أقل لا يستحق ذاكرة في كل اتصال */
 const FREQUENT_AFTER = 20;
@@ -21,9 +24,16 @@ const MOST_COUNTED = 5000;
 /** م.ث. ما يأخذ أكثر منها يُخطط كل مرة */
 const HEAVY = 50;
 
+/** الأقدم استعمالاً أولها، وهو الذي يخرج حين تمتلئ */
 const names = new Map<string, string>();
 const heavy = new Set<string>();
 const runs = new Map<string, number[]>();
+/** كم مرة أبطل ترحيل خططنا منذ بدأ السيرفر */
+let renewals = 0;
+const isStale = (error: unknown): boolean =>
+  error instanceof DatabaseError &&
+  error.code === "0A000" &&
+  error.message.startsWith("cached plan must not change");
 
 /**
  * بعد كل عشرين مرة نحكم على النص بأوسطها، فلا يظلمه قرص بارد ولا طلب انتظر غيره. ويبقى الحكم بعد
@@ -44,11 +54,19 @@ export function learn(text: string, took: number): void {
     names.delete(text);
     if (heavy.size >= MOST_COUNTED) heavy.clear();
     heavy.add(text);
-  } else if (!names.has(text) && names.size < MOST_NAMES) {
+  } else if (!names.has(text)) {
+    const [oldest] = names.keys();
+    if (oldest !== undefined && names.size >= MOST_NAMES) names.delete(oldest);
     names.set(text, `q_${createHash("sha256").update(text).digest("hex").slice(0, 32)}`);
   }
 }
-export const nameOf = (text: string): string | undefined => names.get(text);
+export function nameOf(text: string): string | undefined {
+  const name = names.get(text);
+  if (name === undefined) return undefined;
+  names.delete(text);
+  names.set(text, name);
+  return name;
+}
 
 /** رمز من كودنا: حروف لاتينية صغيرة لا غير، فلا يخرج ما كتبه أحد من علامتي النص */
 const CODE = /^[a-z][a-z_]{1,40}$/;
@@ -75,17 +93,29 @@ export class RememberingClient extends Client {
     if (!statement) return Reflect.apply(super.query, this, [config, values, ...rest]);
     const { text } = statement;
     const name = nameOf(text);
+    const at = renewals;
+    const mark = at === 0 ? "" : ` /* ${at} */`;
     const started = performance.now();
     const answer: unknown = Reflect.apply(super.query, this, [
-      { ...(config as object), text, ...(name && { name }) },
+      {
+        ...(config as object),
+        ...(name ? { text: text + mark, name: `${name}_${at}` } : { text }),
+      },
       statement.values,
       ...rest,
     ]);
     if (!(answer instanceof Promise)) return answer;
-    return answer.then((result) => {
-      learn(text, performance.now() - started);
-      return result;
-    });
+    return answer.then(
+      (result) => {
+        learn(text, performance.now() - started);
+        return result;
+      },
+      (error) => {
+        // رُفض معه طلبات أُرسلت قبل التبديل، ولا يبدّل إلا أولها
+        if (at === renewals && isStale(error)) renewals += 1;
+        throw error;
+      },
+    );
   }) as Query;
 }
 

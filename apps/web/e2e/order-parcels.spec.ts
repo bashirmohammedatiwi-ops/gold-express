@@ -37,7 +37,7 @@ test("شحنة في ثلاثة طرود: تُكتب مرة، ولكل طرد ر�
   await expect(page.getByText("طرد 1 من 3 من طلب واحد، والأجرة واحدة")).toBeVisible();
   await fitsPhone(page, "parcels-shipment");
   const labels = page.getByRole("link", { name: "ملصقاتها كلها" });
-  const sizes = page.getByRole("combobox", { name: "مقاس الملصق بالسنتيمتر" });
+  const sizes = page.getByRole("combobox", { name: "ورق الملصقات" });
   await expect(sizes).toHaveCount(2);
   await sizes.first().selectOption("square");
   await expect(sizes.last()).toHaveValue("square");
@@ -67,9 +67,21 @@ test("شحنة في ثلاثة طرود: تُكتب مرة، ولكل طرد ر�
   await adding.getByRole("button", { name: "أضف الطرد 4" }).click();
   const done = page.getByRole("dialog", { name: "أُضيف الطرد 4" });
   await expect(done.getByRole("link", { name: "اطبع الملصقات" })).toBeVisible();
+  // فتح الملف لا يعني أنه طُبع: يقوله بزر، ثم لا يُسأل إذا طبعها ثانية
+  await done.getByRole("combobox", { name: "ورق الملصقات" }).selectOption("a4");
+  await done.getByRole("link", { name: "اطبع الملصقات" }).click();
+  const printed = done.getByRole("button", { name: "طُبعت كلها (4)" });
+  await expect(printed).toBeVisible();
   await fitsPhone(page, "parcels-added");
+  await printed.click();
+  await expect(printed).toBeHidden();
   await done.getByRole("button", { name: "أغلق" }).click();
   await expect(page.getByText("طرد 2 من 4 من طلب واحد")).toBeVisible();
+  await expect(page.getByText("مطبوع", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "ملصقاتها كلها" }).click();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: /طُبعت/ })).toHaveCount(0);
+  await fitsPhone(page, "parcels-printed");
 
   // القائمة تقول أي طرد هي
   await page.goto("/shipments");

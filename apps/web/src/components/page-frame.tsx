@@ -1,7 +1,6 @@
 import clsx from "clsx";
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { BackLink } from "./back-link";
 
 export interface FrameProps {
   title: ReactNode;
@@ -49,15 +48,7 @@ export function PageFrame({
               back ? "max-sm:contents" : "max-sm:basis-[calc(100%-7rem)]",
             )}
           >
-            {back && (
-              <Link
-                href={back.href}
-                aria-label={back.label}
-                className="grid size-11 shrink-0 place-items-center rounded-control bg-white/12 hover:bg-white/20"
-              >
-                <ArrowRight aria-hidden className="size-5" />
-              </Link>
-            )}
+            {back && <BackLink {...back} />}
             <div className={clsx("min-w-0", back && "max-sm:contents")}>
               <h1
                 className={clsx(

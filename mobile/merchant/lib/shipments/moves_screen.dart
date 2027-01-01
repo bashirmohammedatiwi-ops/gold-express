@@ -7,6 +7,7 @@ import 'forget_customer.dart';
 import 'order_row.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
+import 'where.dart';
 
 /// ما جرى للشحنة من أولها، ورقمها، وصور طردها
 class MovesScreen extends ConsumerWidget {
@@ -18,7 +19,7 @@ class MovesScreen extends ConsumerWidget {
     final provider = shipmentProvider(number);
     final found = ref.watch(provider);
     return AppScreen(
-      title: 'حركات الشحنة',
+      title: 'ما حدث للطلب',
       subtitle: number,
       onBack: () => backToOrders(context),
       onRefresh: () => ref.refresh(provider.future),
@@ -49,17 +50,19 @@ class _Timeline extends StatelessWidget {
     return AppCard(
       spacing: 0,
       children: [
-        Text('الحالة الحالية', style: muted),
+        Text('الآن', style: muted),
         Text(
-          shipment.title,
+          shipment.placeText,
           style: Texts.title.copyWith(color: shipment.tone.textColor(context.palette)),
         ),
+        // الجملة نفسها التي في صفحته، فلا يُقال مكانه بكلمتين
+        Text(whereIsFile(shipment)),
         Text(formatMoment(shipment.statusChangedAt), style: muted),
         const SizedBox(height: 14),
         ColoredBox(color: context.palette.line, child: const SizedBox(height: 1)),
         const SizedBox(height: 14),
         if (steps.isEmpty)
-          const Text('لا توجد حركات مسجّلة')
+          const Text('لم يحدث شيء بعد')
         else
           for (final (index, step) in steps.reversed.indexed)
             _Event(step, latest: index == 0, oldest: index == steps.length - 1),
@@ -106,8 +109,8 @@ class _Event extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 3,
               children: [
-                if (latest) const Pill('أحدث حركة', tone: PillTone.moving),
-                Text(step.title, style: Texts.strong),
+                if (latest) const Pill('آخر ما حدث', tone: PillTone.moving),
+                Text(inOrderWords(step.title), style: Texts.strong),
                 if (step.by case final by? when by.trim().isNotEmpty) Text(by, style: Texts.body),
                 Text(
                   formatMoment(step.at),

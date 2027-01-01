@@ -3,6 +3,7 @@ import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:merchant/business/report_period.dart';
+import 'package:merchant/business/tools.dart';
 
 import 'fake_server.dart';
 
@@ -77,6 +78,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// التقارير في «المزيد»
+  Future<void> openReport(WidgetTester tester) async {
+    if (find.text('التقارير').evaluate().isEmpty) await tap(tester, find.text('المزيد'));
+    await tap(tester, find.text('التقارير'));
+  }
+
   test('المدة تشمل طرفيها ويحدد منتصف ليل العراق تاريخ اليوم', () {
     expect(iraqDay(DateTime.utc(2024, 2, 29, 20, 59)), '2024-02-29');
     expect(iraqDay(DateTime.utc(2024, 2, 29, 21)), '2024-03-01');
@@ -93,28 +100,33 @@ void main() {
   testWidgets('يعيد ترتيب اختصاراته وتبقى مختارة عند فتح التطبيق مجدداً', (tester) async {
     final server = await start(tester);
     expect(server.allTo('GET /report'), isEmpty);
+    Finder shortcut(String label) =>
+        find.descendant(of: find.byType(QuickTools), matching: find.text(label));
+    Future<void> home() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    expect(shortcut('امسح ملصقاً'), findsOneWidget);
     await tap(tester, find.text('المزيد'));
-    await tap(tester, find.text('تخصيص اختصارات الرئيسية'));
-    await tap(tester, find.text('جاهز للنقل'));
-    await tap(tester, find.text('زبائني'));
-    await tap(tester, find.text('حفظ الاختصارات'));
-    expect(find.text('زبائني'), findsOneWidget);
-    expect(find.text('جاهز للنقل'), findsNothing);
+    await tap(tester, find.text('اختصارات الرئيسية'));
+    await tap(tester, find.text('1. امسح ملصقاً'));
+    await tap(tester, find.text('الرواجع'));
+    await tap(tester, find.text('احفظ'));
+    await home();
+    expect(shortcut('الرواجع'), findsOneWidget);
+    expect(shortcut('امسح ملصقاً'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    expect(find.text('زبائني'), findsOneWidget);
-    await tap(tester, find.text('المزيد'));
-    await tap(tester, find.text('تخصيص اختصارات الرئيسية'));
-    await tap(tester, find.text('استعادة الترتيب الأصلي'));
-    await tap(tester, find.text('حفظ الاختصارات'));
-    expect(find.text('جاهز للنقل'), findsOneWidget);
+    expect(shortcut('الرواجع'), findsOneWidget);
+    expect(shortcut('امسح ملصقاً'), findsNothing);
   });
 
   testWidgets('فترة التقرير والمتجر يرافقان العدد وقائمة الشحنات والتنزيل', (tester) async {
     final server = await start(tester);
-    await tap(tester, find.text('التقارير'));
+    await openReport(tester);
     await tap(tester, find.textContaining('تاريخ الإضافة ·'));
     await tap(tester, find.text('اليوم'));
     await tap(tester, find.text('الكرادة'));
@@ -169,7 +181,7 @@ void main() {
     tester,
   ) async {
     final server = await start(tester);
-    await tap(tester, find.text('التقارير'));
+    await openReport(tester);
     expect(server.allTo('GET /report'), hasLength(1));
     expect(find.text('4,000,000 د.ع'), findsOneWidget);
     await tap(tester, find.text('قارن بالفترة السابقة'));
@@ -184,15 +196,15 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('4,050,000')), findsNothing);
     await tap(tester, find.byTooltip('رجوع'));
     expect(find.text('2,150,000 د.ع'), findsNothing);
-    expect(find.text('اسحب'), findsNothing);
+    expect(find.text('اطلب المبلغ'), findsNothing);
   });
 
   testWidgets('الفترة المخصّصة تفتح التقويم ولا تغيّر الاختيار عند الإلغاء', (tester) async {
     final server = await start(tester);
-    await tap(tester, find.text('التقارير'));
+    await openReport(tester);
     await tap(tester, find.textContaining('تاريخ الإضافة ·'));
     await tap(tester, find.byIcon(LucideIcons.calendarDays));
-    expect(find.text('تاريخ إنشاء الشحنات'), findsOneWidget);
+    expect(find.text('تاريخ إضافة الطلبات'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
@@ -201,25 +213,24 @@ void main() {
     expect(find.text('85%'), findsOneWidget);
   });
 
-  testWidgets('الرجوع من استيراد الملف المفتوح من الاختصارات يستعيد الرئيسية', (tester) async {
+  testWidgets('الرجوع من ملف Excel يعيده إلى «المزيد» الذي فتحه منه', (tester) async {
     final server = await start(tester);
     server.answers['GET /shipment-uploads'] = (_) => <Json>[];
     await tap(tester, find.text('المزيد'));
-    await tap(tester, find.text('استيراد ملف'));
+    await tap(tester, find.text('طلبات من Excel'));
     expect(server.allTo('GET /shipment-uploads'), hasLength(1));
-    expect(find.text('شحنات من Excel'), findsOneWidget);
+    expect(find.text('طلبات من Excel'), findsOneWidget);
     await tap(tester, find.byTooltip('رجوع'));
-    expect(find.text('أين شحناتك الآن'), findsOneWidget);
+    expect(find.text('اختصارات الرئيسية'), findsOneWidget);
   });
 
   testWidgets('المطّلع يقرأ نتائج الشحنات دون أجرة أو تنزيل أو جرد', (tester) async {
     await start(tester, viewer: true);
-    await tap(tester, find.text('حسابي'));
-    await tap(tester, find.byTooltip('أدوات المتجر'));
+    await tap(tester, find.text('المزيد'));
     expect(find.text('أسعار التوصيل'), findsNothing);
-    expect(find.text('جرد الوصولات'), findsNothing);
-    expect(find.text('تخصيص اختصارات الرئيسية'), findsNothing);
-    await tap(tester, find.text('التقارير'));
+    expect(find.text('طابق أوراق الوصولات'), findsNothing);
+    expect(find.text('اختصارات الرئيسية'), findsNothing);
+    await openReport(tester);
     expect(find.text('صافي ما وصل'), findsNothing);
     expect(find.text('أجرة ما وصل'), findsNothing);
     expect(find.byType(DownloadAction), findsNothing);

@@ -20,8 +20,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
+    await tap(tester, 'المزيد');
+    await tap(tester, 'المساعدة');
     await tap(tester, 'شيء آخر');
   }
 
@@ -131,7 +131,7 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    expect(find.text('اكتب طلبك'), findsOneWidget);
+    expect(find.text('اكتب لنا'), findsOneWidget);
     expect(find.text('أريد موظفاً'), findsNothing);
     await say(tester, 'أحتاج أكياساً للتغليف');
     await send(tester);
@@ -146,12 +146,12 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'أجّل شحنة …');
-    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, 'أجّل شحنة ');
+    await tap(tester, 'أجّل طلب …');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, 'أجّل طلب ');
     await say(tester, '');
     await tap(tester, 'أريد موظفاً');
     expect(server.allTo('POST /tickets'), isEmpty);
-    expect(find.text('أجّل شحنة …'), findsNothing);
+    expect(find.text('أجّل طلب …'), findsNothing);
     await say(tester, 'أحتاج أكياساً');
     await send(tester);
     expect(server.lastTo('POST /tickets'), containsPair('text', 'أحتاج أكياساً'));

@@ -4,24 +4,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../business/tools.dart';
-import '../handovers/handover_data.dart';
-import '../handovers/tasks.dart';
-import '../handovers/work_screen.dart';
-import '../help/help_data.dart';
 import '../money/money_data.dart';
 import '../money/wallet_privacy.dart';
-import '../money/withdrawal.dart';
 import '../notices/notice_bell.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
-import '../shipments/orders_screen.dart';
+import '../shipments/kept_line.dart';
+import '../shipments/kept_shipments.dart';
 import '../shipments/shipment_data.dart';
+import '../tabs.dart';
 import '../team/work_text.dart';
 import 'needs.dart';
-import 'parcel_route.dart';
+import 'next_card.dart';
 import 'where_now.dart';
 
-/// رئيسية صاحب الحساب ومدير المتجر. يُقدَّم المندوب الذي ينتظر جواباً على بقية المهام.
+/// رئيسية صاحب الحساب ومدير المتجر: أين طلباته، ثم ما يعمله الآن، ثم ما ينتظر جوابه، ثم ماله
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -29,32 +26,23 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(nowProvider);
     if (now.isActivating) return const ActivationHome();
-    final money = now.can(MemberPower.moneyUse) ? ref.watch(ownMoneyProvider).value : null;
-    final work = ref.watch(handoverWorkProvider).value;
     final (all: needs, :missing) = needsOf(ref);
-    final orders = ref.watch(ordersProvider(neededOrders));
+    final urgent = [
+      for (final need in needs)
+        if (need.isUrgent) need,
+    ];
+    final calm = [
+      for (final need in needs)
+        if (!need.isUrgent) need,
+    ];
+    final hasMore = ref.watch(ordersProvider(neededOrders)).value?.nextCursor != null;
     return AppScreen(
       title: now.merchantName,
-      scrollBelow: true,
-      heading: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Image.asset(
-          'images/wordmark-white.png',
-          package: 'dahab_kit',
-          width: 146,
-          excludeFromSemantics: true,
-        ),
-      ),
+      subtitle: storesText(now.allStores, now.stores),
       actions: [
-        if (now.usesHelp) HeaderAction(LucideIcons.headset, 'المساعدة', () => context.go('/help')),
-        HeaderAction(
-          LucideIcons.search,
-          'ابحث باسم الزبون أو هاتفه',
-          () => context.push(searchPath),
-        ),
         const NoticeBell(),
+        HeaderWord(Section.more.tab.label, () => context.go(Section.more.path)),
       ],
-      below: _Overview(now),
       onRefresh: () async {
         refreshNeeds(ref);
         ref.invalidate(countsProvider);
@@ -62,275 +50,110 @@ class HomeScreen extends ConsumerWidget {
       },
       children: [
         if (!now.isMerchantActive)
-          const Notice('حساب التاجر متوقف الآن، فلا تُقبل شحنات جديدة.', tone: Tone.bad),
-        if (money != null)
-          _Wallet(
-            money,
-            key: ValueKey(now.memberId),
-            canWithdraw:
-                withdrawalOf(money, now) == Withdrawal.open && money.destination.heldUntil == null,
-          ),
-        // لا تتحرك الاختصارات تحت إصبع التاجر عند وصول طلب موافقة أو انتهاء مهلته.
-        const QuickTools(),
-        if (needs.firstOrNull?.isUrgent == true)
-          ..._first(context, needs, hasMore: orders.value?.nextCursor != null),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            const SectionTitle('أين شحناتك الآن'),
-            TextButton.icon(
-              icon: const Icon(LucideIcons.layoutGrid, size: 19),
-              style: TextButton.styleFrom(
-                foregroundColor: context.palette.link,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-              ),
-              label: const Text('المزيد', style: Texts.body),
-              onPressed: () => openTools(context, ref, customize: true),
-            ),
-          ],
+          const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
+        ?staleNotice(
+          ref.watch(countsProvider),
+          onRetry: () {
+            refreshNeeds(ref);
+            ref.invalidate(countsProvider);
+          },
         ),
+        const SectionTitle('أين طلباتك الآن'),
         const WhereNow(),
-        if (needs.isNotEmpty && !needs.first.isUrgent)
-          ..._first(context, needs, hasMore: orders.value?.nextCursor != null)
-        else if (missing == null && needs.isEmpty)
-          const Notice('لا شيء ينتظرك الآن', tone: Tone.good),
-        // ما وصل يظهر، وما تعذر يُقال معه
+        if (ref.watch(keptHereProvider).isNotEmpty) const KeptLine(),
+        // مندوب واقف عند زبون ينتظر كلمته، فقبل كل ما يُعمل
+        for (final need in urgent) need.card(isFirst: need == urgent.first),
+        const NextCard(),
         if (missing != null && (needs.isEmpty || missing.hasError)) MissingNeeds(missing),
-        if (work != null) ...[ToCheckRows(work.toCheck), AwaitingRows(awaitingIn(work))],
-        if (needs.isEmpty) const NewestRunning(),
+        if (calm.isNotEmpty) ...[
+          TitleWithAll(
+            'ينتظر جوابك',
+            count: '${calm.length}${hasMore ? '+' : ''}',
+            onAll: calm.length > _shownNeeds || hasMore ? () => context.go('/home/needs') : null,
+          ),
+          for (final need in calm.take(_shownNeeds)) need.card(isFirst: false),
+        ],
+        if (now.can(MemberPower.moneyUse)) const _Money(),
+        const QuickTools(),
       ],
     );
   }
 
-  /// واحدة كاملة، وما بعدها سطر خلفها
-  List<Widget> _first(BuildContext context, List<Need> needs, {required bool hasMore}) {
-    void openAll() => context.go('/home/needs');
-    final next = needs.elementAtOrNull(1);
-    return [
-      TitleWithAll(
-        'تحتاجك',
-        count: '${needs.length}${hasMore ? '+' : ''}',
-        onAll: next == null ? null : openAll,
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          needs.first.card(isFirst: true),
-          if (next != null) _Behind('وبعده: ${next.brief}', onTap: openAll),
-        ],
-      ),
-    ];
-  }
+  /// ما بعدها في شاشته، فلا ينزل ماله تحت قائمة طويلة
+  static const _shownNeeds = 3;
 }
 
-/// المجموع يعرض القسم نفسه الذي يفتحه، حتى إن تغيّر مرشّح الشاشة سابقاً.
-class _Overview extends ConsumerWidget {
-  const _Overview(this.now);
-  final MemberNow now;
+/// رقم واحد عن المال: ما يستطيع أن يطلبه الآن، أو ما طلبه وينتظره
+class _Money extends ConsumerWidget {
+  const _Money();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final running = ref.watch(countsProvider.select((value) => value.value?.running));
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            spacing: 7,
-            children: [
-              const Icon(LucideIcons.store, size: 17, color: Palette.gold),
-              Expanded(
-                child: Text(
-                  '${now.merchantName}  ·  ${storesText(now.allStores, now.stores)}',
-                  style: Texts.small.copyWith(
-                    color: Palette.onHeroMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (now.can(MemberPower.moneyUse))
-                TextButton.icon(
-                  onPressed: () => context.go('/orders'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Palette.onHero,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: const Icon(LucideIcons.package, size: 18),
-                  label: const Text('شحناتي', style: Texts.body),
-                ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          MergeSemantics(
-            child: Semantics(
-              button: true,
-              child: InkWell(
-                borderRadius: Shape.control,
-                onTap: () => openOrders(context, ref, OwnView.running),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'الشحنات الجارية',
-                            style: Texts.body.copyWith(color: Palette.onHero),
-                          ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              spacing: 12,
-                              children: [
-                                Text(
-                                  running == null ? '—' : formatNumber(running),
-                                  style: Texts.figure.copyWith(color: Palette.onHero, fontSize: 42),
-                                ),
-                                const Icon(LucideIcons.chevronLeft, color: Palette.gold, size: 23),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!large) const Flexible(child: ParcelRoute()),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Wallet extends ConsumerWidget {
-  const _Wallet(this.money, {super.key, required this.canWithdraw});
-  final OwnMoney money;
-  final bool canWithdraw;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
+    final money = ref.watch(ownMoneyProvider).value;
+    if (money == null) return const SizedBox.shrink();
     final hidden = ref.watch(walletHiddenProvider);
-    final balance = Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: Shape.control,
-        onTap: () => context.go('/money'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              !canWithdraw && money.open == null && money.payeeName == null
-                  ? 'الرصيد المتاح في الحساب'
-                  : availableLabel(money),
-              style: Texts.small.copyWith(color: palette.muted),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                hidden ? '••••••' : '${formatNumber(money.available)} د.ع',
-                semanticsLabel: hidden ? 'الرصيد مخفي' : null,
-                style: Texts.title.copyWith(color: palette.ink, fontSize: 22),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    final action = AppButton(
-      'اسحب',
-      isSmall: true,
-      kind: ButtonKind.plain,
-      onPressed: () => context.push(withdrawPath),
-    );
-    final wideText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    return Material(
-      color: palette.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: Shape.card,
-        side: BorderSide(color: palette.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+    final muted = Texts.body.copyWith(color: context.palette.muted);
+    final amount = money.open?.amount ?? money.available;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        const SectionTitle('مالك'),
+        AppCard(
           children: [
             Row(
-              spacing: 6,
               children: [
-                Expanded(child: balance),
+                Expanded(
+                  child: Text(switch (money.open) {
+                    null => 'جاهز لك الآن',
+                    OwnPayout(ownerBy: _?) => 'طلب متوقف، ينتظر قرارك',
+                    OwnPayout(status: PayoutStatus.out) => 'خرج به من يسلّمه إليك',
+                    OwnPayout(status: PayoutStatus.approved, method: PayoutMethod.sent) =>
+                      'وافق الفرع، ونرسله إليك',
+                    OwnPayout(status: PayoutStatus.approved) => 'جاهز في الفرع، فاحضر لتستلمه',
+                    _ => 'طلبته، وينتظر موافقة الفرع',
+                  }, style: muted),
+                ),
                 IconButton(
-                  tooltip: hidden ? 'أظهر الرصيد' : 'أخفِ الرصيد',
+                  tooltip: hidden ? 'أظهر المبلغ' : 'أخفِ المبلغ',
                   onPressed: () => ref.read(walletHiddenProvider.notifier).toggle(),
                   icon: Icon(
                     hidden ? LucideIcons.eye : LucideIcons.eyeOff,
-                    color: palette.muted,
+                    color: context.palette.muted,
                     size: 21,
                   ),
                 ),
-                if (canWithdraw && !hidden && !wideText) action,
               ],
             ),
-            if (canWithdraw && !hidden && wideText) action,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// حافة التي بعدها، تظهر من خلف الأولى
-class _Behind extends StatelessWidget {
-  const _Behind(this.text, {required this.onTap});
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          child: Material(
-            color: palette.tint,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                child: Row(
-                  spacing: 10,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.end,
                   children: [
-                    Expanded(
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Texts.body.copyWith(color: palette.link),
-                      ),
+                    Text(
+                      hidden ? '••••••' : formatNumber(amount),
+                      semanticsLabel: hidden ? 'المبلغ مخفي' : null,
+                      style: Texts.figure.copyWith(fontSize: 30, height: 1.2),
                     ),
-                    Icon(LucideIcons.chevronLeft, size: 21, color: palette.link),
+                    const Text('دينار', style: Texts.strong),
                   ],
                 ),
-              ),
+                AppButton(
+                  'افتح المال',
+                  kind: ButtonKind.plain,
+                  isSmall: true,
+                  onPressed: () => context.go(Section.money.path),
+                ),
+              ],
             ),
-          ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

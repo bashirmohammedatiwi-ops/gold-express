@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'money_data.dart';
+import 'ready_money.dart';
 
 /// الدفعة التي لم تنتهِ: أين صارت، ومن طلبها. وما أوقفناه ينتظر جواب صاحب الحساب
 class OpenRequest extends ConsumerStatefulWidget {
@@ -25,24 +26,60 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     if (!isDone) showToast(context, failure?.message ?? '');
   }
 
+  /// لمسة واحدة بالخطأ لا تُضيع دوره: من يطلب بعدها ينتظر الرد من أوله
+  Future<void> _askCancel() async {
+    final isSure = await showSheet<bool>(
+      context,
+      title: 'تلغي طلب المبلغ؟',
+      child: Builder(
+        builder: (sheet) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            const Text('يبقى مالك في حسابك. وإن طلبته مرة ثانية يبدأ انتظار الرد من جديد.'),
+            AppButton(
+              'نعم، ألغه',
+              kind: ButtonKind.danger,
+              onPressed: () => Navigator.pop(sheet, true),
+            ),
+            AppButton('لا', kind: ButtonKind.plain, onPressed: () => Navigator.pop(sheet)),
+          ],
+        ),
+      ),
+    );
+    if ((isSure ?? false) && mounted) await _answer('cancel');
+  }
+
   @override
   Widget build(BuildContext context) {
     final payout = widget.payout;
     final amount = formatNumber(payout.amount);
     if (payout.ownerBy case final until?) return _paused(payout, amount, formatMoment(until));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
+    return AppCard(
+      tone: CardTone.waiting,
+      spacing: 12,
       children: [
-        AppCard.rows([
-          LineRow(
-            title: 'طلب $amount',
-            note: 'الكشف ${payout.id}',
-            onTap: () => context.push('/money/statements/${payout.id}'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('طلبت من الفرع', style: Texts.body.copyWith(color: context.palette.muted)),
+            BigAmount(payout.amount),
+          ],
+        ),
+        NumberedSteps(_steps(payout)),
+        AppButton(
+          'اعرض هذه الطلبات',
+          kind: ButtonKind.plain,
+          isSmall: true,
+          onPressed: () => context.push('/money/statements/${payout.id}'),
+        ),
+        if (payout.mayCancel)
+          AppButton(
+            'ألغِ طلب المبلغ',
+            kind: ButtonKind.plain,
+            isBusy: isBusy,
+            onPressed: _askCancel,
           ),
-          for (final (index, step) in _steps(payout).indexed) _StepRow(step, at: _at, index: index),
-        ]),
-        if (payout.mayCancel) _cancel('ألغِ الطلب'),
         Text(
           payout.mayCancel ? 'تطلب غيره بعد أن يُدفع هذا أو تلغيه.' : 'تطلب غيره بعد أن يُدفع هذا.',
           textAlign: TextAlign.center,
@@ -64,39 +101,42 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     _ => 1,
   };
 
-  List<_Step> _steps(OwnPayout payout) => [
+  StepMark _markAt(int index) => index < _at
+      ? StepMark.done
+      : index == _at
+      ? StepMark.now
+      : StepMark.later;
+
+  List<NumberedStep> _steps(OwnPayout payout) => [
     switch (payout.askedByName) {
-      final name? => (
-        icon: LucideIcons.check,
-        title: 'وصل طلبك',
+      final name? => NumberedStep(
+        'وصل طلب المبلغ',
+        state: StepMark.done,
         note: 'طلبه $name، ${formatMoment(payout.at)}',
       ),
-      null => (icon: LucideIcons.check, title: 'أعددناه لك', note: formatMoment(payout.at)),
+      null => NumberedStep('أعددناه لك', state: StepMark.done, note: formatMoment(payout.at)),
     },
-    (
-      icon: LucideIcons.hourglass,
-      title: _at > 1 ? 'وافقنا عليه' : 'يراجعه الفرع',
+    NumberedStep(
+      _at > 1 ? 'وافقنا عليه' : 'يراجعه الفرع',
+      state: _markAt(1),
       note: switch (payout.replyBy) {
-        final until? when _at == 1 => 'نرد حتى ${formatMoment(until)}',
+        final until? when _at == 1 => 'نرد عليك حتى ${formatMoment(until)}',
         _ => null,
       },
     ),
-    (
-      icon: LucideIcons.handCoins,
-      title: switch (payout) {
+    NumberedStep(
+      switch (payout) {
         OwnPayout(status: PayoutStatus.out) => 'خرج به من يسلّمه إليك',
-        OwnPayout(method: PayoutMethod.sent) => 'نرسله إليك من ${widget.money.branchName}',
-        _ => 'تستلمه من ${widget.money.branchName}',
+        OwnPayout(method: PayoutMethod.sent) => 'نرسله إليك نقداً من ${widget.money.branchName}',
+        _ => 'تستلمه نقداً من ${widget.money.branchName}',
       },
+      state: _markAt(2),
       note: switch (_receivers) {
         null => 'لمن يحضر، باسمه في هويته',
-        final names => 'باسم $names',
+        final names => 'باسم $names، ومعه هويته',
       },
     ),
   ];
-
-  Widget _cancel(String label) =>
-      AppButton(label, kind: ButtonKind.plain, isBusy: isBusy, onPressed: () => _answer('cancel'));
 
   Widget _paused(OwnPayout payout, String amount, String until) => AppCard(
     tone: CardTone.waiting,
@@ -121,27 +161,16 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
                 onPressed: () => _answer('confirm'),
               ),
             ),
-            Expanded(child: _cancel('ألغِه')),
+            Expanded(
+              child: AppButton(
+                'ألغِه',
+                kind: ButtonKind.plain,
+                isBusy: isBusy,
+                onPressed: () => _answer('cancel'),
+              ),
+            ),
           ],
         ),
     ],
-  );
-}
-
-typedef _Step = ({IconData icon, String title, String? note});
-
-class _StepRow extends StatelessWidget {
-  const _StepRow(this.step, {required this.at, required this.index});
-  final _Step step;
-  final int at;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) => LineRow(
-    title: step.title,
-    note: step.note,
-    mark: index < at
-        ? const DiamondIcon(LucideIcons.check, tone: Tone.good)
-        : DiamondIcon(step.icon, tone: index == at ? Tone.warn : Tone.neutral),
   );
 }

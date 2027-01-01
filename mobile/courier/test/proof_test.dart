@@ -73,6 +73,21 @@ void main() {
     expect(await phone.store.photoToSend(courierId), null);
   });
 
+  testWidgets('الصورة التي التقطها أمام عينه في كل هاتف، لا تحت الأزرار', (tester) async {
+    await tester.runAsync(loadFonts);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final height in const [640.0, 740.0, 800.0]) {
+      tester.view.physicalSize = Size(360, height);
+      await atDoor(tester, _needs('code_or_photo', amount: 0));
+      await press(tester, 'صوّر التسليم أولاً');
+      final photo = tester.getRect(find.bySemanticsLabel('صورة التسليم').first);
+      final slide = tester.getRect(find.byType(SlideToConfirm));
+      expect(photo.bottom, lessThanOrEqualTo(slide.top), reason: '$height');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('صورة لم تُرفع لا تعيد نتيجتها، وتُعاد وحدها في الدورة القادمة', (tester) async {
     final phone = await atDoor(tester, _needs('code_or_photo', amount: 0));
     phone.photoAnswer = const Refusal(500, 'internal', 'تعطل السيرفر');

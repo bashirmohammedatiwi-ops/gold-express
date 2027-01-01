@@ -135,15 +135,15 @@ void main() {
     expect(find.byTooltip('تنزيل'), findsNothing);
   });
 
-  testWidgets('رقم آخر شحنة يفتحها والسجل يحمل الهاتف والعضوية خارج الرابط', (tester) async {
+  testWidgets('رقم آخر طلب يفتحها والسجل يحمل الهاتف والعضوية خارج الرابط', (tester) async {
     await tester.runAsync(loadFonts);
     await open(tester, me(), memberId: 11);
-    await tester.tap(find.text('آخر شحنة 260000001'));
+    await tester.tap(find.text('آخر طلب 260000001'));
     await tester.pumpAndSettle();
     expect(find.text('260000001'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('سجل الشحنات'));
+    await tester.tap(find.text('كل طلباته'));
     await tester.pumpAndSettle();
     expect(history?.memberId, 11);
     expect(history?.filters, {'q': '07705550121'});

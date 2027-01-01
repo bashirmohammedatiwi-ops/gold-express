@@ -25,6 +25,7 @@ class AppField extends StatelessWidget {
     this.isOnHero = false,
     this.onChanged,
     this.onSubmitted,
+    this.action,
   });
 
   final String label;
@@ -49,6 +50,15 @@ class AppField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
 
+  /// زر في طرف الحقل، كلصق الرقم
+  final Widget? action;
+
+  /// الرقم لا ينكسر إلى سطر ثانٍ، فلو كبر بلا حد لقُصّ أوله ولم يُراجع قبل الحفظ
+  double get _mostScale => switch (kind) {
+    FieldKind.phone || FieldKind.amount => isMain ? 1.1 : 1.6,
+    _ => double.infinity,
+  };
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -71,62 +81,65 @@ class AppField extends StatelessWidget {
         ),
         Semantics(
           label: label,
-          child: TextField(
-            controller: controller,
-            autofocus: autofocus,
-            maxLines: lines,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-            obscureText: kind == FieldKind.password,
-            keyboardType: switch (kind) {
-              FieldKind.text => lines > 1 ? TextInputType.multiline : TextInputType.text,
-              FieldKind.password => TextInputType.visiblePassword,
-              FieldKind.phone => TextInputType.phone,
-              // لوحة الروابط بلا سطر جديد
-              FieldKind.link => lines > 1 ? TextInputType.multiline : TextInputType.url,
-              FieldKind.code ||
-              FieldKind.amount ||
-              FieldKind.count ||
-              FieldKind.serial => TextInputType.number,
-            },
-            autofillHints: switch (kind) {
-              FieldKind.phone => const [AutofillHints.telephoneNumber, AutofillHints.username],
-              FieldKind.password => [isNew ? AutofillHints.newPassword : AutofillHints.password],
-              FieldKind.code => const [AutofillHints.oneTimeCode],
-              _ => null,
-            },
-            inputFormatters: switch (kind) {
-              FieldKind.phone => const [DigitsOnly(11)],
-              FieldKind.code || FieldKind.serial => [DigitsOnly(digits)],
-              FieldKind.amount => const [DigitsOnly(9, isGrouped: true)],
-              FieldKind.count => const [DigitsOnly(3)],
-              _ => null,
-            },
-            textDirection: kind == FieldKind.text ? null : TextDirection.ltr,
-            textAlign: kind == FieldKind.code
-                ? TextAlign.center
-                : kind == FieldKind.text
-                ? TextAlign.start
-                : TextAlign.right,
-            style: kind == FieldKind.code
-                ? Texts.strong.copyWith(letterSpacing: 6)
-                : isMain
-                ? Texts.figure.copyWith(fontSize: kind == FieldKind.amount ? 38 : 27)
-                : Texts.body.copyWith(fontSize: 17),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: palette.panel,
-              hoverColor: Colors.transparent,
-              // العملة في طرف الحقل البعيد عن الرقم
-              suffixIcon: isMain && kind == FieldKind.amount
-                  ? Center(
-                      widthFactor: 1.8,
-                      child: Text('د.ع', style: Texts.body.copyWith(color: palette.muted)),
-                    )
-                  : null,
-              contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isMain ? 12 : 15),
-              enabledBorder: edge(error == null ? palette.controlLine : palette.bad),
-              focusedBorder: edge(isOnHero ? Palette.gold : palette.link, 2),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: _mostScale,
+            child: TextField(
+              controller: controller,
+              autofocus: autofocus,
+              maxLines: lines,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+              obscureText: kind == FieldKind.password,
+              keyboardType: switch (kind) {
+                FieldKind.text => lines > 1 ? TextInputType.multiline : TextInputType.text,
+                FieldKind.password => TextInputType.visiblePassword,
+                FieldKind.phone => TextInputType.phone,
+                // لوحة الروابط بلا سطر جديد
+                FieldKind.link => lines > 1 ? TextInputType.multiline : TextInputType.url,
+                FieldKind.code ||
+                FieldKind.amount ||
+                FieldKind.count ||
+                FieldKind.serial => TextInputType.number,
+              },
+              autofillHints: switch (kind) {
+                FieldKind.phone => const [AutofillHints.telephoneNumber, AutofillHints.username],
+                FieldKind.password => [isNew ? AutofillHints.newPassword : AutofillHints.password],
+                FieldKind.code => const [AutofillHints.oneTimeCode],
+                _ => null,
+              },
+              inputFormatters: switch (kind) {
+                FieldKind.phone => const [DigitsOnly(11)],
+                FieldKind.code || FieldKind.serial => [DigitsOnly(digits)],
+                FieldKind.amount => const [DigitsOnly(9, isGrouped: true)],
+                FieldKind.count => const [DigitsOnly(3)],
+                _ => null,
+              },
+              textDirection: kind == FieldKind.text ? null : TextDirection.ltr,
+              textAlign: kind == FieldKind.code
+                  ? TextAlign.center
+                  : kind == FieldKind.text
+                  ? TextAlign.start
+                  : TextAlign.right,
+              style: kind == FieldKind.code
+                  ? Texts.strong.copyWith(letterSpacing: 6)
+                  : isMain
+                  ? Texts.figure.copyWith(fontSize: kind == FieldKind.amount ? 38 : 27)
+                  : Texts.body.copyWith(fontSize: 17),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: palette.panel,
+                hoverColor: Colors.transparent,
+                // العملة في طرف الحقل البعيد عن الرقم
+                suffixIcon: isMain && kind == FieldKind.amount
+                    ? Center(
+                        widthFactor: 1.8,
+                        child: Text('د.ع', style: Texts.body.copyWith(color: palette.muted)),
+                      )
+                    : action,
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isMain ? 12 : 15),
+                enabledBorder: edge(error == null ? palette.controlLine : palette.bad),
+                focusedBorder: edge(isOnHero ? Palette.gold : palette.link, 2),
+              ),
             ),
           ),
         ),

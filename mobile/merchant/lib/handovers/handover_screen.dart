@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../home/where_now.dart';
 import '../session/me.dart';
-import 'batch_screen.dart';
+import '../shipments/shipment_data.dart';
+import '../tabs.dart';
+import 'hand_screen.dart';
 import 'flaw_sheet.dart';
 import 'handover_data.dart';
 import 'tasks.dart';
@@ -106,8 +109,10 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
     return AppScreen(
       title: switch (handover) {
         null => 'كشف العد',
-        _ when !isWaiting => handover.kind.title,
-        _ => isPickup ? 'المندوب عندك' : 'استلام الرواجع',
+        // يعدّها من جديد وهي ما زالت عنده، فلا نقول «سلّمت»
+        OwnHandover(status: HandoverStatus.confirming || HandoverStatus.counting) =>
+          isPickup ? 'المندوب عندك' : 'استلام الرواجع',
+        _ => handover.kind.title,
       },
       subtitle: handover == null
           ? null
@@ -124,9 +129,24 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           DownloadAction('my-handover', filters: {'id': widget.id}),
       ],
       onRefresh: () => ref.refresh(provider.future),
-      footer: isWaiting ? _footer(handover!, isPickup: isPickup) : const [],
+      footer: switch (handover) {
+        final handover? when isWaiting => _footer(handover, isPickup: isPickup),
+        // سلّمها، فأول سؤاله: أين أراها الآن؟
+        OwnHandover(kind: HandoverKind.pickup, status: HandoverStatus.done)
+            when Section.orders.isFor(ref.watch(nowProvider)) =>
+          [
+            AppButton(
+              'افتح ما عند الشركة',
+              icon: LucideIcons.warehouse,
+              kind: ButtonKind.gold,
+              onPressed: () => openOrders(context, ref, OwnView.running, slice: OrderSlice.company),
+            ),
+          ],
+        _ => const [],
+      },
       children: [
         ?failureNotice,
+        ?staleNotice(found, onRetry: () => ref.invalidate(provider)),
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),
@@ -157,7 +177,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
   List<Widget> _pickup(OwnHandover handover) => [
     Ticket(
       stub: handover.left.isEmpty
-          ? const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير بعهدتنا.')
+          ? const Text('عدّها معه قبل أن تؤكد. بعد التأكيد تصير عند الشركة.')
           : _Named(
               'بقيت عندك: ${formatNumber(handover.left.length)}',
               handover.left,
@@ -168,7 +188,10 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('مسحها المندوب', style: Texts.body.copyWith(color: context.palette.muted)),
+              Text(
+                'الطلبات التي عدّها المندوب',
+                style: Texts.body.copyWith(color: context.palette.muted),
+              ),
               Text(
                 formatNumber(handover.count),
                 style: Texts.figure.copyWith(fontSize: 80, height: 1.1),
@@ -205,7 +228,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
           }),
           aside: switch (_flaws[item.number]) {
             final flaw? => Text(
-              flaw.kind.label,
+              inOrderWords(flaw.kind.label),
               style: Texts.strong.copyWith(color: context.palette.bad),
             ),
             null => null,
@@ -299,7 +322,7 @@ class _Done extends StatelessWidget {
     final count = formatNumber(handover.count - flawed);
     return Milestone(
       switch (handover.kind) {
-        HandoverKind.pickup => 'صارت $count بعهدتنا',
+        HandoverKind.pickup => 'صار عند الشركة ${countOrders(handover.count)}',
         _ when handover.byApp == false => 'سلّمنا $count سليمة',
         _ => 'استلمت $count سليمة',
       },
@@ -307,7 +330,7 @@ class _Done extends StatelessWidget {
       text: [
         if (flawed > 0) 'فتحنا قضية لكل واحدة فيها مشكلة: ${formatNumber(flawed)}.',
         handover.byApp ?? true
-            ? 'أكدها ${handover.confirmedByName}.'
+            ? 'أكّد العدد ${handover.confirmedByName}.'
             : 'عدّها معنا ${handover.confirmedByName}، بلا تطبيق.',
         if (handover.objectBy case final end?)
           'إذا لم تصلك واحدة أو فيها مشكلة، فاضغط عليها قبل ${formatMoment(end)}.',
@@ -328,11 +351,11 @@ class _Items extends StatelessWidget {
     for (final item in items)
       LineRow(
         title: item.recipientName ?? item.number,
-        detail: item.flaw == null ? null : [item.flaw!.label, ?item.note].join('، '),
+        detail: item.flaw == null ? null : [inOrderWords(item.flaw!.label), ?item.note].join('، '),
         note: [item.number, ?item.areaName].join('، '),
         mark: Dot(item.flaw == null ? Tone.good : Tone.bad),
         aside: Text(
-          item.codAmount == 0 ? 'مدفوعة' : formatNumber(item.codAmount),
+          item.codAmount == 0 ? 'مدفوع' : formatNumber(item.codAmount),
           style: Texts.strong,
         ),
         onTap: onObject == null || item.flaw != null ? null : () => onObject!(item),

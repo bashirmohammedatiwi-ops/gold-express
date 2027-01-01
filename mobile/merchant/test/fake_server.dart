@@ -37,6 +37,9 @@ class FakeServer {
   /// ما بعد «?» في آخر قراءة لكل مسار
   final Map<String, Map<String, String>> queries = {};
 
+  /// رد يتأخر حتى يُفتح له، ليتغير شيء وهو في الطريق
+  final Map<String, Future<void>> hold = {};
+
   /// ما تلتقطه الكاميرا بالترتيب
   final List<TakenPhoto> camera = [];
 
@@ -63,6 +66,7 @@ class FakeServer {
     };
     received.add((call, body));
     queries[call] = request.url.queryParameters;
+    if (hold[call] case final held?) await held;
     final reply = answers[call] ?? firstReads[call];
     // خادم سابق لا يعرف اقتراحات البلاغ الاختيارية. الرد الصريح يسبق هذا البديل.
     if (reply == null && RegExp(r'^GET /shipments/[^/]+/help$').hasMatch(call)) {
@@ -83,6 +87,7 @@ class FakeServer {
         (ref) => Api(
           address: 'https://server.test',
           client: MockClient(_answer),
+          say: inOrderWords,
           onSignedOut: ref.read(signedOutProvider.notifier).again,
         ),
       ),
@@ -439,16 +444,21 @@ Json handoverWork({
   ...{'toCheck': toCheck, 'returning': 0},
 };
 
+Json shipmentCounts([Json over = const {}]) => {
+  ...{'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
+  ...{'yours': 2, 'company': 1, 'courier': 1, 'heldBack': 0, 'unprinted': 1},
+  ...over,
+};
+
 final Map<String, Answer> firstReads = {
   'GET /notices/unread': (_) => {'unread': 0},
   'GET /auth': (_) => {'from': 'message'},
   'POST /owner-code': (_) => {'from': 'message'},
   'GET /shipments': (_) => page([shipment()]),
-  'GET /shipment-counts': (_) => {
-    ...{'needs': 1, 'running': 4, 'returning': 2, 'deliveredToday': 3},
-    ...{'yours': 2, 'company': 1, 'courier': 1, 'heldBack': 0, 'unprinted': 1},
-  },
+  'GET /shipment-counts': (_) => shipmentCounts(),
   'GET /areas': (_) => areas,
+  'GET /goods': (_) => <Json>[],
+  'GET /phone-messages': (_) => {'isStopped': null},
   'GET /amounts': (_) => <Json>[],
   'GET /handover-work': (_) => handoverWork(),
   'GET /money': (_) => money(),
@@ -548,20 +558,5 @@ Future<void> typeOnPad(WidgetTester tester, String digits) async {
   for (final digit in digits.split('')) {
     await tester.sendKeyEvent(LogicalKeyboardKey.digit0, character: digit);
   }
-  await tester.pumpAndSettle();
-}
-
-/// اللمحة بعد الحفظ تنتهي وحدها. لمسة على اسم الزبون تتخطاها
-Future<void> passSaved(WidgetTester tester, String name) async {
-  await tester.tap(find.text('حُفظت $name'));
-  await tester.pumpAndSettle();
-}
-
-Future<void> pasteMessage(WidgetTester tester, String message) async {
-  await tester.tap(find.text('الصق رسالة الزبون'));
-  await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField), message);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('رتّبها'));
   await tester.pumpAndSettle();
 }

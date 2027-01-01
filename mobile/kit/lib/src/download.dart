@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,10 +12,31 @@ import 'ui/screen_parts.dart';
 import 'ui/sheet.dart';
 
 /// يقرأ ملفاً من السيرفر ويعطيه للهاتف: للحفظ أو الإرسال أو الطباعة
-Future<void> takeFile(Api api, String path, Map<String, Object?> query) async {
-  final file = await api.download(path, query);
+Future<void> takeFile(Api api, String path, Map<String, Object?> query) async =>
+    _share(await api.download(path, query));
+
+Future<void> _share(DownloadedFile file) async {
   final shared = XFile.fromData(file.bytes, mimeType: file.mimeType, name: file.name);
   await SharePlus.instance.share(ShareParams(files: [shared], fileNameOverrides: [file.name]));
+}
+
+const _printer = MethodChannel('dahab/print');
+
+/// يفتح نافذة الطباعة في الهاتف نفسه على الملف. وحيث لا نعرفها (آيفون والمتصفح) يعطيه
+/// للهاتف كما في [takeFile]، وفي قائمته «اطبع»
+Future<void> printFile(Api api, String path, Map<String, Object?> query) async {
+  final file = await api.download(path, query);
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await _printer.invokeMethod<void>('pdf', {'name': file.name, 'bytes': file.bytes});
+      return;
+    } on PlatformException {
+      // هاتف بلا خدمة طباعة
+    } on MissingPluginException {
+      // تطبيق لم يضف القناة
+    }
+  }
+  await _share(file);
 }
 
 /// زر التنزيل الواحد، في رأس كل شاشة فيها بيانات

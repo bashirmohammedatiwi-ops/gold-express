@@ -40,7 +40,7 @@ final handoversProvider = AsyncNotifierProvider.autoDispose<HandoverPages, Paged
   HandoverPages.new,
 );
 
-/// شحنة جديدة غير مطبوعة قد تخرج متجرها بأكمله من «جاهز للنقل».
+/// طلب جديد أو ملصق طُبع يغيّر ما في «للمندوب» وعدده في الأسفل
 void refreshReadyShipments(WidgetRef ref) {
   ref.invalidate(handoverWorkProvider);
   refreshShipments(ref);

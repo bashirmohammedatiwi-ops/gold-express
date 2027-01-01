@@ -16,7 +16,7 @@ class NeedsScreen extends ConsumerWidget {
     final orders = ref.watch(ordersProvider(neededOrders));
     final hasMore = orders.value?.nextCursor != null;
     return AppScreen(
-      title: 'تحتاجك',
+      title: 'ينتظر جوابك',
       subtitle: needs.isEmpty || hasMore ? null : needsText(needs.length),
       onBack: () => context.go('/home'),
       onRefresh: () async {

@@ -188,20 +188,38 @@ class _StopScreenState extends ConsumerState<StopScreen> with Recording {
   }
 }
 
-class _Taken extends StatelessWidget {
+/// تنزلق إلى الظهور وحدها: في الهاتف القصير تقع تحت الأزرار، ولا يعرف أن صورته وصلت
+class _Taken extends StatefulWidget {
   const _Taken(this.photo, {required this.onRetake});
   final TakenPhoto photo;
   final VoidCallback onRetake;
 
   @override
+  State<_Taken> createState() => _TakenState();
+}
+
+class _TakenState extends State<_Taken> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) => Row(
     spacing: 14,
     children: [
-      PhotoTile(AsyncData(photo.bytes), label: 'صورة التسليم'),
+      PhotoTile(AsyncData(widget.photo.bytes), label: 'صورة التسليم'),
       Expanded(
         child: Text('الصورة جاهزة', style: Texts.strong.copyWith(color: context.palette.good)),
       ),
-      AppButton('أعدها', kind: ButtonKind.quiet, isSmall: true, onPressed: onRetake),
+      AppButton('أعدها', kind: ButtonKind.quiet, isSmall: true, onPressed: widget.onRetake),
     ],
   );
 }

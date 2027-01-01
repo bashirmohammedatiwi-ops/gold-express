@@ -38,7 +38,7 @@ class ChoiceChips<T> extends StatelessWidget {
           _Chip(label, isChosen: option == chosen, onTap: () => onChoose(option)),
     ];
     if (wraps) {
-      return Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: chips);
+      return Wrap(spacing: 8, runSpacing: 8, children: chips);
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -91,18 +91,23 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final (fill, color) = switch ((Ground.of(context).isBlue, isChosen)) {
+    final isBlue = Ground.of(context).isBlue;
+    final (fill, color) = switch ((isBlue, isChosen)) {
       (true, true) => (Palette.onHero, Palette.day.brand),
       (true, false) => (Ground.veil, Palette.onHero),
       (false, true) => (palette.brand, Palette.onHero),
-      (false, false) => (palette.wash, palette.ink),
+      (false, false) => (palette.panel, palette.ink),
     };
     return Semantics(
       button: true,
       selected: isChosen,
       child: Material(
         color: fill,
-        borderRadius: Shape.control,
+        // على البطاقة لون الأرض واحد، فبلا حافة لا يُعرف أن ما لم يُختر زر
+        shape: RoundedRectangleBorder(
+          borderRadius: Shape.control,
+          side: isBlue || isChosen ? BorderSide.none : BorderSide(color: palette.controlLine),
+        ),
         child: InkWell(
           borderRadius: Shape.control,
           onTap: onTap,

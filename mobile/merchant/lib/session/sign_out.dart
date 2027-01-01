@@ -25,7 +25,7 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> with Submitting {
       ?failureNotice,
       if (ref.watch(keptHereProvider) case final kept when kept.isNotEmpty)
         Notice(
-          'شحنات لم تُرسل بعد: ${kept.length}. تبقى في هذا الهاتف حتى تدخل منه.',
+          'طلبات لم تُرسل بعد: ${kept.length}. تبقى في هذا الهاتف حتى تدخل منه.',
           tone: Tone.warn,
         ),
       AppButton(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:merchant/shipments/shipment_form.dart';
 
 import 'fake_server.dart';
+import 'writing.dart';
 
 const _priced = {
   'id': 8,
@@ -32,13 +33,6 @@ final _presets = {
 void main() {
   setUp(startEmptyPhone);
 
-  Future<void> tap(WidgetTester tester, String label) async {
-    final found = find.text(label).last;
-    await tester.ensureVisible(found);
-    await tester.tap(found);
-    await tester.pumpAndSettle();
-  }
-
   Future<void> open(WidgetTester tester, FakeServer server) async {
     tester.view
       ..physicalSize = const Size(360, 1700)
@@ -55,33 +49,19 @@ void main() {
       'POST /shipments': (_) => shipmentFile(),
     });
     await open(tester, server);
-    await typeOnPad(tester, '07705550121');
-    Future<void> write(String label, String text) async {
-      await tester.enterText(
-        find.descendant(of: find.widgetWithText(AppField, label), matching: find.byType(TextField)),
-        text,
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await write('اسم الزبون', 'حمزة علي');
-    await tap(tester, 'اختر من القائمة');
-    await tap(tester, 'الزبير');
-    await write('أقرب نقطة دالة', 'مقابل المدرسة');
-    await tap(tester, 'التالي: المبلغ');
-    await tap(tester, 'تفاصيل');
+    await writeOrder(tester, name: 'حمزة علي', address: 'مقابل المدرسة', amount: '');
+    await press(tester, 'تفاصيل إضافية');
     expect(server.queries, isNot(contains('GET /presets')));
-    await tap(tester, 'النماذج وقناة البيع');
+    await press(tester, 'النماذج وقناة البيع');
     expect(server.queries['GET /presets'], {'storeId': '1'});
     return server;
   }
 
   testWidgets('النموذج يضيف أجرة المنطقة مرة واحدة ولا يبدل هوية الزبون', (tester) async {
     final server = await details(tester, seesFee: true);
-    await tap(tester, 'طقم زجاج');
-    await tap(tester, 'طقم زجاج');
-    await tap(tester, 'رجوع إلى المبلغ');
-    await tap(tester, 'احفظ بـ35,000، والتالية');
+    await press(tester, 'طقم زجاج');
+    await press(tester, 'طقم زجاج');
+    await press(tester, 'احفظ الطلب');
     final sent = server.lastTo('POST /shipments');
     expect(sent, containsPair('codAmount', 35000));
     expect(sent, containsPair('fragile', true));
@@ -92,25 +72,22 @@ void main() {
     expect(sent, containsPair('recipientName', 'حمزة علي'));
     expect(sent, containsPair('recipientPhone', '07705550121'));
     expect(sent, containsPair('address', 'مقابل المدرسة'));
-    await passSaved(tester, 'حمزة علي');
   });
 
   testWidgets('بلا صلاحية الأجرة يختار الشامل ويعدّل القناة والمناولة', (tester) async {
     final server = await details(tester, seesFee: false);
     expect(find.text('طقم زجاج'), findsNothing);
-    await tap(tester, 'السعر شامل');
-    await tap(tester, 'المعرض');
-    await tap(tester, 'قابل للكسر');
-    await tap(tester, 'كبير');
-    await tap(tester, 'رجوع إلى المبلغ');
-    await tap(tester, 'احفظ بـ30,000، والتالية');
+    await press(tester, 'السعر شامل');
+    await press(tester, 'المعرض');
+    await press(tester, 'قابل للكسر');
+    await press(tester, 'كبير');
+    await press(tester, 'احفظ الطلب');
     final sent = server.lastTo('POST /shipments');
     expect(sent, containsPair('codAmount', 30000));
     expect(sent, containsPair('channelId', 12));
     expect(sent, containsPair('fragile', false));
     expect(sent, containsPair('parcelSize', 'large'));
     expect(server.allTo('POST /quote'), isEmpty);
-    await passSaved(tester, 'حمزة علي');
   });
 
   testWidgets('تعديل المناولة لا يعيد إرسال قناة البيع', (tester) async {
@@ -121,12 +98,13 @@ void main() {
       'PUT /shipments/260000001': (_) => file,
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عدّلها');
-    await tap(tester, 'تفاصيل أكثر');
-    await tap(tester, 'قابل للكسر');
-    await tap(tester, 'غير محدد');
-    await tap(tester, 'احفظ التعديل');
+    await press(tester, 'الطلبات');
+    await press(tester, 'مريم حسن');
+    await press(tester, 'عدّل الطلب');
+    await press(tester, 'تفاصيل إضافية');
+    await press(tester, 'قابل للكسر');
+    await press(tester, 'غير محدد');
+    await press(tester, 'احفظ التعديل');
     final sent = server.lastTo('PUT /shipments/260000001');
     expect(sent, containsPair('fragile', false));
     expect(sent, containsPair('parcelSize', null));
@@ -139,7 +117,8 @@ void main() {
     addTearDown(form.dispose);
     form.applyTemplate(OwnOrderTemplate.fromJson({..._priced, 'codAmount': 0, 'addsFee': false}));
     expect(form.codAmount, 0);
-    expect(form.amountProblem, 'اكتب قيمة البضاعة');
+    expect(form.isPrepaid, isTrue);
+    expect(form.problems['declaredValue'], 'اكتب قيمة البضاعة');
     form.value.text = '30000';
     final sent = form.toJson(creating: true);
     final restored = ShipmentForm.kept(sent, [place]);

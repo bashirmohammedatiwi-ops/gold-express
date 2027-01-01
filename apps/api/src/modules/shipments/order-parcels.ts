@@ -57,7 +57,7 @@ export async function siblingsOf(tx: Tx, row: ShipmentRow): Promise<ShipmentRow[
   );
 }
 
-const isOpen = ({ status }: ShipmentRow) => OPEN_STATUSES.includes(status);
+export const isOpen = ({ status }: ShipmentRow) => OPEN_STATUSES.includes(status);
 const isDelivered = ({ status }: ShipmentRow) =>
   (DELIVERED_STATUSES as readonly string[]).includes(status);
 

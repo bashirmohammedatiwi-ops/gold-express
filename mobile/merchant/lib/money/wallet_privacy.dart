@@ -34,14 +34,14 @@ class WalletVisibility extends ConsumerWidget {
   }
 }
 
-/// يحل محل الشاشة كلها حتى لا تُقرأ المبالغ من زر السحب أو أسماء الكشوف أو قارئ الشاشة.
+/// يحل محل الشاشة كلها حتى لا تُقرأ المبالغ من زر الطلب أو أسماء الكشوف أو قارئ الشاشة.
 class HiddenWallet extends StatelessWidget {
   const HiddenWallet({super.key, this.onBack});
   final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => AppScreen(
-    title: 'المحفظة',
+    title: 'المال',
     onBack: onBack,
     actions: const [WalletVisibility()],
     children: [
@@ -50,7 +50,7 @@ class HiddenWallet extends StatelessWidget {
           const Center(child: DiamondIcon(LucideIcons.eyeOff)),
           const Text('المبالغ مخفية', textAlign: TextAlign.center, style: Texts.title),
           Text(
-            'اضغط رمز العين لإظهار الرصيد والكشوف من جديد.',
+            'اضغط رمز العين لتظهر من جديد.',
             textAlign: TextAlign.center,
             style: Texts.body.copyWith(color: context.palette.muted),
           ),

@@ -104,7 +104,7 @@ class _DirectoryState extends ConsumerState<_Directory> {
             : loaded?.nextCursor != null
             ? 'لا توجد أسماء في هذه الصفحة. اعرض المزيد لمتابعة البحث.'
             : _query.isEmpty
-            ? 'سيظهر الزبائن هنا عند إضافة شحناتهم.'
+            ? 'يُحفظ كل زبون مع أول طلب له.'
             : 'لا يوجد زبون بهذا الاسم أو الهاتف.',
         moreLabel: 'عرض المزيد من الزبائن',
         onRetry: () => ref.invalidate(provider),
@@ -165,21 +165,21 @@ class _CustomerCard extends StatelessWidget {
         ),
         _Figures(customer),
         LineRow(
-          title: 'آخر شحنة ${customer.lastNumber}',
+          title: 'آخر طلب ${customer.lastNumber}',
           note: formatMoment(customer.lastAt),
           onTap: () => context.push('/orders/${customer.lastNumber}'),
         ),
         if (number != null)
           AppButton(
-            'سجل الشحنات',
+            'كل طلباته',
             icon: LucideIcons.history,
             kind: ButtonKind.plain,
             onPressed: () => context.push(
               '/business/list',
               extra: BusinessList(
                 memberId: memberId,
-                title: 'شحنات $title',
-                note: 'تشمل الشحنات التي استعملت هذا الرقم هاتفاً رئيسياً أو ثانياً.',
+                title: 'طلبات $title',
+                note: 'كل طلب على هذا الرقم، هاتفاً أول أو ثانياً.',
                 filters: {'q': number},
               ),
             ),

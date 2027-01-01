@@ -38,14 +38,14 @@ class StatementRow extends StatelessWidget {
     final OwnPayout(:id, :amount, :lineCount, :paidAt, :at) = payout;
     final state = payout.stateLabel;
     final date = formatDate(paidAt ?? at);
-    final parcels = countParcels(lineCount);
+    final orders = countOrders(lineCount);
     final tint = payout.amountColor(context.palette);
     void open() => context.push('/money/statements/$id');
     return Semantics(
       button: true,
       excludeSemantics: true,
       onTap: open,
-      label: 'كشف $id، $state، ${formatNumber(amount)} دينار، $parcels، $date',
+      label: 'كشف $id، $state، ${formatNumber(amount)} دينار، $orders، $date',
       child: InkWell(
         onTap: open,
         child: Padding(
@@ -74,7 +74,7 @@ class StatementRow extends StatelessWidget {
                 runSpacing: 3,
                 children: [
                   Text(
-                    '$state · $parcels',
+                    '$state · $orders',
                     style: Texts.small.copyWith(color: tint, fontWeight: FontWeight.w700),
                   ),
                   Text(date, style: Texts.small.copyWith(color: context.palette.muted)),

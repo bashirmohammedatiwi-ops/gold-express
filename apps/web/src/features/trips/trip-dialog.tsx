@@ -16,13 +16,14 @@ import {
   SelectField,
   TextField,
 } from "@/components/ui";
-import { api } from "@/lib/api";
+import type { StartScan } from "@/features/scan/use-start-scan";
+import { api, queryString } from "@/lib/api";
 import { formObject } from "@/lib/form";
 import { useMe, useSave } from "@/lib/queries";
 import { branchRoutesQuery, courierRowsQuery } from "@/lib/work-queries";
 import { useTripLock } from "./trip-scope";
 
-/** رحلة جديدة من هذا الفرع. تُفتح ثم يبدأ التحميل فيها بالمسح */
+/** رحلة جديدة من هذا الفرع. تُفتح ويبدأ تحميلها بالمسح فوراً */
 export function TripDialog({
   paused = false,
   fromBranchId,
@@ -64,6 +65,21 @@ export function TripDialog({
   const expectedAt = chosen.expectedAt ?? (route ? nextArrival(route) : "");
   const save = useSave((body: object) => api<{ id: number }>("/trips", { method: "POST", body }));
   const errors = fieldErrors(save.error);
+  const scan = useSave((body: StartScan) =>
+    api<{ id: number }>("/scan-sessions", { method: "POST", body }),
+  );
+  // فُتحت الرحلة، فإذا لم يُفتح المسح نفتح صفحتها وفيها «ابدأ التحميل»، ولا نفتح رحلة ثانية
+  const load = (tripId: number) => {
+    const trip = `/trips/${tripId}`;
+    scan.mutate(
+      { kind: "load", branchId: fromBranchId, tripId },
+      {
+        onSuccess: ({ id }) => router.push(`/scan/${id}${queryString({ back: trip })}`),
+        onError: () => router.push(trip),
+      },
+    );
+  };
+  const busy = save.isPending || scan.isPending;
   const blocked =
     paused ||
     rows.isPaused ||
@@ -78,7 +94,7 @@ export function TripDialog({
     !drivers.some((d) => d.courierId === driverId);
   if (!canRead || !drivers.length)
     return (
-      <Dialog title="رحلة جديدة" onClose={onClose} dismissable={!save.isPending}>
+      <Dialog title="رحلة جديدة" onClose={onClose} dismissable={!busy}>
         {!canRead ? (
           <p>لا تملك صلاحية قراءة السائقين. اطلب من مشرف الفرع فتح الرحلة.</p>
         ) : (
@@ -91,7 +107,7 @@ export function TripDialog({
       </Dialog>
     );
   return (
-    <Dialog title="رحلة جديدة" onClose={onClose} dismissable={!save.isPending}>
+    <Dialog title="رحلة جديدة" onClose={onClose} dismissable={!busy}>
       <form
         onSubmit={(event) => {
           const form = formObject(event);
@@ -112,7 +128,7 @@ export function TripDialog({
               expectedAt: `${form.expectedAt}:00+03:00`,
               isRelay,
             },
-            { onError: lock.release, onSuccess: ({ id }) => router.push(`/trips/${id}`) },
+            { onError: lock.release, onSuccess: ({ id }) => load(id) },
           );
         }}
         className="grid gap-4"
@@ -165,16 +181,16 @@ export function TripDialog({
         <CheckLine checked={isRelay} onChange={setRelay}>
           تمر بهذا الفرع في طريقها إلى غيره، وتحمل شحناته أيضاً
         </CheckLine>
-        {paused && (
+        {paused && !busy && !save.isSuccess && (
           <Notice tone="warn">
             توقّف فتح الرحلة لحين التأكد من أعمال المخزن. راجع القائمة إذا تغيّرت الوجهة.
           </Notice>
         )}
         <FormActions
           disabled={blocked}
-          save={save}
+          save={{ error: save.error, isPending: busy }}
           label="افتحها وابدأ التحميل"
-          {...(!save.isPending && { onCancel: onClose })}
+          {...(!busy && { onCancel: onClose })}
         />
       </form>
     </Dialog>

@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { APP_URL } from "../../test/env.ts";
 import { createWorld, type World } from "../../test/world.ts";
+import { Db } from "./client.ts";
 import { learn, nameOf, withCodes } from "./remembering-client.ts";
 
 let w: World;
@@ -49,6 +51,33 @@ test("خطة محفوظة لحالة واحدة تقرأ من فهرسها", asy
   expect(plan).toMatch(/shipments_(stored|open)_idx/);
 });
 
+// خلف PgBouncer يبقى الاتصال بالقاعدة ساعة، فلولا هذا لرُفض كل طلب مثله حتى بعد تبديل السيرفر
+test("ترحيل يغيّر ما ترجعه دالة: يُرفض طلب واحد على الأكثر، وما بعده يعمل", async () => {
+  const make = (returns: string, body: string) =>
+    w.owner.query(`drop function if exists renewed_by_migration(integer);
+      create function renewed_by_migration(a integer) returns table(${returns})
+        language sql as '${body}'`);
+  const db = new Db(APP_URL, 1);
+  const ask = () =>
+    db.asSystem(async (tx) => {
+      const { rows } = await tx.execute(sql`select * from renewed_by_migration(${7})`);
+      return rows[0];
+    });
+  try {
+    await make("x integer", "select a");
+    for (let i = 0; i < 25; i += 1) await ask();
+    await make("x integer, y integer", "select a, a");
+    await ask().catch(() => undefined);
+    expect(await ask()).toEqual({ x: 7, y: 7 });
+    await make("x integer", "select a");
+    await ask().catch(() => undefined);
+    expect(await ask()).toEqual({ x: 7 });
+  } finally {
+    await db.close();
+    await w.owner.query("drop function renewed_by_migration(integer)");
+  }
+});
+
 const run = (text: string, times: number[]) => {
   for (const took of times) learn(text, took);
   return nameOf(text);
@@ -67,4 +96,15 @@ test("ما ثقُل بعد أن حُفظت خطته يعود إلى التخطي
   expect(run("turns", [...twenty(800).slice(12), ...twenty(5).slice(8)])).toBeDefined();
   // اتصال جديد يخططها خمس مرات قبل أن يحفظها، فتختلط السريعة بالبطيئة
   expect(run("turns", [...twenty(5).slice(12), ...twenty(800).slice(8)])).toBeUndefined();
+});
+
+test("حين تمتلئ الأسماء يخرج الأقدم استعمالاً، لا ما يتكرر", () => {
+  run("busy", twenty(2));
+  run("forgotten", twenty(2));
+  for (let k = 0; k < 250; k += 1) {
+    run(`passing ${k}`, twenty(2));
+    nameOf("busy");
+  }
+  expect(nameOf("busy")).toBeDefined();
+  expect(nameOf("forgotten")).toBeUndefined();
 });

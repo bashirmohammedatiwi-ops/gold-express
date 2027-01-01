@@ -1,4 +1,10 @@
-import { can, RETURN_SIZE_LABELS, type ReturnRow, returnPlaceText } from "@dahab/shared";
+import {
+  can,
+  RETURN_SIZE_LABELS,
+  type ReturnRow,
+  returnPlaceText,
+  returnReason,
+} from "@dahab/shared";
 import Link from "next/link";
 import { Badge, Table, textLink } from "@/components/ui";
 import { formatMoment } from "@/lib/format";
@@ -36,7 +42,7 @@ export function ReturnTable({ rows }: { rows: ReturnRow[] }) {
             )}
           </td>
           <td>{row.originBranchName}</td>
-          <td>{row.reason}</td>
+          <td>{returnReason(row)}</td>
           <td>
             {!read || row.tripId === null ? (
               returnPlaceText(row)

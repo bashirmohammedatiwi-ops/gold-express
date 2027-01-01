@@ -39,13 +39,13 @@ void main() {
       'GET /shipments/260000001': (_) => shipmentFile(),
     });
     await open(tester, server);
-    await tap(tester, 'شحناتي');
-    await tester.tap(find.byTooltip('امسح شحنة'));
+    await tap(tester, 'الطلبات');
+    await tester.tap(find.byTooltip('امسح ملصقاً'));
     await tester.pumpAndSettle();
 
     await read(tester, server, '999');
     expect(server.queries['GET /shipments'], {'code': '999'});
-    expect(find.text('لا توجد لك شحنة بهذا الرقم'), findsOneWidget);
+    expect(find.text('لا طلب لك بهذا الرقم'), findsOneWidget);
 
     found = [
       shipment(),
@@ -57,8 +57,8 @@ void main() {
     await tap(tester, 'مريم حسن');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
     expect(find.text('أمام الكاميرا'), findsOneWidget, reason: 'ورقة فوق الكاميرا');
-    await tap(tester, 'افتحها');
-    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
+    await tap(tester, 'افتحه');
+    expect(find.text('أرسل التتبع'), findsOneWidget);
     // يعود إلى قائمته، لا إلى كاميرا مفتوحة
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
@@ -75,8 +75,8 @@ void main() {
       'GET /shipments/260000001': (_) => shipmentFile(),
     });
     await open(tester, server);
-    await tap(tester, 'شحناتي');
-    await tester.tap(find.byTooltip('امسح شحنة'));
+    await tap(tester, 'الطلبات');
+    await tester.tap(find.byTooltip('امسح ملصقاً'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('الملصق لا يُقرأ؟ اكتب رقمه'));
     await tester.pumpAndSettle();
@@ -84,8 +84,8 @@ void main() {
     await tap(tester, 'تم');
     expect(server.queries['GET /shipments'], {'code': '260000001'});
     expect(find.text('أمام الكاميرا'), findsOneWidget, reason: 'ورقة فوق الكاميرا');
-    await tap(tester, 'افتحها');
-    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
+    await tap(tester, 'افتحه');
+    expect(find.text('أرسل التتبع'), findsOneWidget);
   });
 
   testWidgets('يعدّ الجاهز ويصوّر منه، ويعرف باسمه ما لم يمسحه', (tester) async {
@@ -101,8 +101,7 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'جاهزة للاستلام: 2، جهّزها');
-    await tap(tester, 'عدّها بالكاميرا');
+    await tap(tester, 'عدّ طلباتك بالكاميرا');
     expect(server.queries['GET /ready-parcels'], {'storeId': '1'});
     expect(find.text('من 2'), findsOneWidget);
     expect(find.text('اطلب المندوب'), findsNothing);
@@ -129,7 +128,7 @@ void main() {
     expect(find.text('عددتها كلها'), findsOneWidget);
     expect(find.text('أمام الكاميرا'), findsNothing);
     await tap(tester, 'اطلب المندوب');
-    expect(find.text('جاهزة للمندوب'), findsOneWidget);
+    expect(find.text('الطلبات التي يأخذها (2)'), findsOneWidget);
   });
 
   testWidgets('وصل واحد على طردين: يُسأل أيهما، ثم يبقى الثاني وحده', (tester) async {
@@ -142,8 +141,7 @@ void main() {
       ],
     });
     await open(tester, server);
-    await tap(tester, 'جاهزة للاستلام: 2، جهّزها');
-    await tap(tester, 'عدّها بالكاميرا');
+    await tap(tester, 'عدّ طلباتك بالكاميرا');
     await read(tester, server, '88');
     await tap(tester, 'سجى عادل');
     expect(find.text('مُسح: سجى عادل'), findsOneWidget);
@@ -167,11 +165,11 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'رواجع: 2، استلمها');
+    await tap(tester, 'استلم الرواجع');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '1');
     await tap(tester, 'لم أجد الباقي: 1');
-    expect(find.text('لم أستلمها'), findsOneWidget);
+    expect(find.text('لم أستلمه'), findsOneWidget);
     await tap(tester, 'استلمت 1 سليمة، و1 فيها مشكلة');
     expect(server.lastTo('POST /handovers/9/answer')['flaws'], [
       {'number': '2', 'flaw': 'not_received', 'note': null},
@@ -186,9 +184,9 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'رواجع: 2، استلمها');
+    await tap(tester, 'استلم الرواجع');
     await tap(tester, 'سجى عادل');
-    await tap(tester, 'تالفة');
+    await tap(tester, 'تالف');
     await tester.enterText(find.byType(TextField), 'الملصق مبلل');
     await tester.pumpAndSettle();
     await tap(tester, 'سجّل المشكلة');
@@ -208,8 +206,7 @@ void main() {
       'GET /ready-parcels': (_) => [parcel('1', 'نور كاظم')],
     });
     await open(tester, server);
-    await tap(tester, 'جاهزة للاستلام: 1,200، جهّزها');
-    await tap(tester, 'عدّها بالكاميرا');
+    await tap(tester, 'عدّ طلباتك بالكاميرا');
     await read(tester, server, '1');
     expect(find.textContaining('بقيت 1,199 لا تظهر هنا'), findsOneWidget);
     expect(find.textContaining('عددتها كلها'), findsNothing);
@@ -222,7 +219,7 @@ void main() {
       'GET /handovers/8': (_) => file('pickup'),
     });
     await open(tester, server);
-    await tap(tester, 'المندوب وصل، أكد العدد');
+    await tap(tester, 'أكّد العدد وسلّم');
     await tap(tester, 'عدّها بالكاميرا');
     await read(tester, server, '2');
     await tap(tester, 'لم أجد الباقي: 1');
@@ -231,7 +228,7 @@ void main() {
     expect(find.byType(SlideToConfirm), findsOneWidget);
   });
 
-  testWidgets('صورة الطرد مع حركات الشحنة: اختيارية، وتُعاد إذا انقطع الاتصال', (tester) async {
+  testWidgets('صورة الطرد مع ما حدث للطلب: اختيارية، وتُعاد إذا انقطع الاتصال', (tester) async {
     var photos = <Json>[];
     var isOffline = true;
     final server = FakeServer({
@@ -251,9 +248,9 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'شحناتي');
+    await tap(tester, 'الطلبات');
     await tap(tester, 'مريم حسن');
-    await tap(tester, 'الحركات والرقم وصورة الطرد');
+    await tap(tester, 'ما حدث للطلب');
     server.camera.add(photo());
     await tap(tester, 'صوّر الطرد');
     isOffline = false;

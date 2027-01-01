@@ -36,7 +36,7 @@ import { RankDialog } from "./rank-dialog";
 
 const GAPS = Object.keys(AREA_GAPS) as AreaGap[];
 const EMPTY: Record<AreaGap | "all", string> = {
-  all: "لا منطقة لهذا الفرع بعد. تُضاف من الإعدادات.",
+  all: "لا منطقة لهذا الفرع بعد. تضيفها الإدارة في شاشة «المناطق».",
   no_courier: "لكل منطقة مندوب.",
   no_priority: "لكل منطقة فيها مندوب ترتيب.",
 };
@@ -196,7 +196,7 @@ function AreaRow({ area, onRank }: { area: AreaCouriers; onRank?: () => void }) 
           {!area.isCenter && <span className="ms-1 text-xs font-normal text-muted">الأطراف</span>}{" "}
           {area.waiting > 0 && (
             <span className="ms-1 text-xs font-normal text-muted">
-              {counted(area.waiting, "shipment")} تنتظر
+              تنتظر {counted(area.waiting, "shipment")}
             </span>
           )}
         </>

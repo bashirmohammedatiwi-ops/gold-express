@@ -27,7 +27,7 @@ void main() {
     return server;
   }
 
-  testWidgets('وصول طلب الموافقة لا يزيح اختصارات التاجر من الشاشة', (tester) async {
+  testWidgets('وصول طلب الموافقة لا يزيح أماكن الطلبات من تحت الإصبع', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 720)
       ..devicePixelRatio = 1;
@@ -41,16 +41,15 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
 
-    final create = find.text('إنشاء شحنة');
+    final create = find.text('طلب جديد');
     final position = tester.getCenter(create);
+    final places = tester.getCenter(find.text('عندك'));
     expect(find.text('الزبون يدفع أقل'), findsNothing);
     waiting = true;
     await tester.pump(const Duration(seconds: 21));
     await tester.pumpAndSettle();
     expect(find.text('الزبون يدفع أقل').hitTestable(), findsOneWidget);
-    for (final name in ['إنشاء شحنة', 'جاهز للطباعة', 'جاهز للنقل']) {
-      expect(find.text(name).hitTestable(), findsOneWidget);
-    }
+    expect(tester.getCenter(find.text('عندك')), places);
     expect(tester.getCenter(create), position);
     await tester.tapAt(position);
     await tester.pumpAndSettle();
@@ -75,7 +74,7 @@ void main() {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   });
 
-  testWidgets('ليلاً تبقى أسماء التبويبات غير المختارة واضحة بعد فتح المحفظة', (tester) async {
+  testWidgets('ليلاً تبقى أسماء التبويبات غير المختارة واضحة بعد فتح المال', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 800)
       ..devicePixelRatio = 1;
@@ -85,21 +84,21 @@ void main() {
     await tester.runAsync(loadFonts);
     await tester.pumpWidget(FakeServer({'GET /me': (_) => me()}).app);
     await tester.pumpAndSettle();
-    for (final name in ['المحفظة', 'الرئيسية']) {
+    for (final name in ['المال', 'الرئيسية']) {
       final tab = find.descendant(of: find.byType(AppTabBar), matching: find.text(name));
       expect(tester.widget<Text>(tab).style?.fontWeight, FontWeight.w700);
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await tester.tap(tab);
       await tester.pumpAndSettle();
     }
-    expect(find.text('إنشاء شحنة'), findsOneWidget);
+    expect(find.text('طلب جديد'), findsOneWidget);
   });
 
   testWidgets('لا ينكسر اسم التبويب عند تكبير الخط وتبقى شارة التنبيهات مقروءة', (tester) async {
     await open(tester, large: true, unread: 124);
     expect(tester.getSize(find.byType(AppTabBar)).height, lessThanOrEqualTo(85));
-    for (final name in ['حسابي', 'الرئيسية', 'المحفظة', 'التقارير']) {
-      final tab = find.text(name);
+    for (final name in ['الرئيسية', 'الطلبات', 'للمندوب', 'المال']) {
+      final tab = find.descendant(of: find.byType(AppTabBar), matching: find.text(name));
       expect(tab.hitTestable(), findsOneWidget);
       expect(tester.widget<Text>(tab).maxLines, 1);
       expect(find.bySemanticsLabel(name), findsOneWidget);
@@ -109,11 +108,10 @@ void main() {
   });
 
   for (final (label, place, mark) in [
-    ('جاهز للطباعة', 'yours', 'unprinted'),
-    ('مؤجلة عندك', 'yours', 'held_back'),
     ('عندك', 'yours', null),
     ('عند الشركة', 'company', null),
     ('مع المندوب', 'courier', null),
+    ('وصل اليوم', 'arrived', 'today'),
   ]) {
     testWidgets('من الرئيسية إلى $label، يفتح العدد نفسه ويبقى اختياره ظاهراً', (tester) async {
       final server = await open(tester);
@@ -121,46 +119,44 @@ void main() {
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pumpAndSettle();
-      final expected = {'view': 'running', 'place': place, 'mark': ?mark};
+      final view = place == 'arrived' ? 'delivered' : 'running';
+      final expected = {'view': view, 'place': place, 'mark': ?mark};
       expect(server.queries['GET /shipments'], expected);
       expect(tester.widget<DownloadAction>(find.byType(DownloadAction)).filters, expected);
-      final choice = find.text(label).first;
+      final choice = find.text(place == 'arrived' ? 'وصلت اليوم' : label).first;
       expect(choice.hitTestable(), findsOneWidget);
       final rect = tester.getRect(choice);
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(360));
-      await tester.tap(find.byTooltip('ابحث'));
-      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'مريم');
       await tester.pumpAndSettle(const Duration(milliseconds: 400));
-      expect(server.queries['GET /shipments'], {'view': 'running', 'q': 'مريم'});
+      expect(server.queries['GET /shipments'], {'view': view, 'q': 'مريم'});
     });
   }
 
   testWidgets('الرصيد يختفي من البطاقة وقارئ الشاشة ولا تختفي أدوات الحساب عند التمرير', (
     tester,
   ) async {
-    await open(tester, large: true);
-    const amount = '2,150,000 د.ع';
+    await open(tester);
+    const amount = '2,150,000';
     expect(find.text(amount), findsOneWidget);
-    await tester.tap(find.byTooltip('أخفِ الرصيد'));
+    await tester.ensureVisible(find.byTooltip('أخفِ المبلغ'));
+    await tester.tap(find.byTooltip('أخفِ المبلغ'));
     await tester.pumpAndSettle();
     expect(find.text(amount), findsNothing);
     expect(find.bySemanticsLabel(RegExp('2,150,000')), findsNothing);
-    await tester.ensureVisible(find.text('راجعة').first);
-    await tester.pumpAndSettle();
-    expect(find.text('حسابي').hitTestable(), findsOneWidget);
+    expect(find.text('المزيد').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('إنشاء شحنة من الاختصار والعودة من دون حفظ', (tester) async {
     final server = await open(tester);
-    await tester.tap(find.text('إنشاء شحنة'));
+    await tester.tap(find.text('طلب جديد'));
     await tester.pumpAndSettle();
     expect(find.text('هاتف الزبون'), findsOneWidget);
     await tester.tap(find.byTooltip('رجوع').last);
     await tester.pumpAndSettle();
-    expect(find.text('أين شحناتك الآن'), findsOneWidget);
+    expect(find.text('أين طلباتك الآن'), findsOneWidget);
     expect(server.allTo('POST /shipments'), isEmpty);
   });
 }

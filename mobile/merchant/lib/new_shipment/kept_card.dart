@@ -35,7 +35,7 @@ class KeptCard extends ConsumerWidget {
             note: 'لم تُقبل: $problem',
             onTap: () => showSheet<void>(
               context,
-              title: 'شحنة ${one.recipientName}',
+              title: 'طلب ${one.recipientName}',
               child: _Refused(one, problem, onFix: () => onFix(one)),
             ),
           ),

@@ -10,7 +10,12 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // في المتصفح لا يعرف التطبيق أن قارئ شاشة يعمل، فيُفتح له دائماً
   SemanticsBinding.instance.ensureSemantics();
-  runApp(const ProviderScope(child: MerchantApp()));
+  runApp(
+    ProviderScope(
+      overrides: [sayProvider.overrideWithValue(inOrderWords)],
+      child: const MerchantApp(),
+    ),
+  );
 }
 
 class MerchantApp extends ConsumerWidget {

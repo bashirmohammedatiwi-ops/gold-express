@@ -6,6 +6,7 @@ import {
   type CallsReport,
   type CallsRow,
   calledList,
+  counted,
   hourSaid,
   reachedShare,
 } from "@dahab/shared";
@@ -75,7 +76,7 @@ export default function CallsReportPage() {
               label: "أول رد عليها بعد",
               value:
                 tickets.firstAnswer.value === null ? "-" : formatSpan(tickets.firstAnswer.value),
-              note: `من ${formatNumber(tickets.answered)} تذكرة`,
+              note: `من ${counted(tickets.answered, "ticket", "object")}`,
             },
           ],
         }

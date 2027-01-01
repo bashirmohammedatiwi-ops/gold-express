@@ -58,7 +58,7 @@ void main() {
   Future<void> open(WidgetTester tester, FakeServer server) async {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
     await tap(tester, 'ربط متجرك');
   }
@@ -183,7 +183,7 @@ void main() {
     expect(find.text('جرّب الوصول'), findsOneWidget);
     await back(tester);
     await tap(tester, 'جرّب الآن');
-    expect(find.text('سُلّمت الشحنة التجريبية'), findsOneWidget);
+    expect(find.text('وصل الطلب التجريبي'), findsOneWidget);
     await tap(tester, 'افتح السجل');
     expect(find.text('لم يصل: أجاب السيرفر 500'), findsOneWidget);
     await tester.tap(find.text('أعد إرساله').first);
@@ -293,12 +293,12 @@ void main() {
     await tap(tester, 'حفظته');
 
     // المبلغ لم نعرفه، فلا يُحفظ قبل اختياره
-    await tap(tester, 'احفظ وأنشئ الشحنات');
+    await tap(tester, 'احفظ وأضف الطلبات');
     expect(server.allTo('PUT /keys/5/intake'), isEmpty);
     await tap(tester, 'اختر مكانه');
     await tap(tester, '45');
     await tap(tester, 'المبالغ مكتوبة بالألف');
-    await tap(tester, 'احفظ وأنشئ الشحنات');
+    await tap(tester, 'احفظ وأضف الطلبات');
     final sent = server.lastTo('PUT /keys/5/intake');
     expect(sent['inThousands'], true);
     expect((sent['fields'] as List).last, {'field': 'amount', 'path': 'order.sum'});
@@ -385,7 +385,7 @@ void main() {
     expect(server.lastTo('POST /partner-asks/9/answer'), {'agree': true, 'code': '123456'});
     expect(find.text('شريك يطلب العمل باسمك'), findsNothing);
 
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
     await tap(tester, 'ربط متجرك');
     await tap(tester, 'سوق النجف');

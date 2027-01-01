@@ -3,6 +3,8 @@ import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:merchant/shipments/order_money.dart';
+
 import 'fake_server.dart';
 
 void main() {
@@ -42,29 +44,29 @@ void main() {
     });
     await open(tester, server);
     expect(find.textContaining(RegExp(r'^1[34]:\d\d$')), findsOneWidget);
-    expect(find.text('يصلك 35,000'), findsOneWidget);
+    expect(find.text('الصافي لك 35,000'), findsOneWidget);
+    // ما ينتظر جوابه له ذهبي واحد. وما عنده من طلبات بطاقته وحدها تحته
     void hasOneGold() => expect(
-      tester.widgetList<AppButton>(find.byType(AppButton)).where((b) => b.kind == ButtonKind.gold),
+      tester
+          .widgetList<AppButton>(find.byType(AppButton))
+          .where((b) => b.kind == ButtonKind.gold && b.label == 'وافق'),
       hasLength(1),
     );
     hasOneGold();
-    // ما بعدها سطر خلفها، والكل في شاشته
-    expect(find.widgetWithText(Pill, '3'), findsOneWidget);
-    await tester.tap(find.textContaining('وبعده: سارة'));
-    await tester.pumpAndSettle();
-    expect(find.text('3 أمور'), findsOneWidget);
+    // ما لا ينتظره أحد الآن تحت عنوانه بعدده
+    expect(find.text('ينتظر جوابك'), findsOneWidget);
+    expect(find.widgetWithText(Pill, '1'), findsOneWidget);
     expect(find.text('أجرة التوصيل أكبر منه بـ2,000، وتُحسب عليك'), findsOneWidget);
     expect(find.text('تنتظر موافقتك على المبلغ'), findsNothing);
     expect(find.text('زهراء'), findsOneWidget);
     hasOneGold();
-    await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     asks = [asks.last];
     await tester.tap(find.text('وافق').first);
     await tester.pumpAndSettle();
     expect(server.lastTo('POST /amounts/3/answer'), {'answer': 'approve'});
     expect(find.text('وافقت على 40,000'), findsOneWidget);
-    expect(find.text('يصلك 35,000'), findsNothing);
+    expect(find.text('الصافي لك 35,000'), findsNothing);
   });
 
   testWidgets('فوق حده يرسلها إلى صاحب الحساب، ومن سبقه زميله يعرف من هو', (tester) async {
@@ -86,7 +88,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('التخفيض 5,000، وحدك 3,000'), findsOneWidget);
-    expect(find.textContaining('يصلك'), findsNothing);
+    expect(find.textContaining('الصافي لك'), findsNothing);
     expect(find.text('وافق'), findsNothing);
     await tap(tester, 'أرسلها إلى ليان');
     expect(server.lastTo('POST /amounts/3/answer'), {'answer': 'to_owner'});
@@ -115,7 +117,7 @@ void main() {
     });
     await open(tester, server);
     await tap(tester, 'مريم حسن');
-    await tap(tester, 'عدّلها');
+    await tap(tester, 'غيّر العنوان أو الموعد أو المبلغ');
     await tap(tester, 'المبلغ');
     expect(button(tester, 'اطلب الموافقة').onPressed, isNull);
     await typeOnPad(tester, '40000');
@@ -124,7 +126,7 @@ void main() {
     expect(server.lastTo('POST /shipments/260000001/amount'), containsPair('amount', 40000));
     expect(
       find.descendant(
-        of: find.byType(Ticket),
+        of: find.byType(OrderMoney),
         matching: find.text('ينتظر الموافقة على 40,000 د.ع'),
       ),
       findsOneWidget,
@@ -149,7 +151,7 @@ void main() {
         ),
       }),
     );
-    await tap(tester, 'شحناتي');
+    await tap(tester, 'الطلبات');
     await tap(tester, 'مريم حسن');
     expect(find.text('ينتظر'), findsNothing);
     await tap(tester, 'وافق');
@@ -166,14 +168,14 @@ void main() {
       'PUT /rules': (body) => rules = body,
     });
     await open(tester, server);
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    await tap(tester, 'قواعد متجري');
+    await tap(tester, 'قواعد متجرك');
     await tap(tester, 'نوافق عنك على تخفيض بسيط');
     expect(server.lastTo('PUT /rules'), {
       ...{'allowOpen': false, 'allowPartial': true, 'minPercent': 90},
     });
-    expect(find.textContaining('شحنة 50,000 نقبل فيها 45,000'), findsOneWidget);
+    expect(find.textContaining('طلب بـ50,000 نقبل فيه 45,000'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '20');
     await tester.pumpAndSettle();
     expect(find.text('اكتب نسبة من $leastPercent إلى $mostPercent'), findsOneWidget);

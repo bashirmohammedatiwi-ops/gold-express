@@ -2,7 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 
 /// العدد المعروض يحدد الترتيب والشحنات التي تنفتح. القطع تخص جميع الشحنات.
 enum ReportMeasure {
-  orders('الشحنات'),
+  orders('الطلبات'),
   pieces('القطع'),
   collected('التحصيل'),
   arrived('الواصل'),

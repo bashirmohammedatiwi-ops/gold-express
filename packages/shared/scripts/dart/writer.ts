@@ -20,6 +20,8 @@ interface Source {
   models: Record<string, object>;
   enums: readonly DartEnum[];
   constants: Record<string, number>;
+  /** كلمات تتبدل في تطبيق التاجر: جملة كاملة، ثم كلمة بعد كلمة */
+  words: { sentences: Record<string, string>; patterns: readonly [RegExp, string][] };
 }
 /** النوع، وكيف يُقرأ من قيمة JSON */
 interface DartType {
@@ -48,7 +50,7 @@ const valueName = (value: string): string => {
 const enumValue = (value: string): string => (value === "code" ? "codeValue" : valueName(value));
 const quoted = (text: string): string => `'${text.replace(/[\\'$]/g, "\\$&")}'`;
 
-export function writeDart({ models, enums, constants }: Source): string {
+export function writeDart({ models, enums, constants, words }: Source): string {
   const written: string[] = [];
   const known = [...enums];
 
@@ -132,8 +134,18 @@ export function writeDart({ models, enums, constants }: Source): string {
     written.push(classText(name, schema as Schema));
   }
   const values = Object.entries(constants).map(([name, value]) => `const ${name} = ${value};`);
-  return `${[HEADER + values.join("\n"), ...written].join("\n\n")}\n`;
+  return `${[HEADER + values.join("\n"), wordsText(words), ...written].join("\n\n")}\n`;
 }
+
+const wordsText = ({ sentences, patterns }: Source["words"]): string =>
+  [
+    "const orderSentences = {",
+    ...Object.entries(sentences).map(([from, to]) => `  ${quoted(from)}: ${quoted(to)},`),
+    "};",
+    "final orderPatterns = [",
+    ...patterns.map(([from, to]) => `  (RegExp(r'${from.source}'), ${quoted(to)}),`),
+    "];",
+  ].join("\n");
 
 /** لما قد يكون null: ما يبقى بعده. وغير ذلك undefined */
 function withoutNull({ anyOf, type, ...rest }: Schema): Schema | undefined {

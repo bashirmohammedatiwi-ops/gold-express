@@ -26,6 +26,106 @@ const passwordMin = 10;
 const reportDays = 92;
 const mostGoodsLines = 20;
 
+const orderSentences = {
+  'جاهزة للاستلام': 'جاهز للاستلام',
+  'أبقيتها عندك': 'أبقيته عندك',
+  'طلب آخر': 'شيء آخر',
+  'استلمناها منك': 'استلمناه منك',
+  'خرجت للتوصيل': 'خرج للتوصيل',
+  'سُلّمت': 'سُلّم',
+  'سُلّم جزء منها': 'سُلّم جزء منه',
+  'رجعت إليك': 'رجع إليك',
+  'راجعة إليك': 'راجع إليك',
+  'مفقودة أو تالفة': 'مفقود أو تالف',
+  'ملغاة': 'ملغى',
+  'مؤجلة': 'مؤجل',
+  'أُلغيت هذه الشحنة، فلا تُضاف إليها صورة': 'أُلغي هذا الطلب، فلا تُضاف إليه صورة',
+  'استلمنا هذه الشحنة، فلا تُضاف إليها صورة': 'استلمنا هذا الطلب، فلا تُضاف إليه صورة',
+  'هذه صورة شحنة أخرى. صوّر هذه وحدها': 'هذه صورة طلب آخر. صوّر هذا وحده',
+  'تحركت هذه الشحنة، فتغييرها الآن طلب يؤكده من بيده الشحنة': 'تحرك هذا الطلب، فتغييره الآن يؤكده من هو بيده',
+  'لا توجد شحنة بهذا الرقم': 'لا يوجد طلب بهذا الرقم',
+  'لم يدخل حسابك مبلغ هذه الشحنة بعد': 'لم يدخل حسابك مبلغ هذا الطلب بعد',
+  'لم نستلم هذه الشحنة، فلا شيء عندنا عنها': 'لم نستلم هذا الطلب، فلا شيء عندنا عنه',
+  'إحدى الشحنات ليست في هذا الكشف': 'أحد الطلبات ليس في هذا الكشف',
+  'لا شحنات جاهزة للطباعة': 'لا طلبات جاهزة للطباعة',
+  'انتهت بعض هذه الشحنات، ولا تحتاج ملصقاً': 'انتهى بعض هذه الطلبات، ولا يحتاج ملصقاً',
+  'أُنشئت شحنات من هذا الملف، فلا تتغير أعمدته': 'أُضيفت طلبات من هذا الملف، فلا تتغير أعمدته',
+  'انتهت هذه الشحنة': 'انتهى هذا الطلب',
+  'أُنشئت': 'أُضيف',
+  'عُدّلت بياناتها': 'عُدّلت بياناته',
+  'أُلغيت': 'أُلغي',
+  'دخلت المخزن': 'دخل المخزن',
+  'غادرت الفرع': 'غادر الفرع',
+  'وصلت الفرع': 'وصل الفرع',
+  'صُحّح تسليمها، ولم تُسلَّم بعد': 'صُحّح تسليمه، ولم يُسلَّم بعد',
+  'أُلغي تسليمها، ورجعت إلى المخزن': 'أُلغي تسليمه، ورجع إلى المخزن',
+  'رجعت إلى المخزن': 'رجع إلى المخزن',
+  'تأكد أنها راجعة': 'تأكد أنه راجع',
+  'تُرسل من جديد': 'يُرسل من جديد',
+  'أُعلنت مفقودة أو تالفة': 'أُعلن مفقوداً أو تالفاً',
+  'وُجدت': 'وُجد',
+  'تغيرت بطلب': 'تغيّر كما طلبت',
+  'تغير موعدها': 'تغيّر موعده',
+  'لم أستلمها': 'لم أستلمه',
+  'تالفة': 'تالف',
+  'ناقصة': 'ناقص',
+  'هي راجعة إليك، فلا يتغير شيء فيها': 'هو راجع إليك، فلا يتغير شيء فيه',
+  'نحقق في مشكلة عليها. لا يتغير شيء حتى ننتهي': 'نحقق في مشكلة فيه. لا يتغير شيء حتى ننتهي',
+  'تغيرت مرتين اليوم، فيراجع هذا التغيير موظف': 'تغيّر مرتين اليوم، فيراجع هذا التغيير موظف',
+  'انتهت أيام تأجيلها. تُسلَّم أو تعود': 'انتهت أيام تأجيله. يُسلَّم أو يرجع إليك',
+  'انتهت زياراتها، فيقرر الزيارة الإضافية موظف': 'انتهت زياراته، فيقرر الزيارة الإضافية موظف',
+  'خرجت بالرقم القديم، فيتأكد موظف من الرقم الجديد': 'خرج بالرقم القديم، فيتأكد موظف من الرقم الجديد',
+  'هي في الطريق الآن. تستطيع إيقافها بعد وصولها المخزن': 'هو في الطريق الآن. تستطيع إيقافه بعد وصوله المخزن',
+  'استلمناها منك، فترجع إليك وقد تُحسب أجرة الراجع': 'استلمناه منك، فيرجع إليك وقد تُحسب أجرة الراجع',
+  'ينتظر تأكيد الفرع عند وصولها': 'ينتظر تأكيد الفرع عند وصوله',
+  'لم نستلمها بعد. عدّلها من صفحتها مباشرة': 'لم نستلمه بعد. عدّله من صفحته مباشرة',
+  'لم نستلمها بعد. يُعدّل مبلغها من بياناتها': 'لم نستلمه بعد. يُعدّل مبلغه من بياناته',
+  'هذا مبلغها الآن': 'هذا مبلغه الآن',
+  'انتهت الشحنة قبله': 'انتهى الطلب قبله',
+  'انتهت الشحنة قبل الرد': 'انتهى الطلب قبل الرد',
+  'الشحنات غير جاهزة': 'الطلبات غير جاهزة',
+  'استرجعت شحنتك': 'استرجعت طلبك',
+  'ما كنت ستستلمه من هذه الشحنة': 'ما كنت ستستلمه من هذا الطلب',
+  'وجدنا شحنتك، فاختر': 'وجدنا طلبك، فاختر',
+  'ضاعت أو تأخرت': 'ضاع أو تأخر',
+  'وصلت تالفة': 'وصل تالفاً',
+  'شحنة ضاعت أو تلفت': 'طلب ضاع أو تلف',
+  'شحنة تأخرت بسببنا': 'طلب تأخر بسببنا',
+  'إنشاء شحنة أو تغييرها': 'إضافة طلب أو تغييره',
+  'أين الشحنة ومتى تصل': 'أين الطلب ومتى يصل',
+  'شحنة ضائعة أو لم تصل صاحبها': 'طلب ضائع أو لم يصل صاحبه',
+  'شحنة تالفة أو ناقصة': 'طلب تالف أو ناقص',
+  'يقرأ حال الشحنات، ولا ينشئ ولا يغيّر': 'يقرأ حال الطلبات، ولا يضيف ولا يغيّر',
+  'أنشأ شحنة': 'أضاف طلباً',
+  'عدّل شحنة': 'عدّل طلباً',
+  'ألغى شحنة': 'ألغى طلباً',
+  'أنشأ شحنة كتبها موظف خرج من عمله': 'أضاف طلباً كتبه موظف خرج من عمله',
+  'حذف شحنة كتبها موظف خرج من عمله': 'حذف طلباً كتبه موظف خرج من عمله',
+  'شحنة كتبها بلا إنترنت وصلت بعد خروجه من عمله': 'طلب كتبه بلا إنترنت وصل بعد خروجه من عمله',
+  'غيّر شحنة بطلب صاحبها': 'غيّر طلباً كما طلبت',
+  'وافق أن نستلم شحنة وقفت خارج العدد': 'وافق أن نستلم طلباً وقف خارج العدد',
+  'أنهى كشفاً عدّه التاجر بلا تطبيق': 'أنهى كشفاً عددته بلا تطبيق',
+  'سجل تذكرة دعم': 'كتب إلى المساعدة',
+  'طلب دفعة لتاجر': 'طلب المال',
+  'رقم الشحنة': 'رقم الطلب',
+  'عدد الشحنات': 'عدد الطلبات',
+  'موعدها': 'موعده',
+  'أُضيفت': 'أُضيف',
+  'شحنات لم تُسلَّم بعد (د.ع)': 'طلبات لم تصل بعد (د.ع)',
+};
+final orderPatterns = [
+  (RegExp(r'^لم تُسلَّم'), 'لم يُسلَّم'),
+  (RegExp(r'^سُلّمت، '), 'سُلّم، '),
+  (RegExp(r'^موعدها '), 'موعده '),
+  (RegExp(r'^صار مبلغها '), 'صار مبلغه '),
+  (RegExp(r'^رجعت من شحنتك '), 'رجع من طلبك '),
+  (RegExp(r'^أرجع الزبون بعد تسليمها '), 'أرجع الزبون بعد تسليمه '),
+  (RegExp(r'هذه الشحنة'), 'هذا الطلب'),
+  (RegExp(r'شحنات'), 'طلبات'),
+  (RegExp(r'شحنة'), 'طلب'),
+  (RegExp(r'شحنت'), 'طلب'),
+];
+
 enum GoodsAsk {
   off('off', 'لا نسأل عنها'),
   optional('optional', 'اختيارية'),
@@ -553,6 +653,7 @@ enum OwnOrderSort {
 enum LabelPaper {
   label('label'),
   square('square'),
+  a4('a4'),
   unknown('');
   const LabelPaper(this.code);
   final String code;
@@ -1487,8 +1588,22 @@ class OwnShipmentSibling {
   final int? fee;
 }
 
+class OwnShipmentBack {
+  const OwnShipmentBack({required this.why, required this.paidByCustomer, required this.owed, required this.isCharged});
+  factory OwnShipmentBack.fromJson(Map<String, dynamic> json) => OwnShipmentBack(
+    why: json['why'] == null ? null : json['why'] as String,
+    paidByCustomer: json['paidByCustomer'] == null ? null : (json['paidByCustomer'] as num).toInt(),
+    owed: json['owed'] == null ? null : (json['owed'] as num).toInt(),
+    isCharged: json['isCharged'] as bool,
+  );
+  final String? why;
+  final int? paidByCustomer;
+  final int? owed;
+  final bool isCharged;
+}
+
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.fragile, required this.parcelSize, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt, required this.channelId, required this.channelName, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.siblings, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.fragile, required this.parcelSize, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt, required this.channelId, required this.channelName, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.siblings, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount, required this.back});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1541,6 +1656,7 @@ class OwnShipment {
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
     dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
     amount: OwnAmount.fromJson(json['amount'] as Map<String, dynamic>),
+    back: json['back'] == null ? null : OwnShipmentBack.fromJson(json['back'] as Map<String, dynamic>),
   );
   final String number;
   final String? reference;
@@ -1593,6 +1709,7 @@ class OwnShipment {
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
   final OwnAmount amount;
+  final OwnShipmentBack? back;
 }
 
 class OwnOrderTemplate {

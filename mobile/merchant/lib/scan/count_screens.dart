@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../handovers/batch_screen.dart';
+import '../handovers/hand_screen.dart';
 import '../handovers/handover_data.dart';
 import '../session/me.dart';
 import 'count_parcels.dart';
@@ -38,14 +38,14 @@ class ReadyCountScreen extends ConsumerWidget {
     return CountScreen(
       parcels,
       hidden: math.max(0, (place?.ready ?? 0) - (parcels.value?.length ?? place?.ready ?? 0)),
-      title: 'عدّ الجاهز',
+      title: 'عدّ طلباتك',
       onRetry: () => ref.invalidate(ready),
       beside: (last) => TakeParcelPhoto(last.number, name: last.recipientName),
       // موعد المندوب يُختار في الشاشة التي جاء منها
       finish: (left) => left.isNotEmpty
           ? null
           : AppButton(
-              isAsked ? 'ارجع إلى الجاهز' : 'اطلب المندوب',
+              isAsked ? 'ارجع' : 'اطلب المندوب',
               icon: isAsked ? null : LucideIcons.bike,
               kind: ButtonKind.gold,
               onPressed: () => backFromHandovers(context),

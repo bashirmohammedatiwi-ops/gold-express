@@ -1,6 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 
-/// هل يطلب ماله الآن. القاعدة نفسها في «مالي» وفي الرئيسية، والسيرفر يحكم بها أيضاً
+/// هل يطلب ماله الآن. القاعدة نفسها في بوابته، والسيرفر يحكم بها أيضاً
 enum Withdrawal {
   open,
 
@@ -10,13 +10,18 @@ enum Withdrawal {
   /// لم يسجل صاحب الحساب من يستلم
   noReceiver,
 
-  /// لا شيء يُسحب، أو له شريك يستلم عنه، أو طلب مفتوح، أو مستلم لم نوافق عليه بعد
+  /// لا شيء جاهز، أو له شريك يستلم عنه، أو طلب مفتوح، أو مستلم لم نوافق عليه
+  /// بعد، أو تغيّر منذ قليل
   closed,
 }
 
 Withdrawal withdrawalOf(OwnMoney money, MemberNow now) {
   final OwnMoney(:available, :minimum, :open, :destination, :payeeName) = money;
-  if (available <= 0 || payeeName != null || open != null || destination.waiting != null) {
+  if (available <= 0 ||
+      payeeName != null ||
+      open != null ||
+      destination.waiting != null ||
+      destination.heldUntil != null) {
     return Withdrawal.closed;
   }
   // الموظف يطلبه لمن سجله صاحب الحساب، ولا يستلمه هو
@@ -25,15 +30,7 @@ Withdrawal withdrawalOf(OwnMoney money, MemberNow now) {
   return available >= minimum || !now.isMerchantActive ? Withdrawal.open : Withdrawal.tooLittle;
 }
 
-/// اسم المبلغ الجاهز: يخرج لشريكه أو له
-String availableLabel(OwnMoney money) => switch (money) {
-  OwnMoney(payeeName: _?) => 'وصل، ويخرج لشريكك',
-  // طلب واحد في كل مرة، فلا نعده بما لا يُسحب
-  OwnMoney(open: _?) => 'يبقى لك بعد هذا الطلب',
-  _ => 'تقدر تسحب الآن',
-};
-
-/// السحب شاشة كاملة، من «مالي» ومن الرئيسية
+/// طلب المبلغ شاشة كاملة
 const withdrawPath = '/money/withdraw';
 
 const payoutMethods = [PayoutMethod.atBranch, PayoutMethod.sent];

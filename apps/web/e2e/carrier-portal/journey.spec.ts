@@ -119,7 +119,7 @@ test("المدير يطابق كشفه، ويجيب عما سألناه، ومو
   const page = await (await browser.newContext({ storageState: BOSS.session })).newPage();
   await page.goto("/");
   await shotAll(page, "carrier-journey-home");
-  await page.getByRole("link", { name: /في المطابقة تنتظر جوابكم/ }).click();
+  await page.getByRole("link", { name: /في المطابقة بانتظار جوابكم/ }).click();
   await page
     .locator("tr", { hasText: `كشف ${COMPANY}.csv` })
     .getByRole("link")

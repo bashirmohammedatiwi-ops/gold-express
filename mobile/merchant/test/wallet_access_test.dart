@@ -52,11 +52,11 @@ void main() {
       ]),
     });
     await _start(tester, server);
-    expect(find.text('تقدر تسحب الآن'), findsNothing);
-    expect(find.text('صافي الحساب عليك 45,000 د.ع'), findsOneWidget);
-    expect(find.text('تقرير الشحنات'), findsNothing);
+    expect(find.text('اطلب المبلغ'), findsNothing);
+    expect(find.text('عليك'), findsOneWidget);
+    expect(find.text('التقارير'), findsNothing);
     expect(server.allTo('GET /dues'), isEmpty);
-    await _tap(tester, find.text('حركات الرصيد'));
+    await _tap(tester, find.text('عليك'));
     expect(server.queries['GET /dues'], {'place': 'available'});
     expect(find.text('-45,000'), findsNWidgets(2));
     expect(find.text('مريم حسن'), findsOneWidget);
@@ -93,6 +93,7 @@ void main() {
       },
     });
     await _start(tester, server);
+    await _tap(tester, find.text('المزيد'));
     await _tap(tester, find.text('التقارير'));
     await _tap(tester, find.textContaining('تاريخ الإضافة ·'));
     await _tap(tester, find.text('الكرادة'));

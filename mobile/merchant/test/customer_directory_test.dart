@@ -93,9 +93,9 @@ void main() {
     await search(tester, raw);
     expect(api.queries.last, {'q': '07705550123'});
     expect(tester.widget<DownloadAction>(find.byType(DownloadAction)).filters, api.queries.last);
-    await tester.tap(find.text('سجل الشحنات'));
+    await tester.tap(find.text('كل طلباته'));
     await tester.pumpAndSettle();
-    expect(find.text('شحنات زبون تجريبي'), findsOneWidget);
+    expect(find.text('طلبات زبون تجريبي'), findsOneWidget);
     expect(router.state.uri.query, isEmpty);
     router.pop();
     await tester.pumpAndSettle();
@@ -128,7 +128,7 @@ void main() {
     await open(tester, '0770•••0123');
     expect(find.text('الهاتف غير متاح'), findsOneWidget);
     expect(find.byTooltip('نسخ هاتف الزبون'), findsNothing);
-    expect(find.text('سجل الشحنات'), findsNothing);
-    expect(find.text('آخر شحنة 260000009'), findsOneWidget);
+    expect(find.text('كل طلباته'), findsNothing);
+    expect(find.text('آخر طلب 260000009'), findsOneWidget);
   });
 }

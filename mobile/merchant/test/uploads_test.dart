@@ -45,7 +45,7 @@ Json row(int line, String text) => {
 void main() {
   setUp(startEmptyPhone);
 
-  /// يصل صفحة ملف بعد رفعه من «شحنة جديدة»
+  /// يصل صفحة ملف بعد رفعه من «طلب جديد»
   Future<void> send(WidgetTester tester, FakeServer server) async {
     tester.view
       ..physicalSize = const Size(400, 1600)
@@ -54,10 +54,10 @@ void main() {
     server.files.add((name: 'طلبات اليوم.xlsx', bytes: Uint8List.fromList([1, 2])));
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('إنشاء شحنة'));
+    await tester.tap(find.text('طلب جديد'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('عندي ملف Excel'));
-    await tester.tap(find.text('عندي ملف Excel'));
+    await tester.ensureVisible(find.text('ملف Excel'));
+    await tester.tap(find.text('ملف Excel'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('الكرادة'));
     await tester.tap(find.text('الكرادة'));

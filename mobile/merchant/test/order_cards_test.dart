@@ -62,14 +62,12 @@ void main() {
       final card = find.byType(OrderCard);
       expect(Theme.of(tester.element(card)).brightness, brightness);
       expect(tester.getSize(card).width, lessThanOrEqualTo(360));
-      expect(find.textContaining('شحنة 260000001 · وصل R-55'), findsOneWidget);
-      expect(find.text('الطرد 2 من 3 · كبير'), findsOneWidget);
-      expect(find.text('قابل للكسر'), findsOneWidget);
-      expect(find.text('مع حسين'), findsOneWidget);
+      expect(find.textContaining('260000001 · وصل R-55'), findsOneWidget);
+      expect(find.text('الطرد 2 من 3 · كبير · قابل للكسر'), findsOneWidget);
+      expect(find.text('خرج به حسين علي إلى الزبون'), findsOneWidget);
       expect(find.text('1,250,000'), findsOneWidget);
-      final phone = find.widgetWithText(TextButton, 'اتصل بالزبون');
+      final phone = find.byTooltip('اتصل بالزبون ${formatPhone('07705550121')}');
       expect(tester.getSize(phone).height, greaterThanOrEqualTo(48));
-      expect(find.text(formatPhone('07705550121')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -90,10 +88,10 @@ void main() {
       ]),
       brightness: Brightness.dark,
     );
-    expect(find.text('كان على الزبون'), findsOneWidget);
     expect(find.textContaining('القديم 123456'), findsOneWidget);
-    expect(find.text('اتصل بالزبون'), findsNothing);
-    expect(tester.widget<Text>(find.text('راجعة إليك')).style?.color, Palette.night.back);
+    expect(find.byIcon(LucideIcons.phone), findsNothing);
+    final where = tester.widget<Text>(find.textContaining('راجع إليك'));
+    expect(where.style?.color, Palette.night.back);
   });
 
   testWidgets('الشحنة المدفوعة لا تعرض طلب تحصيل ولا اتصالاً برقم محجوب', (tester) async {
@@ -103,11 +101,21 @@ void main() {
         shipment(over: {'codAmount': 0, 'recipientPhone': '0770••••012', 'reference': '260000001'}),
       ]),
     );
-    expect(find.text('مدفوعة'), findsOneWidget);
-    expect(find.text('طرد واحد'), findsOneWidget);
-    expect(find.text('التحصيل (د.ع)'), findsNothing);
-    expect(find.text('اتصل بالزبون'), findsNothing);
-    expect(find.text('شحنة 260000001'), findsOneWidget);
+    expect(find.text('مدفوع'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.phone), findsNothing);
+    // رقم وصله هو رقم الطلب، فلا يُكتب مرتين
+    expect(find.textContaining('وصل 260000001'), findsNothing);
+  });
+
+  testWidgets('باقي التسليم الجزئي يرجع بلا مبلغ، فلا يُكتب عليه «مدفوع»', (tester) async {
+    await _open(
+      tester,
+      _server([
+        shipment(over: {'codAmount': 0, 'place': 'back', 'title': 'راجعة إليك', 'stage': null}),
+      ]),
+    );
+    expect(find.textContaining('راجع إليك'), findsOneWidget);
+    expect(find.text('مدفوع'), findsNothing);
   });
 
   testWidgets('القائمة والبحث لا يبنيان خمسين بطاقة دفعة واحدة', (tester) async {
@@ -123,7 +131,6 @@ void main() {
     }
 
     check();
-    await _tap(tester, find.byTooltip('ابحث'));
     await tester.enterText(find.byType(TextField), 'اختبار');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     check();
@@ -142,10 +149,10 @@ void main() {
     await _open(tester, server);
     final cards = find.byType(OrderCard);
     expect(cards.evaluate().length, inInclusiveRange(1, 12));
-    expect(find.textContaining('شحنة 260000000'), findsOneWidget);
+    expect(find.textContaining('260000000 · '), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -540));
     await tester.pumpAndSettle();
-    expect(find.textContaining('شحنة 260000000'), findsNothing);
+    expect(find.textContaining('260000000 · '), findsNothing);
     expect(cards.evaluate().length, inInclusiveRange(1, 12));
   });
 
@@ -163,10 +170,9 @@ void main() {
       ),
     ]);
     await _open(tester, server);
-    await _tap(tester, find.byTooltip('ابحث'));
     await tester.enterText(find.byType(TextField), 'لمى سعد');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
-    final card = find.bySemanticsLabel(RegExp(r'^(?=.*لمى سعد)(?=.*في المخزن)', dotAll: true));
+    final card = find.bySemanticsLabel(RegExp(r'^(?=.*لمى سعد)(?=.*في مخزننا)', dotAll: true));
     expect(card, findsOneWidget);
     expect(server.queries['GET /shipments']?['q'], 'لمى سعد');
     expect(find.bySemanticsLabel('اسم الزبون أو هاتفه أو رقم الوصل'), findsOneWidget);
@@ -175,14 +181,15 @@ void main() {
   testWidgets('عكس ترتيب المبلغ من القائمة يحافظ على المحافظة', (tester) async {
     final server = _server([shipment()]);
     await _open(tester, server);
-    await _tap(tester, find.text('تصفية الشحنات'));
+    await _tap(tester, find.text('صفِّ'));
     await _tap(tester, find.text('البصرة'));
     await _tap(tester, find.text('المبلغ'));
-    await _tap(tester, find.text('اعرض الشحنات'));
+    await _tap(tester, find.text('اعرض الطلبات'));
     expect(server.queries['GET /shipments']?['order'], 'asc');
     await _tap(tester, find.byTooltip('اعكس الترتيب'));
     expect(server.queries['GET /shipments'], {
       'view': 'running',
+      'place': 'yours',
       'governorate': 'basra',
       'sort': 'codAmount',
       'order': 'desc',

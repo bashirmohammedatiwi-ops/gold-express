@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,6 +86,48 @@ void main() {
     expect(enter.bottom, lessThanOrEqualTo(640 - keyboard));
     expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(enter.top));
     expect(find.text('أول مرة'), findsNothing);
+  });
+
+  testWidgets('أكبر خط على هاتف ضيق: الهاتف والمبلغ يُقرآن كاملين في خانتيهما', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(loadFonts);
+    final main = {FieldKind.phone: '07705550308', FieldKind.amount: '1,250,000'};
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeOf(Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: AppScreen(
+          title: 'طلب جديد',
+          children: [
+            AppCard(
+              children: [
+                for (final MapEntry(key: kind, value: text) in main.entries)
+                  for (final isMain in [false, true])
+                    AppField(
+                      '$kind $isMain',
+                      controller: TextEditingController(text: text),
+                      kind: kind,
+                      isMain: isMain,
+                      action: isMain
+                          ? null
+                          : HeaderAction(LucideIcons.clipboardPaste, 'الصق', () {}),
+                    ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final text in tester.stateList<EditableTextState>(find.byType(EditableText))) {
+      final field = text.renderEditable;
+      expect(field.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(field.size.width));
+    }
   });
 
   testWidgets('تاريخ قديم طويل بجانب السطر ينزل إلى سطرين ولا يخرج من هاتف ضيق', (tester) async {

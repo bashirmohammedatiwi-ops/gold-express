@@ -146,7 +146,7 @@ void main() {
       'POST /notices/read': (_) => {'unread': 0},
     });
     await _start(tester, server);
-    await _tap(tester, find.text('حسابي'));
+    await _tap(tester, find.text('المزيد'));
     await _tap(tester, find.byTooltip('التنبيهات'));
     await _tap(tester, find.text('إشعار قديم'));
     expect(find.text('غير مقروء: 0'), findsOneWidget);
@@ -178,7 +178,8 @@ void main() {
     await _tap(tester, find.byTooltip('التنبيهات'));
     expect(find.text('إعلان المتجر الأول'), findsOneWidget);
     await _tap(tester, find.byTooltip('رجوع'));
-    await _tap(tester, find.text('حسابي'));
+    await _tap(tester, find.text('المزيد'));
+    await _tap(tester, find.text('بيانات حسابك'));
     await _tap(tester, find.text('بدّل مكان العمل'));
     await _tap(tester, find.text('متجر ثان'));
     await _tap(tester, find.byTooltip('التنبيهات'));
@@ -200,7 +201,7 @@ void main() {
     expect(destinationFor(owner, target(.ticket, '7?edit=1')), isNull);
     expect(destinationFor(owner, target(.compensation))?.path, '/help/compensations/7');
     expect(destinationFor(owner, target(.handover))?.path, '/handovers/7');
-    expect(destinationFor(owner, target(.pickups))?.path, '/batch');
+    expect(destinationFor(owner, target(.pickups))?.path, '/hand');
     expect(destinationFor(viewer, target(.needs))?.view, OwnView.needs);
     expect(destinationFor(viewer, target(.arrivedToday))?.view, OwnView.delivered);
     for (final what in [

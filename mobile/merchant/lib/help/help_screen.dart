@@ -49,7 +49,7 @@ class HelpScreen extends ConsumerWidget {
         title: 'المساعدة',
         onBack: () => context.go(Section.firstFor(now).path),
         children: [
-          const Notice('تعذّر عرض طلباتك في الحساب الحالي.'),
+          const Notice('تعذّر عرض رسائلك في الحساب الحالي.'),
           AppButton(
             'حاول مرة ثانية',
             onPressed: () {
@@ -68,16 +68,16 @@ class HelpScreen extends ConsumerWidget {
     final phone = help?.branchPhone;
     return AppScreen(
       title: 'كيف نساعدك؟',
-      onBack: Section.home.isFor(now) ? () => context.go('/home') : null,
+      onBack: () => context.go('/more'),
       subtitle: help == null ? null : _hours(help),
       actions: [
         if (canOpen)
           HeaderAction(
             LucideIcons.packagePlus,
-            'تذكرة جديدة لشحنة',
+            'مشكلة في طلب',
             () => context.push('/help/shipments'),
           ),
-        HeaderAction(LucideIcons.history, 'سجل الطلبات', () => context.push('/help/tickets')),
+        HeaderAction(LucideIcons.history, 'كل رسائلك', () => context.push('/help/tickets')),
       ],
       onRefresh: () {
         ref.invalidate(attentionProvider(scope));
@@ -96,12 +96,12 @@ class HelpScreen extends ConsumerWidget {
         if (attention != null) AttentionCard(attention),
         for (final one in help?.decisions ?? const <OwnCompensation>[])
           DecisionCard(one, key: ValueKey(one.id)),
-        const SectionTitle('طلب جديد'),
+        const SectionTitle('رسالة جديدة'),
         TileGrid([
           if (canOpen)
             ChoiceTile(
-              'شحنة',
-              note: 'تذكرة حسب حالة الشحنة',
+              'طلب',
+              note: 'تختار الطلب، ثم ما حدث',
               icon: LucideIcons.package,
               onTap: () => context.push('/help/shipments'),
             ),
@@ -164,8 +164,8 @@ class _Before extends StatelessWidget {
       for (final ticket in tickets) TicketRow(ticket),
       if (hasMore)
         LineRow(
-          title: 'كل طلباتك',
-          note: 'ابحث حسب الحالة أو الموضوع أو الشحنة',
+          title: 'كل رسائلك',
+          note: 'ابحث بالموضوع أو اسم الزبون',
           mark: const DiamondIcon(LucideIcons.search),
           onTap: () => context.push('/help/tickets'),
         ),
@@ -181,7 +181,7 @@ class _Before extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
-      children: [if (tickets.isNotEmpty) const SectionTitle('أحدث طلباتك'), AppCard.rows(rows)],
+      children: [if (tickets.isNotEmpty) const SectionTitle('آخر رسائلك'), AppCard.rows(rows)],
     );
   }
 }

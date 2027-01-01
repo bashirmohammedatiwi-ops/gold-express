@@ -215,6 +215,14 @@ export type OwnChangeBody = z.output<typeof ownChangeBody>;
 /** آخر رقمين من هاتف صاحب الحساب، ليُعرف أين وصل الرمز */
 export const codeSentSchema = z.object({ tail: z.string() });
 
+const ownBackSchema = z.object({
+  why: z.string().nullable(),
+  /** ما دفعه الزبون من أجرة توصيله. null لمن لا يرى الأجرة */
+  paidByCustomer: z.number().int().nullable(),
+  /** أجرة رجوعه على التاجر: المحسوبة إن رجع، وإلا ما يُحسب عند رجوعه. null حتى تنتهي بقية طرود طلبه */
+  owed: z.number().int().nullable(),
+  isCharged: z.boolean(),
+});
 export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   channelId: id.nullable(),
   channelName: z.string().nullable(),
@@ -252,6 +260,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   options: z.array(ownChangeOptionSchema),
   dates: ownChangeDatesSchema,
   amount: ownAmountSchema,
+  /** لما يرجع إليه أو رجع: لماذا، وكم عليه. null لغيره */
+  back: ownBackSchema.nullable(),
 });
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 

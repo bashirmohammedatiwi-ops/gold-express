@@ -10,6 +10,8 @@ import { CustomerLink } from "./customer-link";
 import { InternalNote } from "./internal-note";
 import { MoneyStub } from "./money-stub";
 
+const LABEL_STATE: Partial<Record<string, string>> = { true: "مطبوع", false: "لم يُطبع بعد" };
+
 /** وصلها: الزبون والطرد، وفي الكعب المال. الهاتف مخفي حتى يُطلب كشفه */
 export function ShipmentTicket({
   shipment,
@@ -62,6 +64,7 @@ export function ShipmentTicket({
               shipment.declaredValue === null ? null : formatMoney(shipment.declaredValue),
             ],
             ["مناولة الطرد", shipment.handling],
+            ["الملصق", LABEL_STATE[String(shipment.isLabelPrinted)] ?? null],
             ["فتح الطرد قبل الدفع", shipment.allowOpen ? "يُسمح" : "لا يُسمح"],
             ["ملاحظة للمندوب", shipment.notes],
             ["ملاحظة داخلية", <InternalNote key="note" shipment={shipment} />],

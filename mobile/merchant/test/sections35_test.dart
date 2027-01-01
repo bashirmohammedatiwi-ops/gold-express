@@ -26,42 +26,41 @@ void main() {
     final server = FakeServer({'GET /me': (_) => me()});
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tap(tester, 'شحناتي');
+    await tap(tester, 'الطلبات');
     return server;
   }
 
-  testWidgets('تظهر الحالات اليومية والمكان بلا تمرير أفقي حتى بعرض 320', (tester) async {
+  testWidgets('الأماكن الخمسة بأعدادها ظاهرة معاً بلا تمرير أفقي حتى بعرض 320', (tester) async {
     final server = await open(tester);
-    for (final label in ['تحتاجك 1', 'جارية 4', 'راجعة 2', 'سُلّمت', 'كل الحالات', 'كل الجارية']) {
+    for (final label in ['عندك', 'عند الشركة', 'مع المندوب', 'وصلت اليوم', 'راجعة']) {
       final option = find.text(label);
       expect(option.hitTestable(), findsOneWidget, reason: label);
       expect(tester.getRect(option).left, greaterThanOrEqualTo(0));
       expect(tester.getRect(option).right, lessThanOrEqualTo(320));
     }
-    await tap(tester, 'كل الجارية');
-    await tap(tester, 'جاهز للطباعة');
+    await tap(tester, 'بلا ملصق 1');
     const filters = {'view': 'running', 'place': 'yours', 'mark': 'unprinted'};
     expect(server.queries['GET /shipments'], filters);
     expect(tester.widget<DownloadAction>(find.byType(DownloadAction)).filters, filters);
-    expect(find.text('جاهز للطباعة').hitTestable(), findsOneWidget);
-    await tap(tester, 'جاهز للطباعة');
-    await tap(tester, 'كل الجارية');
-    expect(server.queries['GET /shipments'], {'view': 'running'});
+    expect(find.text('اطبع ملصقاتها قبل أن يأتي المندوب.'), findsOneWidget);
+    // ضغطة ثانية ترجع إلى كل ما عنده
+    await tap(tester, 'بلا ملصق 1');
+    expect(server.queries['GET /shipments'], {'view': 'running', 'place': 'yours'});
+    await tap(tester, 'تنتظر جوابك 1');
+    expect(find.text('لا نكمل توصيلها قبل جوابك.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('تصل للحالة الأخيرة بخط كبير ثم تنتقل مباشرة إلى المسلّمة اليوم', (tester) async {
+  testWidgets('ما انتهى بلا توصيل يُفتح من «راجعة»، والأماكن سطران بخط كبير', (tester) async {
     final server = await open(tester);
     tester.platformDispatcher
       ..textScaleFactorTestValue = 1.8
       ..platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
-    await tap(tester, 'كل الحالات');
-    await tap(tester, 'انتهت بلا تسليم');
-    expect(server.queries['GET /shipments'], {'view': 'ended'});
-    expect(find.text('انتهت بلا تسليم'), findsOneWidget);
-    await tap(tester, 'سُلّمت');
-    await tap(tester, 'سُلّمت اليوم فقط');
+    await tap(tester, 'راجعة');
+    await tap(tester, 'انتهت بلا توصيل');
+    expect(server.queries['GET /shipments'], {'view': 'ended', 'place': 'ended'});
+    await tap(tester, 'وصلت اليوم');
     expect(server.queries['GET /shipments'], {
       'view': 'delivered',
       'place': 'arrived',

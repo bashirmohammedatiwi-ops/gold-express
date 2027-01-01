@@ -42,12 +42,16 @@
   let gap = variant(1.6mm, 2.6mm)
   let line = variant(4mm, 5mm)
   let sender = if it.store == none { it.sender } else { it.sender + " · " + it.store }
-  let sender-height = if small { line } else { 2 * line }
+  // ورقة A4 أقصر بخمسة ملم من الملصق الطولي. يؤخذ الفرق من المرسل، لا من عنوان من تصله الشحنة.
+  let sender-height = if small { line } else if paper == "a4" { 1.5 * line } else { 2 * line }
+  // اسم من خمس كلمات يأخذ سطرين صغيرين بدل أن يُقص.
+  let name-height = if small { line } else { 1.3 * line }
   let count = (it.recipient, it.reference).filter(value => value != none).len()
-  let address-height = place.height - sender-height - count * line - (count + 1) * gap
+  let address-height = (place.height - sender-height - (count + 1) * gap
+    - if it.recipient != none { name-height } else { 0mm } - if it.reference != none { line } else { 0mm })
   stack(
     spacing: gap,
-    if it.recipient != none { field("المستلم", it.recipient, line, size: body-size + 1pt) },
+    if it.recipient != none { field("المستلم", it.recipient, name-height, size: body-size + 1pt) },
     field("العنوان", it.address, address-height),
     field("المرسل", sender, sender-height, size: body-size - 1pt),
     if it.reference != none { field("الوصل", it.reference, line) },
@@ -68,7 +72,7 @@
   width: 100%, height: 100%, stroke: (top: 0.25mm),
   align(horizon, {
     let rows = (("البضاعة", it.goods), ("ملاحظة", it.notes)).filter(row => row.last() != none)
-    let height = variant(10mm, 17mm) / calc.max(1, rows.len())
+    let height = variant(10mm, 16mm) / calc.max(1, rows.len())
     stack(spacing: variant(1.4mm, 2.5mm),
       ..rows.map(row => field(row.first(), row.last(), height)))
   }),

@@ -2,7 +2,15 @@ import { type StoreWorkItem, simplify } from "@dahab/shared";
 import clsx from "clsx";
 import { SearchInput } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
-import { isIncoming, needsReview, needsTrip, titleOf, tripOf } from "./work-items";
+import {
+  hasWork,
+  isIncoming,
+  isMorning,
+  needsReview,
+  needsTrip,
+  titleOf,
+  tripOf,
+} from "./work-items";
 
 const VIEWS = [
   { id: "all", label: "الكل", matches: () => true },
@@ -14,6 +22,7 @@ const VIEWS = [
   },
   { id: "review", label: "اكتمل المسح", matches: needsReview },
   { id: "unplanned", label: "بلا رحلة", matches: needsTrip },
+  { id: "couriers", label: "خروج المندوبين", matches: isMorning },
   { id: "incoming", label: "وارد", matches: isIncoming },
   { id: "outgoing", label: "خارج", matches: (item: StoreWorkItem) => !isIncoming(item) },
 ] as const;
@@ -66,7 +75,7 @@ export function WorkFilter({
           className="flex min-w-0 max-w-full flex-wrap gap-1 rounded-control bg-sand p-1.5"
         >
           {VIEWS.filter((one) => one === view || all.some(one.matches)).map((option) => {
-            const count = items.filter(option.matches).length;
+            const count = items.filter((item) => hasWork(item) && option.matches(item)).length;
             return (
               <button
                 key={option.id}

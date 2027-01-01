@@ -24,7 +24,7 @@ class AppTabBar extends StatelessWidget {
   final List<AppTab> tabs;
 
   /// زر عمل في وسط التنقل، لا شاشة أولى
-  final Widget? middle;
+  final BarDiamond? middle;
   final int shown;
   final ValueChanged<int> onOpen;
 
@@ -57,13 +57,16 @@ class AppTabBar extends StatelessWidget {
 
 /// المعيّن الذهبي في وسط التنقل: أكثر ما يُعمل في التطبيق. شكله مائل، ومكان لمسه مربع قائم حوله
 class BarDiamond extends StatelessWidget {
-  const BarDiamond(this.icon, this.label, {super.key, required this.onTap});
+  const BarDiamond(this.icon, this.label, {super.key, required this.onTap, this.isNamed = false});
   final IconData icon;
   final String label;
+
+  /// اسمه تحته مثل ما حوله. وبلا اسم لمن يعرفه من شكله
+  final bool isNamed;
   final VoidCallback onTap;
 
   /// ما يبرز منه فوق التنقل، على آخر المحتوى
-  static const rise = 26.0;
+  double get rise => isNamed ? 34 : 26;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -75,20 +78,44 @@ class BarDiamond extends StatelessWidget {
       child: SizedBox(
         width: 78,
         height: 66,
-        child: OverflowBox(
-          maxHeight: 120,
-          child: Transform.translate(
-            offset: const Offset(0, -10),
-            child: Diamond(
-              side: 68,
-              color: context.palette.panel,
-              child: Diamond(
-                side: 54,
-                color: Palette.gold,
-                child: Icon(icon, size: 28, color: Palette.onGold),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned.fill(
+              child: OverflowBox(
+                maxHeight: 120,
+                child: Transform.translate(
+                  offset: Offset(0, isNamed ? -29 : -10),
+                  child: Diamond(
+                    side: isNamed ? 52 : 68,
+                    color: context.palette.panel,
+                    child: Diamond(
+                      side: isNamed ? 40 : 54,
+                      color: Palette.gold,
+                      child: Icon(icon, size: 28, color: Palette.onGold),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            if (isNamed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: Texts.small.copyWith(
+                        color: context.palette.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     ),
@@ -137,9 +164,7 @@ class TabbedScreensState extends State<TabbedScreens> {
               data: bar == null
                   ? around
                   : around.copyWith(
-                      padding: around.padding.copyWith(
-                        bottom: bar.middle == null ? 0 : BarDiamond.rise,
-                      ),
+                      padding: around.padding.copyWith(bottom: bar.middle?.rise ?? 0),
                     ),
               // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
               child: HeroMode(enabled: false, child: widget.child),
@@ -161,6 +186,7 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = isShown ? context.palette.link : context.palette.muted;
+    final count = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -188,10 +214,14 @@ class _TabButton extends StatelessWidget {
                   ),
                 ),
                 Badge(
-                  label: Text('${tab.waiting}', style: Texts.small.copyWith(height: 1.3)),
-                  // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه
+                  label: Text(
+                    '${tab.waiting}',
+                    textScaler: count,
+                    style: Texts.small.copyWith(height: 1.3),
+                  ),
+                  // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه، إلى حد لا يغطيها
                   offset: const Offset(9, -5),
-                  largeSize: MediaQuery.textScalerOf(context).scale(18),
+                  largeSize: count.scale(18),
                   isLabelVisible: tab.waiting > 0,
                   backgroundColor: Palette.gold,
                   textColor: Palette.onGold,

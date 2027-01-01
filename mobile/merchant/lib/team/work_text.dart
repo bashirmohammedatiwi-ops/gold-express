@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 String storesText(bool allStores, List<MemberStore> stores) => allStores
     ? 'كل المتاجر'
     : stores.isEmpty
-    ? 'شحنات الحساب'
+    ? 'طلبات الحساب'
     : stores.map((store) => store.name).join('، ');
 
 /// جملتان تكفيان أغلب التجار. لموظف موجود تأتيان من السيرفر، ففيهما ما فُتح له أو أُغلق عنه
@@ -47,7 +47,7 @@ class _Sentence extends StatelessWidget {
           Expanded(child: Text(title, style: Texts.strong)),
         ],
       ),
-      Text('$text.'),
+      Text('${inOrderWords(text)}.'),
     ],
   );
 }

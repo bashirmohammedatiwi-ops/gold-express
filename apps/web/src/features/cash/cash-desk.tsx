@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import type { WorkBranch } from "@/components/with-branch";
 import { underText } from "@/features/couriers/main-courier";
+import { WaitingTransfers } from "@/features/transfers/waiting-transfers";
 import { useFilters } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { closingQuery, deskQuery } from "@/lib/money-queries";
@@ -83,6 +84,8 @@ export function CashDesk({ branch: { id: branchId, name, back } }: { branch: Wor
       {query.isSuccess && worksAtCashDesk(me) && me.branchId === branchId && (
         <AccountantTasks branchId={branchId} />
       )}
+      {/* نقد يُسلَّم له أو يُطلب منه أن يشهد عليه: يراه حيث يعمل، فلا ينتظر من يخبره */}
+      <WaitingTransfers branchId={branchId} />
       {row ? (
         <WorkColumns
           current={row.courierName}

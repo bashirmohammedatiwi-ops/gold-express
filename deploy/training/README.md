@@ -99,6 +99,26 @@ certbot certonly --preferred-profile shortlived --webroot --webroot-path /var/ww
 
 النطاق أفضل: المتصفح لا يفرق الدخول بين منافذ الرقم الواحد، فمن يدخل تطبيق المندوب يخرج من لوحة التحكم في المتصفح نفسه. افتح كل واحد منهما في متصفح أو نافذة خاصة.
 
+## نسخة نُصبت وعُدّل ملفها باليد
+
+النسخ حتى `b7a189a` لا تقبل رقم الخادم مع منفذ، فمن نصّبها بلا نطاق كتب ثلاثة أسماء وهمية في `.env` وعدّل أسطر `ORIGIN` في `compose.yml`. عنده لا يكفي `git pull`: يقف بـ`Your local changes … would be overwritten`، أو يقول `Already up to date` لأن نسخته من فرع قديم. ثلاثة أشياء تتغير معاً، وإلا لا يدخل أحد. الرقم هنا مثال، فضع رقم خادمك:
+
+```bash
+cp .env ../../../dahab-training.env.before
+git diff compose.yml                      # اقرأه: لا يبقى منه شيء، والعناوين تنتقل إلى .env
+git checkout compose.yml
+git fetch --depth 1 origin main && git checkout -B main FETCH_HEAD
+sed -i -e 's/^DASHBOARD=.*/DASHBOARD=203.0.113.5:8443/' \
+  -e 's/^MERCHANT=.*/MERCHANT=203.0.113.5:8444/' -e 's/^COURIER=.*/COURIER=203.0.113.5:8445/' .env
+./training.sh update
+```
+
+ثم في ملف nginx، في كل `server` من الثلاثة، بدّل `proxy_set_header Host` من الاسم الوهمي إلى `$http_host`، وبعدها `nginx -t && systemctl reload nginx`. من انتهاء التحديث حتى هذه الخطوة تكتب الصفحات `is not one of the addresses in .env`، فجهّز السطر قبل أن تبدأ.
+
+لبوابة التاجر على الحاسوب أضف `PORTAL=203.0.113.5:8446` إلى `.env` قبل `update`، وافتح المنفذ 8446 في جدار الحماية، وأضف `listen` له في nginx.
+
+الرجوع: `cp ../../../dahab-training.env.before .env`، ثم `git checkout b7a189a`، وأعد تعديل `compose.yml` وسطر nginx، ثم `./training.sh update`.
+
 ## نسخة نُصبت قبل بوابة التاجر
 
 تعمل كما كانت بلا بوابة. لتفتحها: وجّه اسماً رابعاً إلى الخادم، وأضفه إلى خادم الويب، ثم:
@@ -131,7 +151,7 @@ echo CARRIERS=carriers.training.example.com >> .env
 | ------------------------------------- | --------------------------------------------------------------------- |
 | `./training.sh status`                | ما يعمل، وكم يأخذ من الذاكرة والمعالج                                 |
 | `./training.sh reset`                 | يعيد البيانات إلى بدايتها الآن                                         |
-| `git pull`، ثم `./training.sh update` | نسخة أحدث ببيانات جديدة. كلمة السر لا تتغير                            |
+| `git pull`، ثم `./training.sh update` | نسخة أحدث ببيانات جديدة، ويدخل الكل من جديد. كلمة السر لا تتغير        |
 | `./training.sh password`              | كلمة سر الحسابات                                                      |
 | `./training.sh remove`                | يحذفها كلها بعد أن تكتب اسمها. بعده احذف سطورها من خادم الويب والمجلد |
 

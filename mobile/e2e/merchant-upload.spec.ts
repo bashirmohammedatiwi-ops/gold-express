@@ -15,9 +15,9 @@ const FILE = [
 test("مدير المتجر يرفع ملفه، فيُنشأ الصحيح ويعرف ما نقص في الباقي", async ({ browser }) => {
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
   const { page } = manager;
-  await manager.sees("شحناتي");
+  await manager.sees("الطلبات");
   await page.goto("/#/new");
-  await manager.tap(/ملف Excel$/);
+  await manager.tap(/^ملف Excel/);
   await manager.sees("كيف تبدأ؟");
   await manager.shot("upload-start");
   const choosing = page.waitForEvent("filechooser");

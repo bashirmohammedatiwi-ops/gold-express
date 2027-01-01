@@ -22,7 +22,7 @@ import {
   Toggle,
 } from "@/components/ui";
 import { UserDialog } from "@/features/users/user-dialog";
-import { useFilters, useSearchText } from "@/lib/filters";
+import { useFilters, useListSearch } from "@/lib/filters";
 import { formatMoment, formatNumber } from "@/lib/format";
 import { branchesQuery, rolesQuery, useMe, usersQuery } from "@/lib/queries";
 
@@ -49,8 +49,8 @@ function RoleFilter({ value, onChange }: { value: string; onChange: (key: string
 export default function UsersPage() {
   const me = useMe();
   const canWrite = can(me, "users.write");
-  const search = useSearchText();
-  const [filters, setFilters] = useFilters("role", "branchId", "status", "pending");
+  const [{ q, ...filters }, setFilters] = useFilters("role", "branchId", "status", "pending", "q");
+  const search = useListSearch(q, (text) => setFilters({ q: text }));
   const waiting = search.text.trim() !== search.settled;
   const applied = { ...filters, q: search.settled };
   const query = useInfiniteQuery({ ...usersQuery(applied), enabled: !waiting });
@@ -66,7 +66,7 @@ export default function UsersPage() {
   const active = Object.values(filters).some(Boolean) || Boolean(search.text);
   const reset = () => {
     search.setText("");
-    setFilters({ role: "", branchId: "", pending: "", status: "" });
+    setFilters({ role: "", branchId: "", pending: "", status: "", q: "" });
   };
   const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<UserWithPassword>();

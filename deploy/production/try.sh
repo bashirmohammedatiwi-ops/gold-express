@@ -14,13 +14,13 @@ fail() {
 # production.sh يحسبها، ونحن لا نبدأ القاعدة من هنا
 export DB_BUFFERS=0
 room=$(mktemp -d)
-cp -r ../. "$room"
+cp -R ../. "$room"
 cd "$room/production"
 
 # الصور مبنية، والمخزن وشهادته من هنا
 cat >>../common.sh <<'SH'
 build() { :; }
-check_server() { :; }
+check_room() { :; }
 compose() {
   # افحص إعداد البوابة الفعلي لحظة استبدال كل نسخة، ولو لم يصادفها طلب في تلك اللحظة.
   if [[ ${CHECK_ROUTES:-} == yes && $1 == up && ${!#} == api-[ab] ]]; then
@@ -124,7 +124,7 @@ is "alarms after both" "$(get app.localhost /api/health/alarms | sed 's/"disk_lo
 docker exec dahab-trial-store sh -c '! grep -rlE "Before|7701234567" /store/copies' || fail "the copy is readable at the company that keeps it"
 
 step "an update while the screens are asked"
-(while [[ ! -e stop ]]; do get app.localhost /api/health | grep -q '"ok":true' || echo missed; sleep 0.1; done) >missed &
+(while [[ ! -e stop ]]; do [[ $(get app.localhost /api/health) == *'"ok":true'* ]] || echo missed; sleep 0.1; done) >missed &
 sed -i 's/^APP_NEWEST=.*/APP_NEWEST=2/' .env
 CHECK_ROUTES=yes ./production.sh update
 touch stop && wait $!
@@ -139,6 +139,20 @@ step "the server is lost, and a new one starts from the copy alone"
 sql "update users set full_name = 'After the backup' where phone like '%7701234567'" >/dev/null
 sleep 75
 compose down --volumes >/dev/null 2>&1
+in_store() {
+  docker exec dahab-trial-store sh -c 'cd /store && find . -type f -exec sha256sum {} + | sort'
+}
+stored=$(in_store)
+docker volume create --label com.docker.compose.project=dahab dahab_files >/dev/null
+! ./production.sh rehearse >/dev/null 2>refused || fail "a rehearsal deleted the photos of a server that lost its database"
+grep "error:" refused
+docker volume rm dahab_files >/dev/null
+./production.sh rehearse >rehearsed
+is "lines of the rehearsal that say it came back" \
+  "$(grep -cE "^(the ledger balances: yes|photos: 3|rehearsal passed)" rehearsed)" 3
+is "what a rehearsal wrote to the copies" "$(in_store)" "$stored"
+! docker volume inspect dahab_db >/dev/null 2>&1 || fail "the rehearsal left its database"
+is "builders left by all the builds" "$(docker ps --all --quiet --filter name=dahab-builder | wc -l)" 0
 ./production.sh restore
 gateway_port
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"

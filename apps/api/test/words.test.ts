@@ -8,6 +8,7 @@ const SOURCES = [
   "apps/api/src",
   "packages/shared/src",
   "mobile/courier/lib",
+  "mobile/merchant/lib",
   "mobile/kit/lib",
 ];
 /** ما يفهمه النظام من كلام الناس وملفاتهم، لا ما يكتبه لهم */
@@ -36,5 +37,18 @@ test("للشيء كلمة واحدة: لا نص فيه كلمة تركناها �
         return forbidden.filter((word) => text.includes(word)).map((word) => `${file}: ${word}`);
       }),
   );
+  expect(found).toEqual([]);
+});
+
+test("تطبيق التاجر يقول «طلب» في كل شاشاته، ولا يقول «شحنة»", () => {
+  const folder = join(ROOT, "mobile/merchant/lib");
+  const found = readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".dart"))
+    .flatMap((file) =>
+      withoutComments(readFileSync(join(folder, file), "utf8"))
+        .split("\n")
+        .filter((line) => /شحن/.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
   expect(found).toEqual([]);
 });

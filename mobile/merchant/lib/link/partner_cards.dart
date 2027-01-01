@@ -7,7 +7,7 @@ import '../team/owner_code.dart';
 import '../team/work_text.dart';
 import 'link_data.dart';
 
-const _does = 'يرسل الشحنات باسمك ويطلب المندوب، ويرى شحناتك وزبائنك وكشوفك ويفتح القضايا';
+const _does = 'يضيف الطلبات باسمك ويطلب المندوب، ويرى طلباتك وزبائنك وكشوفك ويفتح القضايا';
 const _doesNot = 'يطلب مالك، أو يوافق على تخفيض';
 
 /// منصة تريد أن تعمل باسم هذا الحساب، وتنتظر صاحبه
@@ -110,7 +110,7 @@ class _PartnerScreenState extends ConsumerState<PartnerScreen> with Submitting {
     children: [
       if (_item.pausedAt != null)
         const Notice(
-          'أرسل باسمك أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن شحناتك، اخرج منه.',
+          'أرسل باسمك أكثر من المعتاد بكثير، فأوقفناه حتى تتأكد. إذا لم تكن طلباتك فأخرجه.',
           tone: Tone.bad,
         ),
       ?failureNotice,
@@ -136,7 +136,7 @@ class _LeaveQuestion extends StatelessWidget {
     spacing: 14,
     children: [
       Text(
-        'لا يرسل باسمك ولا يرى شحناتك بعد الآن. حسابك يبقى لك، وشحناتك الجارية تكمل طريقها.'
+        'لا يعمل باسمك ولا يرى طلباتك بعد الآن. حسابك يبقى لك، وطلباتك التي خرجت تكمل طريقها.'
         '${item.takesMoney ? '' : ' ومالك يخرج لك كما كان.'}',
       ),
       if (item.takesMoney)

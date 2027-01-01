@@ -68,7 +68,13 @@ export function ClosingQueue({ branch: { id, name, back } }: { branch: WorkBranc
       <ListState
         query={query}
         empty={shown.length === 0}
-        emptyText={search ? "لا يوجد مندوب بهذا الاسم هنا." : "انتهى يوم كل المندوبين."}
+        emptyText={
+          search
+            ? "لا يوجد مندوب بهذا الاسم هنا."
+            : couriers.some(({ state }) => state === "closed")
+              ? "انتهى يوم كل المندوبين."
+              : "لم يخرج مندوب اليوم، فلا أحد يرجع."
+        }
       />
     </Panel>
   );

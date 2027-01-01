@@ -47,7 +47,7 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
   Future<void> _remove() async {
     final isSure = await _ask(
       title: 'توقف الاستقبال؟',
-      text: 'لا نستقبل طلبات نظامك بعدها، وتُحذف الطلبات التي تنتظر. الشحنات التي أُنشئت تكمل طريقها.',
+      text: 'لا نستقبل طلبات نظامك بعدها، وتُحذف التي تنتظر. وما أُضيف منها يكمل طريقه.',
       yes: 'أوقفه',
     );
     if (!isSure || !mounted) return;
@@ -127,7 +127,7 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
     final isComplete = missingIn(intake, _fields ?? pathsOf(intake)).isEmpty;
     return [
       AppButton(
-        intake.waiting + intake.refused > 0 ? 'احفظ وأنشئ الشحنات' : 'احفظ',
+        intake.waiting + intake.refused > 0 ? 'احفظ وأضف الطلبات' : 'احفظ',
         kind: ButtonKind.gold,
         isBusy: isBusy,
         onPressed: isComplete ? () => _save(intake) : null,
@@ -185,7 +185,7 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
         const SectionTitle('أُعيدت بمبلغ آخر'),
         _orders(intake.changed),
         const Text(
-          'الشحنة لا تتغير بإعادة الطلب. إذا كان المبلغ الجديد هو الصحيح فغيّره من صفحتها.',
+          'الطلب لا يتغير إذا أرسله نظامك مرة ثانية. إذا كان المبلغ الجديد هو الصحيح فغيّره من صفحته.',
         ),
       ],
       if (intake.isSaved) Disclosure('أين كل حقل في طلباتك', children: [card]) else card,
@@ -225,7 +225,7 @@ class _HowItWorks extends StatelessWidget {
       Text('كيف يعمل؟', style: Texts.title),
       Text('1. تأخذ رابطاً وتضعه في نظامك.'),
       Text('2. يصلنا أول طلب، فتقول لنا أين الهاتف والعنوان والمبلغ فيه.'),
-      Text('3. بعدها كل طلب جديد يصير شحنة وحده.'),
+      Text('3. بعدها يظهر هنا كل طلب جديد وحده.'),
     ],
   );
 }

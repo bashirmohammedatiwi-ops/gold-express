@@ -40,11 +40,11 @@ void main() {
       ),
     });
     await open(tester, server);
-    expect(find.text('عملك اليوم'), findsOneWidget);
-    expect(find.text('المندوب وصل، أكد العدد'), findsOneWidget);
-    expect(find.text('عدّ علي حميد: 2، الكرادة'), findsOneWidget);
-    expect(find.text('رواجع'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
+    expect(find.text('المندوب عندك الآن'), findsWidgets);
+    final count = find.text('عدّها علي حميد: طلبان. تأكد من العدد وسلّمها.');
+    expect(count, findsOneWidget);
+    expect(tester.getTopLeft(count).dy, lessThan(tester.getTopLeft(find.text('رواجع تستلمها')).dy));
+    // لا يضيف طلباً، فلا زر له
     expect(find.byType(BarDiamond), findsNothing);
   });
 
@@ -90,7 +90,7 @@ void main() {
     };
     final server = FakeServer({
       'GET /me': (_) => packer(),
-      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow()]),
+      'GET /handover-work': (_) => handoverWork(places: [place()], confirms: [handoverRow()]),
       'GET /handovers/8': (_) => file(),
       'POST /handovers/8/answer': (_) {
         status = 'done';
@@ -98,7 +98,7 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'المندوب وصل، أكد العدد');
+    await tap(tester, 'أكّد العدد وسلّم');
     expect(find.text('المندوب عندك'), findsOneWidget);
     expect(find.text('بقيت عندك: 1'), findsOneWidget);
     expect(find.text('عمر فائز'), findsOneWidget);
@@ -108,15 +108,17 @@ void main() {
       'count': 2,
       'flaws': <Json>[],
     });
-    expect(find.text('صارت 2 بعهدتنا'), findsOneWidget);
+    expect(find.text('صار عند الشركة طلبان'), findsOneWidget);
     expect(find.byType(SlideToConfirm), findsNothing);
+    await tap(tester, 'افتح ما عند الشركة');
+    expect(server.queries['GET /shipments'], containsPair('place', 'company'));
   });
 
   testWidgets('العدد مختلف: ينتظر عداً جديداً، ومن سبقه زميله يعرف من هو', (tester) async {
     var status = 'confirming';
     final server = FakeServer({
       'GET /me': (_) => packer(),
-      'GET /handover-work': (_) => handoverWork(confirms: [handoverRow()]),
+      'GET /handover-work': (_) => handoverWork(places: [place()], confirms: [handoverRow()]),
       'GET /handovers/8': (_) => {
         ...handoverRow(status: status),
         'items': [handoverItem('1', 'نور كاظم')],
@@ -131,12 +133,14 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'المندوب وصل، أكد العدد');
+    await tap(tester, 'أكّد العدد وسلّم');
     await slide(tester, 'أخذ 2');
     expect(find.text('أكده حيدر علي'), findsOneWidget);
     await tap(tester, 'العدد مختلف');
     expect(find.text('المندوب يعدّها من جديد'), findsOneWidget);
     expect(find.text('العدد مختلف'), findsNothing);
+    expect(find.text('المندوب عندك'), findsOneWidget, reason: 'لم يسلّمها بعد');
+    expect(find.text('سلّمت'), findsNothing);
   });
 
   testWidgets('الرواجع: يضغط على المعيبة وحدها، ويتراجع عنها', (tester) async {
@@ -151,17 +155,17 @@ void main() {
       'POST /handovers/9/answer': (_) => handoverRow(kind: 'return'),
     });
     await open(tester, server);
-    await tap(tester, 'رواجع: 2، استلمها');
+    await tap(tester, 'استلم الرواجع');
     // لا نقول عنها شيئاً قبل أن يراها
     expect(find.text('سليمة'), findsNothing);
     await tap(tester, 'نور كاظم');
     expect(button(tester, 'سجّل المشكلة').onPressed, isNull);
-    await tap(tester, 'تالفة');
+    await tap(tester, 'تالف');
     await tester.enterText(find.byType(TextField), 'الكرتون مبلل');
     await tester.pumpAndSettle();
     await tap(tester, 'سجّل المشكلة');
     await tap(tester, 'سجى عادل');
-    await tap(tester, 'ناقصة');
+    await tap(tester, 'ناقص');
     await tap(tester, 'سجّل المشكلة');
     await tap(tester, 'سجى عادل');
     await tap(tester, 'هي سليمة');
@@ -200,10 +204,11 @@ void main() {
       },
     });
     await open(tester, server);
+    await tap(tester, 'للمندوب');
     await tap(tester, 'رواجع استلمها أبو ليث: 2');
     expect(find.textContaining('عدّها معنا أبو ليث، بلا تطبيق'), findsOneWidget);
     await tap(tester, 'رنا جبار');
-    await tap(tester, 'لم أستلمها');
+    await tap(tester, 'لم أستلمه');
     await tap(tester, 'سجّل المشكلة');
     expect(server.lastTo('POST /handovers/9/objections'), {
       'number': '1',
@@ -237,22 +242,20 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'كلها');
-    await tap(tester, 'اطبعها واطلب المندوب، المنصور');
-    expect(find.text('5'), findsOneWidget);
-    expect(button(tester, 'اطلب المندوب').onPressed, isNull);
-    await tap(tester, 'غداً صباحاً');
+    await tap(tester, 'للمندوب');
+    await tap(tester, 'المنصور 5');
+    // الأقرب مختار من البداية
     await tap(tester, 'اطلب المندوب');
     final sent = server.lastTo('POST /pickups')..remove('requestId');
     expect(sent, {'storeId': 2, 'day': '2026-12-27', 'part': 'morning', 'note': null});
     expect(find.text('المندوب يأتيك غداً صباحاً'), findsOneWidget);
-    expect(find.text('اطلب المندوب'), findsNothing);
+    expect(find.widgetWithText(AppButton, 'اطلب المندوب'), findsNothing);
     await tap(tester, 'غيّر الموعد');
     await tap(tester, 'غداً بعد الظهر');
     expect(find.text('المندوب يأتيك غداً بعد الظهر'), findsOneWidget);
-    await tap(tester, 'ألغِ الطلب');
-    expect(find.text('اطلب المندوب'), findsOneWidget);
+    await tap(tester, 'ألغِ الموعد');
+    expect(find.widgetWithText(AppButton, 'اطلب المندوب'), findsOneWidget);
     await tap(tester, 'الكرادة 12');
-    expect(find.text('12'), findsOneWidget);
+    expect(find.text('الطلبات التي يأخذها (12)'), findsOneWidget);
   });
 }

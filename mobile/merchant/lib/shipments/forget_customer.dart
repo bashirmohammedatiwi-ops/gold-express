@@ -23,7 +23,7 @@ class _ForgetCustomerState extends ConsumerState<ForgetCustomer> with Submitting
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          const Text('لا يُقترح اسمه ولا عنوانه عند كتابة رقمه. شحناته تبقى كما هي.'),
+          const Text('لا يُقترح اسمه ولا عنوانه عند كتابة رقمه. طلباته تبقى كما هي.'),
           AppButton(
             'نعم، احذفه',
             kind: ButtonKind.danger,

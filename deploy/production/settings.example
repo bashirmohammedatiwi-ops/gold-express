@@ -32,6 +32,13 @@ MESSAGES_SENDER=
 PUSH=off
 PUSH_KEY=
 
+# المساعد الذكي: off حتى يُفتح حساب عند المزود وينجح فحصه، ثم claude
+ASSISTANT=off
+ASSISTANT_KEY=
+
+# المفتاح السابق، في شهر تبديل SECRETS_KEY وحده. راجع docs/deployment.md
+SECRETS_KEY_OLD=
+
 # نسخ تطبيقي الهاتف. راجع docs/deployment.md
 APP_OLDEST=1
 APP_NEWEST=1

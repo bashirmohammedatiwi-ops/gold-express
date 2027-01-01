@@ -253,12 +253,12 @@ class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
               onChanged: isBusy ? null : (isOn) => _flip(power, isOn),
             ),
           SwitchListTile(
-            title: const Text('يرى شحناته هو فقط'),
-            subtitle: const Text('ولا يرى شحنات زملائه'),
+            title: const Text('يرى طلباته هو فقط'),
+            subtitle: const Text('ولا يرى طلبات زملائه'),
             value: _member.onlyOwn,
             onChanged: isBusy
                 ? null
-                : (isOn) => _change({..._same, 'onlyOwn': isOn}, why: 'شحنات $_first'),
+                : (isOn) => _change({..._same, 'onlyOwn': isOn}, why: 'طلبات $_first'),
           ),
         ],
       ),

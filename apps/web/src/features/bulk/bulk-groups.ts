@@ -1,4 +1,9 @@
-import { ASSIGN_QUESTIONS, type AssignQuestion, type BulkResult } from "@dahab/shared";
+import {
+  ASSIGN_QUESTIONS,
+  type AssignQuestion,
+  BULK_OUTCOMES,
+  type BulkResult,
+} from "@dahab/shared";
 
 type Item = BulkResult["items"][number];
 export interface Reason {
@@ -36,4 +41,22 @@ export function groupsOf(items: readonly Item[]): Groups {
     else add(groups.refused, { ...reason, code: code ?? "" });
   }
   return groups;
+}
+
+/** جواب عن غير ما سألنا عنه لا يُعرض ولا يُعتمد: شحنات أخرى، أو مندوب آخر */
+export function checkedAnswer(
+  result: BulkResult,
+  asked: readonly { number: string }[],
+  courierId: string,
+): BulkResult {
+  if (
+    !Array.isArray(result?.items) ||
+    result.items.length !== asked.length ||
+    result.items.some(
+      (item, i) => item?.number !== asked[i]?.number || !BULK_OUTCOMES.includes(item.outcome),
+    ) ||
+    (result.courier?.courierId ?? "") !== courierId
+  )
+    throw new Error("لم تتطابق النتيجة مع الاختيار");
+  return result;
 }

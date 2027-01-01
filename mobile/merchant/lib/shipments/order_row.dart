@@ -1,8 +1,12 @@
 import 'package:dahab_kit/dahab_kit.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../session/me.dart';
+import 'call_customer.dart';
+import 'pay_lines.dart';
+import 'where.dart';
 
 extension ToneOf on OwnTone {
   PillTone get pill => switch (this) {
@@ -24,217 +28,155 @@ extension ToneOf on OwnTone {
 }
 
 String placeText(Governorate governorate, String? area) => [governorate.label, ?area].join('، ');
-String priceText(int codAmount) => codAmount == 0 ? 'مدفوعة' : formatNumber(codAmount);
+String priceText(int codAmount) => codAmount == 0 ? 'مدفوع' : formatNumber(codAmount);
 
-/// ما يهمه بعد الحال: موعدها، أو من يحملها، أو متى تغيرت
-String _whenOf({String? postponedTo, String? courier, required String changedAt}) => switch (null) {
-  _ when postponedTo != null => 'موعدها ${formatDay(postponedTo)}',
-  _ when courier != null => 'مع ${firstName(courier)}',
-  _ => formatMoment(changedAt),
-};
+/// طلب بين غيره: لمن، وأين، وأين وصل الآن بجملة واحدة، والمبلغ
+class OrderRow extends ConsumerWidget {
+  const OrderRow(this.order, {super.key, this.onTap, this.isRich = false});
+  final OwnShipmentRow order;
 
-/// «خرجت للتوصيل، مع حسين»
-String stateText(OwnShipment shipment) =>
-    '${shipment.title}، ${_whenOf(postponedTo: shipment.postponedTo, courier: shipment.courierName, changedAt: shipment.statusChangedAt)}';
-
-/// أين هي من يد التاجر إلى يد زبونه. لا شيء لما لم يعد يمشي إليه
-class StageLine extends StatelessWidget {
-  const StageLine(this.stage, {super.key, this.showsNames = false});
-  final OwnStage? stage;
-  final bool showsNames;
-
-  static final _all = [
-    for (final stage in OwnStage.values)
-      if (stage != OwnStage.unknown) stage,
-  ];
-
-  @override
-  Widget build(BuildContext context) => switch (stage) {
-    null || OwnStage.unknown => const SizedBox.shrink(),
-    final stage => JourneyLine(
-      names: [for (final one in _all) one.label],
-      at: _all.indexOf(stage),
-      showsNames: showsNames,
-    ),
-  };
-}
-
-/// شحنة في قائمة قصيرة بين غيرها: لمن، وأين، وحالها
-class OrderRow extends StatelessWidget {
-  const OrderRow(this.shipment, {super.key, this.onTap});
-  final OwnShipmentRow shipment;
-
-  /// غائب يفتح ملفها
+  /// غائب يفتح صفحته
   final VoidCallback? onTap;
 
+  /// في القوائم الطويلة: رقمه ومتجره وطرده، فيُعرف من غيره بلا فتح
+  final bool isRich;
+
   @override
-  Widget build(BuildContext context) => LineRow(
-    title: shipment.recipientName ?? formatPhone(shipment.recipientPhone),
-    note: placeText(shipment.governorate, shipment.areaName),
-    onTap: onTap ?? () => context.push('/orders/${shipment.number}'),
-    // نصيبه من السطر محدود، فلا يضيق اسم الزبون مع خط كبير
-    aside: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: 3,
-        children: [
-          _Status(shipment),
-          Text(
-            _when(shipment),
-            textAlign: TextAlign.end,
-            style: Texts.small.copyWith(color: context.palette.muted),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final muted = Texts.small.copyWith(color: palette.muted);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap ?? () => context.push('/orders/${order.number}'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                order.need == null
+                    ? order.place.mark
+                    : const DiamondIcon(LucideIcons.triangleAlert, tone: Tone.warn),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 2,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        children: [
+                          Text(
+                            order.recipientName ?? formatPhone(order.recipientPhone),
+                            style: Texts.strong,
+                          ),
+                          // من يجهّز ويسلّم لا يعنيه المبلغ
+                          if (ref.watch(nowProvider).seesAmounts && !_isBackWithNothing)
+                            Text(
+                              priceText(order.codAmount),
+                              style: Texts.strong.copyWith(
+                                color: order.codAmount == 0 ? palette.good : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        [
+                          placeText(order.governorate, order.areaName),
+                          if (isRich) ?order.storeName,
+                        ].join(' · '),
+                        style: muted,
+                      ),
+                      Text(
+                        whereIs(order),
+                        style: Texts.small.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: _colorOf(palette),
+                        ),
+                      ),
+                      if (isRich) ...[Text(_identity, style: muted), _Handling(order)],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// ما ينتظره بلون الانتباه، والراجع بلونه وحده فلا يختلط بما وصل
+  Color _colorOf(Palette palette) => order.need != null || order.next != null
+      ? palette.goldText
+      : switch (order.place) {
+          OwnPlace.arrived => palette.good,
+          OwnPlace.back => palette.back,
+          _ => palette.ink,
+        };
+
+  /// باقي التسليم الجزئي يرجع وحده بلا مبلغ. «مدفوع» بالأخضر تقول إن ماله وصل
+  bool get _isBackWithNothing =>
+      order.codAmount == 0 && (order.place == OwnPlace.back || order.place == OwnPlace.ended);
+
+  String get _identity => [
+    order.number,
+    if (order.reference case final ref? when ref.isNotEmpty && ref != order.number) 'وصل $ref',
+    if (order.oldNumber case final old?
+        when old.isNotEmpty && old != order.reference && old != order.number)
+      'القديم $old',
+    formatMoment(order.statusChangedAt),
+  ].join(' · ');
+}
+
+/// بطاقة القائمة. فتح الطلب منفصل عن الاتصال حتى لا يُطلب رقم الزبون بالخطأ
+class OrderCard extends StatelessWidget {
+  const OrderCard(this.order, {super.key});
+  final OwnShipmentRow order;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.fromLTRB(6, 0, 14, 0),
+    children: [
+      Row(
+        spacing: 4,
+        children: [
+          Expanded(child: OrderRow(order, isRich: true)),
+          if (_canCall(order))
+            IconButton(
+              tooltip: 'اتصل بالزبون ${formatPhone(order.recipientPhone)}',
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: Icon(LucideIcons.phone, size: 21, color: context.palette.link),
+              onPressed: () => callCustomer(context, order.recipientPhone),
+            )
+          else
+            const SizedBox(width: 8),
         ],
       ),
-    ),
+    ],
   );
 }
 
-/// لون الرواجع مخصص لها وحدها، ولا يضيع معناها عند القراءة دون ألوان.
-class _Status extends StatelessWidget {
-  const _Status(this.order);
-  final OwnShipmentRow order;
-
-  @override
-  Widget build(BuildContext context) {
-    if (order.tone != OwnTone.returning) return Pill(order.title, tone: order.tone.pill);
-    return DecoratedBox(
-      decoration: BoxDecoration(color: context.palette.backWash, borderRadius: Shape.pill),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: Text(
-          order.title,
-          style: Texts.small.copyWith(color: context.palette.back, fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
-  }
-}
-
-/// بطاقة القائمة. فتح الملف منفصل عن اتصال الزبون حتى لا يطلب رقمه بالخطأ.
-class OrderCard extends StatelessWidget {
-  const OrderCard(this.shipment, {super.key});
-  final OwnShipmentRow shipment;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Texts.small.copyWith(color: context.palette.muted);
-    final identity = [
-      'شحنة ${shipment.number}',
-      if (shipment.reference case final ref? when ref.isNotEmpty && ref != shipment.number)
-        'وصل $ref',
-      if (shipment.oldNumber case final old?
-          when old.isNotEmpty && old != shipment.reference && old != shipment.number)
-        'القديم $old',
-    ].join(' · ');
-    return AppCard(
-      padding: EdgeInsets.zero,
-      spacing: 0,
-      children: [
-        MergeSemantics(
-          child: Semantics(
-            button: true,
-            child: InkWell(
-              onTap: () => context.push('/orders/${shipment.number}'),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 6,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        _Status(shipment),
-                        Text(_when(shipment), style: muted),
-                      ],
-                    ),
-                    _Recipient(shipment),
-                    Text(identity, style: muted),
-                    _Handling(shipment),
-                    if (shipment.stage != null) StageLine(shipment.stage),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (_canCall(shipment)) _Call(shipment.recipientPhone),
-      ],
-    );
-  }
-}
-
-class _Recipient extends StatelessWidget {
-  const _Recipient(this.order);
-  final OwnShipmentRow order;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Texts.small.copyWith(color: context.palette.muted);
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 10,
-      runSpacing: 6,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(order.recipientName ?? formatPhone(order.recipientPhone), style: Texts.strong),
-            Text(
-              [placeText(order.governorate, order.areaName), ?order.storeName].join(' · '),
-              style: muted,
-            ),
-          ],
-        ),
-        if (order.codAmount == 0)
-          const Pill('مدفوعة', tone: PillTone.good)
-        else
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                priceText(order.codAmount),
-                textDirection: TextDirection.ltr,
-                style: Texts.figure.copyWith(fontSize: 20),
-              ),
-              Text(order.stage == null ? 'كان على الزبون' : 'التحصيل (د.ع)', style: muted),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
+/// ما يغيّر كيف يُحمل: طرد من عدة، أو كبير، أو ينكسر
 class _Handling extends StatelessWidget {
   const _Handling(this.order);
   final OwnShipmentRow order;
 
   @override
   Widget build(BuildContext context) {
-    final parcel = order.parcel;
-    final parcelSize = order.parcelSize;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 5,
-      children: [
-        Text(
-          [
-            parcel == null ? 'طرد واحد' : 'الطرد ${parcel.no} من ${parcel.of}',
-            if (parcelSize != null && parcelSize != ParcelSize.unknown) parcelSize.label,
-          ].join(' · '),
-          style: Texts.small.copyWith(color: context.palette.link, fontWeight: FontWeight.w700),
-        ),
-        if (order.fragile) const Pill('قابل للكسر', tone: PillTone.moving),
-      ],
+    final OwnShipmentRow(:parcel, :parcelSize, :fragile) = order;
+    final facts = [
+      if (parcel != null) 'الطرد ${parcel.no} من ${parcel.of}',
+      if (parcelSize != null && parcelSize != ParcelSize.unknown) parcelSize.label,
+      if (fragile) 'قابل للكسر',
+    ];
+    if (facts.isEmpty) return const SizedBox.shrink();
+    return Text(
+      facts.join(' · '),
+      style: Texts.small.copyWith(color: context.palette.link, fontWeight: FontWeight.w700),
     );
   }
 }
@@ -242,55 +184,6 @@ class _Handling extends StatelessWidget {
 final _localMobile = RegExp(r'^07[0-9]{9}$');
 bool _canCall(OwnShipmentRow order) =>
     order.stage != null &&
-    (order.place == OwnPlace.yours ||
-        order.place == OwnPlace.company ||
-        order.place == OwnPlace.courier) &&
+    road.contains(order.place) &&
+    order.place != OwnPlace.arrived &&
     _localMobile.hasMatch(order.recipientPhone);
-
-class _Call extends StatelessWidget {
-  const _Call(this.phone);
-  final String phone;
-
-  Future<void> _dial(BuildContext context) async {
-    try {
-      if (await launchUrl(Uri(scheme: 'tel', path: phone))) return;
-    } on PlatformException {
-      // بعض الأجهزة اللوحية لا تملك تطبيق هاتف.
-    }
-    if (context.mounted) showToast(context, 'تعذّر فتح الاتصال. رقم الزبون ${formatPhone(phone)}');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.line)),
-      ),
-      child: TextButton(
-        onPressed: () => _dial(context),
-        style: TextButton.styleFrom(foregroundColor: palette.link, minimumSize: const Size(48, 48)),
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            const Icon(LucideIcons.phone, size: 18),
-            const Text('اتصل بالزبون', style: Texts.small),
-            Text(
-              formatPhone(phone),
-              textDirection: TextDirection.ltr,
-              style: Texts.body.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-String _when(OwnShipmentRow shipment) => _whenOf(
-  postponedTo: shipment.postponedTo,
-  courier: shipment.courierName,
-  changedAt: shipment.statusChangedAt,
-);

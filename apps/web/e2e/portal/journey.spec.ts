@@ -114,6 +114,13 @@ test("طلب واحد من إضافته حتى يصل مبلغه: يعرف ال�
   await dialog.getByRole("button", { name: "نعم، طُبع" }).click();
   await expect(page.getByText("ألصق الملصق على الطرد. الطلب ما زال عندك.")).toBeVisible();
   await shotAll(page, "journey-printed");
+  // من يطبعه ثانية لا يُسأل: هو مطبوع
+  await page.goto(`/orders/${number}`);
+  await page.getByRole("button", { name: "اطبع ثانية" }).click();
+  await page.waitForLoadState("networkidle");
+  await label.click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto(`/orders/new?saved=${number}`);
 
   // يطلب المندوب لما في هذا المتجر
   await page.getByRole("link", { name: "اطلب المندوب" }).click();
