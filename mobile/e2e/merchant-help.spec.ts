@@ -22,7 +22,8 @@ test("خدمة الزبائن تقيّم الجواب وتبلّغ عن شحنة
   await service.tap(/^طلب تختار الطلب/);
   await service.sees("أي طلب؟");
   await service.shot("help-shipments");
-  await service.tap(/مع المندوب|في مخزننا/);
+  // أي طلب ما زال في الطريق. أولها يتغير مع ساعة التشغيل
+  await service.tap(/مع المندوب|في مخزننا|خرج به|في الطريق/);
   await service.tap("ضاع أو تأخر");
   await service.shot("problem-late");
   await service.tap("أرسل المشكلة");

@@ -1,5 +1,5 @@
 /** التقارير: من سؤاله إلى تقريره، ومن الرقم إلى ما يعدّه */
-import { REPORTS, type ReportName } from "@dahab/shared";
+import { addDays, isoDayOf, periodSaid, REPORTS, type ReportName } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { ADMIN, MANAGER, openSection, shotAll } from "./helpers.ts";
 
@@ -32,10 +32,13 @@ test.describe("الإدارة", () => {
     await expect(page).toHaveURL(/from=today-1&to=today-1/);
     await expect(page.getByText(/بيوم حدوثهما، يوم \d/)).toBeVisible();
     await page.getByLabel("الأيام").selectOption("أيام أختارها");
-    await page.getByLabel("من يوم").fill("2026-12-01");
-    await page.getByLabel("إلى يوم").fill("2026-12-20");
-    await expect(page).toHaveURL(/from=2026-12-01&to=2026-12-20/);
-    await expect(page.getByText(/من 1 إلى 20 كانون الأول 2026/)).toBeVisible();
+    // الاثنان متتابعان بلا انتظار: لا يعيد الثاني الأول إلى ما كان
+    const month = addDays(`${isoDayOf(new Date()).slice(0, 7)}-01`, -1).slice(0, 7);
+    const [from, to] = [`${month}-03`, `${month}-20`];
+    await page.getByLabel("من يوم").fill(from);
+    await page.getByLabel("إلى يوم").fill(to);
+    await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}`));
+    await expect(page.getByText(periodSaid(from, to))).toBeVisible();
     await page.getByLabel("المكان").selectOption({ label: "فرع النجف" });
     await expect(page).toHaveURL(/branchId=7/);
     await expect(page.getByRole("row")).toHaveCount(2);

@@ -391,9 +391,10 @@ test("حسابي: أيام مندوب يعمل منذ مدة", async ({ browser 
   await courier.tap("نقدي");
   // أول الشهر أيامه كلها في الشهر الماضي
   const older = courier.page.getByRole("button", { name: "عرض الأقدم" });
-  await expect(older.or(courier.page.getByText("عمولة", { exact: true })).first()).toBeVisible();
+  const day = courier.page.getByRole("button", { name: /عمولة/ });
+  await expect(older.or(day).first()).toBeVisible();
   if (await older.isVisible()) await courier.tap("عرض الأقدم");
-  await courier.sees("عمولة");
+  await expect(day.first()).toBeVisible();
   await courier.shot("courier-account");
   await courier.tap("حسابي");
   await courier.shot("courier-me");

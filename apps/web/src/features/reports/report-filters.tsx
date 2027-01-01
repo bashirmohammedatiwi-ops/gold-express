@@ -41,7 +41,7 @@ export function PeriodPicker({
 }: {
   from: string;
   to: string;
-  onChange: (days: { from: string; to: string }) => void;
+  onChange: (days: { from?: string; to?: string }) => void;
 }) {
   const ready = periods();
   const known = ready.find(([, first, last]) => first === from && last === to)?.[0];
@@ -55,6 +55,8 @@ export function PeriodPicker({
         value={isCustom ? CUSTOM : known}
         onChange={({ target }) => {
           setChoosing(target.value === CUSTOM);
+          // ما يختاره أيام ثابتة، فلا يبقى أحد الطرفين «أمس» في رابط محفوظ
+          if (target.value === CUSTOM) onChange({ from: first, to: last });
           const [, start, end] = ready.find(([label]) => label === target.value) ?? [];
           if (start && end) onChange({ from: start, to: end });
         }}
@@ -66,19 +68,20 @@ export function PeriodPicker({
       </FilterSelect>
       {isCustom && (
         <>
+          {/* كل حقل يرسل يومه وحده: من غيّر الاثنين بسرعة لا يرجع الأول إلى ما كان */}
           <FilterDate
             label="من يوم"
             value={first}
             min={addDays(last, 1 - REPORT_DAYS)}
             max={last}
-            onChange={({ target }) => target.value && onChange({ from: target.value, to: last })}
+            onChange={({ target }) => target.value && onChange({ from: target.value })}
           />
           <FilterDate
             label="إلى يوم"
             value={last}
             min={first}
             max={isoDate()}
-            onChange={({ target }) => target.value && onChange({ from: first, to: target.value })}
+            onChange={({ target }) => target.value && onChange({ to: target.value })}
           />
         </>
       )}
