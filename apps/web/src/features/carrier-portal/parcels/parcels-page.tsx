@@ -28,7 +28,7 @@ import {
   textLink,
 } from "@/components/ui";
 import { useFilters, useSearchText } from "@/lib/filters";
-import { formatMoment, formatNumber, namedDay } from "@/lib/format";
+import { formatMoment, formatNumber, toDay } from "@/lib/format";
 import { NotFromHere } from "../home-page";
 import { portalHomeQuery, portalParcelsQuery, useCarrierUser } from "../queries";
 import { CarrierPage } from "../shell/page";
@@ -200,7 +200,7 @@ export function LastNews({ parcel }: { parcel: PortalParcel }) {
   if (!said) return <span className="text-muted">لا خبر بعد</span>;
   const detail = [
     said.reason && reasonText(said.reason),
-    said.saying === "postponed" && postponedTo && `إلى ${namedDay(postponedTo)}`,
+    said.saying === "postponed" && postponedTo && `إلى ${toDay(postponedTo)}`,
     formatMoment(said.at),
   ];
   return (

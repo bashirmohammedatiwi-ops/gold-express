@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge, Button, Dot, type DotTone, Panel, PanelTitle, Row, Rows } from "@/components/ui";
 import { OperationDialog } from "@/features/shipments/operation-dialog";
-import { formatMoney, formatNumber, namedDay } from "@/lib/format";
+import { formatMoney, formatNumber, toDay } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { worksAt } from "@/lib/work";
 
@@ -114,7 +114,7 @@ const detailOf = (s: HeldShipmentRow): string =>
     formatMoney(s.codAmount),
     `اليوم ${formatNumber(s.dayNumber)} معه`,
     s.isExtended && "مُددت",
-    s.postponedTo && `مؤجلة إلى ${namedDay(s.postponedTo)}`,
+    s.postponedTo && `مؤجلة إلى ${toDay(s.postponedTo)}`,
     reasonShown(s),
     s.mustReturn && RETURN_REASONS[s.mustReturn],
   ]

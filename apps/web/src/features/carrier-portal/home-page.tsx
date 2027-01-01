@@ -106,7 +106,7 @@ function Next({ home: { counts, asked }, mayTell }: { home: PortalHome; mayTell:
     },
     {
       ...{ count: asked, icon: FileDiff, href: "/reconciliation" },
-      title: `${counted(asked, "gap")} في المطابقة تنتظر جوابكم`,
+      title: `${counted(asked, "gap")} في المطابقة بانتظار جوابكم`,
       detail: "سألناكم عنها، والتسوية بعدها أسهل",
     },
   ].filter(({ count }) => count > 0);
