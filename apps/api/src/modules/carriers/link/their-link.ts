@@ -24,6 +24,7 @@ import {
   saveCarrier,
   saveParcel,
   saveTheirNumber,
+  waitForOrderOf,
 } from "../carrier-file.ts";
 import type { NewsReader } from "../carrier-news.ts";
 import { start } from "../reconciliation/reconciliation.service.ts";
@@ -137,6 +138,7 @@ export class TheirLink {
       .orderBy(desc(carrierParcels.id))
       .limit(1);
     if (!parcel) return { result: "not_found", message: null };
+    await waitForOrderOf(tx, parcel.id);
     await lockParcel(tx, parcel.id);
     if (theirs !== null && theirs !== parcel.number) {
       await saveTheirNumber(tx, parcel.shipmentId, theirs);

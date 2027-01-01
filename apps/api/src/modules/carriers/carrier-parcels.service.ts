@@ -17,7 +17,7 @@ import { AppError, notFound } from "../../lib/errors.ts";
 import { PAGE, pageOf } from "../../lib/page.ts";
 import { branchNameOf, inBranches } from "../../lib/scope.ts";
 import { IS_SILENT } from "./carrier-figures.ts";
-import { carrierOf } from "./carrier-file.ts";
+import { carrierOf, waitForOrderOf } from "./carrier-file.ts";
 import type { NewsReader } from "./carrier-news.ts";
 import { correctPart, isAskingMerchant } from "./partial-refusal.ts";
 
@@ -112,6 +112,7 @@ export class CarrierParcelsService {
         .orderBy(desc(carrierParcels.id))
         .limit(1);
       if (!parcel || !can(actor, "shipments.follow_up")) throw notFound("الشحنة عند هذه الشركة");
+      await waitForOrderOf(tx, parcel.id);
       await correctPart(tx, actor, parcel.shipmentId, { meaning, note: said.note });
       const outcome = await this.#news.tell(
         tx,

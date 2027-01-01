@@ -26,6 +26,7 @@ import { expectPhotos } from "../delivery-proof/shipment-photos.service.ts";
 import { carriedBy } from "../manifests/carried.ts";
 import type { OfflineRecord } from "../shipments/operation-effects.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import { lockShipment, type ShipmentRow } from "../shipments/shipment-row.ts";
 
@@ -119,6 +120,7 @@ export class CourierResultsService {
     if (new Set(photos).size < shotsFor(rest.reason).length) {
       throw new AppError(409, "needs_photos", "صوّرها أولاً، فقضيتها تُفتح على هذه الصور");
     }
+    if (operation === "deliver") await waitForOrder(tx, number);
     const row = await lockShipment(tx, actor, number);
     await expectPhotos(tx, actor, row, photos);
     // ساعة هاتف متأخرة لا تجعل النتيجة قبل أن تخرج الشحنة معه

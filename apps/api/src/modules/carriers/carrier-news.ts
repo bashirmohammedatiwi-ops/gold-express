@@ -32,6 +32,7 @@ import {
   lockParcel,
   type ParcelRow,
   saveParcel,
+  waitForOrderOf,
 } from "./carrier-file.ts";
 import { sayingOf } from "./carrier-saying.ts";
 import { isDecidedPart } from "./partial-refusal.ts";
@@ -267,8 +268,11 @@ async function meaningOf(tx: Tx, carrierId: number, code: string) {
 type Found = Pick<About, "parcel" | "row">;
 
 /** ما لا نعرف معناه يبقى عند السطر الذي جاء برقمه */
-const lockAbout = async (tx: Tx, parcelId: number, said: CarrierStatusMeaning | null) =>
-  lockParcel(tx, said ? await parcelOfNews(tx, parcelId, said.meaning) : parcelId);
+async function lockAbout(tx: Tx, parcelId: number, said: CarrierStatusMeaning | null) {
+  const id = said ? await parcelOfNews(tx, parcelId, said.meaning) : parcelId;
+  await waitForOrderOf(tx, id);
+  return lockParcel(tx, id);
+}
 
 const isDelivered = ({ parcel, row }: Found): boolean =>
   parcel.status === "ended" && row.status === "delivered";

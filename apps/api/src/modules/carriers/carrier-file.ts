@@ -9,6 +9,7 @@ import {
   shipments,
 } from "../../db/schema/index.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type CarrierRecord = typeof carriers.$inferSelect & { name: string };
@@ -77,6 +78,18 @@ export const saveTheirNumber = (tx: Tx, shipmentId: number, carrierNumber: strin
 
 /** قائمتها قبل شحناتها. لا يمنع إضافة شحنة إلى القائمة */
 export const BATCH_LOCK = "no key update";
+
+/** قبل lockParcel لمن يصل إليه خبر: التسليم يأخذ أجرة الطلب من طرد آخر. راجع waitForOrder */
+export async function waitForOrderOf(tx: Tx, parcelId: number): Promise<void> {
+  await elevated(tx, async () => {
+    const [found] = await tx
+      .select({ number: shipments.number })
+      .from(carrierParcels)
+      .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
+      .where(eq(carrierParcels.id, parcelId));
+    if (found) await waitForOrder(tx, found.number);
+  });
+}
 
 /** قائمتها إن كانت تنتظر فيها، ثم الشحنة، ثم سطرها: بهذا الترتيب دائماً */
 export async function lockParcel(

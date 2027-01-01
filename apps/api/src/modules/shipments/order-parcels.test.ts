@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { CourierAppDay, CourierResultAnswer, OwnShipment, Shipment } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { giveTo, startCarrier } from "../../../test/carrier.ts";
 import { createMerchantApp } from "../../../test/merchant-app.ts";
 import { balances, countCash, resetMoney } from "../../../test/money.ts";
 
@@ -527,21 +528,58 @@ describe("زبون واحد", () => {
         w.call(w.cookies.najafStore, "PATCH", `/api/shipments/${number}`, { address }),
     ));
 
-  test("يسلّم المندوب طرداً ويغيّر الموظف عنوان الذي عليه الأجرة في اللحظة نفسها: ينجح الاثنان", async () => {
+  /** تسليم طرد، وتغيير عنوان الذي عليه الأجرة، في اللحظة نفسها */
+  const raceDelivery = async (
+    pair: () => Promise<string[]>,
+    give: (number: string) => Promise<{ statusCode: number; body: string }>,
+  ) => {
     for (let round = 0; round < 12; round++) {
-      const [one = "", two = ""] = await out([10_000, 60_000]);
+      const [one = "", two = ""] = await pair();
       const both = await Promise.all([
-        deliver(one, 10_000),
+        give(one),
         w.call(w.cookies.admin, "POST", `/api/shipments/${two}/changes`, {
           ...{ requestId: randomUUID(), asker: "customer", kind: "address", value: "قرب الجسر" },
           reason: null,
         }),
       ]);
-      expect(both.filter(({ statusCode }) => statusCode >= 300).map(({ body }) => body)).toEqual(
-        [],
-      );
-      expect(await fees(one, two)).toEqual([FEE, 0]);
+      expect(both.filter((one) => one.statusCode >= 300).map((one) => one.body)).toEqual([]);
+      expect(await w.get(one)).toMatchObject({ status: "delivered", fee: FEE });
+      expect(await w.get(two)).toMatchObject({ address: "قرب الجسر", fee: 0 });
     }
+  };
+
+  test("يُسلَّم طرد ويغيّر الموظف عنوان الذي عليه الأجرة في اللحظة نفسها: ينجح الاثنان", () =>
+    raceDelivery(
+      () => out([10_000, 60_000]),
+      (number) => deliver(number, 10_000),
+    ));
+
+  test("ومن تطبيق المندوب", () =>
+    raceDelivery(
+      () => out([10_000, 60_000]),
+      (number) => {
+        const now = new Date().toISOString();
+        const result = { requestId: randomUUID(), number, result: "deliver", collected: 10_000 };
+        return w.call(courier, "POST", "/api/courier-app/results", {
+          ...{ sentAt: now, results: [{ ...result, at: now, knownAt: now }] },
+        });
+      },
+    ));
+
+  test("ومن خبر شركة التوصيل", async () => {
+    const id = await startCarrier(w, "manual");
+    await raceDelivery(
+      async () => {
+        const numbers = await arrived([10_000, 60_000]);
+        await giveTo(w, id, ...numbers);
+        return numbers;
+      },
+      (number) =>
+        w.call(w.cookies.manager, "POST", `/api/carriers/${id}/results`, {
+          ...{ requestId: randomUUID(), number, meaning: "delivered", reason: null },
+          ...{ postponedTo: null, amount: null, note: null },
+        }),
+    );
   });
 
   test("ومثلهما تغييران بعد الاستلام، وتغيير مع إضافة طرد", async () => {
