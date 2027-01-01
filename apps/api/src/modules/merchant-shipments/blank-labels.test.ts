@@ -72,6 +72,25 @@ test("رقم طرد واحد، بلا طباعة ثانية أو إتاحة ال
   expect((await m.owner.call("POST", create, m.body({ labelNumber }))).statusCode).toBe(409);
 });
 
+test("تعديل طلب على ملصق جاهز لا يطلب طبعه: ليس عليه إلا الرقم. والملصق العادي يُطلب", async () => {
+  const {
+    numbers: [labelNumber = ""],
+  } = await issue(randomUUID(), null, 1);
+  const ready = await m.owner.must<OwnShipment>("POST", create, m.body({ labelNumber }));
+  const plain = await m.create();
+  await m.owner.must("POST", "labels/printed", { numbers: [plain] });
+  const address = "خلف المستشفى";
+  for (const number of [ready.number, plain]) {
+    await b.must(b.cookies.admin, "PATCH", `/api/shipments/${number}`, { address });
+  }
+  expect((await m.open(labelNumber)).isPrinted).toBe(true);
+  expect((await m.open(plain)).isPrinted).toBe(false);
+  const { requestId: _, storeId: __, ...fields } = m.body({ codAmount: 70_000 });
+  await m.owner.must("PUT", `shipments/${labelNumber}`, fields);
+  expect(await m.open(labelNumber)).toMatchObject({ codAmount: 70_000, isPrinted: true });
+  expect(await m.numbers("mark=unprinted")).not.toContain(labelNumber);
+});
+
 test("التراجع عن الحجز عند الرفض، وموظف واحد يربط الورقة عند التزامن", async () => {
   const {
     numbers: [labelNumber, second],
