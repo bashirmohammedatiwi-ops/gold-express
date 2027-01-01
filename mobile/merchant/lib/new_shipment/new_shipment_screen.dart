@@ -251,18 +251,20 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     _start(_empty(), const Uuid().v4(), at: _Step.saved);
   }
 
-  /// null: انقطع الإنترنت، فبقي في الهاتف ويُرسل وحده
+  /// null: لم يصل، فبقي في الهاتف ويُرسل وحده. انقطع الإنترنت، أو انتهت جلسته وهو يكتب فيُرسل
+  /// حين يدخل. وقد تُغلق هذه الشاشة قبل الرد، فنعرف كاتبه ورقم إرساله من قبل الإرسال
   Future<OwnShipment?> _send(Map<String, Object?> shipment) async {
     final kept = ref.read(keptShipmentsProvider.notifier);
+    final written = KeptShipment.by(widget.now, shipment);
     try {
       final saved = OwnShipment.fromJson(
         await ref.read(apiProvider).post('/merchant-app/shipments', shipment),
       );
-      await kept.drop(_requestId);
+      await kept.drop(written.requestId);
       return saved;
     } on ApiFailure catch (failure) {
-      if (failure.status != 0) rethrow;
-      await kept.keep(KeptShipment.by(ref.read(nowProvider), shipment));
+      if (failure.status != 0 && failure.status != 401) rethrow;
+      await kept.keep(written);
       return null;
     }
   }

@@ -37,6 +37,9 @@ class FakeServer {
   /// ما بعد «?» في آخر قراءة لكل مسار
   final Map<String, Map<String, String>> queries = {};
 
+  /// رد يتأخر حتى يُفتح له، ليتغير شيء وهو في الطريق
+  final Map<String, Future<void>> hold = {};
+
   /// ما تلتقطه الكاميرا بالترتيب
   final List<TakenPhoto> camera = [];
 
@@ -63,6 +66,7 @@ class FakeServer {
     };
     received.add((call, body));
     queries[call] = request.url.queryParameters;
+    if (hold[call] case final held?) await held;
     final reply = answers[call] ?? firstReads[call];
     // خادم سابق لا يعرف اقتراحات البلاغ الاختيارية. الرد الصريح يسبق هذا البديل.
     if (reply == null && RegExp(r'^GET /shipments/[^/]+/help$').hasMatch(call)) {

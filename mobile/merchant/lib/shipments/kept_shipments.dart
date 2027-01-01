@@ -142,8 +142,8 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<_Sent> _send(KeptShipment one) async {
     final me = ref.read(meProvider);
-    // لم نعرف بعد من دخل
-    if (!me.hasValue) return _Sent.noConnection;
+    // لم نعرف بعد من دخل. ومن يدخل الآن ما زال الجواب القديم «لا أحد» ظاهراً حتى يصل الجديد
+    if (me.isLoading || !me.hasValue) return _Sent.noConnection;
     if (me.value?.current?.memberId != one.memberId) return _toOwner(one, null);
     try {
       await ref.read(apiProvider).post('/merchant-app/shipments', one.shipment);

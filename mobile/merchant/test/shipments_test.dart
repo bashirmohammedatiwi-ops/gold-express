@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:merchant/session/gate.dart';
+import 'package:merchant/session/me.dart';
 
 import 'fake_server.dart';
 import 'writing.dart';
@@ -432,6 +436,63 @@ void main() {
       expect(sent['shipment'], server.lastTo('POST /shipments'));
       await wait(tester);
       expect(server.received.where((one) => one.$1 == 'POST /late-shipments'), hasLength(1));
+    });
+
+    testWidgets('انتهت جلسته وهو يكتب: يبقى ما كتبه، ويُرسل حين يدخل', (tester) async {
+      var isIn = true;
+      const ended = Refusal(401, 'unauthenticated', 'انتهت الجلسة');
+      answers['GET /me'] = (_) => isIn ? me(job: 'order_entry', powers: []) : ended;
+      answers['POST /late-shipments'] = (_) => const Refusal(409, 'still_working', 'ادخل');
+      answers['POST /auth/login'] = (_) {
+        isIn = true;
+        return login();
+      };
+      send = (_) {
+        isIn = false;
+        return ended;
+      };
+      final server = FakeServer(answers);
+      await open(tester, server);
+      await pasteMessage(tester, 'رسالة');
+      await press(tester, 'احفظ الطلب');
+      expect(find.text('كلمة السر'), findsOneWidget);
+      expect(find.textContaining('طلبات لم تُرسل بعد: 1'), findsOneWidget);
+      final written = server.lastTo('POST /shipments');
+      var received = 0;
+      send = (_) {
+        received++;
+        return shipmentFile();
+      };
+      await press(tester, 'دخول');
+      expect(received, 1);
+      expect(server.allTo('POST /shipments'), everyElement(written));
+      expect(find.textContaining('لم تُرسل بعد'), findsNothing);
+    });
+
+    testWidgets('انتقل إلى عمل آخر والحفظ جارٍ: الطلب باسم من كتبه', (tester) async {
+      final reply = Completer<void>();
+      var member = 1;
+      answers['GET /me'] = (_) {
+        final Json now = me(job: 'order_entry', powers: []);
+        return {
+          ...now,
+          'current': {...now['current'] as Json, 'memberId': member, 'writerPass': 'pass-$member'},
+        };
+      };
+      final server = FakeServer(answers)..hold['POST /shipments'] = reply.future;
+      await open(tester, server);
+      await pasteMessage(tester, 'رسالة');
+      await tester.tap(find.text('احفظ الطلب'));
+      await tester.pump();
+      member = 2;
+      ProviderScope.containerOf(tester.element(find.byType(Gate))).invalidate(meProvider);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      reply.complete();
+      await tester.pumpAndSettle();
+      final saved = await const FlutterSecureStorage().read(key: 'kept_shipments');
+      expect(saved, contains('"memberId":1'));
+      expect(saved, contains('pass-1'));
     });
 
     testWidgets('خرج بنفسه: تبقى حتى يدخل، ولا نسأل عنها كل مرة', (tester) async {
