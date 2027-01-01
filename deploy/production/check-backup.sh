@@ -109,4 +109,12 @@ check photo-missing failed
 check photo-source-error failed
 check photo-copy-error failed
 check photo-sync-error failed sync
+# من على الخادم يرى أوامر ما يعمل كلها، فكلمة النسخ لا تُكتب في أمر. والوقت الخاطئ يوقفه قبل أن يحتاج قاعدة
+mkdir "$room/bin"
+printf '#!/bin/sh\necho "$*" >>"%s/commands"\ncat >"%s/typed"\n' "$room" "$room" >"$room/bin/rclone"
+chmod +x "$room/bin/rclone"
+if BACKUP_PASSWORD=the-copy-password PATH="$room/bin:$PATH" \
+  "$BASH" "$(dirname "$0")/db/backup.sh" check-time nonsense </dev/null >/dev/null 2>&1; then exit 1; fi
+if grep -q the-copy-password "$room/commands"; then echo 'the backup password is in a command' >&2 && exit 1; fi
+grep -qx the-copy-password "$room/typed"
 echo 'ok: recovery results, photo inventory and failure signals'

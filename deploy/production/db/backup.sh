@@ -270,7 +270,8 @@ case ${1:-} in
 esac
 
 export RCLONE_CONFIG_COPY_PASSWORD
-RCLONE_CONFIG_COPY_PASSWORD=$(rclone obscure "$BACKUP_PASSWORD")
+# تُقرأ ولا تُكتب في الأمر، فلا يراها من يعرض البرامج العاملة
+RCLONE_CONFIG_COPY_PASSWORD=$(rclone obscure - <<<"$BACKUP_PASSWORD")
 # الصور عندنا: مخزن خارجي إذا كُتب عنوانه، وإلا مجلد السيرفر
 photos=/data/photos
 if [[ -n ${BUCKET_URL:-} ]]; then
