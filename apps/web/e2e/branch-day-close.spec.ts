@@ -44,7 +44,7 @@ test("اعتماد الصندوق وحده لا يسمح بتسجيل انقطا
   await page.goto("/branch-days");
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /أنه.*يوم/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "لم يرجع" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "سجّل أنه لم يرجع" })).toHaveCount(0);
   await expect(page.getByRole("link", { name })).toHaveCount(0);
   expect(calls).toContain("/api/branch-day");
   expect(calls).toContain("/api/branch-days");
@@ -60,7 +60,7 @@ test("صاحب قرار الفروق مع قراءة المال يفتح قضي�
   await page.goto("/branch-days");
   await expect(page.getByRole("link", { name })).toBeVisible();
   await expect(page.getByRole("button", { name: /أنه.*يوم/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "لم يرجع" }).click();
+  await page.getByRole("button", { name: "سجّل أنه لم يرجع" }).click();
   const dialog = page.getByRole("dialog");
   const note = "اتصلنا بالمندوب ولم يجب";
   await dialog.getByRole("textbox").fill(note);

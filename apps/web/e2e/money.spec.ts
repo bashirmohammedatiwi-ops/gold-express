@@ -167,7 +167,7 @@ test("التوريد ينتظر شاهديه، وإذا تحرك الصندوق 
 
 test("صندوق الغائب يعدّه المدير، ويشهد عليه غيره من حسابه", async ({ browser }) => {
   const manager = await openAs(browser, MANAGER.session, "/branch-days");
-  await manager.getByRole("button", { name: "صاحبه غائب" }).first().click();
+  await manager.getByRole("button", { name: "عدّه عن صاحبه الغائب" }).first().click();
   await writeNotes(manager, 260_000);
   await shot(manager, "absent-box-count");
   await manager.getByRole("dialog").getByRole("button", { name: "ثبّت العدّ" }).click();
