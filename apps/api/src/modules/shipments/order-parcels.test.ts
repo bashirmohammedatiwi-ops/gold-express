@@ -501,4 +501,57 @@ describe("زبون واحد", () => {
     expect(await fees(one, two)).toEqual([FEE, 0]);
     expect((await w.get(two)).areaName).toBe("العشار");
   });
+
+  /** طردا طلب واحد في اللحظة نفسها، مرات. جواب واحد بـ«أعد المحاولة» يعني أن كلاً منهما انتظر الآخر */
+  const race = async (
+    pair: () => Promise<[string, string]>,
+    change: (number: string, address: string) => Promise<{ statusCode: number; body: string }>,
+  ) => {
+    const refused: string[] = [];
+    for (let round = 0; round < 12; round++) {
+      const [one, two] = await pair();
+      const both = await Promise.all([change(one, "قرب السوق"), change(two, "قرب الجسر")]);
+      refused.push(...both.filter(({ statusCode }) => statusCode >= 300).map(({ body }) => body));
+      expect(refused).toEqual([]);
+      // آخرهما يغلب في الطردين، فلا يبقى زبون واحد بعنوانين
+      const [a, b] = [await w.get(one), await w.get(two)];
+      expect(a.address).toBe(b.address);
+      expect(a.events.filter(({ type }) => type === "edit" || type === "change")).toHaveLength(2);
+    }
+  };
+
+  test("موظفان يعدّلان طردين من طلب واحد معاً: يُحفظ الاثنان ولا يُطلب من أحد أن يعيد", () =>
+    race(
+      async () => (await order([10_000, 60_000])) as [string, string],
+      (number, address) =>
+        w.call(w.cookies.najafStore, "PATCH", `/api/shipments/${number}`, { address }),
+    ));
+
+  test("ومثلهما تغييران بعد الاستلام، وتغيير مع إضافة طرد", async () => {
+    await race(
+      async () => (await arrived([10_000, 60_000])) as [string, string],
+      (number, address) =>
+        w.call(w.cookies.admin, "POST", `/api/shipments/${number}/changes`, {
+          ...{ requestId: randomUUID(), asker: "customer", kind: "address", value: address },
+          reason: null,
+        }),
+    );
+    for (let round = 0; round < 12; round++) {
+      const [, two = ""] = await order([10_000, 60_000]);
+      const both = await Promise.all([
+        w.call(w.cookies.najafStore, "PATCH", `/api/shipments/${two}`, { address: "قرب السوق" }),
+        w.call(w.cookies.najafStore, "POST", `/api/shipments/${two}/parcels`, {
+          ...{ requestId: randomUUID(), codAmount: 5000, declaredValue: null, pieces: 1 },
+          ...{ description: null },
+        }),
+      ]);
+      expect(both.map(({ statusCode }) => statusCode)).toEqual([200, 201]);
+      const addresses = [await w.get(two), ...(await w.get(two)).siblings];
+      const { rows } = await w.owner.query(
+        "select distinct address from shipments where number = any($1)",
+        [addresses.map(({ number }) => number)],
+      );
+      expect(rows).toEqual([{ address: "قرب السوق" }]);
+    }
+  });
 });

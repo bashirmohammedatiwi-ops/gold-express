@@ -20,6 +20,7 @@ import { currentValue, situationOf } from "../changes/change-facts.ts";
 import { openChangesOf } from "../changes/change-file.ts";
 import type { OwnChangesService } from "../changes/own-changes.service.ts";
 import { lockOwn } from "../merchant-shipments/own-shipment-row.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import { recordEvent, type ShipmentRow, signedBy } from "../shipments/shipment-row.ts";
 import { changeIn, saidBy, type WantedChange } from "./answers.ts";
 import { ApiProblem } from "./api-problem.ts";
@@ -33,6 +34,7 @@ export async function answerLive(
   { number, answer, meta }: { number: string; answer: ApiAnswerInput; meta: RequestMeta },
   changes: Pick<OwnChangesService, "askIn">,
 ): Promise<ApiAnswered["result"]> {
+  await waitForOrder(tx, number);
   const row = await lockOwn(tx, member, number);
   if (row.status === "new") throw new ApiProblem(409, "still_yours");
   const wanted = changeIn(answer);

@@ -2,6 +2,7 @@
 
 import {
   type Branch,
+  blocking,
   branchStateLabel,
   can,
   isPlainlyWorking,
@@ -15,16 +16,22 @@ import { Page } from "@/components/page";
 import { ButtonLink, ListState, More, Notice, Panel, PanelTitle } from "@/components/ui";
 import { WaitingReports } from "@/features/couriers/courier-reports";
 import { DayTable } from "@/features/home/day-table";
-import { lostConnection, newHealth, OfflineDecisions } from "@/features/home/decision-health";
+import {
+  lostConnection,
+  newHealth,
+  OfflineDecisions,
+  track,
+} from "@/features/home/decision-health";
 import { DecisionList } from "@/features/home/decision-list";
 import { WeekChart } from "@/features/home/week-chart";
 import { formatDay, formatNumber } from "@/lib/format";
-import { branchesQuery, overviewQuery, useMe } from "@/lib/queries";
+import { branchesQuery, branchNeedsQuery, overviewQuery, useMe } from "@/lib/queries";
 import { useBranchDecisions } from "./branch-decisions";
 import { BranchHeadline } from "./branch-headline";
 import { CouriersPanel } from "./couriers-panel";
 import { DaySteps } from "./day-steps";
 import { OpeningPanel } from "./opening-panel";
+import { StartList } from "./start-list";
 import { StationList } from "./station-list";
 
 /** يوم الفرع. المدير يراه رئيسيته، والإدارة تفتح الصفحة نفسها من قائمة الفروع */
@@ -90,7 +97,7 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
       )}
       {isWaiting && !query.isError ? (
         <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
-          <OpeningPanel branch={branch} />
+          <OpeningPanel branch={branch} isHome={home} />
           <StationList branchId={branchId} />
         </div>
       ) : data ? (
@@ -100,7 +107,7 @@ export function BranchBoard({ branchId, home = false }: { branchId: number; home
             <DayTable data={data} title="اليوم" />
           </>
         ) : (
-          <BranchDay data={data} branchId={branchId} />
+          <BranchDay data={data} branchId={branchId} branch={branch} home={home} />
         )
       ) : (
         <Panel>
@@ -121,15 +128,39 @@ const describe = (b: Branch) =>
     .filter(Boolean)
     .join("، ");
 
+const STAFF_DECISIONS = new Set(["couriers", "manager"]);
+
 /** الآن: ثلاثة أمور على الأكثر. ثم اليوم: خطواته وأرقامه. وما يُراجع عند الحاجة مطوي */
-function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
-  const mayBrowse = can(useMe(), "branches.read");
+function BranchDay({
+  data,
+  branchId,
+  branch,
+  home,
+}: {
+  data: Overview;
+  branchId: number;
+  branch: Branch | undefined;
+  home: boolean;
+}) {
+  const me = useMe();
+  const mayBrowse = can(me, "branches.read");
   const health = newHealth();
-  const decisions = useBranchDecisions(health, data, branchId);
+  // في الرئيسية لمديره، لا لكل من يبدأ يومه منها. وفي صفحته لكل من يفتحها
+  const showsStart = !!branch?.isActive && (!home || can(me, "users.write"));
+  const needsQuery = useQuery({ ...branchNeedsQuery(branchId), enabled: showsStart });
+  track(health, "بداية الفرع", showsStart, needsQuery);
+  const needs = showsStart && !needsQuery.isError ? needsQuery.data : undefined;
+  const isStarting = !!needs && blocking(needs.missing).length > 0;
+  const decisions = useBranchDecisions(health, data, branchId).filter(
+    // القائمة فوقه تقول من ينقص الفرع، فلا يُقال مرتين
+    ({ key }) => !isStarting || !STAFF_DECISIONS.has(key),
+  );
+  const start = branch && needs && <StartList {...{ branch, needs }} isHome={home} />;
   const partial = newSystemOnly(data.twoSystems);
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
+      {isStarting && start}
       <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">
         <Panel>
           <PanelTitle>الآن</PanelTitle>
@@ -143,6 +174,8 @@ function BranchDay({ data, branchId }: { data: Overview; branchId: number }) {
           )}
         </DayTable>
       </div>
+      {/* فرع يعمل: عمل يومه يسبق نصائح بدايته */}
+      {!isStarting && start}
       {mayBrowse && (
         <More lazy label="المندوبون والمحطات">
           <div className="grid items-start gap-4.5 xl:grid-cols-[1.3fr_1fr]">

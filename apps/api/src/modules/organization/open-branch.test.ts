@@ -248,8 +248,8 @@ describe("ما ينقصه قبل أن يبدأ", () => {
     const { id } = await opened(data({ phone: null }));
     const all = await needs(id);
     expect(all.missing).toEqual([
-      ...["manager", "store", "cashier", "courier"],
-      ...["routes", "areas", "prices", "phone", "emergency"],
+      ...["manager", "store", "cashier", "courier", "areas", "prices"],
+      ...["covered", "commission", "box", "merchants", "routes", "phone", "emergency"],
     ]);
     expect((await w.call(w.cookies.manager, "GET", `/api/branches/${id}/needs`)).statusCode).toBe(
       404,
@@ -260,7 +260,9 @@ describe("ما ينقصه قبل أن يبدأ", () => {
     }
     const route = { ...ROUTE, driverId: null, fromBranchId: id, toBranchId: w.najaf.id };
     await w.must(w.cookies.admin, "POST", "/api/branch-routes", { ...route, bothWays: false });
-    expect(blocking((await needs(id)).missing)).toEqual(["routes", "areas", "prices"]);
+    expect(blocking((await needs(id)).missing)).toEqual(["areas", "prices"]);
+    // طريق واحد لا يكفي: ما يخرج منه ولا يرجع إليه
+    expect((await needs(id)).missing).toContain("routes");
     const back = { ...route, fromBranchId: w.najaf.id, toBranchId: id, bothWays: false };
     await w.must(w.cookies.admin, "POST", "/api/branch-routes", back);
 
@@ -268,7 +270,8 @@ describe("ما ينقصه قبل أن يبدأ", () => {
     const area = { governorate: "karbala", name: "طويريج", isCenter: false, branchId: id };
     await w.must(w.cookies.admin, "POST", "/api/areas", area);
     expect(await needs(id)).toMatchObject({
-      ...{ missing: ["prices", "phone", "emergency"], areas: 1, unpriced: 1 },
+      missing: ["prices", "covered", "box", "merchants", "phone", "emergency"],
+      ...{ areas: 1, unpriced: 1, uncovered: 1, unpaid: [] },
     });
     await w.must(w.cookies.admin, "POST", "/api/prices", {
       ...{ priceListId: null, originBranchId: null, governorate: "karbala", isCenter: false },
@@ -276,7 +279,109 @@ describe("ما ينقصه قبل أن يبدأ", () => {
     });
     const ready = await needs(id);
     expect(blocking(ready.missing)).toEqual([]);
-    expect(ready.missing).toEqual(["phone", "emergency"]);
+    expect(ready.missing).toEqual(["covered", "box", "merchants", "phone", "emergency"]);
+  });
+
+  /** فرع يعمل بفريقه ومنطقة، ولم يُكمل نصائحه */
+  const working = async () => {
+    const { id } = await opened(
+      data({
+        ...{ stage: "working", phone: null },
+        newAreas: [{ governorate: "karbala", name: `حي ${next++}`, isCenter: false }],
+      }),
+    );
+    const add = (role: string) => w.addPerson(role, "branch", { branchId: id });
+    const [manager, accountant, courier] = [
+      await add("branch_manager"),
+      await add("accountant"),
+      await add("courier"),
+    ];
+    const area = (await get<Area[]>("/api/areas")).find(({ branchId }) => branchId === id);
+    if (!area) throw new Error("no area in the new branch");
+    return {
+      ...{ id, manager: await w.signIn(manager), cashier: await w.signIn(accountant), courier },
+      ...{ areaId: area.id, missing: async () => (await needs(id)).missing },
+    };
+  };
+
+  test("كل نصيحة تختفي وحدها حين يُفعل ما تطلبه من شاشته، والقائمة تفرغ في آخرها", async () => {
+    const { id, manager, cashier, courier, areaId, missing } = await working();
+    const box = { notes: {} };
+    await w.must(manager, "PUT", `/api/dispatch/areas/${areaId}`, {
+      ...{ ranked: [courier.id], others: [] },
+    });
+    expect(await missing()).toEqual(["box", "merchants", "routes", "phone", "emergency"]);
+    // صندوق فارغ يُعدّ أيضاً، فيُعرف أنه بدأ من صفر
+    await w.must(cashier, "POST", "/api/box-checks", box);
+    expect(await missing()).toEqual(["merchants", "routes", "phone", "emergency"]);
+    await w.must(manager, "POST", "/api/merchants", {
+      ...{ name: "تاجر الفرع الأول", phone: phone(), branchId: id },
+      ...{ address: null, goodsType: null, allowOpen: false },
+    });
+    expect(await missing()).toEqual(["routes", "phone", "emergency"]);
+    const route = { ...ROUTE, driverId: null, fromBranchId: id, toBranchId: w.najaf.id };
+    await w.must(w.cookies.admin, "POST", "/api/branch-routes", route);
+    await change(id, { phone: "07701112233", emergencyPhone: "122" });
+    expect(await missing()).toEqual([]);
+
+    // غادر مندوب المنطقة: رجع سطره وسطر المندوب، فالفرع لا يعمل بلا مندوب
+    await w.must(w.cookies.admin, "PATCH", `/api/users/${courier.id}`, { isActive: false });
+    expect(await missing()).toEqual(["courier", "covered", "commission"]);
+  });
+
+  test("مندوب بلا أجر يُسمّى، ومن له راتب أو عمولة الفرع أو يعمل تحت غيره لا يُسأل عنه", async () => {
+    const { id, manager, courier } = await working();
+    const pay = (over: object) =>
+      w.must(manager, "PUT", `/api/couriers/${courier.id}/pay`, {
+        ...{ commission: null, rates: [], pickupPay: null, salary: null, cashLimit: null },
+        ...{ takesAtClosing: true, ...over },
+      });
+    const unpaid = async () => (await needs(id)).unpaid.map((one) => one.id);
+    expect(await unpaid()).toEqual([]);
+    await pay({ commission: 0 });
+    expect(await unpaid()).toEqual([courier.id]);
+    await pay({ commission: 0, salary: 600_000 });
+    expect(await unpaid()).toEqual([]);
+    await pay({ commission: 0, rates: [{ governorate: null, isCenter: false, fee: 1000 }] });
+    expect(await unpaid()).toEqual([]);
+    await pay({});
+    await w.must(w.cookies.admin, "PUT", "/api/work-rules", {
+      ...{ branchId: id, rules: { courierCommission: 0 }, daysOff: null, courierRates: [] },
+    });
+    expect(await unpaid()).toEqual([courier.id]);
+    await w.owner.query(
+      "insert into courier_setups (courier_id, main_courier_id) values ($1, $2) on conflict (courier_id) do update set main_courier_id = $2",
+      [courier.id, w.people.courier.id],
+    );
+    expect(await unpaid()).toEqual([]);
+  });
+
+  test("ما ليس من عمل القارئ يقول من يكمله، وما يكمله هو لا يقول شيئاً", async () => {
+    const { id, manager } = await working();
+    const { missing, doers } = await needs(id, manager);
+    expect(missing).toEqual(["covered", "box", "merchants", "routes", "phone", "emergency"]);
+    // ومعها كل دور تضيفه الشركة وله هذا العمل
+    const office = expect.arrayContaining(["الإدارة العامة"]);
+    expect(doers).toEqual({ box: ["محاسب"], routes: office, phone: office, emergency: office });
+    // الإدارة تكمل كل شيء إلا ما يُفعل في الفرع نفسه
+    expect(Object.keys((await needs(id)).doers).sort()).toEqual(["box", "covered"]);
+  });
+
+  test("من يغطي الفرع الآن يُحسب من فريقه، ولا يُحسب بعد أن تنتهي تغطيته", async () => {
+    const { id } = await opened(data());
+    await w.owner.query(
+      `insert into branch_covers (user_id, role, branch_id, starts_on, ends_on, reason, given_by,
+         given_by_name)
+       select id, 'accountant', $1, current_date - 1, current_date + 2, 'أول أسبوع', $3, 'مدير'
+       from users where id = $2`,
+      [id, w.people.courier2.id, w.people.courier.id],
+    );
+    expect((await needs(id)).missing).not.toContain("cashier");
+    await w.owner.query(
+      "update branch_covers set ends_on = current_date - 1 where branch_id = $1",
+      [id],
+    );
+    expect((await needs(id)).missing).toContain("cashier");
   });
 });
 

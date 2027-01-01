@@ -1,4 +1,4 @@
-import { BRANCH_NEED_CODES, BRANCH_NEEDS, type BranchNeed } from "@dahab/shared";
+import { BRANCH_NEEDS, type BranchNeed } from "@dahab/shared";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Row, Rows } from "@/components/ui";
@@ -16,19 +16,21 @@ const Mark = ({ isDone }: { isDone: boolean }) => (
   </span>
 );
 
-/** ما يحتاجه الفرع قبل أن يبدأ: ما اكتمل بعلامته، وما نقص وأين يُضاف */
+/** ما يحتاجه الفرع قبل أن يعمل: ما اكتمل بعلامته، وما نقص وأين يُكمل */
 export const NeedList = ({
+  needs,
   isDone,
   detailOf,
   fixOf,
 }: {
+  needs: readonly BranchNeed[];
   isDone: (need: BranchNeed) => boolean;
   /** ما يُقال عن الناقص بدل سببه */
   detailOf?: (need: BranchNeed) => ReactNode;
   fixOf?: (need: BranchNeed) => ReactNode;
 }) => (
   <Rows>
-    {BRANCH_NEED_CODES.map((need) => {
+    {needs.map((need) => {
       const { label, why } = BRANCH_NEEDS[need];
       const done = isDone(need);
       return (

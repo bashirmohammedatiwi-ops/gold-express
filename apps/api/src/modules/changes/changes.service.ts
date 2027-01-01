@@ -16,6 +16,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { AppError, forbidden, invalidField, notFound } from "../../lib/errors.ts";
 import { openCasesOf, openShipmentCase } from "../cases/shipment-cases.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import {
   hasResult,
   lockShipment,
@@ -49,6 +50,7 @@ export class ChangesService {
   /** يُنفذ الآن، وينتظر أن يؤكده من بيده الشحنة */
   ask(actor: Actor, number: string, body: ChangeBody): Promise<void> {
     return this.#db.asActor(actor, async (tx) => {
+      await waitForOrder(tx, number);
       const row = await lockShipment(tx, actor, number);
       if (await wasAsked(tx, { askedBy: actor.id }, row, body)) return;
       const before = currentValue(body.kind, row);
@@ -199,6 +201,7 @@ async function lockChange(tx: Tx, actor: Actor, id: number) {
     .innerJoin(shipments, eq(shipments.id, shipmentChanges.shipmentId))
     .where(eq(shipmentChanges.id, id));
   if (!found) throw notFound("طلب التغيير");
+  await waitForOrder(tx, found.number);
   const row = await lockShipment(tx, actor, found.number);
   const change = (await openChangesOf(tx, row.id)).find((open) => open.id === id);
   if (!change) throw new AppError(409, "already_answered", "أُجيب عن هذا التغيير أو استُبدل");

@@ -1,27 +1,16 @@
 "use client";
 
-import { type Branch, type BranchNeed, blocking, can, counted } from "@dahab/shared";
+import { type Branch, blocking, can, counted } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  Badge,
-  Button,
-  ButtonLink,
-  Dialog,
-  FormActions,
-  ListState,
-  Notice,
-  Panel,
-  PanelTitle,
-} from "@/components/ui";
+import { Button, Dialog, FormActions, ListState, Notice, Panel } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatNumber } from "@/lib/format";
 import { branchNeedsQuery, useMe, useSave } from "@/lib/queries";
 import { AreasDialog } from "./areas-dialog";
-import { NeedList } from "./need-list";
+import { StartList } from "./start-list";
 
 /** فرع لم يبدأ: ما ينقصه، وأين يُضاف كل منه، ثم زر بدايته حين يكتمل */
-export function OpeningPanel({ branch }: { branch: Branch }) {
+export function OpeningPanel({ branch, isHome }: { branch: Branch; isHome: boolean }) {
   const me = useMe();
   const query = useQuery(branchNeedsQuery(branch.id));
   const [open, setOpen] = useState<"areas" | "start">();
@@ -41,61 +30,42 @@ export function OpeningPanel({ branch }: { branch: Branch }) {
   const left = blocking(data.missing).length;
   const writes = can(me, "branches.write");
   const canChoose = writes && can(me, "prices.write");
-  const fixOf = (need: BranchNeed) => {
-    if (need === "areas")
-      return (
+  const waiting = data.areasAtOpening.length;
+  const mayStart = writes && left === 0;
+  return (
+    <StartList
+      branch={branch}
+      needs={data}
+      isHome={isHome}
+      fixOf={(need) =>
+        // منطقة تُنقل إليه قبل أن يبدأ يتوقف التوصيل إليها، فتُختار هنا وتنتقل يومها
+        need === "areas" &&
         canChoose && (
           <Button variant="secondary" onClick={() => setOpen("areas")}>
             اختر المناطق
           </Button>
         )
-      );
-    const [isMine, href] = {
-      routes: [writes, `/branches/routes?branchId=${branch.id}`],
-      prices: [can(me, "prices.write"), "/settings/prices"],
-      phone: [writes, `/branches/${branch.id}/edit`],
-      emergency: [writes, `/branches/${branch.id}/edit`],
-      staff: [can(me, "users.write"), `/users?branchId=${branch.id}`],
-    }[isStaff(need) ? "staff" : need] as [boolean, string];
-    return isMine && <ButtonLink href={href}>أضف</ButtonLink>;
-  };
-  return (
-    <Panel waiting={left === 0}>
-      <PanelTitle
-        aside={
-          <Badge tone={left > 0 ? "warn" : "good"}>
-            {left > 0 ? `بقي ${formatNumber(left)}` : "جاهز"}
-          </Badge>
-        }
-      >
-        قبل أن يبدأ الفرع
-      </PanelTitle>
-      <NeedList
-        isDone={(need) => !data.missing.includes(need)}
-        detailOf={(need) =>
-          need === "prices" && data.unpriced > 0
-            ? `بلا سعر: ${counted(data.unpriced, "area")}`
-            : undefined
-        }
-        fixOf={fixOf}
-      />
-      <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4">
-        {data.areasAtOpening.length > 0 && (
-          <p className="me-auto text-sm">
-            تنتقل إليه يوم يبدأ {counted(data.areasAtOpening.length, "area")}.
-            {canChoose && (
-              <Button variant="quiet" onClick={() => setOpen("areas")}>
-                غيّرها
-              </Button>
-            )}
-          </p>
-        )}
-        {writes && left === 0 && (
-          <Button variant="gold" onClick={() => setOpen("start")}>
-            ابدأ العمل فيه
-          </Button>
-        )}
-      </div>
+      }
+    >
+      {(waiting > 0 || mayStart) && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4">
+          {waiting > 0 && (
+            <p className="me-auto text-sm">
+              تنتقل إليه يوم يبدأ {counted(waiting, "area")}.
+              {canChoose && (
+                <Button variant="quiet" onClick={() => setOpen("areas")}>
+                  غيّرها
+                </Button>
+              )}
+            </p>
+          )}
+          {mayStart && (
+            <Button variant="gold" onClick={() => setOpen("start")}>
+              ابدأ العمل فيه
+            </Button>
+          )}
+        </div>
+      )}
       {open === "areas" && (
         <AreasDialog
           branchId={branch.id}
@@ -117,18 +87,14 @@ export function OpeningPanel({ branch }: { branch: Branch }) {
           >
             <Notice tone="neutral">
               تصله الشحنات وتخرج منه من الآن
-              {data.areasAtOpening.length > 0 &&
-                `، وتنتقل إليه ${counted(data.areasAtOpening.length, "area")} من الفروع التي توصل إليها اليوم`}
+              {waiting > 0 &&
+                `، وتنتقل إليه ${counted(waiting, "area")} من الفروع التي توصل إليها اليوم`}
               . بعد أول شحنة لا يعود إلى «لم يبدأ».
             </Notice>
             <FormActions save={save} label="ابدأ العمل فيه" onCancel={close} />
           </form>
         </Dialog>
       )}
-    </Panel>
+    </StartList>
   );
 }
-
-const STAFF = ["manager", "store", "cashier", "courier"] as const;
-const isStaff = (need: BranchNeed): need is (typeof STAFF)[number] =>
-  STAFF.some((each) => each === need);
