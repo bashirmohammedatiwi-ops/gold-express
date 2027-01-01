@@ -71,7 +71,7 @@ class _PeriodPickerState extends State<PeriodPicker> {
       initialEntryMode: DatePickerEntryMode.calendarOnly,
       firstDate: DateTime(1900),
       lastDate: DateTime.parse(today),
-      helpText: 'تاريخ إنشاء الشحنات',
+      helpText: 'تاريخ إضافة الطلبات',
       saveText: 'اختيار',
       initialDateRange: DateTimeRange(
         start: DateTime.parse(period.from),

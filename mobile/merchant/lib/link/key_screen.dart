@@ -215,7 +215,7 @@ class _KeyFileState extends ConsumerState<_KeyFile> with Submitting {
         label: 'عمله',
         title: _item.work.label,
         note: [
-          _item.work.text,
+          inOrderWords(_item.work.text),
           for (final power in _item.powers)
             if (_item.work.optional.contains(power)) power.label,
         ].join('، '),
@@ -247,12 +247,12 @@ class _Tried extends StatelessWidget {
     return AppCard(
       tone: CardTone.good,
       children: [
-        const Text('سُلّمت الشحنة التجريبية', style: Texts.title),
+        const Text('وصل الطلب التجريبي', style: Texts.title),
         Text(number, textDirection: TextDirection.ltr, textAlign: TextAlign.right),
         Text(
           hasAddress
-              ? 'أرسلنا إلى سيرفرك كل خطوة منها. انظر في السجل هل وصلت.'
-              : 'مرت بكل خطواتها. أضف عنوان الإشعارات ثم جرّب ثانية، فتصل سيرفرك كل خطوة.',
+              ? 'أرسلنا إلى سيرفرك كل خطوة منه. انظر في السجل هل وصلت.'
+              : 'مر بكل خطواته. أضف عنوان الإشعارات ثم جرّب ثانية، فتصل سيرفرك كل خطوة.',
         ),
         if (hasAddress)
           AppButton(
@@ -274,7 +274,7 @@ class _StopQuestion extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      const Text('يتوقف نظامك عن العمل معنا الآن، ولا يعود هذا المفتاح. شحناته تكمل طريقها.'),
+      const Text('يتوقف نظامك عن العمل معنا الآن، ولا يعود هذا المفتاح. طلباته تكمل طريقها.'),
       AppButton(
         'أوقفه',
         icon: LucideIcons.ban,

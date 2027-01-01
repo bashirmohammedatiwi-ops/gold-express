@@ -37,7 +37,7 @@ test("تاجر انتقل فرعه: يرى كشفه، ويعترض على سطر
 
   const openAgain = async () => {
     await owner.page.reload();
-    await owner.tap("المحفظة");
+    await owner.opensTab("المال");
     await owner.tap(/القديم/);
   };
   await decideObjection(moved.decider, 30_000);

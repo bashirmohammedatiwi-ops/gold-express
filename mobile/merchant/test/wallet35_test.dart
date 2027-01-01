@@ -72,7 +72,7 @@ void main() {
       'GET /payouts': (_) => page([_paid(118, 42000)]),
     });
     await _start(tester, server, narrow: true);
-    expect(find.text('اسحب 2,150,000'), findsOneWidget);
+    expect(find.text('2,150,000'), findsOneWidget);
     expect(find.text('كشف 118'), findsOneWidget);
     expect(find.byType(DownloadAction), findsOneWidget);
     await _tap(tester, find.byTooltip('إخفاء المبالغ'));
@@ -83,7 +83,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('42,000|كشف 118|2,150,000')), findsNothing);
     expect(find.byType(DownloadAction), findsNothing);
     await _tap(tester, find.byTooltip('إظهار المبالغ'));
-    expect(find.text('اسحب 2,150,000'), findsOneWidget);
+    expect(find.text('2,150,000'), findsOneWidget);
     expect(find.text('كشف 118'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

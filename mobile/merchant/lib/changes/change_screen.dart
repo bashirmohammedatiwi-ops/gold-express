@@ -30,7 +30,7 @@ class ChangeScreen extends ConsumerWidget {
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),
-          builder: (_) => const Notice('لا يتغير هذا في الشحنة الآن.'),
+          builder: (_) => const Notice('لا يتغير هذا في الطلب الآن.'),
         ),
       ],
     );
@@ -107,13 +107,13 @@ class _ChangeState extends ConsumerState<_Change> with Submitting, AskingChange 
         _ => 'الرقم الجديد',
       },
       subtitle:
-          '${widget.shipment.recipientName ?? widget.shipment.number}، ${widget.shipment.title}',
+          '${widget.shipment.recipientName ?? widget.shipment.number}، ${inOrderWords(widget.shipment.title)}',
       onBack: () => backToOrders(context),
       footer: _buttons(),
       footerWhileTyping: _buttons().take(1).toList(),
       children: [
         _field(),
-        if (widget.option.why case final why?) Notice(why, tone: Tone.warn),
+        if (widget.option.why case final why?) Notice(inOrderWords(why), tone: Tone.warn),
         if (_sent case OwnerCodeSent(:final from, :final tail))
           AppField(
             from == CodeSource.app

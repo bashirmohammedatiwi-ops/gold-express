@@ -232,7 +232,7 @@ class LinkedStep extends StatelessWidget {
       const AppCard(
         spacing: 4,
         children: [
-          Text('تسجل شحناتك من الآن', style: Texts.strong),
+          Text('تضيف طلباتك من الآن', style: Texts.strong),
           Text('سحب المال وتغيير من يستلمه يُفتحان بعد الموافقة.'),
         ],
       ),

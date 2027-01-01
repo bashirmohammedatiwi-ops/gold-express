@@ -42,14 +42,14 @@ void main() {
       return null;
     });
     await open(tester, shipmentFile(over: {'reference': 'R-19', 'notes': 'اتصل قبل الوصول'}));
-    expect(find.byTooltip('أرسل الحالة للزبون'), findsOneWidget);
+    expect(find.text('أرسل التتبع'), findsOneWidget);
     expect(copied, isEmpty);
-    await tap(tester, find.byTooltip('نسخ رقم الشحنة'));
+    await tap(tester, find.byTooltip('انسخ رقم الطلب'));
     expect(copied, ['260000001']);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await tap(tester, find.byTooltip('نسخ العنوان'));
-    expect(copied, ['260000001', 'قرب جامع الرشيد']);
+    expect(copied, ['260000001', 'البصرة، الزبير، قرب جامع الرشيد']);
     expect(find.text('R-19'), findsOneWidget);
     expect(find.text('غير مسموح'), findsOneWidget);
   });
@@ -60,6 +60,7 @@ void main() {
       shipmentFile(
         over: {
           'stage': null,
+          'place': 'back',
           'title': 'رجعت إليك',
           'tone': 'returning',
           'address': ' ',
@@ -72,14 +73,13 @@ void main() {
         },
       ),
     );
-    expect(find.byTooltip('نسخ العنوان'), findsNothing);
-    expect(find.byTooltip('أرسل الحالة للزبون'), findsNothing);
-    expect(find.byType(JourneyLine), findsNothing);
+    expect(find.text('أرسل التتبع'), findsNothing);
+    expect(find.byType(Road), findsNothing);
     expect(find.textContaining('يصلك'), findsNothing);
     expect(find.textContaining('أجرة التوصيل'), findsNothing);
-    await tap(tester, find.text('الحركات ورقم الشحنة'));
-    expect(find.text('لا توجد حركات مسجّلة'), findsOneWidget);
-    expect(find.text('أحدث حركة'), findsNothing);
+    await tap(tester, find.text('ما حدث للطلب'));
+    expect(find.text('لم يحدث شيء بعد'), findsOneWidget);
+    expect(find.text('آخر ما حدث'), findsNothing);
   });
 
   testWidgets('حالة المخزن مستقلة عن أحدث تعديل، والحركات مرتبة بخط كبير', (tester) async {
@@ -97,14 +97,15 @@ void main() {
     );
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     await tester.pumpAndSettle();
-    expect(find.text('المخزن'), findsOneWidget);
+    expect(tester.widget<Road>(find.byType(Road)).at, 1);
+    expect(find.text('عند الشركة'), findsWidgets);
     expect(tester.takeException(), isNull);
-    await tap(tester, find.text('الحركات ورقم الشحنة'));
-    expect(find.text('في المخزن'), findsOneWidget);
-    expect(find.text('أحدث حركة'), findsOneWidget);
+    await tap(tester, find.text('ما حدث للطلب'));
+    expect(find.textContaining('في مخزننا'), findsOneWidget);
+    expect(find.text('آخر ما حدث'), findsOneWidget);
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('عُدّلت بياناتها'), lessThan(top('دخلت المخزن')));
-    expect(top('دخلت المخزن'), lessThan(top('أُنشئت')));
+    expect(top('عُدّلت بياناته'), lessThan(top('دخل المخزن')));
+    expect(top('دخل المخزن'), lessThan(top('أُضيف')));
     expect(tester.takeException(), isNull);
   });
 }

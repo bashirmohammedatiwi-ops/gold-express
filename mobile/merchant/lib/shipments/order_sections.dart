@@ -2,207 +2,189 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../session/me.dart';
+import 'order_filters.dart';
 import 'shipment_data.dart';
 
-/// أربع حالات يومية مباشرة. لا يحتاج الموظف إلى سحب شريط لاكتشاف البقية.
+/// أماكن الطلبات بأعدادها، كلها ظاهرة معاً. وتحتها ما يضيّق المكان المفتوح
 class OrderSections extends ConsumerWidget {
-  const OrderSections({super.key, required this.section, required this.counts});
+  const OrderSections({
+    super.key,
+    required this.section,
+    required this.counts,
+    required this.scope,
+    required this.prepares,
+  });
   final OrderSection section;
+
+  /// غائبة مع التصفية، فأعداد كل الطلبات لا تصف ما في القائمة
   final OwnShipmentCounts? counts;
+  final OrderScope scope;
+  final bool prepares;
 
-  static const _icons = {
-    OwnView.needs: LucideIcons.clockAlert,
-    OwnView.running: LucideIcons.package,
-    OwnView.returning: LucideIcons.packageOpen,
-    OwnView.delivered: LucideIcons.circleCheck,
-    OwnView.ended: LucideIcons.packageX,
-  };
+  /// «وصل» يعدّ اليوم وحده، فعدد كل ما وصل منذ البداية لا يقول شيئاً
+  static const _places = [
+    (OrderSlice.yours, 'عندك'),
+    (OrderSlice.company, 'عند الشركة'),
+    (OrderSlice.courier, 'مع المندوب'),
+    (OrderSlice.today, 'وصلت اليوم'),
+    (OrderSlice.back, 'راجعة'),
+  ];
 
-  int? _count(OwnView view) => switch (view) {
-    OwnView.needs => counts?.needs,
-    OwnView.running => counts?.running,
-    OwnView.returning => counts?.returning,
+  int? _count(OrderSlice slice) => switch (slice) {
+    OrderSlice.yours => counts?.yours,
+    OrderSlice.unprinted => counts?.unprinted,
+    OrderSlice.heldBack => counts?.heldBack,
+    OrderSlice.company => counts?.company,
+    OrderSlice.courier => counts?.courier,
+    OrderSlice.today => counts?.deliveredToday,
+    OrderSlice.back => counts?.returning,
     _ => null,
   };
 
   void _choose(WidgetRef ref, OwnView view, [OrderSlice? slice]) =>
       ref.read(ordersViewProvider.notifier).choose(view, keepFilters: true, slice: slice);
 
-  Future<void> _open(BuildContext context, WidgetRef ref, {required bool places}) async {
-    final memberId = ref.read(nowProvider).memberId;
-    final options = places ? _places() : _statuses();
-    final selected = await showSheet<OrderSection>(
-      context,
-      title: places ? 'الشحنات الجارية' : 'كل الحالات',
-      child: Builder(
-        builder: (sheet) => AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          spacing: 0,
-          children: [
-            for (final option in options)
-              Semantics(
-                selected: option.active,
-                child: LineRow(
-                  title: option.label,
-                  mark: DiamondIcon(option.icon, tone: option.active ? Tone.warn : Tone.neutral),
-                  aside: Wrap(
-                    spacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (option.count case final count?)
-                        Text(formatNumber(count), style: Texts.strong),
-                      if (option.active)
-                        Icon(LucideIcons.check, color: sheet.palette.link, size: 20),
-                    ],
-                  ),
-                  onTap: () => Navigator.pop(sheet, option.section),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected != null && context.mounted && memberId == ref.read(nowProvider).memberId) {
-      _choose(ref, selected.view, selected.slice);
-    }
-  }
-
-  List<_Option> _statuses() => [
-    for (final entry in _icons.entries)
-      (
-        label: entry.key.label,
-        icon: entry.value,
-        count: _count(entry.key),
-        active: section.view == entry.key,
-        section: (view: entry.key, slice: null),
-      ),
-  ];
-
-  List<_Option> _places() => [
-    for (final (slice, icon, count) in [
-      (null, LucideIcons.package, counts?.running),
-      (OrderSlice.yours, LucideIcons.store, counts?.yours),
-      (OrderSlice.unprinted, LucideIcons.printer, counts?.unprinted),
-      (OrderSlice.heldBack, LucideIcons.clock, counts?.heldBack),
-      (OrderSlice.company, LucideIcons.warehouse, counts?.company),
-      (OrderSlice.courier, LucideIcons.truck, counts?.courier),
-    ])
-      (
-        label: slice?.label ?? 'كل الجارية',
-        icon: icon,
-        count: count,
-        active: section.slice == slice,
-        section: (view: OwnView.running, slice: slice),
-      ),
-  ];
+  bool _isAt(OrderSlice slice) =>
+      section.slice?.place == slice.place ||
+      // ما انتهى بلا توصيل يُفتح من «راجعة»
+      slice == OrderSlice.back && section.slice == OrderSlice.ended;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:view, :slice) = section;
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.15;
-    final daily = [
-      for (final status in _icons.keys)
-        if (status != OwnView.ended)
-          _SectionButton(
-            [status.label, ?_count(status)].join(' '),
-            selected: status == view,
-            onTap: () => _choose(ref, status),
-          ),
-    ];
-    final more = _SectionButton(
-      view == OwnView.ended ? view.label : 'كل الحالات',
-      selected: view == OwnView.ended,
-      opensSheet: true,
-      onTap: () => _open(context, ref, places: false),
-    );
-    final options = [
-      if (view == OwnView.running)
-        _SectionButton(
-          slice?.label ?? 'كل الجارية',
-          selected: slice != null,
-          opensSheet: true,
-          onTap: () => _open(context, ref, places: true),
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final places = [
+      for (final (slice, name) in _places)
+        _PlaceButton(
+          name,
+          count: _count(slice),
+          isChosen: _isAt(slice),
+          onTap: () => _choose(ref, slice.view, slice),
         ),
-      if (view == OwnView.delivered) ...[
-        _SectionButton('كل المسلّمة', selected: slice == null, onTap: () => _choose(ref, view)),
-        _SectionButton(
-          OrderSlice.today.label,
-          selected: slice == OrderSlice.today,
-          onTap: () => _choose(ref, view, OrderSlice.today),
-        ),
-      ],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: 12,
       children: [
-        if (large) ...[_row(daily.take(2)), _row(daily.skip(2))] else _row(daily),
-        if (large && options.isNotEmpty) ...[_row(options), more] else _row([...options, more]),
+        if (isLarge) ...[_row(places.take(3)), _row(places.skip(3))] else _row(places),
+        Text(_sentence, style: Texts.body.copyWith(color: context.palette.muted)),
+        OrderFilters(scope, prepares: prepares, before: _narrower(ref)),
       ],
     );
   }
 
-  Widget _row(Iterable<Widget> buttons) => IntrinsicHeight(
+  Widget _row(Iterable<Widget> places) => IntrinsicHeight(
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
-      children: [for (final button in buttons) Expanded(child: button)],
+      children: [for (final place in places) Expanded(child: place)],
     ),
   );
+
+  List<Widget> _narrower(WidgetRef ref) {
+    final (:view, :slice) = section;
+    Widget toggle(OrderSlice mark) => _Narrow(
+      [mark.label, ?_countText(mark)].join(' '),
+      isChosen: slice == mark,
+      onTap: () => slice == mark
+          ? _choose(ref, OwnView.running, OrderSlice.yours)
+          : _choose(ref, mark.view, mark),
+    );
+    Widget one(OrderSlice slice, String label) => _Narrow(
+      label,
+      isChosen: section.slice == slice,
+      onTap: () => _choose(ref, slice.view, slice),
+    );
+    return [
+      if ((counts?.needs ?? 0) > 0 || view == OwnView.needs)
+        _Narrow(
+          ['تنتظر جوابك', if (counts case final counts?) formatNumber(counts.needs)].join(' '),
+          isChosen: view == OwnView.needs,
+          onTap: () => _choose(ref, OwnView.needs),
+        ),
+      // تُفتح من المال وحده، فتظهر ما دامت مفتوحة
+      if (view == OwnView.running && slice == null)
+        _Narrow('لم تصل بعد', isChosen: true, onTap: () {}),
+      ...switch (slice?.place) {
+        OwnPlace.yours => [
+          for (final mark in const [OrderSlice.unprinted, OrderSlice.heldBack])
+            if ((_count(mark) ?? 0) > 0 || slice == mark) toggle(mark),
+        ],
+        OwnPlace.arrived => [
+          one(OrderSlice.today, 'اليوم'),
+          one(OrderSlice.arrived, OrderSlice.arrived.label),
+        ],
+        OwnPlace.back || OwnPlace.ended => [
+          one(OrderSlice.back, 'في الطريق إليك'),
+          one(OrderSlice.ended, OrderSlice.ended.label),
+        ],
+        _ => const [],
+      },
+    ];
+  }
+
+  String? _countText(OrderSlice slice) => switch (_count(slice)) {
+    final count? => formatNumber(count),
+    null => null,
+  };
+
+  String get _sentence => switch (section.slice) {
+    OrderSlice.unprinted => 'اطبع ملصقاتها قبل أن يأتي المندوب.',
+    OrderSlice.heldBack => 'لا يأخذها المندوب حتى تعيدها له.',
+    OrderSlice.yours || OrderSlice.going => 'لم يأخذها المندوب منك بعد.',
+    OrderSlice.company => 'أخذناها منك، وتخرج إلى الزبائن.',
+    OrderSlice.courier => 'خرجت إلى الزبائن.',
+    OrderSlice.today || OrderSlice.arrived => 'استلمها الزبائن.',
+    OrderSlice.back => 'لم يستلمها الزبائن، وترجع إليك.',
+    OrderSlice.ended => 'أُلغيت، أو رجعت إليك، أو ضاعت.',
+    null when section.view == OwnView.needs => 'لا نكمل توصيلها قبل جوابك.',
+    null => 'كل ما لم يصل إلى الزبائن بعد.',
+  };
 }
 
-typedef _Option = ({String label, IconData icon, int? count, bool active, OrderSection section});
-
-class _SectionButton extends StatelessWidget {
-  const _SectionButton(
-    this.label, {
-    required this.selected,
-    required this.onTap,
-    this.opensSheet = false,
-  });
-  final String label;
-  final bool selected;
-  final bool opensSheet;
+/// مكان بعدده فوق اسمه، فتتسع الخمسة لعرض أصغر هاتف
+class _PlaceButton extends StatelessWidget {
+  const _PlaceButton(this.name, {required this.count, required this.isChosen, required this.onTap});
+  final String name;
+  final int? count;
+  final bool isChosen;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = selected
-        ? Palette.onHero
-        : opensSheet
-        ? palette.link
-        : palette.ink;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected
-            ? palette.brand
-            : opensSheet
-            ? palette.tint
-            : palette.wash,
-        borderRadius: Shape.control,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: Shape.control,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 46),
+    final color = isChosen ? Palette.onHero : palette.ink;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: isChosen,
+        child: Material(
+          color: isChosen ? palette.brand : palette.panel,
+          shape: RoundedRectangleBorder(
+            borderRadius: Shape.control,
+            side: isChosen ? BorderSide.none : BorderSide(color: palette.line),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: Shape.control,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-              child: Row(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 5,
                 children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: Texts.small.copyWith(fontWeight: FontWeight.w700, color: color),
+                  if (count case final count?)
+                    Text(
+                      formatNumber(count),
+                      style: Texts.figure.copyWith(fontSize: 20, height: 1.3, color: color),
+                    ),
+                  Text(
+                    name,
+                    textAlign: TextAlign.center,
+                    style: Texts.small.copyWith(
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      color: color,
                     ),
                   ),
-                  if (opensSheet) Icon(LucideIcons.chevronDown, size: 17, color: color),
                 ],
               ),
             ),
@@ -211,4 +193,23 @@ class _SectionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Narrow extends StatelessWidget {
+  const _Narrow(this.label, {required this.isChosen, required this.onTap});
+  final String label;
+  final bool isChosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: isChosen,
+    child: AppButton(
+      label,
+      icon: isChosen ? LucideIcons.check : null,
+      kind: isChosen ? ButtonKind.brand : ButtonKind.plain,
+      isSmall: true,
+      onPressed: onTap,
+    ),
+  );
 }

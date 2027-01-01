@@ -14,7 +14,7 @@ test("منصة تطلب العمل باسم تاجر: يوافق برمز من �
   await expect(owner.page.getByText("شريك يطلب العمل باسمك")).toHaveCount(0);
 
   await owner.page.goto("/");
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
   await owner.tap(/ربط متجرك/);
   await owner.tap(/منصة سوق دجلة/);
   await owner.shot("partner-screen");

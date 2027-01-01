@@ -16,7 +16,7 @@ test("نظام لا يعرف واجهتنا: رابط، ثم طلب، ثم مط�
   request,
 }) => {
   const owner = await Phone.signedIn(browser, OWNER);
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
   await owner.tap(/ربط متجرك/);
   await owner.tap("مفتاح جديد");
   await owner.write("اسمه", "نظام المبيعات");
@@ -48,7 +48,7 @@ test("نظام لا يعرف واجهتنا: رابط، ثم طلب، ثم مط�
   await owner.tap(/اختر مكانه/);
   await owner.shot("intake-choose");
   await owner.tap(/order\.sum/);
-  await owner.tap("احفظ وأنشئ الشحنات");
+  await owner.tap("احفظ وأضف الطلبات");
   await owner.sees(/أُنشئت في آخر 7 أيام: 1/);
 
   const { orders } = await send(orderOf("1002", "النجف"));

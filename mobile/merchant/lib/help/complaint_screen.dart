@@ -38,7 +38,7 @@ class ComplaintScreen extends ConsumerWidget {
           if (result?.isLoading == true)
             const Center(child: CircularProgressIndicator())
           else
-            const Notice('ارجع إلى الشحنة للتحقق من حالتها.'),
+            const Notice('ارجع إلى الطلب لترى أين هو.'),
         ],
       );
     }

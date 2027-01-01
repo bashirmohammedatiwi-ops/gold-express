@@ -13,10 +13,9 @@ import 'business/report.dart';
 import 'business/returns.dart';
 import 'changes/change_screen.dart';
 import 'changes/what_changes_screen.dart';
-import 'handovers/batch_screen.dart';
+import 'handovers/hand_screen.dart';
 import 'handovers/handover_screen.dart';
 import 'handovers/handovers_screen.dart';
-import 'handovers/work_screen.dart';
 import 'assistant/write_request_screen.dart';
 import 'help/compensation_screen.dart';
 import 'help/complaint_screen.dart';
@@ -39,18 +38,23 @@ import 'money/place_screen.dart';
 import 'money/statement_screen.dart';
 import 'money/statements_screen.dart';
 import 'money/withdraw_screen.dart';
+import 'more/more_screen.dart';
 import 'new_shipment/new_shipment_screen.dart';
 import 'notices/notices_screen.dart';
+import 'printing/print_screen.dart';
 import 'scan/count_screens.dart';
 import 'scan/find_screen.dart';
 import 'scan/paper_screen.dart';
 import 'session/gate.dart';
 import 'session/me.dart';
+import 'shipments/add_parcel_screen.dart';
 import 'shipments/edit_shipment_screen.dart';
 import 'shipments/moves_screen.dart';
 import 'shipments/order_screen.dart';
 import 'shipments/orders_screen.dart';
 import 'shipments/prepare_screen.dart';
+import 'shop/goods_screen.dart';
+import 'shop/stores_screen.dart';
 import 'tabs.dart';
 import 'team/add_member_screen.dart';
 import 'team/member_screen.dart';
@@ -63,10 +67,13 @@ import 'uploads/uploads_screen.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final behindGate = GlobalKey<NavigatorState>();
   final router = GoRouter(
-    // «/» تنتهي دائماً عند أول شاشة في عمله
+    // «/» وكل قسم ليس من عمله تنتهي عند أول شاشة في عمله، لا عند رفض لا مخرج منه
     redirect: (context, state) {
       final now = ref.read(meProvider).value?.current;
-      return state.matchedLocation == '/' && now != null ? Section.firstFor(now).path : null;
+      if (now == null) return null;
+      final at = state.matchedLocation;
+      final isNotHis = Section.values.any((one) => one.path == at && !one.isFor(now));
+      return at == '/' || isNotHis ? Section.firstFor(now).path : null;
     },
     routes: [
       ShellRoute(
@@ -74,21 +81,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) => Gate(child: child),
         routes: [
           GoRoute(path: '/', builder: (context, state) => const SizedBox.shrink()),
-          // تُفتح من الرئيسية ومن «عملي»، فلا تخص قسماً
+          // روابط من نسخة سابقة: اسم الشاشة كان «جاهزة للمندوب»
+          GoRoute(path: '/batch', redirect: (_, state) => '/hand${_queryOf(state)}'),
           GoRoute(
-            path: '/batch',
-            builder: (context, state) => BatchScreen(
-              storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
-              accountOnly: state.uri.queryParameters['store'] == 'account',
-            ),
-            routes: [
-              GoRoute(
-                path: 'count',
-                builder: (context, state) => ReadyCountScreen(
-                  storeId: int.tryParse(state.uri.queryParameters['store'] ?? ''),
-                ),
-              ),
-            ],
+            path: '/hand/count',
+            builder: (context, state) => ReadyCountScreen(storeId: _storeOf(state)),
+          ),
+          GoRoute(
+            path: '/print',
+            builder: (context, state) => PrintScreen([
+              for (final one in (state.uri.queryParameters['numbers'] ?? '').split(','))
+                if (one.isNotEmpty) one,
+            ]),
           ),
           GoRoute(path: '/business/returns', builder: (context, state) => const ReturnsScreen()),
           GoRoute(path: '/business/prices', builder: (context, state) => const PricesScreen()),
@@ -122,7 +126,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // من «شحنة جديدة»، وتغطي أقسام الأسفل
+          // من «طلب جديد»، وتغطي أقسام الأسفل
           GoRoute(
             path: '/uploads',
             builder: (context, state) => const UploadsScreen(),
@@ -160,7 +164,29 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
       ),
     ],
   ),
-  Section.work => GoRoute(path: section.path, builder: (context, state) => const WorkScreen()),
+  Section.hand => GoRoute(
+    path: section.path,
+    builder: (context, state) => HandScreen(
+      storeId: _storeOf(state),
+      accountOnly: state.uri.queryParameters['store'] == 'account',
+    ),
+  ),
+  Section.more => GoRoute(
+    path: section.path,
+    builder: (context, state) => const MoreScreen(),
+    routes: [
+      GoRoute(
+        path: 'goods',
+        parentNavigatorKey: over,
+        builder: (context, state) => const GoodsScreen(),
+      ),
+      GoRoute(
+        path: 'stores',
+        parentNavigatorKey: over,
+        builder: (context, state) => const StoresScreen(),
+      ),
+    ],
+  ),
   Section.add => GoRoute(
     path: section.path,
     builder: (context, state) => const NewShipmentScreen(),
@@ -175,9 +201,9 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         builder: (context, state) => const PrepareScreen(),
       ),
       GoRoute(
+        // رابط من نسخة سابقة: البحث صار في «الطلبات» نفسها
         path: 'search',
-        parentNavigatorKey: over,
-        builder: (context, state) => const SearchScreen(),
+        redirect: (_, _) => '/orders',
       ),
       GoRoute(
         path: ':number',
@@ -188,6 +214,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
             path: 'edit',
             parentNavigatorKey: over,
             builder: (context, state) => EditShipmentScreen(state.pathParameters['number']!),
+          ),
+          GoRoute(
+            path: 'parcel',
+            parentNavigatorKey: over,
+            builder: (context, state) => AddParcelScreen(state.pathParameters['number']!),
           ),
           GoRoute(
             path: 'moves',
@@ -386,3 +417,5 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
 };
 
 int? _id(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '');
+int? _storeOf(GoRouterState state) => int.tryParse(state.uri.queryParameters['store'] ?? '');
+String _queryOf(GoRouterState state) => state.uri.hasQuery ? '?${state.uri.query}' : '';

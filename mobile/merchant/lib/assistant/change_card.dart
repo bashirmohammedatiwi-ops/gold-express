@@ -78,7 +78,7 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
               tone: change.isPending ? Tone.warn : Tone.good,
             ),
           ],
-          _ => [const Notice('تركته، والشحنة كما هي')],
+          _ => [const Notice('تركته، والطلب كما هو')],
         },
       ],
     );

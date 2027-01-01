@@ -86,7 +86,7 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
     final messages = found.value?.messages ?? const <AssistantMessage>[];
     final isAssisted = (found.value?.isReady ?? false) && !_wantsEmployee;
     return AppScreen(
-      title: isAssisted ? 'المساعد' : 'اكتب طلبك',
+      title: isAssisted ? 'المساعد' : 'اكتب لنا',
       subtitle: widget.number,
       onBack: () => backToHelp(context),
       actions: [
@@ -96,7 +96,7 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
         if (found.hasValue) ...[
           ?failureNotice,
           MessageBox(
-            isAssisted ? 'اكتب طلبك' : 'اكتب طلبك لموظف',
+            isAssisted ? 'اكتب ما تريده' : 'اكتب لموظف',
             text: _text,
             focus: _box,
             isBusy: isBusy,
@@ -126,7 +126,7 @@ class _WriteRequestScreenState extends ConsumerState<WriteRequestScreen>
       spacing: 14,
       children: [
         if (!isAssisted)
-          const Notice('اكتب ما تريد كما تقوله، ويرد عليك موظف في طلباتك.')
+          const Notice('اكتب ما تريد كما تقوله، ويرد عليك موظف في رسائلك.')
         else if (messages.isEmpty) ...[
           const Notice(
             'اكتب ما تريد تغييره أو تسأل عنه. أجهز التغيير وتؤكده أنت، والمال والشكاوى عند موظف.',
@@ -152,10 +152,10 @@ class _Starts extends ConsumerWidget {
   final String? number;
   final ValueChanged<String> onChoose;
 
-  static const _any = ['أين شحنة ', 'أجّل شحنة ', 'غيّر عنوان شحنة '];
+  static const _any = ['أين طلب ', 'أجّل طلب ', 'غيّر عنوان طلب '];
   static const _changes = [
-    (ChangeKind.date, 'أجّلها إلى غد'),
-    (ChangeKind.address, 'غيّر عنوانها إلى '),
+    (ChangeKind.date, 'أجّله إلى غد'),
+    (ChangeKind.address, 'غيّر عنوانه إلى '),
     (ChangeKind.phone, 'غيّر هاتف الزبون إلى '),
     (ChangeKind.note, 'قل للمندوب '),
   ];

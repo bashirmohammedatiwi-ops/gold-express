@@ -10,31 +10,49 @@ typedef OrderSection = ({OwnView view, OrderSlice? slice});
 /// أعداد الرئيسية من نفس شروط القائمة والتصدير. البحث لا يقيّده مكان الشحنة.
 enum OrderSlice {
   yours('عندك', OwnPlace.yours),
-  unprinted('جاهز للطباعة', OwnPlace.yours, OwnMark.unprinted),
-  heldBack('مؤجلة عندك', OwnPlace.yours, OwnMark.heldBack),
+  going('يأخذها المندوب', OwnPlace.yours, OwnMark.going),
+  unprinted('بلا ملصق', OwnPlace.yours, OwnMark.unprinted),
+  heldBack('أبقيتها عندك', OwnPlace.yours, OwnMark.heldBack),
   company('عند الشركة', OwnPlace.company),
   courier('مع المندوب', OwnPlace.courier),
-  today('سُلّمت اليوم فقط', OwnPlace.arrived, OwnMark.today);
+  today('وصلت اليوم', OwnPlace.arrived, OwnMark.today),
+  arrived('كل ما وصل', OwnPlace.arrived),
+  back('راجعة', OwnPlace.back),
+  ended('انتهت بلا توصيل', OwnPlace.ended);
 
   const OrderSlice(this.label, this.place, [this.mark]);
   final String label;
   final OwnPlace place;
   final OwnMark? mark;
-  OwnView get view => this == today ? OwnView.delivered : OwnView.running;
+
+  OwnView get view => switch (place) {
+    OwnPlace.arrived => OwnView.delivered,
+    OwnPlace.back => OwnView.returning,
+    OwnPlace.ended => OwnView.ended,
+    _ => OwnView.running,
+  };
+
+  /// القسم الذي يعنيه الرابط أو الإشعار. null لما يجمع أكثر من مكان
+  static OrderSlice? of(OwnView view) => switch (view) {
+    OwnView.delivered => arrived,
+    OwnView.returning => back,
+    OwnView.ended => ended,
+    _ => null,
+  };
 }
 
-/// القسم المفتوح من «شحناتي»
+/// القسم المفتوح من «الطلبات». يبدأ بما عنده، لأنه ما تحركه يده
 class OrdersView extends Notifier<OrderSection> {
   @override
   OrderSection build() {
     ref.watch(workplaceProvider);
-    return (view: OwnView.running, slice: null);
+    return (view: OwnView.running, slice: OrderSlice.yours);
   }
 
   void choose(OwnView view, {bool keepFilters = false, OrderSlice? slice}) {
-    // النقر على عدد في الرئيسية يفتح كل ما يعدّه، حتى بعد استعمال مرشحات شحناتي.
+    // النقر على عدد في الرئيسية يفتح كل ما يعدّه، حتى بعد استعمال مرشحات الطلبات.
     if (!keepFilters) ref.invalidate(orderSelectionProvider);
-    state = (view: view, slice: slice?.view == view ? slice : null);
+    state = (view: view, slice: slice?.view == view ? slice : OrderSlice.of(view));
   }
 }
 
@@ -155,6 +173,13 @@ final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int
   });
   return OwnQuote.fromJson(quote).fee;
 });
+
+/// تتبع الوجهة والمتجر وهو يكتب، ولا يُسأل السيرفر عنها لمن لا يراها
+int? watchFee(WidgetRef ref, {required int? storeId, required OwnArea? area}) {
+  if (area == null || !ref.watch(nowProvider).can(MemberPower.feeRead)) return null;
+  final quote = ref.watch(quoteProvider((storeId: storeId, areaId: area.id)));
+  return quote is AsyncData<int> ? quote.value : null;
+}
 
 /// بعد إنشاء شحنة أو تغييرها أو إلغائها
 void refreshShipments(WidgetRef ref) => ref

@@ -18,11 +18,11 @@ async function lastCode(): Promise<string> {
   return messages.find(({ to }) => to === OWNER)?.text.match(/\d{6}/)?.[0] ?? "";
 }
 
-// بطاقات «تحتاجك» قد تدفع عنوان توزيع الشحنات إلى أسفل شاشة الهاتف.
+// بطاقات «تحتاجك» قد تدفع عنوان توزيع الطلبات إلى أسفل شاشة الهاتف.
 async function expectHome(timeout?: number) {
   await phone.sees("أزياء ليان النجف", timeout);
-  await phone.sees("ابحث باسم الزبون أو هاتفه");
-  await phone.sees("شحناتي");
+  await phone.sees("أين طلباتك الآن");
+  await phone.sees("الطلبات");
 }
 
 test("يدخل برمز، ويبقى داخلاً بعد إغلاق التطبيق", async () => {
@@ -44,11 +44,11 @@ test("يدخل برمز، ويبقى داخلاً بعد إغلاق التطبي
   await expectHome(60_000);
 });
 
-test("كاميرا المسح تعمل، وملف شحناته يخرج إلى تطبيقات الهاتف", async () => {
-  await phone.tap("شحناتي");
+test("كاميرا المسح تعمل، وملف طلباته يخرج إلى تطبيقات الهاتف", async () => {
+  await phone.tap("الطلبات");
   await phone.tap(/^امسح/);
   await phone.allows();
-  await phone.sees("امسح شحنة");
+  await phone.sees("امسح ملصقاً");
   await phone.seesThroughCamera();
   phone.shot("merchant-3-scan");
   phone.back();

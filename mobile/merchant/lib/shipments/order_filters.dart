@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../scan/paper_screen.dart';
 import '../session/me.dart';
 import 'shipment_data.dart';
 
@@ -17,15 +16,21 @@ const _sortLabels = {
 
 /// نعرض الاختيار دائماً لكي لا تُفهم نتائج البحث المصفّاة على أنها شحنات المتاجر كلها.
 class OrderFilters extends ConsumerWidget {
-  const OrderFilters(this.scope, {super.key});
+  const OrderFilters(this.scope, {super.key, this.prepares = false, this.before = const []});
   final OrderScope scope;
+
+  /// القائمة مما عنده، فيختار منها عدة ليطبعها أو يبقيها
+  final bool prepares;
+
+  /// ما يضيّق القسم المفتوح، مع التصفية في أسطرها فلا تنزل القائمة
+  final List<Widget> before;
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
     FocusScope.of(context).unfocus();
     final me = ref.read(nowProvider);
     final chosen = await showSheet<OrderScope>(
       context,
-      title: 'تصفية الشحنات',
+      title: 'صفِّ الطلبات',
       child: _ChooseScope(scope, me),
     );
     if (chosen != null && context.mounted && ref.read(nowProvider).memberId == me.memberId) {
@@ -47,20 +52,21 @@ class OrderFilters extends ConsumerWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        ...before,
         AppButton(
-          parts.isEmpty ? 'تصفية الشحنات' : parts.join(' · '),
+          parts.isEmpty ? 'صفِّ' : parts.join(' · '),
           icon: LucideIcons.slidersHorizontal,
           kind: ButtonKind.plain,
           isSmall: true,
           onPressed: () => _choose(context, ref),
         ),
-        if (mayCheckPapers(ref.watch(nowProvider)))
+        if (prepares)
           AppButton(
-            'جرد الوصولات',
-            icon: LucideIcons.clipboardCheck,
-            kind: ButtonKind.quiet,
+            'اختر عدة',
+            icon: LucideIcons.listChecks,
+            kind: ButtonKind.plain,
             isSmall: true,
-            onPressed: () => context.push(papersPath),
+            onPressed: () => context.push('/orders/prepare'),
           ),
         if (scope.sort != null)
           IconButton(
@@ -134,7 +140,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
           wraps: true,
           onChoose: (province) => setState(() => _province = province),
         ),
-        const SectionTitle('ترتيب الشحنات'),
+        const SectionTitle('الترتيب'),
         ChoiceChips<OwnOrderSort?>(
           chosen: _sort,
           options: [
@@ -159,7 +165,7 @@ class _ChooseScopeState extends State<_ChooseScope> {
             onChoose: (descending) => setState(() => _descending = descending),
           ),
         AppButton(
-          'اعرض الشحنات',
+          'اعرض الطلبات',
           onPressed: () => Navigator.pop(context, (
             province: _province,
             storeId: _storeId,

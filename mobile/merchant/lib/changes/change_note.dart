@@ -32,7 +32,7 @@ class _ChangeNoteState extends ConsumerState<ChangeNote> with Submitting {
       spacing: 8,
       children: [
         Notice(
-          '${change.kind.label}: ${[change.text, if (isWaiting) ?_valuesOf(widget.shipment, change)].join('. ')}',
+          '${change.kind.label}: ${[inOrderWords(change.text), if (isWaiting) ?_valuesOf(widget.shipment, change)].join('. ')}',
           tone: isWaiting ? Tone.warn : Tone.bad,
           action: change.mayWithdraw
               ? AppButton(

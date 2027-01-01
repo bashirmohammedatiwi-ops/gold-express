@@ -8,15 +8,15 @@ import 'hero_amount.dart';
 import 'money_data.dart';
 import 'wallet_privacy.dart';
 
-/// أسماء خانات الرصيد التي تُفتح
+/// أسماء ما يُفتح من أرقام «المال»، وماذا يعني كل منها
 const placeTitles = {
-  DuePlace.available: 'حركات الرصيد',
-  DuePlace.waiting: 'مع المندوبين',
-  DuePlace.reserved: 'محجوز لدفعة',
-  DuePlace.held: 'قيد التحقق',
+  DuePlace.available: ('جاهز لك الآن', 'وصل نقدها إلى الفرع'),
+  DuePlace.waiting: ('عند المندوبين', 'وصلت لزبائنك، ويصل نقدها إلى الفرع'),
+  DuePlace.reserved: ('في كشف لم يُدفع بعد', 'محجوز لطلبك'),
+  DuePlace.held: ('نتحقق منه', 'فيه مشكلة مفتوحة، أو رصيد قديم لم يُؤكد'),
 };
 
-/// شحنات خانة واحدة من الرصيد
+/// طلبات رقم واحد من أرقام «المال»
 class PlaceScreen extends ConsumerWidget {
   const PlaceScreen(this.place, {super.key});
   final DuePlace place;
@@ -33,17 +33,15 @@ class PlaceScreen extends ConsumerWidget {
       OwnMoney(:final held) when place == DuePlace.held => held,
       _ => null,
     };
+    final isDebt = amount != null && amount < 0;
     return AppScreen(
       actions: const [WalletVisibility()],
-      title: placeTitles[place] ?? 'مالي',
-      subtitle: place == DuePlace.waiting ? 'سُلّمت، ويصل نقدها إلى الفرع' : null,
+      title: isDebt ? 'عليك' : placeTitles[place]?.$1 ?? 'المال',
+      subtitle: isDebt ? 'نخصمه من أول مال يصل' : placeTitles[place]?.$2,
       scrollBelow: amount != null,
       below: amount == null
           ? null
-          : HeroAmount(
-              amount,
-              label: place == DuePlace.available ? 'صافي الرصيد الحالي (د.ع)' : null,
-            ),
+          : HeroAmount(amount, label: isDebt ? 'الباقي عليك' : 'الصافي لك'),
       onBack: () => context.go('/money'),
       onRefresh: () {
         ref.invalidate(ownMoneyProvider);
@@ -52,7 +50,7 @@ class PlaceScreen extends ConsumerWidget {
       children: [
         if (place == DuePlace.available)
           const Text(
-            'القيود الجاهزة للتسوية فقط. المبالغ السالبة تخصم من الرصيد. تجد الدفعات السابقة في الكشوف.',
+            'ما بالناقص ننقصه من مالك. وما استلمته من قبل تجده في كشوفك.',
             style: Texts.small,
           ),
         DueRows(lines, mark: place == DuePlace.waiting ? Tone.warn : Tone.neutral),

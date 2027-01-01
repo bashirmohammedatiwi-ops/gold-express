@@ -148,14 +148,14 @@ class _ReportState extends ConsumerState<_Report> {
               children: [
                 if (data.created == 0)
                   const Notice(
-                    'لم تُضَف شحنات في هذه الفترة. جرّب فترة أو متجراً آخر.',
+                    'لم تُضف طلبات في هذه الفترة. جرّب فترة أو متجراً آخر.',
                     tone: Tone.neutral,
                   )
                 else ...[
                   _Summary(data, drillDown),
                   if (hidden)
                     const Notice(
-                      'المبالغ مخفية. أظهرها لفتح قوائم الشحنات وتنزيل التقرير.',
+                      'المبالغ مخفية. أظهرها لتفتح القوائم وتنزّل التقرير.',
                       tone: Tone.neutral,
                     ),
                   if (!hidden) _Collection(data, fees: now.can(MemberPower.feeRead)),
@@ -197,7 +197,7 @@ class _Summary extends StatelessWidget {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('شحنات أضفتها', style: TextStyle(color: Palette.onHeroMuted)),
+        const Text('طلبات أضفتها', style: TextStyle(color: Palette.onHeroMuted)),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -257,7 +257,7 @@ class _Summary extends StatelessWidget {
           borderRadius: Shape.card,
           child: InkWell(
             borderRadius: Shape.card,
-            onTap: open == null ? null : () => open!('كل الشحنات', {'mark': 'created'}),
+            onTap: open == null ? null : () => open!('كل الطلبات', {'mark': 'created'}),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
               child: large
@@ -351,7 +351,7 @@ class _Summary extends StatelessWidget {
             style: Texts.small.copyWith(color: p.muted),
           ),
         Text(
-          'نسبة التوصيل من الشحنات التي وصلت أو رجعت، وتشمل الراجعة بالطريق إليك.',
+          'من كل الطلبات التي وصلت أو رجعت، ومنها ما هو راجع في الطريق إليك.',
           style: Texts.small.copyWith(color: p.muted),
         ),
       ],
@@ -377,7 +377,7 @@ class _Collection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          const Text('حساب الشحنات الواصلة', style: Texts.strong),
+          const Text('حساب الطلبات التي وصلت', style: Texts.strong),
           for (final (label, amount, strong) in [
             ('دفع الزبائن', data.collected, false),
             if (fees && data.fees != null) ('أجرة ما وصل', data.fees!, false),
@@ -399,7 +399,7 @@ class _Collection extends StatelessWidget {
             ),
           ],
           Text(
-            'هذه مبالغ الشحنات المضافة في الفترة، وقد تضم دفعات استلمتها سابقاً.',
+            'هذه مبالغ الطلبات المضافة في الفترة، ومنها ما قد استلمته من قبل.',
             style: Texts.small.copyWith(color: p.muted),
           ),
         ],
@@ -443,7 +443,7 @@ class _Comparison extends StatelessWidget {
             ],
           ),
         const Text(
-          'الفترتان حسب تاريخ الإضافة. بعض الشحنات الجديدة قد تبقى قيد التوصيل.',
+          'الفترتان حسب تاريخ الإضافة. وبعض الطلبات الجديدة لم تصل بعد.',
           style: Texts.small,
         ),
       ],

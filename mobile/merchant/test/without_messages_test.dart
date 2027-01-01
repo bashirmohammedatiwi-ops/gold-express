@@ -88,10 +88,10 @@ void main() {
     await tap(tester, 'إلى الرئيسية');
     expect(find.text('حسابك ينتظر موافقة الإدارة'), findsOneWidget);
     expect(find.text('وقّع الورقة في فرع النجف'), findsOneWidget);
-    await tester.tap(find.byTooltip('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    expect(find.text('فريقي'), findsNothing);
-    expect(find.text('قواعد متجري'), findsNothing);
+    expect(find.text('موظفوك'), findsNothing);
+    expect(find.text('قواعد متجرك'), findsNothing);
   });
 
   testWidgets('وافقت الإدارة: تُفتح رئيسيته كاملة وحدها', (tester) async {
@@ -106,7 +106,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('حسابك ينتظر موافقة الإدارة'), findsNothing);
-    expect(find.text('أين شحناتك الآن'), findsOneWidget);
+    expect(find.text('أين طلباتك الآن'), findsOneWidget);
   });
 
   testWidgets('أول مرة، أو نسي: يعرف ممن يأخذ كلمته، وبلا طلب رسالة', (tester) async {
@@ -140,9 +140,9 @@ void main() {
       'POST /team/5/password': (_) => {'temporaryPassword': 'wq7r-31ab'},
     });
     await open(tester, server);
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    await tap(tester, 'فريقي');
+    await tap(tester, 'موظفوك');
     await tap(tester, 'أضف موظفاً');
     await tester.enterText(find.byType(TextField).first, 'هدى كريم');
     await tester.enterText(find.byType(TextField).last, '07715550173');
@@ -186,9 +186,9 @@ void main() {
       },
     });
     await open(tester, server);
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    await tap(tester, 'قواعد متجري');
+    await tap(tester, 'قواعد متجرك');
     await tap(tester, 'من فرع النجف، نقداً، باسم علي حسن');
     await tester.enterText(find.byType(TextField).first, 'كرار عادل');
     await tester.pumpAndSettle();
@@ -199,9 +199,9 @@ void main() {
     expect(find.textContaining('ينتظر موافقتنا: كرار عادل'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tap(tester, 'المحفظة');
-    expect(find.textContaining('مستلم جديد ينتظر موافقتنا'), findsOneWidget);
-    expect(find.textContaining('اطلب'), findsNothing);
+    await tap(tester, 'المال');
+    expect(find.textContaining('سجّلت مستلماً جديداً'), findsOneWidget);
+    expect(find.text('اطلب المبلغ'), findsNothing);
   });
 
   testWidgets('مفتاح حقيقي لا يُنشأ، ويقول السبب', (tester) async {
@@ -211,9 +211,12 @@ void main() {
       'GET /keys': (_) => {'keys': <Json>[], 'asks': <Json>[], 'guideUrl': '', 'canGoLive': false},
     });
     await open(tester, server);
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
+    await tap(tester, 'بيانات حسابك');
     expect(find.text('يُنقل إلى رقم آخر في فرعك، ومعك هويتك'), findsOneWidget);
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
     await tap(tester, 'ربط متجرك');
     await tap(tester, 'مفتاح جديد');
     expect(find.textContaining('مفاتيح تجريبية فقط'), findsOneWidget);

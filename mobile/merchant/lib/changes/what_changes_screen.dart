@@ -46,14 +46,14 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
   Future<void> _stop(OwnShipment shipment, String? why) async {
     final isSure = await showSheet<bool>(
       context,
-      title: 'نوقفها ونرجعها إليك؟',
+      title: 'نوقفه ونرجعه إليك؟',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(why ?? 'تعود إليك مع الرواجع.', style: Texts.body),
+          Text(inOrderWords(why ?? 'يرجع إليك مع الرواجع.'), style: Texts.body),
           AppButton(
-            'نعم، أوقفها',
+            'نعم، أرجعوه',
             kind: ButtonKind.danger,
             onPressed: () => Navigator.pop(context, true),
           ),
@@ -75,7 +75,7 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
       title: 'ماذا يتغير؟',
       subtitle: shipment == null
           ? null
-          : '${shipment.recipientName ?? shipment.number}، ${shipment.title}',
+          : '${shipment.recipientName ?? shipment.number}، ${inOrderWords(shipment.title)}',
       onBack: () => backToOrders(context),
       children: [Loaded(found, onRetry: () => ref.invalidate(provider), builder: _choices)],
     );
@@ -100,7 +100,7 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
         ?failureNotice,
         if (stop != null)
           AppButton(
-            'أوقف الشحنة وأرجعها',
+            'أرجعوا الطلب إليّ',
             icon: LucideIcons.x,
             kind: ButtonKind.danger,
             isBusy: isBusy,
@@ -120,12 +120,14 @@ class _WhatChangesScreenState extends ConsumerState<WhatChangesScreen>
     if (!isOpen && waiting == null && option == null) return null;
     return LineRow(
       title: label,
-      note: isOpen ? _nowIn(shipment, kind) : waiting?.text ?? option?.why,
+      note: isOpen ? _nowIn(shipment, kind) : _said(waiting?.text ?? option?.why),
       mark: mark,
       onTap: isOpen ? () => _open(kind) : null,
     );
   }
 }
+
+String? _said(String? text) => text == null ? null : inOrderWords(text);
 
 String _nowIn(OwnShipment shipment, ChangeKind kind) => switch (kind) {
   ChangeKind.amount => priceText(shipment.codAmount),

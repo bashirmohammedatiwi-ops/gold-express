@@ -23,6 +23,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// المساعدة في «المزيد»، ومن له رئيسية يفتحه من رأسها
+  Future<void> openHelp(WidgetTester tester) async {
+    await tap(tester, 'المزيد');
+    await tap(tester, 'المساعدة');
+  }
+
+  /// صفحة الطلب من قائمة الطلبات
+  Future<void> openOrder(WidgetTester tester) async {
+    await tap(tester, 'الطلبات');
+    await tap(tester, 'مريم حسن');
+  }
+
   Future<void> send(WidgetTester tester) async {
     await tester.tap(find.byTooltip('أرسل'));
     await tester.pumpAndSettle();
@@ -68,8 +80,7 @@ void main() {
           const Refusal(409, 'already_answered', 'تغيّر هذا التعويض'),
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
+    await openHelp(tester);
     expect(find.text('9 صباحاً إلى 9 مساءً'), findsOneWidget);
     await tap(tester, 'قررنا تعويضك 180,000');
     await tap(tester, 'أعترض');
@@ -99,9 +110,9 @@ void main() {
       'POST /compensations/7/answer': (_) => {'ok': true},
     });
     await open(tester, server);
-    await tap(tester, 'وجدنا شحنتك بعد تعويضها');
+    await tap(tester, 'وجدنا طلبك بعد تعويضه');
     expect(find.textContaining('يبقى المبلغ لك'), findsOneWidget);
-    await tap(tester, 'أسترجع الشحنة وأعيد المبلغ');
+    await tap(tester, 'أسترجع الطلب وأعيد المبلغ');
     expect(server.lastTo('POST /compensations/7/answer'), containsPair('answer', 'take_back'));
   });
 
@@ -115,7 +126,7 @@ void main() {
       'GET /compensations/7': (_) => waiting,
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
+    await openHelp(tester);
     expect(find.text('ينتظر رد ليان سعد'), findsOneWidget);
     expect(find.text('المال'), findsNothing);
     await tap(tester, 'قررنا تعويضكم');
@@ -139,8 +150,8 @@ void main() {
       ),
     })..camera.addAll([TakenPhoto(pixel, takenAt: DateTime(2026, 12, 26)), TakenPhoto(pixel)]);
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'وصلت تالفة');
     expect(find.text('أرسل المشكلة'), findsNothing);
     await tap(tester, 'صوّر');
@@ -156,7 +167,7 @@ void main() {
     expect(sent, containsPair('text', 'الشاشة مكسورة'));
     expect(sent, containsPair('photoIds', [1, 2]));
     expect(sent['requestId'], hasLength(36));
-    expect(find.text('وصلنا طلبك'), findsOneWidget);
+    expect(find.text('وصلتنا رسالتك'), findsOneWidget);
     expect(find.textContaining('نرد عليك حتى'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('الصورة 2'));
     await tester.pumpAndSettle();
@@ -172,8 +183,8 @@ void main() {
       'POST /photos': (_) => ++tries == 1 ? throw http.ClientException('no network') : photo(1),
     })..camera.addAll([TakenPhoto(pixel), TakenPhoto(pixel)]);
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'قطعة ناقصة');
     await tap(tester, 'صوّر');
     expect(find.textContaining('تعذر الاتصال'), findsOneWidget);
@@ -197,16 +208,16 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
+    await openHelp(tester);
     expect(find.text('التعويضات'), findsNothing);
-    await tap(tester, 'شحنة');
+    await tap(tester, 'طلب');
     await tap(tester, 'مريم حسن');
     expect(find.text('ضاعت أو تأخرت'), findsOneWidget);
     expect(find.text('وصلت تالفة'), findsNothing);
-    expect(find.text('مبلغ الشحنة غير صحيح'), findsNothing);
+    expect(find.text('مبلغ الطلب غير صحيح'), findsNothing);
     await tap(tester, 'ضاعت أو تأخرت');
     await tap(tester, 'أرسل المشكلة');
-    expect(find.text('عندنا طلب مفتوح عن هذا، وهو أمامك'), findsOneWidget);
+    expect(find.text('كتبت لنا عن هذا من قبل، وهذه رسالتك'), findsOneWidget);
   });
 
   testWidgets('شحنة لم نستلمها: لا بلاغ عنها، ويكتب عنها من ليس له أن يعدّلها', (tester) async {
@@ -216,14 +227,14 @@ void main() {
       'GET /shipments/260000001': (_) => {...shipmentFile(), 'mayEdit': false},
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    expect(find.text('اكتب طلبك عنها'), findsOneWidget);
+    await openOrder(tester);
+    expect(find.text('اكتب ما تريده عنه'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tap(tester, 'المساعدة');
-    await tap(tester, 'شحنة');
+    await openHelp(tester);
+    await tap(tester, 'طلب');
     await tap(tester, 'مريم حسن');
-    expect(find.textContaining('لم نستلم هذه الشحنة'), findsOneWidget);
+    expect(find.textContaining('لم نستلم هذا الطلب'), findsOneWidget);
     expect(find.text('أرسل المشكلة'), findsNothing);
   });
 
@@ -235,8 +246,8 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'شكوى على شخص');
     expect(button(tester, 'أرسل الشكوى').onPressed, isNull);
     await tester.enterText(find.byType(TextField), 'تأخر ولم يرد');
@@ -261,8 +272,8 @@ void main() {
       'POST /tickets/31/steps': (_) => solved,
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
-    await tap(tester, 'أين شحنتي');
+    await openHelp(tester);
+    await tap(tester, 'أين طلبي');
     expect(find.text('انتهت المشكلة؟'), findsOneWidget);
     await tap(tester, 'نعم، انتهت');
     expect(server.allTo('POST /tickets/31/steps'), isEmpty);
@@ -291,9 +302,9 @@ void main() {
       'GET /tickets/31': (_) => late,
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
-    await tap(tester, 'أين شحنتي');
-    expect(find.text('تأخرنا عن الموعد، والإدارة تتابع طلبك'), findsOneWidget);
+    await openHelp(tester);
+    await tap(tester, 'أين طلبي');
+    expect(find.text('تأخرنا عن الموعد، والإدارة تتابع رسالتك'), findsOneWidget);
   });
 
   testWidgets('طلب انتهى قبل أيام يُفتح من جديد', (tester) async {
@@ -310,8 +321,8 @@ void main() {
       'POST /tickets/31/steps': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
-    await tap(tester, 'أين شحنتي');
+    await openHelp(tester);
+    await tap(tester, 'أين طلبي');
     await tap(tester, 'لم تُحل؟ افتحه من جديد');
     await tester.enterText(find.byType(TextField), 'تأخرت ثانية');
     await tester.pump();
@@ -333,8 +344,7 @@ void main() {
       'GET /shipments/260000001': (_) => pickedUp(),
     });
     await open(tester, server, size: const Size(320, 1400));
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
+    await openHelp(tester);
     await tap(tester, 'التعويضات');
     await tap(tester, 'مريم حسن');
     expect(find.text('أقبل 180,000'), findsOneWidget);
@@ -342,7 +352,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tap(tester, 'شحنة');
+    await tap(tester, 'طلب');
     await tap(tester, 'مريم حسن');
     await tap(tester, 'ليست بضاعتي');
     expect(find.text('صورة ما وصلك'), findsOneWidget);

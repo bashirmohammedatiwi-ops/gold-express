@@ -129,7 +129,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
-    final target = find.textContaining(label);
+    final exact = find.text(label);
+    final target = exact.evaluate().isEmpty ? find.textContaining(label) : exact;
     await tester.ensureVisible(target);
     await tester.tap(target);
     await tester.pumpAndSettle();
@@ -138,14 +139,14 @@ void main() {
   testWidgets('لا يستعلم عن الرواجع دون قراءة الشحنات', (tester) async {
     await open(tester, 'accountant');
     expect(api.requests, isEmpty);
-    expect(find.textContaining('تحتاج صلاحية'), findsOneWidget);
+    expect(find.text('الرواجع لمن يرى الطلبات في حسابكم.'), findsOneWidget);
   });
 
   testWidgets('المطّلع يرى الراجع وعدده دون دفعات أو تأكيدات', (tester) async {
     await open(tester, 'viewer');
     expect(find.text(formatNumber(23)), findsOneWidget);
     expect(find.textContaining('260000001'), findsOneWidget);
-    expect(find.text('سجل الواصل'), findsNothing);
+    expect(find.text('ما استلمته'), findsNothing);
     expect(
       api.requests,
       unorderedEquals(['/merchant-app/shipments', '/merchant-app/shipment-counts']),
@@ -155,9 +156,9 @@ void main() {
   testWidgets('جاهز للاستلام يواصل التحميل بعد صفحة بلا مطابق', (tester) async {
     await open(tester, 'packing');
     await tap(tester, 'جاهز للاستلام');
-    expect(find.textContaining('المحمّلة فقط'), findsOneWidget);
+    expect(find.textContaining('مما عرضناه فقط'), findsOneWidget);
     expect(find.textContaining('260000001'), findsNothing);
-    await tap(tester, 'تحميل المزيد');
+    await tap(tester, 'عرض المزيد');
     expect(find.textContaining('260000002'), findsOneWidget);
     expect(find.textContaining('260000001'), findsNothing);
     expect(find.text(formatNumber(23)), findsOneWidget);
@@ -167,7 +168,7 @@ void main() {
   testWidgets('يفصل الاستلام عن التسليم ولا يكرر دفعة المراجعة في السجل', (tester) async {
     await open(tester, 'packing');
     expect(find.textContaining('أكّد استلام الراجع'), findsOneWidget);
-    await tap(tester, 'سجل الواصل');
+    await tap(tester, 'ما استلمته');
     expect(find.textContaining('قيد المراجعة'), findsOneWidget);
     expect(find.textContaining('تسليم صادر'), findsNothing);
     expect(find.textContaining('ملغاة'), findsNothing);

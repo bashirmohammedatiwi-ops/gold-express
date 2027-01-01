@@ -21,15 +21,15 @@ class TicketRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LineRow(
-    title: ticket.title,
+    title: inOrderWords(ticket.title),
     detail: aboutText(
       number: ticket.number,
       recipientName: ticket.recipientName,
       payoutId: ticket.payoutId,
     ),
     note: [
-      'طلب ${ticket.id}',
-      if (ticket.number != null && ticket.recipientName != null) 'شحنة ${ticket.number}',
+      'رسالة ${ticket.id}',
+      if (ticket.number != null && ticket.recipientName != null) 'طلب ${ticket.number}',
       formatMoment(ticket.openedAt),
       ?ticket.byName,
     ].join(' · '),

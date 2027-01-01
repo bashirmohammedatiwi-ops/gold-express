@@ -9,99 +9,81 @@ test("موظف الإدخال يلصق رسالة زبون، فيراها مدي
   browser,
 }) => {
   const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
-  await clerk.sees("شحنة جديدة");
-  await clerk.shot("new-phone");
+  await clerk.sees("طلب جديد");
   await clerk.pastesMessage(MESSAGE);
-  await clerk.sees("صحيح، التالي");
-  await clerk.shot("new-reading");
-  await clerk.tap("صحيح، التالي");
-  await clerk.sees("احفظ بـ45,000، والتالية");
-  const moneyDetails = /بعد أجرة التوصيل|(?:يصلك|أجرة التوصيل) [\d,]+/;
+  await clerk.finds("سارة جبار", "اسم الزبون");
+  await clerk.shot("new-filled");
+  // لا يرى ما يبقى للمتجر ولا أجرته
+  const moneyDetails = /الصافي لك|أجرة التوصيل [\d,]+/;
   await expect(
     clerk.page.getByText(moneyDetails).or(clerk.page.getByLabel(moneyDetails)),
   ).toHaveCount(0);
-  await clerk.shot("new-amount");
-  await clerk.tap("تفاصيل");
-  await clerk.shot("new-details");
-  await clerk.tap("رجوع إلى المبلغ");
-  await clerk.tap(/^احفظ بـ/);
-  await clerk.sees(/^حُفظت سارة جبار/);
-  await clerk.shot("new-saved-glance");
-  await clerk.sees(/أدخلت (الآن: )?1/);
+  await clerk.tap("احفظ الطلب");
+  await clerk.sees("حُفظ طلب سارة جبار");
+  await clerk.sees("الطلب عندك الآن، ولم يُرسل بعد");
   await clerk.shot("new-saved");
 
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
-  await manager.sees("أين شحناتك الآن");
+  await manager.sees("أين طلباتك الآن");
   await manager.shot("home");
-  await manager.tap("ابحث باسم الزبون أو هاتفه");
+  await manager.opensTab("الطلبات");
   await manager.write(SHIPMENT_SEARCH, "سارة جبار");
   await manager.shot("orders-search");
   await manager.tap(/سارة جبار/);
-  await manager.sees("الحركات والرقم وصورة الطرد");
+  await manager.sees(/عندك، 1 من 4/);
   await manager.shot("order");
-  await manager.tap(/^الحركات/);
-  await manager.sees("حركات الشحنة");
+  await manager.tap(/^ما حدث للطلب/);
+  await manager.sees("كرار عادل");
   await manager.shot("order-moves");
   await manager.back();
-  await manager.tap("عدّلها");
+  await manager.tap("عدّل الطلب");
   await manager.write("أقرب نقطة دالة", "قرب جامع الرشيد، الدار الثالثة");
   await manager.shot("order-edit");
   await manager.tap("احفظ التعديل");
   await manager.sees(/الدار الثالثة/);
-  await manager.tap("عدّلها");
-  await manager.tap("ألغِ الشحنة");
-  await manager.tap("نعم، ألغها");
-  await manager.sees(/ملغاة/);
+  await manager.tap("ألغِ الطلب");
+  await manager.tap("نعم، ألغه");
+  await manager.sees(/ملغى|أُلغي|ملغاة/);
 });
 
 test("زبونة تعرفها المنظومة: يمتلئ عنوانها بضغطة، وزبون غيره بلا اسم", async ({ browser }) => {
   const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
-  await clerk.typesOnPad("07705550121");
-  await clerk.sees("من زبائنك");
-  await clerk.sees("رفض 2");
+  await clerk.write("هاتف الزبون", "07705550121");
+  await clerk.sees(/رفض 2/);
   await clerk.shot("customer-suggested");
-  await clerk.tap("استعمل بياناته");
+  await clerk.tap("استعمل اسمه وعنوانه");
   await clerk.shot("customer-choices");
   await clerk.tap(/مريم حسن/);
-  await clerk.sees("من الزبون");
-  await clerk.shot("customer-amount");
-  await clerk.back();
-  await clerk.sees("التالي: المبلغ");
+  await clerk.finds("مريم حسن", "اسم الزبون");
   await clerk.shot("customer-filled");
-  await clerk.back();
-  await clerk.tap("امسح رقماً");
-  await clerk.typesOnPad("2");
-  await clerk.sees("زبون مسجل عندنا");
+  await clerk.write("هاتف الزبون", "07705550122");
   await clerk.tap("استعمل عنوانه");
-  await clerk.sees(/اكتب اسم الزبون/);
+  await clerk.finds("", "اسم الزبون");
   await clerk.shot("customer-of-others");
 });
 
 test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ، وتنزيل ما يراه", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
-  await owner.sees("أين شحناتك الآن");
+  await owner.sees("أين طلباتك الآن");
   await owner.shot("home-owner");
-  await owner.tap("شحناتي");
+  await owner.opensTab("الطلبات");
   await owner.shot("orders");
   const file = owner.page.waitForEvent("download");
   await owner.tap("تنزيل");
   await owner.tap(/^Excel/);
-  // ملفات التاجر كلها تقول «طلب» كبوابته. والتطبيق يقولها مع شاشاته الجديدة
   expect((await file).suggestedFilename()).toMatch(/^طلباتي.*\.xlsx$/);
-  await owner.tap("شحنة جديدة");
+  await owner.tap("طلب جديد");
   await owner.pastesMessage(MESSAGE);
-  await owner.tap("صحيح، التالي");
   await owner.tap("المتجر الأول");
-  await expect(owner.page.getByLabel(/يصلك 40,500/)).toBeVisible();
+  await owner.sees(/40,500/);
   await owner.shot("new-owner");
 });
 
 test("بعد الاستلام: يغيّر العنوان ويتراجع، ويختار موعداً، ويطلب إيقافها", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
-  await owner.tap("شحناتي");
-  await owner.openStoredShipment("لمى سعد");
+  await owner.openStoredOrder("لمى سعد");
   await owner.shot("order-stored");
-  await owner.tap("عدّلها");
+  await owner.tap(/^غيّر العنوان أو الموعد/);
   await owner.sees("ماذا يتغير؟");
   await owner.shot("changes");
   await owner.tap(/^الموعد/);
@@ -115,10 +97,10 @@ test("بعد الاستلام: يغيّر العنوان ويتراجع، ويخ
   await owner.shot("change-waiting");
   await owner.tap("ألغِ التغيير");
   await expect(owner.page.getByRole("button", { name: "ألغِ التغيير" })).toHaveCount(0);
-  await owner.tap("عدّلها");
-  await owner.tap("أوقف الشحنة وأرجعها");
+  await owner.tap(/^غيّر العنوان أو الموعد/);
+  await owner.tap("أرجعوا الطلب إليّ");
   await owner.shot("change-stop");
-  await owner.tap("نعم، أوقفها");
+  await owner.tap("نعم، أرجعوه");
   await owner.sees(/عند موظف المتابعة/);
   await owner.shot("change-asked");
 });
@@ -139,9 +121,8 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   await owner.tap("وافق");
   await owner.sees(/^وافقت على/);
   await owner.shot("amount-approved");
-  await owner.tap("شحناتي");
-  await owner.openStoredShipment("وسام نجم");
-  await owner.tap("عدّلها");
+  await owner.openStoredOrder("وسام نجم");
+  await owner.tap(/^غيّر العنوان أو الموعد/);
   await owner.tap(/^المبلغ/);
   await owner.typesOnPad("20000");
   await owner.shot("amount-edit");
@@ -150,6 +131,6 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   await owner.shot("amount-changed");
   await owner.page.goto("/#/account/rules");
   await owner.page.getByRole("switch", { name: /نوافق عنك على تخفيض بسيط/ }).click();
-  await owner.sees(/نقبل فيها 45,000/);
+  await owner.sees(/نقبل فيه 45,000/);
   await owner.shot("rules");
 });

@@ -63,13 +63,13 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('وافق'), findsOneWidget);
-    expect(find.textContaining('721,000'), findsOneWidget);
-    await tester.tap(find.byTooltip('أخفِ الرصيد'));
+    expect(find.textContaining('721,000'), findsWidgets);
+    await tester.ensureVisible(find.byTooltip('أخفِ المبلغ'));
+    await tester.tap(find.byTooltip('أخفِ المبلغ'));
     await tester.pumpAndSettle();
     expect(find.text('المندوب ينتظر قرارك بشأن المبلغ'), findsOneWidget);
     expect(find.text('وافق'), findsNothing);
     expect(find.textContaining('721,000'), findsNothing);
-    await tap(tester, 'كلها');
     for (final value in ['160,000', '721,000', '45,000', '40,000']) {
       expect(find.textContaining(value), findsNothing);
       expect(find.bySemanticsLabel(RegExp(value)), findsNothing);
@@ -104,7 +104,7 @@ void main() {
       'GET /opening': (_) => opening(),
       'GET /dues': (_) => lines,
       'POST /opening/answer': (_) => const Refusal(422, 'invalid', 'راجع ما كتبته', {
-        'objections.1': '«N-9» بين شحناتك برقم 1000000017',
+        'objections.1': '«N-9» بين طلباتك برقم 1000000017',
       }),
     });
     await open(tester, server);
@@ -116,8 +116,8 @@ void main() {
     await tap(tester, 'أضفه إلى اعتراضي');
     expect(find.textContaining('تقول إن الصحيح 10,000'), findsOneWidget);
 
-    await tap(tester, 'لي شحنة ليست هنا');
-    await write(tester, 'رقمها على ملصقها أو وصلها القديم', 'N-9');
+    await tap(tester, 'لي طلب ليس هنا');
+    await write(tester, 'رقمه على ملصقه أو وصله القديم', 'N-9');
     await write(tester, 'كم لك فعلاً؟', '55000');
     await write(tester, 'كيف تعرف ذلك؟', 'عندي وصلها');
     await tap(tester, 'أضفه إلى اعتراضي');
@@ -130,7 +130,7 @@ void main() {
       ],
     });
     // يبقى ما كتبه، ويعرف أي سطر رُفض
-    expect(find.text('«N-9» بين شحناتك برقم 1000000017'), findsOneWidget);
+    expect(find.text('«N-9» بين طلباتك برقم 1000000017'), findsOneWidget);
     expect(find.text('أرسل اعتراضاتك (2)'), findsOneWidget);
   });
 

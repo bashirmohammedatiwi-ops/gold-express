@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../session/me.dart';
 import 'known_customers.dart';
 import 'shipment_data.dart';
-import 'shipment_form.dart';
 
 /// ما نعرفه عن صاحب الرقم. null إذا كان القسم مطفأً أو انقطع الاتصال، والكتابة باليد لا تنتظره.
 /// كل رقم وجوابه، فجواب متأخر لرقم سابق لا يظهر
@@ -38,14 +37,4 @@ Future<CustomerLookup> _fromKept(Ref ref, RecentCustomer kept) async {
       wasDelivered: kept.wasDelivered,
     ),
   );
-}
-
-/// ينتظر قراره في صاحب الرقم: اقتراح لم يُجب عنه، أو أكثر من واحد، أو الجواب نفسه لم يصل
-bool isCustomerAsked(WidgetRef ref, ShipmentForm form) {
-  final answer = ref.watch(customerLookupProvider(form.phone.text));
-  return answer.isLoading ||
-      switch (form.known) {
-        null => answer.value?.suggestion != null,
-        final many => many.length > 1,
-      };
 }

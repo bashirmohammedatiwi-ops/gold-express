@@ -51,8 +51,11 @@ class Api {
     SessionCookies? cookies,
     this.onSignedOut,
     this.onTooOld,
+    this.say = _asIs,
   }) : _client = client ?? http.Client(),
        _cookies = cookies ?? SessionCookies();
+
+  static String _asIs(String text) => text;
 
   static const _sessionEnded = 'unauthenticated';
   static const _tooOld = 'app_too_old';
@@ -66,6 +69,9 @@ class Api {
 
   /// السيرفر لم يعد يقبل هذه النسخة
   final void Function()? onTooOld;
+
+  /// رسائل السيرفر بكلمات هذا التطبيق: التاجر يقرأ «طلب» حيث يقرأ موظفنا «شحنة»
+  final String Function(String text) say;
   final http.Client _client;
   final SessionCookies _cookies;
 
@@ -115,6 +121,9 @@ class Api {
   );
 
   Future<Json> put(String path, Object body) async => _object(await _send('PUT', path, body: body));
+
+  Future<List<Json>> putList(String path, Object body) async =>
+      _list(await _send('PUT', path, body: body));
 
   Future<Json> delete(String path) async => _object(await _send('DELETE', path));
 
@@ -178,16 +187,12 @@ class Api {
       (jsonDecode(utf8.decode(response.bodyBytes)) as List).cast<Json>();
 
   /// الوكيل أمام السيرفر قد يرد بصفحة ليست JSON عندما يتوقف السيرفر
-  static ApiFailure _failure(http.Response response) {
+  ApiFailure _failure(http.Response response) {
     try {
       final body = ErrorBody.fromJson(_object(response));
-      return ApiFailure(
-        response.statusCode,
-        body.code,
-        body.message,
-        body.fields ?? const {},
-        body.choices ?? const [],
-      );
+      return ApiFailure(response.statusCode, body.code, say(body.message), {
+        for (final MapEntry(:key, :value) in (body.fields ?? const {}).entries) key: say(value),
+      }, body.choices ?? const []);
     } on Object {
       return ApiFailure.offline;
     }
@@ -231,9 +236,13 @@ class TooOld extends Notifier<bool> {
 
 final tooOldProvider = NotifierProvider<TooOld, bool>(TooOld.new);
 
+/// يضعها تطبيق التاجر وحده
+final sayProvider = Provider<String Function(String text)>((_) => Api._asIs);
+
 final apiProvider = Provider<Api>(
   (ref) => Api(
     address: _readAddress(),
+    say: ref.read(sayProvider),
     onSignedOut: ref.read(signedOutProvider.notifier).again,
     onTooOld: ref.read(tooOldProvider.notifier).now,
   ),

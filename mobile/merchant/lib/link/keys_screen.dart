@@ -16,8 +16,8 @@ class KeysScreen extends ConsumerWidget {
     final list = ref.watch(keysProvider);
     return AppScreen(
       title: 'ربط متجرك',
-      subtitle: 'متجرك يرسل الشحنات وحده',
-      onBack: () => context.go('/account'),
+      subtitle: 'متجرك يضيف الطلبات وحده',
+      onBack: () => context.go('/more'),
       onRefresh: () => ref.refresh(keysProvider.future),
       footer: [
         AppButton(
@@ -56,7 +56,7 @@ class _HowItStarts extends StatelessWidget {
   Widget build(BuildContext context) => const AppCard(
     children: [
       Text('كيف تبدأ؟', style: Texts.title),
-      Text('1. أنشئ مفتاحاً تجريبياً. شحناته لا يراها أحد عندنا.'),
+      Text('1. أنشئ مفتاحاً تجريبياً. طلباته لا يراها أحد عندنا.'),
       Text('2. أرسله مع الدليل إلى مبرمجك.'),
       Text('3. عندما تنجح التجربة أنشئ المفتاح الحقيقي.'),
     ],

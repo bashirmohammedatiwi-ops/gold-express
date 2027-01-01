@@ -22,7 +22,7 @@ class LabelSizes extends StatelessWidget {
       ),
       Text(
         selected == null
-            ? 'رمز QR يفتح رابط التتبّع. الباركود Code 128 يحمل رقم الشحنة.'
+            ? 'رمز QR يفتح رابط التتبّع. الباركود Code 128 يحمل رقم الطلب.'
             : 'رمز QR والباركود Code 128 يحملان رقم الملصق نفسه.',
         style: Texts.small.copyWith(color: context.palette.muted),
       ),

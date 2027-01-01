@@ -35,10 +35,8 @@ class _PackingCardState extends ConsumerState<PackingCard> with Submitting {
       tone: CardTone.waiting,
       children: [
         const Text('تغليف ضعيف', style: Texts.title),
-        Text(
-          ['شحنة ${recipientName ?? number}', ?storeName, 'عند المندوب $courierName'].join('، '),
-        ),
-        if (recipientName != null) Text('رقم الشحنة $number', style: Texts.small),
+        Text(['طلب ${recipientName ?? number}', ?storeName, 'عند المندوب $courierName'].join('، ')),
+        if (recipientName != null) Text('رقم الطلب $number', style: Texts.small),
         if (photoId != null)
           PhotoStrip([photoPath(photoId)])
         else

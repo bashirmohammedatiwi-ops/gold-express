@@ -40,7 +40,7 @@ class _Entry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LineRow(
-    title: [entry.title, ?entry.entityLabel].join(': '),
+    title: [inOrderWords(entry.title), ?entry.entityLabel].join(': '),
     note: entry.actorName ?? 'النظام',
     aside: Text(formatMoment(entry.at), style: Texts.small.copyWith(color: context.palette.muted)),
   );

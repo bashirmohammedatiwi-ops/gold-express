@@ -7,7 +7,7 @@ import 'old_balance_data.dart';
 Future<Objection?> askForObjection(BuildContext context, {OwnDue? due, String? label}) =>
     showSheet<Objection>(
       context,
-      title: due == null ? 'شحنة ليست في كشفي' : 'ما الصحيح في «$label»؟',
+      title: due == null ? 'طلب ليس في كشفي' : 'ما الصحيح في «$label»؟',
       child: _Objection(due),
     );
 
@@ -75,7 +75,7 @@ class _ObjectionState extends State<_Objection> {
           )
         else
           AppField(
-            'رقمها على ملصقها أو وصلها القديم',
+            'رقمه على ملصقه أو وصله القديم',
             controller: _number,
             kind: FieldKind.link,
             onChanged: onChanged,

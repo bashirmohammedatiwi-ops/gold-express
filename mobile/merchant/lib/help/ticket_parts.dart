@@ -39,7 +39,7 @@ class WhereTicket extends StatelessWidget {
     if (status == TicketStatus.open && replyBy != null && !isReplied) {
       return AppCard.rows([
         LineRow(
-          title: 'وصلنا طلبك',
+          title: 'وصلتنا رسالتك',
           note: 'نرد عليك حتى ${formatMoment(replyBy)}',
           mark: const DiamondIcon(LucideIcons.check, tone: Tone.good),
         ),
@@ -49,7 +49,7 @@ class WhereTicket extends StatelessWidget {
       LineRow(
         title: status.label,
         note: isLate
-            ? 'تأخرنا عن الموعد، والإدارة تتابع طلبك'
+            ? 'تأخرنا عن الموعد، والإدارة تتابع رسالتك'
             : replyBy == null
             ? null
             : 'النتيجة أو موعدها حتى ${formatMoment(replyBy)}',

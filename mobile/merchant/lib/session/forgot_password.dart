@@ -48,7 +48,7 @@ class _InPerson extends StatelessWidget {
         LineRow(
           mark: DiamondIcon(LucideIcons.users),
           title: 'موظف عند تاجر',
-          note: 'يعطيك صاحب الحساب كلمة مؤقتة من «فريقي»',
+          note: 'يعطيك صاحب الحساب كلمة مؤقتة من «موظفوك»',
         ),
       ]),
       const Text('اكتبها مكان كلمة السر، ثم تختار كلمتك أنت.'),

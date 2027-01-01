@@ -8,19 +8,18 @@ import 'fake_server.dart';
 void main() {
   setUp(startEmptyPhone);
 
-  Future<void> openTeam(WidgetTester tester, FakeServer server) async {
-    await tester.pumpWidget(server.app);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('حسابي'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('فريقي'));
-    await tester.pumpAndSettle();
-  }
-
   Future<void> tap(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text).last);
     await tester.tap(find.text(text).last);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openTeam(WidgetTester tester, FakeServer server) async {
+    await tester.pumpWidget(server.app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المزيد'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'موظفوك');
   }
 
   Future<void> fillPerson(WidgetTester tester) async {
@@ -145,7 +144,7 @@ void main() {
     await openTeam(tester, server);
     expect(find.byTooltip('من فعل ماذا'), findsNothing);
     await tap(tester, 'كرار عادل');
-    expect(find.text('فريقي'), findsOneWidget);
+    expect(find.text('موظفوك'), findsOneWidget);
   });
 
   for (final (name, brightness, scale) in [
@@ -200,8 +199,9 @@ void main() {
     });
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
+    await tap(tester, 'بيانات حسابك');
     await tap(tester, 'انقل حسابك إلى رقم آخر');
     await tester.enterText(find.byType(TextField), '07715550199');
     await tester.pump();

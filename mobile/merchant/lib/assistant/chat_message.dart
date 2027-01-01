@@ -40,21 +40,21 @@ class ChatMessage extends StatelessWidget {
     if (fact.shipment case final parcel?)
       LineRow(
         label: [parcel.number, ?parcel.areaName].join('، '),
-        title: parcel.recipientName ?? 'الشحنة',
+        title: parcel.recipientName ?? 'الطلب',
         note: switch (parcel.postponedTo) {
-          final day? => 'موعدها ${formatDay(day)}',
+          final day? => 'موعده ${formatDay(day)}',
           null => null,
         },
-        aside: Pill(parcel.title, tone: parcel.tone.pill),
+        aside: Pill(inOrderWords(parcel.title), tone: parcel.tone.pill),
         onTap: () => context.push('/orders/${parcel.number}'),
       ),
     if (fact.opens case final door?)
       LineRow(title: 'افتح: ${door.screen.label}', onTap: () => _open(context, door)),
     if (fact.ticketId case final id?)
       LineRow(
-        title: 'طلبك عند موظف',
+        title: 'رسالتك عند موظف',
         mark: const DiamondIcon(LucideIcons.headset),
-        note: 'يرد عليك فيه',
+        note: 'يرد عليك فيها',
         onTap: () => context.push('/help/tickets/$id'),
       ),
   ];

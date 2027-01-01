@@ -149,7 +149,7 @@ class _EnterScreenState extends State<_EnterScreen> with Submitting {
 
   @override
   Widget build(BuildContext context) => Welcome(
-    text: 'شحناتك ومالك في مكان واحد.',
+    text: 'طلباتك ومالك في مكان واحد.',
     footer: [
       AppButton('دخول', kind: ButtonKind.gold, isBusy: isBusy, onPressed: _enter),
       AppButton('أول مرة، أو نسيت كلمة السر', kind: ButtonKind.plain, onPressed: widget.onForgot),

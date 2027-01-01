@@ -56,9 +56,9 @@ test("من الكلمة المؤقتة حتى موافقة الإدارة، ثم
     ...{ answer: "confirmed", note: "أكد أنه حضر" },
   });
   await owner.page.reload();
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
   await owner.shot("off-account");
-  await owner.tap(/فريقي/);
+  await owner.tap(/موظفوك/);
   await owner.tap("أضف موظفاً");
   await owner.write("الاسم", "هدى كريم");
   await owner.write("الهاتف", "07715550181");
@@ -76,5 +76,5 @@ test("من الكلمة المؤقتة حتى موافقة الإدارة، ثم
   await clerk.write("اكتبها مرة ثانية", "her-own-word-2026");
   await clerk.tap("احفظ وادخل");
   await clerk.tap("أقبل وأبدأ");
-  await clerk.sees("شحنة جديدة");
+  await clerk.sees("طلب جديد");
 });

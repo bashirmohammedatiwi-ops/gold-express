@@ -35,9 +35,9 @@ class RulesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'قواعد متجري',
+    title: 'قواعد متجرك',
     subtitle: 'كل جواب يُحفظ وحده',
-    onBack: () => context.go('/account'),
+    onBack: () => context.go('/more'),
     children: [
       Loaded(
         ref.watch(rulesProvider),
@@ -84,7 +84,7 @@ class _QuestionsState extends ConsumerState<_Questions> with Submitting {
         AppCard.rows([
           YesNoRow(
             'يفتح الزبون الطرد قبل الدفع',
-            note: 'لكل شحنة جديدة، وتغيّره في الشحنة نفسها',
+            note: 'لكل طلب جديد، وتغيّره في الطلب نفسه',
             isOn: allowOpen,
             onChange: unlessBusy((isOn) => _save(allowOpen: isOn)),
           ),
@@ -142,7 +142,7 @@ class _LeastState extends State<_Least> {
       spacing: 12,
       children: [
         AppField(
-          'أقل ما تقبله من سعر الشحنة (%)',
+          'أقل ما تقبله من مبلغ الطلب (%)',
           controller: _field,
           kind: FieldKind.count,
           error: isRight ? null : 'اكتب نسبة من $leastPercent إلى $mostPercent',
@@ -161,8 +161,8 @@ class _LeastState extends State<_Least> {
         ),
         if (isRight)
           Text(
-            'شحنة ${formatNumber(_example)} نقبل فيها ${formatNumber(_example * typed ~/ 100)}. '
-            'مرة واحدة لكل شحنة، وتجدها في ملفها.',
+            'طلب بـ${formatNumber(_example)} نقبل فيه ${formatNumber(_example * typed ~/ 100)}. '
+            'مرة واحدة لكل طلب، وتجدها في صفحته.',
             style: Texts.small.copyWith(color: context.palette.muted),
           ),
         if (isRight && typed != widget.percent)

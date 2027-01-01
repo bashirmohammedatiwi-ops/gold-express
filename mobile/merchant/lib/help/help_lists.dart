@@ -68,7 +68,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
             ], page.nextCursor),
           );
     return AppScreen(
-      title: 'كل طلباتك',
+      title: 'رسائلك',
       onBack: () => backToHelp(context),
       actions: [
         if (filtered)
@@ -86,7 +86,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
       ],
       onRefresh: () => ref.refresh(ticketsProvider.future),
       below: SearchBox(
-        hint: 'طلب أو شحنة أو اسم الزبون',
+        hint: 'رقم الطلب أو اسم الزبون',
         query: _search,
         onSearch: (text) => setState(() => _search = localDigits(text).toLowerCase()),
       ),
@@ -95,10 +95,10 @@ class _TicketsState extends ConsumerState<_Tickets> {
         isSliver: true,
         isApart: true,
         emptyText: !filtered
-            ? 'لا طلبات بعد'
+            ? 'لم تكتب لنا بعد'
             : more
-            ? 'لم يطابق طلب من المحمّل. اعرض الأقدم لمتابعة البحث.'
-            : 'لا طلبات تطابق التصفية',
+            ? 'ليست فيما عرضناه. اعرض الأقدم لنبحث فيها.'
+            : 'لا رسائل بهذه التصفية',
         onRetry: () => ref.invalidate(ticketsProvider),
         onMore: () => ref.read(ticketsProvider.notifier).more(),
         row: (row) => AppCard.rows([TicketRow(row)]),
@@ -106,7 +106,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
       children: [
         if (now.can(MemberPower.shipmentsRead) && now.mayReport(OwnProblem.late))
           AppButton(
-            'تذكرة جديدة لشحنة',
+            'مشكلة في طلب',
             icon: LucideIcons.package,
             kind: ButtonKind.plain,
             onPressed: () => context.push('/help/shipments'),
@@ -137,7 +137,7 @@ class _TicketsState extends ConsumerState<_Tickets> {
             liveRegion: true,
             child: Text(
               'المعروض: ${formatNumber(shown.value?.items.length ?? 0)} من ${formatNumber(items.length)}'
-              '${more ? ' · البحث والتصفية في الطلبات المحمّلة فقط' : ''}',
+              '${more ? ' · نبحث فيما عرضناه وحده' : ''}',
               style: Texts.small.copyWith(color: context.palette.muted),
             ),
           ),
@@ -201,7 +201,7 @@ class _WhichShipmentScreenState extends ConsumerState<_Chooser> {
   Widget build(BuildContext context) {
     final orders = ordersProvider((view: _view, q: _q, slice: null));
     return AppScreen(
-      title: 'أي شحنة؟',
+      title: 'أي طلب؟',
       onBack: () => backToHelp(context),
       below: SearchBox(
         hint: 'اسم الزبون أو هاتفه',
@@ -213,7 +213,7 @@ class _WhichShipmentScreenState extends ConsumerState<_Chooser> {
         key: ValueKey((_view, _q)),
         isSliver: true,
         isApart: true,
-        emptyText: _q.isEmpty ? 'لا شحنات هنا الآن' : 'لا شحنة بهذا الاسم أو الرقم',
+        emptyText: _q.isEmpty ? 'لا طلبات هنا الآن' : 'لا طلب بهذا الاسم أو الرقم',
         onRetry: () => ref.invalidate(orders),
         onMore: () => ref.read(orders.notifier).more(),
         row: (one) => AppCard.rows([
@@ -237,8 +237,7 @@ class _WhichShipmentScreenState extends ConsumerState<_Chooser> {
             chosen: _view,
             onChoose: (view) => setState(() => _view = view),
           ),
-        if (_q.isNotEmpty)
-          const Text('البحث في كل الحالات بالاسم أو الهاتف أو رقم الشحنة أو الوصل.'),
+        if (_q.isNotEmpty) const Text('نبحث في كل طلباتك، أينما كانت.'),
       ],
     );
   }

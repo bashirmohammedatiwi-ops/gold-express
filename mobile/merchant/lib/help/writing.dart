@@ -28,7 +28,7 @@ Future<void> askAboutMoney(
         if (openFile != null)
           Builder(
             builder: (sheet) => AppButton(
-              'افتح الشحنة',
+              'افتح الطلب',
               kind: ButtonKind.plain,
               onPressed: () {
                 Navigator.pop(sheet);

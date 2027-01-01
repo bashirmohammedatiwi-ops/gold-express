@@ -83,9 +83,7 @@ class _OrderPresetsState extends ConsumerState<OrderPresets> {
       spacing: 12,
       children: [
         if (templates.isNotEmpty) ...[
-          const Text(
-            'النموذج يستبدل المبلغ والمحتوى والقطع والمناولة وقناة البيع. تبقى بيانات الزبون كما هي. راجع قيمة البضاعة بعد الاختيار.',
-          ),
+          const Text('النموذج يملأ المبلغ والبضاعة والقطع وقناة البيع. تبقى بيانات الزبون كما هي.'),
           if (price != null && fee == null)
             if (price.hasError)
               Notice(
@@ -143,7 +141,7 @@ class _OrderPresetsState extends ConsumerState<OrderPresets> {
   }
 
   String _amount(OwnOrderTemplate item, int? fee) {
-    if (item.codAmount == 0) return 'الشحنة مدفوعة';
+    if (item.codAmount == 0) return 'الزبون دفع مسبقاً';
     final price = formatNumber(item.codAmount);
     if (!item.addsFee) return 'من الزبون $price د.ع مع التوصيل';
     if (fee == null) return 'ثمن البضاعة $price د.ع قبل التوصيل';

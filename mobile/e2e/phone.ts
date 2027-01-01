@@ -26,8 +26,8 @@ export const ASKED_BY_PARTNER = "07821000031";
 export const UNLINKED_OWNER = "07821000032";
 export const PASSWORD = "dahab-demo-2026";
 
-/** شحنة في المخزن باسم زبونها. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
-export const storedFor = (name: string) => new RegExp(`^(?=.*${name})(?=.*في المخزن)`, "s");
+/** طلب في المخزن باسم زبونه. لكل اختبار زبون، فلا يفتح واحد ما غيّره غيره */
+export const storedFor = (name: string) => new RegExp(`^(?=.*${name})(?=.*في مخزننا)`, "s");
 export const SHIPMENT_SEARCH = "اسم الزبون أو هاتفه أو رقم الوصل";
 
 const codesTo = (phone: string): string[] =>
@@ -96,7 +96,7 @@ export class Phone {
     }
     const phone = await Phone.open(browser, number, "/", { hasCamera });
     await phone.signIn();
-    await expect(phone.page.getByRole("button", { name: "حسابي" }).first()).toBeVisible();
+    await expect(phone.page.getByRole("button", { name: "المزيد" }).first()).toBeVisible();
     known.set(number, await phone.page.context().storageState());
     return phone;
   }
@@ -116,6 +116,9 @@ export class Phone {
   async write(label: string | RegExp, text: string): Promise<void> {
     await this.page.waitForTimeout(STILL_MS);
     const field = this.page.getByLabel(label, { exact: true });
+    // خانة تحت الشاشة: تنزل إليها وتقف أولاً، وإلا كُتب في خانة مرت من تحت الإصبع
+    await field.scrollIntoViewIfNeeded();
+    await this.page.waitForTimeout(STILL_MS);
     await expect(async () => {
       await field.click();
       await expect(field).toBeFocused();
@@ -142,9 +145,9 @@ export class Phone {
   }
 
   async pastesMessage(message: string): Promise<void> {
-    await this.tap(/^الصق رسالة/);
+    await this.tap("ألصق رسالة الزبون");
     await this.write("رسالة الزبون", message);
-    await this.tap("رتّبها");
+    await this.tap("املأ الطلب منها");
   }
 
   /** السحب كما يراه الإصبع، لا كما يضغطه قارئ الشاشة */
@@ -167,8 +170,8 @@ export class Phone {
   }
 
   /** نبحث باسمه لأن البطاقات البعيدة لا تُنشأ قبل الوصول إليها بالتمرير */
-  async openStoredShipment(name: string): Promise<void> {
-    await this.tap("ابحث");
+  async openStoredOrder(name: string): Promise<void> {
+    await this.opensTab("الطلبات");
     await this.write(SHIPMENT_SEARCH, name);
     await this.tap(storedFor(name));
   }
@@ -177,6 +180,25 @@ export class Phone {
   async tap(name: string | RegExp): Promise<void> {
     await this.page.waitForTimeout(STILL_MS);
     await this.page.getByRole("button", { name }).first().click();
+  }
+
+  /** قسم من أسفل الشاشة، ومعه عدده إن كان فيه. اسمه كاملاً، فلا يُفتح «اختصارات الرئيسية» مكان «الرئيسية» */
+  async opensTab(name: string): Promise<void> {
+    await this.page.waitForTimeout(STILL_MS);
+    await this.page
+      .getByRole("button", { name: new RegExp(`^(\\d+ )?${name}$`) })
+      .last()
+      .click();
+  }
+
+  /** ما في الخانة لا يصل المتصفح قبل أن تُضغط */
+  async finds(text: string, label: string): Promise<void> {
+    const field = this.page.getByLabel(label, { exact: true });
+    await field.scrollIntoViewIfNeeded();
+    await expect(async () => {
+      await field.click();
+      await expect(field).toHaveValue(text, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
   }
 
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */

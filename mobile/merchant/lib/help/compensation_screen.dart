@@ -66,7 +66,7 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
       onPressed: () => _answer(answer),
     ),
     OwnCompensationAnswer.takeBack => AppButton(
-      'أسترجع الشحنة وأعيد المبلغ',
+      'أسترجع الطلب وأعيد المبلغ',
       kind: ButtonKind.plain,
       isBusy: isBusy,
       onPressed: () => _answer(answer),
@@ -104,7 +104,10 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
     final found = ref.watch(provider);
     final it = found.value;
     return AppScreen(
-      title: it?.reason.label ?? 'التعويض',
+      title: switch (it) {
+        final it? => inOrderWords(it.reason.label),
+        null => 'التعويض',
+      },
       subtitle: it?.recipientName ?? it?.number,
       isBlue: true,
       onBack: () => backToHelp(context),
@@ -162,7 +165,7 @@ class _Decision extends ConsumerWidget {
               if (it.paidAmount case final paid? when paid > 0)
                 FactRow('دخل حسابك', formatNumber(paid)),
               FactRow(
-                'الشحنة',
+                'الطلب',
                 it.number,
                 onTap: ref.watch(nowProvider).can(MemberPower.shipmentsRead)
                     ? () => context.push('/orders/${it.number}')
@@ -179,7 +182,7 @@ class _Decision extends ConsumerWidget {
                 child: Text(formatNumber(amount), style: Texts.figure.copyWith(fontSize: 50)),
               ),
             ],
-            if (it.why case final why?) Text(why, style: Texts.strong),
+            if (it.why case final why?) Text(inOrderWords(why), style: Texts.strong),
             Text(it.state.label, style: muted),
           ],
         ),

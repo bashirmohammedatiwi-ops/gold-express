@@ -93,7 +93,7 @@ class _BlankLabelStepState extends ConsumerState<BlankLabelStep> with Submitting
           const Notice('اختر متجراً متاحاً أولاً.', tone: Tone.warn)
         else ...[
           const Text(
-            'اكتب رقم الملصق الفارغ لهذا المتجر أو امسح رمز QR أو الباركود. نربطه بالشحنة عند حفظها فقط.',
+            'اكتب رقم الملصق الفارغ لهذا المتجر أو امسح رمز QR أو الباركود. نربطه بالطلب عند حفظه فقط.',
             style: Texts.body,
           ),
           if (_camera)

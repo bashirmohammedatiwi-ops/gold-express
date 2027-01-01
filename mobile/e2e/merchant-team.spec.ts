@@ -6,9 +6,9 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   const owner = await Phone.open(browser, OWNER);
   await owner.shot("login");
   await owner.signIn();
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
   await owner.shot("account-owner");
-  await owner.tap(/فريقي/);
+  await owner.tap(/موظفوك/);
   await owner.sees("علي ماجد");
   await owner.shot("team");
 
@@ -30,11 +30,12 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await employee.sees("دعوة من أزياء ليان النجف");
   await employee.shot("invite");
   await employee.tap("أقبل وأبدأ");
-  await employee.sees("يبقى لك بعد هذا الطلب");
-  await employee.tap("حسابي");
+  await employee.sees("طلبت من الفرع");
+  await employee.tap("المزيد");
+  await expect(employee.page.getByRole("button", { name: /موظفوك/ })).toHaveCount(0);
+  await employee.tap(/^بيانات حسابك/);
   await employee.sees("محاسب عند أزياء ليان النجف");
   await employee.shot("account");
-  await expect(employee.page.getByRole("button", { name: /فريقي/ })).toHaveCount(0);
 
   await owner.tap("تم");
   await owner.tap(/هدى كريم/);
@@ -51,13 +52,13 @@ test("صاحب الحساب يضيف محاسباً برمز، فيقبل من �
   await owner.tap("أوقف هدى الآن");
   await owner.sees("أعد هدى للعمل");
   await employee.page.reload();
-  await employee.sees("شحناتك ومالك في مكان واحد.");
+  await employee.sees("طلباتك ومالك في مكان واحد.");
 });
 
 test("مدير المتجر يضيف لمتجره أعمال الشحنات فقط، وملف الفريق لصاحب الحساب", async ({ browser }) => {
   const manager = await Phone.signedIn(browser, STORE_MANAGER);
-  await manager.tap("حسابي");
-  await manager.tap(/فريقي/);
+  await manager.tap("المزيد");
+  await manager.tap(/موظفوك/);
   await manager.sees("كرار عادل");
   await expect(manager.page.getByText("سيف رائد")).toHaveCount(0);
   await expect(manager.page.getByText("من فعل ماذا")).toHaveCount(0);
@@ -75,42 +76,41 @@ test("مدير المتجر يضيف لمتجره أعمال الشحنات فق
 
 test("تنزيل الفريق من التطبيق", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
-  await owner.tap("حسابي");
-  await owner.tap(/فريقي/);
+  await owner.tap("المزيد");
+  await owner.tap(/موظفوك/);
   await owner.tap("تنزيل");
   const file = owner.page.waitForEvent("download");
   await owner.tap(/^Excel/);
   expect((await file).suggestedFilename()).toMatch(/^الفريق.*\.xlsx$/);
 });
 
-test("شحنة كتبها موظف بلا إنترنت ثم أُوقف: ينشئها صاحب الحساب", async ({ browser }) => {
+test("طلب كتبه موظف بلا إنترنت ثم أُوقف: ينشئه صاحب الحساب", async ({ browser }) => {
   const clerk = await Phone.signedIn(browser, ORDER_ENTRY);
   const owner = await Phone.signedIn(browser, OWNER);
   await clerk.pastesMessage("هناء كاظم 07705550188\nالنجف حي الأمير قرب المدرسة\n30 الف");
-  await clerk.tap("صحيح، التالي");
-  await clerk.sees("احفظ بـ30,000، والتالية");
+  await clerk.finds("هناء كاظم", "اسم الزبون");
   await clerk.page.context().setOffline(true);
-  await clerk.tap(/^احفظ بـ/);
-  await clerk.sees("تنتظر الإنترنت: 1");
-  await clerk.shot("kept-shipment");
+  await clerk.tap("احفظ الطلب");
+  await clerk.sees(/في هاتفك الآن/);
+  await clerk.shot("kept-order");
 
-  await owner.tap("حسابي");
-  await owner.tap(/فريقي/);
+  await owner.tap("المزيد");
+  await owner.tap(/موظفوك/);
   await owner.tap(/كرار عادل/);
   await owner.tap("أوقف كرار الآن");
   await owner.sees("أعد كرار للعمل");
   await clerk.page.context().setOffline(false);
   // يحاول الهاتف كل 20 ثانية
-  await expect(clerk.page.getByText("شحناتك ومالك في مكان واحد.")).toBeVisible({ timeout: 25_000 });
+  await expect(clerk.page.getByText("طلباتك ومالك في مكان واحد.")).toBeVisible({ timeout: 25_000 });
 
   // «كلها» في الرئيسية تظهر مع أمرين فأكثر، وعددها من ساعة التشغيل: شحنات اليوم تُكتب ساعة بعد ساعة
   await owner.page.goto("/");
-  await owner.sees("أين شحناتك الآن");
+  await owner.sees("أين طلباتك الآن");
   await owner.page.goto("/#/home/needs");
   await owner.sees(/هناء كاظم: 30,000/);
-  await owner.shot("late-shipment");
-  await owner.tap("أنشئها");
-  await owner.sees("أُنشئت شحنة هناء كاظم");
+  await owner.shot("late-order");
+  await owner.tap("أضفه");
+  await owner.sees("أُضيف طلب هناء كاظم");
 });
 
 // آخر اختبار: بعده لا يدخل صاحب الحساب برقمه الأول
@@ -118,7 +118,8 @@ test("صاحب الحساب ينقله إلى رقم جديد، فيخرج وي�
   const owner = await Phone.signedIn(browser, OWNER);
   const fresh = "07821000099";
   const next = await Phone.open(browser, fresh);
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
+  await owner.tap(/^بيانات حسابك/);
   await owner.tap(/انقل حسابك/);
   await owner.write("رقمك الجديد", fresh);
   await owner.shot("account-new-phone");
