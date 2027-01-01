@@ -44,6 +44,9 @@ jobs:
       ASSISTANT: rehearsal
       PORT: "4100"
       WEB_ORIGIN: http://localhost:3100
+      ADMIN_PHONE: "07700000101"
+      ADMIN_FILE: /tmp/admin.txt
+      SERVER_LOG: /tmp/real-server.log
       DATABASE_URL: postgres://dahab_app:devapp@localhost:5432/dahab_training
       MIGRATION_DATABASE_URL: postgres://postgres:devpass@localhost:5432/dahab_training
     steps:
@@ -67,13 +70,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: flutter pub get --enforce-lockfile
         working-directory: mobile
-      - run: mobile/release/build.sh 2 training
+      - run: mobile/release/build.sh 3 training
+      - run: mobile/release/build.sh 3
       - name: نسخة التدريب
         run: |
           export SECRETS_KEY=$(openssl rand -base64 32)
           pnpm --filter @dahab/api training:reset
           nohup pnpm --filter @dahab/api start > server.log 2>&1 &
           curl --retry 30 --retry-delay 1 --retry-all-errors --fail --silent http://localhost:4100/api/health
+      - name: سيرفر حقيقي فارغ
+        run: mobile/e2e/android/real-server.sh
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -88,12 +94,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           disable-animations: true
           script: mobile/e2e/android/run.sh
-      # ملفا التنصيب بلا عنوان ولا توقيع نشر: يكملهما mobile/release/sign.sh عند من ينشر
+      # ملفات التنصيب بلا عنوان ولا توقيع نشر: يكملها mobile/release/sign-draft.sh عند من ينشر
       - if: always()
         run: |
           mkdir -p results/shots
-          mv server.log results/shots/ || true
-          for app in merchant courier; do cp "mobile/$app/build/app/outputs/flutter-apk/app-release.apk" "results/$app.apk" || true; done
+          mv server.log /tmp/real-server.log results/shots/ || true
+          cp mobile/release/built/*.apk results/ || true
       - if: always()
         id: results
         uses: actions/upload-artifact@v4

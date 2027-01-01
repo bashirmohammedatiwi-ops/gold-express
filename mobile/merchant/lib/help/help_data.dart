@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../session/me.dart';
 import '../shipments/shipment_data.dart';
+import '../store/phone_store.dart';
 import 'ticket_attention.dart';
 
 /// لمن في عمله شيء من المساعدة: بلاغ، أو مطالبة، أو سؤال عن مال
@@ -133,13 +134,48 @@ void refreshCompensations(WidgetRef ref) => ref
   ..invalidate(compensationsProvider)
   ..invalidate(compensationProvider);
 
-/// ما كتب عنه ولم نعرف هل وصل، ورقم إرساله. يبقى إذا أُغلقت الشاشة أو بدأت من جديد لأن الطلب تحرك،
-/// فلا تُفتح شكوى ثانية لأن جواب الأولى ضاع. في ذاكرة التطبيق وحدها
 typedef _About = ({OwnProblem problem, String? number, int? payoutId});
-final _unanswered = Provider<Map<_About, String>>((ref) {
-  ref.watch(workplaceProvider);
-  return {};
-});
+
+/// ما كتب عنه ولم نعرف هل وصل، ورقم إرساله. يبقى إذا أُغلقت الشاشة أو بدأت من جديد لأن الطلب تحرك،
+/// فلا تُفتح شكوى ثانية لأن جواب الأولى ضاع. والشكوى يبقى رقمها يوماً في الهاتف ولو أُغلق التطبيق،
+/// أما غيرها فالسيرفر يعرف أنه مفتوح من قبل
+class _Unanswered {
+  _Unanswered(this._store, this._memberId);
+  final PhoneStore _store;
+  final int? _memberId;
+  final _ids = <_About, String>{};
+
+  Future<String> idOf(_About about) async {
+    if (about.problem != OwnProblem.person) {
+      return _ids.putIfAbsent(about, () => const Uuid().v4());
+    }
+    final kept = await _kept();
+    final id = _ids.putIfAbsent(about, () => kept[about.number ?? ''] ?? const Uuid().v4());
+    await _keep({...kept, about.number ?? '': id});
+    return id;
+  }
+
+  Future<void> answered(_About about) async {
+    _ids.remove(about);
+    if (about.problem != OwnProblem.person) return;
+    await _keep((await _kept())..remove(about.number ?? ''));
+  }
+
+  Future<Map<String, String>> _kept() async {
+    final kept = await _store.read(
+      KeptList.complaints,
+      (json) => (json! as Json).cast<String, String>(),
+    );
+    final isRecent = kept != null && DateTime.now().difference(kept.readAt).inDays < 1;
+    return isRecent ? {...kept.content} : {};
+  }
+
+  Future<void> _keep(Map<String, String> ids) => _store.keep(KeptList.complaints, _memberId, ids);
+}
+
+final _unanswered = Provider<_Unanswered>(
+  (ref) => _Unanswered(ref.read(phoneStoreProvider), ref.watch(workplaceProvider)),
+);
 
 /// يرسل البلاغ إلى الدعم
 mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submitting<W> {
@@ -155,7 +191,8 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
   }) async {
     OwnProblemSent? sent;
     final about = (problem: problem, number: number, payoutId: payoutId);
-    final ids = ref.read(_unanswered);
+    final unanswered = ref.read(_unanswered);
+    final api = ref.read(apiProvider);
     await submit(() async {
       if (verify != null) {
         final member = ref.read(nowProvider).memberId;
@@ -180,9 +217,10 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
         path: '/merchant-app/tickets',
         queryParameters: verify == null ? null : {'statusChangedAt': verify.statusChangedAt},
       );
+      final requestId = await unanswered.idOf(about);
       sent = OwnProblemSent.fromJson(
-        await ref.read(apiProvider).post(path.toString(), {
-          'requestId': ids.putIfAbsent(about, () => const Uuid().v4()),
+        await api.post(path.toString(), {
+          'requestId': requestId,
           'problem': problem.code,
           'number': number,
           'payoutId': payoutId,
@@ -193,7 +231,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
       );
     });
     // وصلت، أو قال السيرفر إن التي قبلها وصلت وهذه غيرها
-    if (sent != null || failure?.code == 'request_reused') ids.remove(about);
+    if (sent != null || failure?.code == 'request_reused') await unanswered.answered(about);
     if (mounted && sent != null) refreshTickets(ref);
     return sent;
   }

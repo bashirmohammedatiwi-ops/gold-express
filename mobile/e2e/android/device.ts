@@ -122,6 +122,8 @@ export class AndroidPhone {
   sees = async (name: string | RegExp, timeout?: number): Promise<void> => {
     await this.#named(name, timeout);
   };
+  /** على الشاشة التي ظهرت الآن */
+  lacks = (words: RegExp): void => expect(wordsOf(this.#read())).not.toMatch(words);
   /** إصبع ينتظر حتى تقف الشاشة. بلا هذا تقع الضغطة على مكان الاسم قبل أن ينتقل */
   async tap(name: string | RegExp): Promise<void> {
     let box = await this.#named(name);
