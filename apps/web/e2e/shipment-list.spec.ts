@@ -24,6 +24,17 @@ test("جملة تُكتب كما تُقال تصير شروطاً، وكل شر�
   );
 });
 
+test("فتح شحنة ثم الرجوع بزر الشاشة يبقي الشروط كما تركها", async ({ page }) => {
+  await page.goto("/shipments?status=at_warehouse");
+  const condition = page.getByRole("button", { name: /^ألغِ الشرط/ });
+  await expect(condition.first()).toBeVisible();
+  const asked = new URL(page.url()).search;
+  await page.locator("tbody a[href^='/shipments/']").first().click();
+  await page.getByRole("link", { name: "رجوع إلى الشحنات" }).click();
+  await expect.poll(() => new URL(page.url()).search).toBe(asked);
+  await expect(condition.first()).toBeVisible();
+});
+
 test("أعمدة المال وبحث محفوظ يعودان معاً بضغطة", async ({ page }) => {
   await page.goto("/shipments");
   await page.getByRole("button", { name: "أضف شرطاً" }).click();

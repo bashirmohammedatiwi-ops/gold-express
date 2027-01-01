@@ -276,11 +276,11 @@ const Totals = memo(function Totals({ board: { total, unplanned, areas } }: { bo
   return (
     <Headline
       value={formatNumber(total)}
-      label="شحنة في المخزن"
+      label="شحنة للتوزيع"
       figures={[
         { label: "موزعة", value: formatNumber(total - unplanned) },
         { label: "بلا مندوب", value: formatNumber(unplanned), isAlert: unplanned > 0 },
-        { label: "المندوبون", value: formatNumber(couriers.size) },
+        { label: "مندوبون لهم شحنات", value: formatNumber(couriers.size) },
       ]}
     />
   );

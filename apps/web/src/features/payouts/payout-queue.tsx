@@ -39,6 +39,13 @@ import { useChosen } from "@/lib/use-chosen";
 import { NewPayoutDialog } from "./new-payout-dialog";
 import { PayoutWork } from "./payout-work";
 
+const EMPTY: Record<PayoutView, string> = {
+  review: "لا طلب مال من تاجر ينتظر المراجعة.",
+  approve: "لا دفعة تنتظر الموافقة.",
+  hand: "لا دفعة جاهزة للتسليم.",
+  done: "لم تنتهِ دفعة بعد.",
+};
+
 /** أول خطوة لها دفعات تنتظر هذا المستخدم: المحاسب يراجع ويسلّم، وغيره يوافق */
 function firstView(me: Me["user"], counts: PayoutCounts | undefined): PayoutView {
   const mine = can(me, "payouts.prepare") ? (["review", "hand"] as const) : (["approve"] as const);
@@ -243,7 +250,7 @@ function Queue({ reader, branchId, asked, id, setFilters }: QueueProps) {
         </WorkColumns>
       ) : (
         <Panel>
-          <ListState query={query} empty emptyText="لا شيء هنا الآن." />
+          <ListState query={query} empty emptyText={EMPTY[view]} />
         </Panel>
       )}
       {adding && canAdd && !failed && (

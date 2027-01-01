@@ -202,7 +202,7 @@ function Payouts({ openId }: { openId: number | undefined }) {
       <ListState
         query={query}
         empty={payouts?.length === 0}
-        emptyText="لا كشف بعد. يظهر هنا بعد أول طلب مال."
+        emptyText="لا كشف بعد. يظهر هنا بعد أن تستلم أول مبلغ."
       />
       <LoadMore query={query} />
     </Panel>

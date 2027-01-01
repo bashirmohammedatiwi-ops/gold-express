@@ -32,6 +32,7 @@ import {
   lateCounts,
   latePickups,
   leftPartners,
+  openPickups,
   stoppedLinks,
   valueChecks,
 } from "./merchant-alerts.ts";
@@ -184,6 +185,7 @@ export class BranchAlertsService {
         new_devices: can(actor, "users.write") ? await newDevices(tx, branchId) : listed([]),
         value_checks: await valueChecks(tx, branchId),
         late_pickups: await latePickups(tx, branchId),
+        open_pickups: await openPickups(tx, branchId),
         late_counts: await lateCounts(tx, branchId),
         stopped_links: await stoppedLinks(tx, branchId),
         carrier_news: await lateCarrierNews(tx, branchId),

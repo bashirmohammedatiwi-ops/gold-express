@@ -16,7 +16,7 @@ import {
   textLink,
 } from "@/components/ui";
 import { queryString } from "@/lib/api";
-import { amountText, formatNumber, isoDate, pastDay } from "@/lib/format";
+import { amountText, formatNumber, isoDate, namedDay, pastDay } from "@/lib/format";
 import { branchBoardQuery } from "@/lib/queries";
 import { useIsWide } from "@/lib/use-is-wide";
 import { AttemptSuccess } from "./delivery-figures";
@@ -66,7 +66,7 @@ export function NeedyBranches({ filters: { regionId, day } }: { filters: HomeFil
               "في المخزن",
               "عند المندوبين",
               "المقبوض (د.ع)",
-              `يوم ${pastDay(data.closingDay)}`,
+              `عمل ${namedDay(data.closingDay)}`,
               "",
             ]}
           >

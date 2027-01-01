@@ -151,6 +151,12 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "أسندها",
     href: (branchId) => `/pickups?view=late&branchId=${branchId}`,
   },
+  open_pickups: {
+    icon: PackageOpen,
+    tone: "warn",
+    action: "أسندها",
+    href: (branchId) => `/pickups?branchId=${branchId}`,
+  },
   late_counts: {
     icon: ClipboardList,
     tone: "bad",
@@ -288,7 +294,13 @@ export function useBranchDecisions(health: Health, data: Overview, branchId: num
           kind !== "courier_reports" || can(me, "couriers.supervise") || can(me, "cases.decide"),
       )
       .filter(({ kind }) => kind !== "new_devices" || can(me, "users.write"))
-      .map((alert) => toDecision(alert, branchId)),
+      .map((alert) => toDecision(alert, branchId))
+      // من لا يوافق يعرف لماذا ينتظر مندوبه، ولا نقول له «قرّر»
+      .map((decision) =>
+        decision.key === "value_checks" && !can(me, "pickups.approve")
+          ? { ...decision, action: "تابعها" }
+          : decision,
+      ),
     ...money,
     ...unplanned,
     ...people,

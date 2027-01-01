@@ -31,6 +31,17 @@ test.describe("قائمة الموظفين", () => {
     ).toHaveCount(1);
     expect(directories.filter((x) => x === "/api/roles")).toHaveLength(1);
   });
+  test("البحث المكتوب يبقى لمن فتح ملف موظف ورجع", async ({ page }) => {
+    await page.goto("/users");
+    const search = page.getByLabel("الاسم أو رقم الموبايل");
+    const name = (await page.locator("tbody tr td").first().innerText()).split("\n")[0] ?? "";
+    await search.fill(name);
+    await expect(page).toHaveURL(/q=/);
+    await page.locator("tbody tr a").first().click();
+    await page.getByRole("link", { name: "رجوع إلى الموظفين" }).click();
+    await expect(page).toHaveURL(/\/users\?q=/);
+    await expect(search).toHaveValue(name);
+  });
   test("يخفي الصفوف والتنزيل القديمين حتى يكتمل البحث", async ({ page }) => {
     await page.goto("/users");
     const file = page.getByRole("button", { name: "تنزيل Excel أو PDF" });

@@ -7,6 +7,7 @@ import {
   type ReturnRow,
   returnFiltersQuery,
   returnPlaceText,
+  returnReason,
   SCAN_KIND_LABELS,
 } from "@dahab/shared";
 import { type Column, facts, sheet } from "../../exports/document.ts";
@@ -22,7 +23,7 @@ const ROWS: Column<ReturnRow>[] = [
   { label: "فرع التاجر", width: 14, value: (r) => r.originBranchName },
   { label: "الزبون", value: (r) => r.recipientName, excelOnly: true },
   { label: "النوع", width: 8, value: (r) => RETURN_SIZE_LABELS[r.size] },
-  { label: "السبب", width: 14, value: (r) => r.reason },
+  { label: "السبب", width: 22, value: returnReason },
   { label: "أين هي", width: 26, value: returnPlaceText },
   { label: "منذ", kind: "moment", value: (r) => r.since },
 ];

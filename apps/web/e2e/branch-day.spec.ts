@@ -124,7 +124,8 @@ test("رحلة جديدة تُحمّل بالمسح ثم تنطلق", async ({ p
   await shot(page, "trip-new");
   await dialog.getByRole("button", { name: "افتحها وابدأ التحميل" }).click();
 
-  await page.getByRole("button", { name: "ابدأ التحميل" }).click();
+  // المسح يبدأ فوراً، والعودة منه إلى الرحلة
+  await expect(page).toHaveURL(/\/scan\/\d+/);
   const [first = ""] = await waitingNumbers(page);
   await scan(page, first);
   await page.getByRole("button", { name: "إنهاء" }).click();

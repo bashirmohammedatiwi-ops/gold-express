@@ -103,7 +103,7 @@ export function DayClose({ branchId, day }: { branchId: number; day: BranchDayNo
                 courier.absentCaseId === null &&
                 can(me, "differences.decide") && (
                   <Button variant="quiet" onClick={() => setAbsent(courier)}>
-                    لم يرجع
+                    سجّل أنه لم يرجع
                   </Button>
                 )
               }
@@ -120,7 +120,7 @@ export function DayClose({ branchId, day }: { branchId: number; day: BranchDayNo
                 mayClose &&
                 box.ownerId !== me.id && (
                   <Button variant="quiet" onClick={() => setCounting(box)}>
-                    {box.state === "witness" ? "عدّه مرة ثانية" : "صاحبه غائب"}
+                    {box.state === "witness" ? "عدّه مرة ثانية" : "عدّه عن صاحبه الغائب"}
                   </Button>
                 )
               }

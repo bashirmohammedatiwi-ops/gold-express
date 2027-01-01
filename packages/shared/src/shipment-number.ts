@@ -28,6 +28,8 @@ export function shipmentNumber(sequence: number): string {
 
 /** ما رجع من شحنة يحمل رقمها وترتيبه، فيُعرف أصله من ملصقه */
 export const partNumber = (number: string, order: number): string => `${number}-R${order}`;
+/** قطع رجعت من طلب وصل بعضه: لا يدفع عنها أحد، فلا نكتب «مدفوع» بجانبها */
+export const isPart = (number: string): boolean => /-R\d+$/.test(number);
 
 /** هاتف من كل عشرة تصح خانة تحققه أيضاً، فمن بحث بهاتف زبونه لم يجد شيئاً */
 export function isShipmentNumber(text: string): boolean {

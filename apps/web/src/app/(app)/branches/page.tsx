@@ -30,7 +30,7 @@ import {
 } from "@/components/ui";
 import { RegionsDialog } from "@/features/branches/regions-dialog";
 import { AttemptSuccess } from "@/features/home/delivery-figures";
-import { useFilters, useSearchText } from "@/lib/filters";
+import { useFilters, useListSearch } from "@/lib/filters";
 import { amountText, formatNumber } from "@/lib/format";
 import { branchBoardQuery, overviewQuery, useMe } from "@/lib/queries";
 
@@ -45,8 +45,8 @@ const PAGE_SIZE = 20;
 
 export default function BranchesPage() {
   const me = useMe();
-  const [filters, setFilters] = useFilters("regionId", "show", "page");
-  const search = useSearchText();
+  const [filters, setFilters] = useFilters("regionId", "show", "page", "q");
+  const search = useListSearch(filters.q, (q) => setFilters({ q }));
   const [managesRegions, setManagesRegions] = useState(false);
   const overview = useQuery(overviewQuery());
   const page = Number(filters.page) || 1;

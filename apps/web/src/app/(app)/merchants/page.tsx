@@ -3,7 +3,6 @@
 import { can, type Merchant } from "@dahab/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { BranchFilter } from "@/components/choices";
 import { Page } from "@/components/page";
@@ -20,7 +19,7 @@ import {
   Toggle,
 } from "@/components/ui";
 import { MerchantDialog } from "@/features/merchants/merchant-dialog";
-import { useFilters, useSearchText } from "@/lib/filters";
+import { useFilters, useListSearch } from "@/lib/filters";
 import { merchantsQuery, useMe } from "@/lib/queries";
 
 const STATUS = {
@@ -54,8 +53,9 @@ function MerchantState({ merchant }: { merchant: Merchant }) {
 
 export default function MerchantsPage() {
   const me = useMe();
-  const search = useSearchText(useSearchParams().get("q") ?? "");
-  const [filters, setFilters] = useFilters("branchId", "status", "pending");
+  const [{ q, ...filters }, setFilters] = useFilters("branchId", "status", "pending", "q");
+  const search = useListSearch(q, (text) => setFilters({ q: text }));
+  const isNarrowed = search.settled !== "" || Object.values(filters).some(Boolean);
   const query = useInfiniteQuery({
     ...merchantsQuery({ ...filters, q: search.settled }),
     placeholderData: keepPreviousData,
@@ -147,7 +147,13 @@ export default function MerchantsPage() {
         <ListState
           query={query}
           empty={merchants.length === 0}
-          emptyText="لا يوجد تاجر بهذا البحث."
+          emptyText={
+            isNarrowed
+              ? "لا يوجد تاجر بهذا البحث."
+              : can(me, "merchants.write")
+                ? "لا تاجر هنا بعد. أضف أول تاجر من «تاجر جديد»."
+                : "لا تاجر هنا بعد."
+          }
         />
         <LoadMore query={query} />
       </Panel>

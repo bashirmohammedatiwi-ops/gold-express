@@ -1,4 +1,4 @@
-import type { MerchantActivity } from "@dahab/shared";
+import type { MerchantActivity, MerchantFile } from "@dahab/shared";
 import { expect, test } from "@playwright/test";
 import { ADMIN, MANAGER, shotAll } from "./helpers.ts";
 
@@ -32,7 +32,8 @@ test("تاجر كُتب مرتين: يُضم، ورقمه الثاني يفتح 
   await adding.getByLabel("رقم الموبايل").fill(phone);
   await adding.getByLabel("الفرع المسؤول").selectOption({ label: "فرع النجف" });
   await adding.getByRole("button", { name: "إضافة التاجر" }).click();
-  await expect(adding).toBeHidden();
+  await expect(page).toHaveURL(/\/merchants\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("دار الكتب النجف");
 
   await page.goto("/merchants/32");
   await page.getByRole("button", { name: "ضم حساب مكرر" }).click();
@@ -107,4 +108,29 @@ test("من نزل عن معتاده يُنبَّه عنه في رأس ملفه",
   await expect(page.getByText("وأرسل في آخر سبعة أيام 21 شحنة")).toBeVisible();
   await page.getByRole("link", { name: /أرسل 12، ورجع منها 3/ }).focus();
   await shotAll(page, "merchant-fading");
+});
+
+test("تاجر له أربعون متجراً: أولها ثم البحث، ولا يُدفن فريقه تحتها", async ({ page }) => {
+  await page.route(/\/api\/merchants\/31$/, async (route) => {
+    const response = await route.fetch();
+    const file: MerchantFile = await response.json();
+    const stores = Array.from({ length: 40 }, (_, index) => ({
+      id: 9000 + index,
+      name: `فرع السوق رقم ${index + 1}`,
+      branchId: file.branchId,
+      branchName: file.branchName,
+      address: null,
+      isActive: true,
+    }));
+    await route.fulfill({ response, json: { ...file, stores } });
+  });
+  await page.goto("/merchants/31");
+  const rows = page.getByRole("row", { name: /فرع السوق رقم/ });
+  await expect(rows).toHaveCount(8);
+  await expect(rows.nth(1)).toContainText("رقم 2");
+  await page.getByLabel("ابحث عن متجر باسمه").fill("رقم 40");
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel("ابحث عن متجر باسمه").fill("");
+  await page.getByRole("button", { name: /^اعرض كل متاجره/ }).click();
+  await expect(rows).toHaveCount(40);
 });

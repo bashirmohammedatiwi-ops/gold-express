@@ -16,7 +16,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { DotTone } from "@/components/ui";
-import { formatDate, namedDay } from "@/lib/format";
+import { formatDate, namedDay, toDay } from "@/lib/format";
 
 /** الأربعة التي يمر بها كل طلب، بترتيبها. وما خرج منها له مكانه تحتها */
 export const PATH = ["yours", "company", "courier", "arrived"] as const satisfies OwnPlace[];
@@ -74,12 +74,12 @@ export function whereIs(order: Order): string {
   if (order.need) return title;
   if (order.place === "yours") return atYours(order);
   if (order.place === "company") {
-    if (order.postponedTo) return `مؤجل إلى ${namedDay(order.postponedTo)}`;
+    if (order.postponedTo) return `مؤجل إلى ${toDay(order.postponedTo)}`;
     if (order.stage === "taken") return "استلمناه منك، وفي طريقه إلى مخزننا";
     return title === "بين الفروع" ? "في الطريق بين فروعنا" : "في مخزننا، ويخرج مع المندوب";
   }
   if (order.place === "courier") {
-    if (order.postponedTo) return `مع المندوب، ومؤجل إلى ${namedDay(order.postponedTo)}`;
+    if (order.postponedTo) return `مع المندوب، ومؤجل إلى ${toDay(order.postponedTo)}`;
     if (title.startsWith("لم يُسلَّم")) return title;
     return order.courierName ? `خرج به ${order.courierName} إلى الزبون` : "خرج إلى الزبون";
   }

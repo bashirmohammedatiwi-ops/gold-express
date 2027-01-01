@@ -84,6 +84,9 @@ export function namedDay(on: string): string {
   return calendarDay(on);
 }
 
+/** بعد «إلى»: «الغد» لا «غداً» */
+export const toDay = (on: string): string => (on === isoDate(1) ? "الغد" : namedDay(on));
+
 /** يوم في قائمة أو حقل، من تاريخ أو من وقت: كما في namedDay، ومعه السنة إذا لم تكن هذه السنة */
 export function dayText(at: string): string {
   const on = at.includes("T") ? isoDayOf(new Date(at)) : at;

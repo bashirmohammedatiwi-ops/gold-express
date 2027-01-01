@@ -97,3 +97,7 @@ export const returnGroupSchema = storeWorkItemSchema.omit({ done: true }).extend
   count: z.number().int(),
 });
 export type ReturnGroup = z.infer<typeof returnGroupSchema>;
+
+/** القطع الراجعة من طلب وصل بعضه لا سبب تعذّر لها، فلا تُترك خانتها فارغة */
+export const returnReason = ({ reason, size }: Pick<ReturnRow, "reason" | "size">): string | null =>
+  reason ?? (size === "part" ? "أخذ الزبون جزءاً منها" : null);

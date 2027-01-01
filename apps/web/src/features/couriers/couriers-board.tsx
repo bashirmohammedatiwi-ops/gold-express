@@ -222,7 +222,9 @@ export function CouriersBoard({ branch: { id, name, back } }: { branch: WorkBran
           query={query}
           empty={shown.length === 0}
           emptyText={
-            couriers.length ? "لا يوجد مندوب يطابق التصفية." : "لا يوجد مندوب في هذا الفرع بعد."
+            couriers.length
+              ? "لا يوجد مندوب يطابق التصفية."
+              : "لا يوجد مندوب في هذا الفرع بعد. يُضاف من شاشة «الموظفون» بدور مندوب."
           }
         />
       </Panel>

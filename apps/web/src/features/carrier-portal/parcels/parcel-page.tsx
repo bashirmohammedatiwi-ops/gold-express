@@ -28,7 +28,7 @@ import {
 import { IMAGES } from "@/features/portal/photos/photo-picker";
 import { shrinkPhoto } from "@/features/portal/photos/shrink";
 import { api } from "@/lib/api";
-import { formatMoment, formatMoney, formatNumber, namedDay } from "@/lib/format";
+import { formatMoment, formatMoney, formatNumber, toDay } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { portalParcelQuery } from "../queries";
 import { CarrierPage } from "../shell/page";
@@ -250,7 +250,7 @@ function History({ parcel: { history, givenAt } }: { parcel: PortalParcelFile })
               <>
                 {[
                   amount !== null && `قبضتم ${formatMoney(amount)}`,
-                  postponedTo && `إلى ${namedDay(postponedTo)}`,
+                  postponedTo && `إلى ${toDay(postponedTo)}`,
                   note,
                   byName,
                   formatMoment(at),

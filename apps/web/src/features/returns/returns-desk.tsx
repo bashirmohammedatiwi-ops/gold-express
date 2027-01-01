@@ -116,7 +116,7 @@ export function ReturnsDesk({ branch: { id, name, back } }: { branch: WorkBranch
             {chosenKey && !next && <option value={chosenKey}>الجهة غير متاحة</option>}
             {groups.map((group) => (
               <option key={keyOf(group)} value={keyOf(group)}>
-                {group.kind === "load" && "فرع "}
+                {group.kind === "load" && !group.subject?.startsWith("فرع") && "فرع "}
                 {group.subject}
                 {group.kind === "arrive" && `، رحلة ${group.subjectId}`} (
                 {formatNumber(group.count)})

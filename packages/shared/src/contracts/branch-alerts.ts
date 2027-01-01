@@ -21,6 +21,7 @@ export const BRANCH_ALERTS = {
   late_changes: "تغييرات لم يؤكدها المخزن",
   value_checks: "شحنات عالية القيمة تنتظر موافقة المدير",
   late_pickups: "طلبات استلام فات موعدها",
+  open_pickups: "طلبات استلام بلا مندوب",
   late_counts: "كشوف لم يؤكدها التاجر منذ يوم",
   stopped_links: "أنظمة تجار توقف ربطها معنا",
   carrier_news: "أخبار من شركات التوصيل لم تُحسم منذ يوم",

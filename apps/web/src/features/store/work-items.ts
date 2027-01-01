@@ -8,6 +8,9 @@ import { formatMoment, formatNumber } from "@/lib/format";
 export const isIncoming = ({ kind }: StoreWorkItem): boolean =>
   kind === "arrive" || kind === "receive";
 
+/** «أدخل ما وصل من التجار» سطر ثابت ولو لم ينتظر شيء، فلا يُعدّ عملاً */
+export const hasWork = ({ waiting, done }: StoreWorkItem): boolean => waiting + done > 0;
+
 /** يخرج في الصباح مع مندوبه، وكل ما عداه عمل الآن */
 export const isMorning = ({ kind }: StoreWorkItem): boolean => kind === "go_out";
 
@@ -55,8 +58,10 @@ export const dotOf = ({ isLate, done }: StoreWorkItem): DotTone =>
   isLate ? "bad" : done > 0 ? "warn" : "none";
 
 /** يمكن العمل عليه الآن. الرحلة التي لم يحن موعدها تنتظر */
-export const isReady = ({ kind, at, waiting, done }: StoreWorkItem): boolean =>
-  kind === "arrive" ? done > 0 || (at !== null && new Date(at) <= new Date()) : waiting + done > 0;
+export const isReady = (item: StoreWorkItem): boolean =>
+  item.kind === "arrive"
+    ? item.done > 0 || (item.at !== null && new Date(item.at) <= new Date())
+    : hasWork(item);
 
 /** ما يفتحه الضغط: مسح، أو الرحلة نفسها إذا اكتملت، أو رحلة جديدة لوجهة بلا رحلة */
 export type WorkStep =
