@@ -426,10 +426,10 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
         ),
       ],
       children: [
-        NoInternetYet(
-          text: (since) =>
-              'لا إنترنت الآن. المناطق والبضاعة كما كانت $since. يُحفظ طلبك هنا ويُرسل وحده.',
-        ),
+        if (ref.watch(openedFromProvider) case final since?)
+          NoInternetYet(
+            text: 'لا إنترنت الآن. المناطق والبضاعة كما كانت $since. يُحفظ طلبك هنا ويُرسل وحده.',
+          ),
         if (label != null)
           spot(
             'labelNumber',

@@ -56,7 +56,8 @@ class _GoodsScreenState extends ConsumerState<GoodsScreen> {
         ),
       ],
       children: [
-        NoInternetYet(text: (since) => 'لا إنترنت الآن. هذه بضاعتك كما كانت $since.'),
+        if (ref.watch(openedFromProvider) case final since?)
+          NoInternetYet(text: 'لا إنترنت الآن. هذه بضاعتك كما كانت $since.'),
         Loaded(
           found,
           onRetry: () => ref.invalidate(ownGoodsProvider),

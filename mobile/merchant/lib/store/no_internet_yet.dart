@@ -9,16 +9,14 @@ import '../tabs.dart';
 class NoInternetYet extends ConsumerWidget {
   const NoInternetYet({super.key, this.text});
 
-  /// في شاشة بعينها. بلا نص: ما يقال في الرئيسية
-  final String Function(String since)? text;
+  /// ما يقال في شاشة بعينها. بلا نص: ما يقال في الرئيسية
+  final String? text;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final since = ref.watch(openedFromProvider);
-    if (since == null) return const SizedBox.shrink();
     final now = ref.watch(nowProvider);
     final said =
-        text?.call(since) ??
+        text ??
         [
           'لا إنترنت الآن.',
           if (Section.add.isFor(now)) 'اكتب طلباتك، وتُرسل وحدها حين يرجع.',

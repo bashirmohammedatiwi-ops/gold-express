@@ -36,6 +36,7 @@ class HomeScreen extends ConsumerWidget {
       for (final need in needs)
         if (!need.isUrgent) need,
     ];
+    final openedFrom = ref.watch(openedFromProvider);
     final hasMore = ref.watch(ordersProvider(neededOrders)).value?.nextCursor != null;
     return AppScreen(
       title: now.merchantName,
@@ -60,16 +61,14 @@ class HomeScreen extends ConsumerWidget {
             ref.invalidate(countsProvider);
           },
         ),
-        const NoInternetYet(),
+        if (openedFrom != null) const NoInternetYet(),
         const SectionTitle('أين طلباتك الآن'),
         const WhereNow(),
         if (ref.watch(keptHereProvider).isNotEmpty) const KeptLine(),
         // مندوب واقف عند زبون ينتظر كلمته، فقبل كل ما يُعمل
         for (final need in urgent) need.card(isFirst: need == urgent.first),
         const NextCard(),
-        if (missing != null &&
-            (needs.isEmpty || missing.hasError) &&
-            ref.watch(openedFromProvider) == null)
+        if (missing != null && (needs.isEmpty || missing.hasError) && openedFrom == null)
           MissingNeeds(missing),
         if (calm.isNotEmpty) ...[
           TitleWithAll(
