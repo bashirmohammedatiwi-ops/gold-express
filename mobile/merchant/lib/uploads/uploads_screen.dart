@@ -67,7 +67,7 @@ class _UploadsScreenState extends ConsumerState<UploadsScreen> with Submitting {
             const Text('كيف تبدأ؟', style: Texts.title),
             const Text('1. ارفع ملف طلباتك كما هو، ونحن نعرف أعمدته.'),
             const Text('2. ترى ما نقص في كل سطر قبل أن يُضاف طلب.'),
-            const Text('3. الصحيح يُنشأ بضغطة، والناقص تصححه وترفعه.'),
+            const Text('3. الصحيح يُضاف بضغطة، والناقص تصححه وترفعه.'),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: AppButton(

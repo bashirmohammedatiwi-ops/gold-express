@@ -194,7 +194,7 @@ class _IntakeScreenState extends ConsumerState<IntakeScreen> with Submitting {
   }
 
   List<Widget> _problems(Intake intake) => [
-    SectionTitle('لم تُنشأ: ${formatNumber(intake.refused)}'),
+    SectionTitle('لم تُضف: ${formatNumber(intake.refused)}'),
     _orders(intake.problems),
     const Text('صحح الطلب في نظامك وأرسله ثانية. وإذا كان السبب عندنا فأعد المحاولة.'),
     AppButton(
@@ -237,7 +237,7 @@ class _Counts extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard.rows([
     LineRow(
-      title: 'أُنشئت في آخر $intakeDays أيام: ${formatNumber(intake.created)}',
+      title: 'أُضيفت في آخر $intakeDays أيام: ${formatNumber(intake.created)}',
       note: 'آخر طلب: ${formatMoment(intake.lastAt!)}',
       mark: const Dot(Tone.good),
     ),

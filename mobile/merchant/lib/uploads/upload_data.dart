@@ -37,7 +37,7 @@ final chooseFileProvider = Provider<Future<ChosenFile?> Function()>(
 (Tone, String) stateOfUpload(UploadSummary upload) => switch (upload) {
   UploadSummary(:final ready) when ready > 0 => (
     Tone.warn,
-    '${formatNumber(ready)} جاهزة ولم تُنشأ',
+    '${formatNumber(ready)} جاهزة ولم تُضف',
   ),
   UploadSummary(:final doubtful) when doubtful > 0 => (
     Tone.warn,
@@ -46,7 +46,7 @@ final chooseFileProvider = Provider<Future<ChosenFile?> Function()>(
   UploadSummary(:final created, :final refused) when created > 0 => (
     Tone.good,
     [
-      'أُنشئت ${formatNumber(created)}',
+      'أُضيفت ${formatNumber(created)}',
       if (refused > 0) 'ورُفضت ${formatNumber(refused)}',
     ].join('، '),
   ),

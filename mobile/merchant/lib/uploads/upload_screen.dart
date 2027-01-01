@@ -22,7 +22,7 @@ class UploadScreen extends ConsumerStatefulWidget {
 class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
   bool _withDoubtful = false;
 
-  /// أثناء الإنشاء
+  /// أثناء الإضافة
   UploadProgress? _progress;
 
   String get _path => '$uploadsPath/${widget.id}';
@@ -55,7 +55,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
         if (!mounted) return;
         setState(() {
           _progress = progress;
-          // وافق على ما رآه، وقد نجد غيره أثناء الإنشاء
+          // وافق على ما رآه، وقد نجد غيره أثناء الإضافة
           _withDoubtful = false;
         });
       } while (progress.left > 0);
@@ -97,11 +97,11 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
     final count = upload.ready + (_withDoubtful ? upload.doubtful : 0);
     final progress = _progress;
     return [
-      if (progress != null) Missing('أُنشئت ${formatNumber(progress.created)}، ونكمل الباقي'),
+      if (progress != null) Missing('أُضيفت ${formatNumber(progress.created)}، ونكمل الباقي'),
       if (count > 0)
         AppButton(
           upload.created == 0
-              ? 'أنشئ الجاهزة: ${formatNumber(count)}'
+              ? 'أضف الجاهزة: ${formatNumber(count)}'
               : 'أكمل الباقي: ${formatNumber(count)}',
           kind: ButtonKind.gold,
           isBusy: isBusy,
@@ -148,7 +148,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> with Submitting {
       if (upload.doubtful > 0)
         AppCard.rows([
           YesNoRow(
-            'أنشئ المكررة أيضاً: ${formatNumber(upload.doubtful)}',
+            'أضف المكررة أيضاً: ${formatNumber(upload.doubtful)}',
             note: 'هاتفه ومبلغه مثل طلب قريب',
             isOn: _withDoubtful,
             onChange: isBusy ? null : (isOn) => setState(() => _withDoubtful = isOn),
@@ -183,7 +183,7 @@ class _Result extends StatelessWidget {
   Widget build(BuildContext context) => AppCard.rows([
     if (upload.created > 0)
       LineRow(
-        title: 'أُنشئت: ${formatNumber(upload.created)}',
+        title: 'أُضيفت: ${formatNumber(upload.created)}',
         mark: const Dot(Tone.good),
         onTap: () => context.go('/orders'),
       ),

@@ -49,7 +49,7 @@ test("نظام لا يعرف واجهتنا: رابط، ثم طلب، ثم مط�
   await owner.shot("intake-choose");
   await owner.tap(/order\.sum/);
   await owner.tap("احفظ وأضف الطلبات");
-  await owner.sees(/أُنشئت في آخر 7 أيام: 1/);
+  await owner.sees(/أُضيفت في آخر 7 أيام: 1/);
 
   const { orders } = await send(orderOf("1002", "النجف"));
   expect(orders[0].status).toBe("created");

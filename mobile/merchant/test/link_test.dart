@@ -307,7 +307,7 @@ void main() {
     await tap(tester, 'أعد المحاولة');
     expect(find.text('المبلغ فارغ'), findsNothing);
     expect(find.text('أُعيدت بمبلغ آخر'), findsOneWidget);
-    expect(find.textContaining('أُنشئت في آخر 7 أيام: 1'), findsOneWidget);
+    expect(find.textContaining('أُضيفت في آخر 7 أيام: 1'), findsOneWidget);
   });
 
   testWidgets('ربط حقيقي توقف: يعرف من الرئيسية، ويفتحه', (tester) async {
