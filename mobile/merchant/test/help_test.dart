@@ -134,7 +134,7 @@ void main() {
     expect(find.text('أعترض'), findsNothing);
   });
 
-  testWidgets('وصلت تالفة: يصوّر صورتين، ثم تصل المشكلة ومعها صورتاها', (tester) async {
+  testWidgets('وصل تالفاً: يصوّر صورتين، ثم تصل المشكلة ومعها صورتاها', (tester) async {
     var saved = 0;
     final server = FakeServer({
       'GET /me': (_) => me(),
@@ -152,7 +152,7 @@ void main() {
     await open(tester, server);
     await openOrder(tester);
     await tap(tester, 'عندي مشكلة في هذا الطلب');
-    await tap(tester, 'وصلت تالفة');
+    await tap(tester, 'وصل تالفاً');
     expect(find.text('أرسل المشكلة'), findsNothing);
     await tap(tester, 'صوّر');
     expect(server.queries['POST /photos'], contains('takenAt'));
@@ -196,7 +196,7 @@ void main() {
     expect(find.text('صوّر'), findsOneWidget);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
-    await tap(tester, 'ضاعت أو تأخرت');
+    await tap(tester, 'ضاع أو تأخر');
     expect(button(tester, 'أرسل المشكلة').onPressed, isNotNull);
   });
 
@@ -212,10 +212,10 @@ void main() {
     expect(find.text('التعويضات'), findsNothing);
     await tap(tester, 'طلب');
     await tap(tester, 'مريم حسن');
-    expect(find.text('ضاعت أو تأخرت'), findsOneWidget);
-    expect(find.text('وصلت تالفة'), findsNothing);
+    expect(find.text('ضاع أو تأخر'), findsOneWidget);
+    expect(find.text('وصل تالفاً'), findsNothing);
     expect(find.text('مبلغ الطلب غير صحيح'), findsNothing);
-    await tap(tester, 'ضاعت أو تأخرت');
+    await tap(tester, 'ضاع أو تأخر');
     await tap(tester, 'أرسل المشكلة');
     expect(find.text('كتبت لنا عن هذا من قبل، وهذه رسالتك'), findsOneWidget);
   });
