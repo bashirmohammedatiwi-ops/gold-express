@@ -553,6 +553,7 @@ enum OwnOrderSort {
 enum LabelPaper {
   label('label'),
   square('square'),
+  a4('a4'),
   unknown('');
   const LabelPaper(this.code);
   final String code;

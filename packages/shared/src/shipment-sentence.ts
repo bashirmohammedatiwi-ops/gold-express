@@ -157,6 +157,7 @@ const TIME: Rule[] = [
 
 const STATE: Rule[] = [
   ["(?:بلا|بدون) منطقه", always({ needsArea: "true" })],
+  ["(?:بلا|بدون) ملصق", always({ unprinted: "true" })],
   ["خارج الدوام", always({ offHours: "true" })],
   ["(?:لم تنته|لم تنتهي|المفتوحه|مفتوحه)(?: بعد)?", always({ open: "true" })],
   ["(\\d+) (?:مرات|محاولات)", ([, count]) => ({ minAttempts: count ?? "" })],

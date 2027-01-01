@@ -258,6 +258,7 @@ export const AUDIT_ACTIONS = {
   "shipment.edited": "عدّل بيانات شحنة",
   "shipment.parcel_added": "أضاف طرداً إلى طلب محفوظ",
   "shipment.changed": "غيّر شحنة بطلب صاحبها",
+  "shipment.labels_printed": "سجّل أن الملصقات طُبعت",
   "shipment.phone_revealed": "كشف رقم الزبون",
   "shipment.uploaded": "رفع ملف شحنات عن تاجر",
   "shipment.substitute_code": "أصدر رمز تسليم بديلاً",

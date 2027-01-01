@@ -3,7 +3,6 @@
 import {
   type AssignQuestion,
   BULK_ACTIONS,
-  BULK_OUTCOMES,
   type BulkAction,
   type BulkResult,
   can,
@@ -13,28 +12,15 @@ import {
 } from "@dahab/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import {
-  Button,
-  CopyButton,
-  Dialog,
-  FormActions,
-  FormError,
-  fieldErrors,
-  TextArea,
-} from "@/components/ui";
+import { Button, Dialog, FormActions, FormError, fieldErrors, TextArea } from "@/components/ui";
 import { api, isOffline, RequestError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { meQuery, useMe } from "@/lib/queries";
 import { forgetSaved } from "@/lib/unsaved";
 import { BulkAnswer } from "./bulk-answer";
-import { groupsOf } from "./bulk-groups";
+import { Effect, LeftBehind, leftAfter } from "./bulk-end";
+import { checkedAnswer } from "./bulk-groups";
 import { CourierChoice, useCourierOptions } from "./courier-choice";
-
-const EFFECTS: Record<Exclude<BulkAction, "assign">, string> = {
-  confirm_return: "تصير راجعة إلى تاجرها، ولا تخرج إلى الزبون بعدها",
-  resend: "تعود إلى طريق الزبون، وتُوزع من جديد",
-  cancel: "تُلغى قبل أن نستلمها، ولا رجوع عن الإلغاء",
-};
 
 /** معاينة العمل على كل المحدد ثم تنفيذه. ما نجح يخرج من التحديد، ويبقى ما لم يتغير */
 export function BulkDialog({
@@ -102,24 +88,13 @@ export function BulkDialog({
     expectedUserId: expectedUserId ?? me.id,
     ...(courierId && { courierId, day: targetDay }),
   };
-  const checked = (result: BulkResult, selection: typeof items) => {
-    if (
-      !Array.isArray(result?.items) ||
-      result.items.length !== selection.length ||
-      result.items.some(
-        (item, i) => item?.number !== selection[i]?.number || !BULK_OUTCOMES.includes(item.outcome),
-      ) ||
-      (result.courier?.courierId ?? "") !== courierId
-    )
-      throw new Error("لم تتطابق النتيجة مع الاختيار");
-    return result;
-  };
   type Submission = { payload: typeof body & { note: string }; reviewed: BulkResult["items"] };
   const request = async (path: string, input: typeof body, signal?: AbortSignal) => {
     try {
-      return checked(
+      return checkedAnswer(
         await api<BulkResult>(path, { method: "POST", body: input, signal }),
         input.items,
+        courierId,
       );
     } catch (error) {
       if (
@@ -275,9 +250,7 @@ export function BulkDialog({
               result={result}
               isDone={done !== undefined}
               skipped={save.data?.skipped}
-              effect={
-                action === "assign" ? <LoadAfter courier={result.courier} /> : EFFECTS[action]
-              }
+              effect={<Effect action={action} courier={result.courier} />}
               accepted={accepted}
               onAccept={accept}
             />
@@ -341,55 +314,20 @@ export function BulkDialog({
         )}
         {done && left && (
           <div className="flex flex-wrap justify-end gap-2">
-            {left.length > 0 && (
-              <>
-                <p className="w-full text-sm text-muted">
-                  بقيت الشحنات التي لم تتغير في القائمة. إعادة المحاولة تفحصها وحدها قبل التنفيذ.
-                </p>
-                <CopyButton
-                  text={left.join("\n")}
-                  labels={{
-                    idle: "انسخ أرقام الباقي",
-                    copied: "تم النسخ",
-                    failed: "انسخ الأرقام يدوياً",
-                  }}
-                />
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    sending.current = false;
-                    setUncertain(false);
-                    setItems(items.filter(({ number }) => left.includes(number)));
-                    setAccepted([]);
-                    save.reset();
-                  }}
-                >
-                  أعد المحاولة على الباقي: {formatNumber(left.length)}
-                </Button>
-              </>
-            )}
+            <LeftBehind
+              numbers={left}
+              onRetry={() => {
+                sending.current = false;
+                setUncertain(false);
+                setItems(items.filter(({ number }) => left.includes(number)));
+                setAccepted([]);
+                save.reset();
+              }}
+            />
             <Button onClick={onClose}>تم</Button>
           </div>
         )}
       </form>
     </Dialog>
-  );
-}
-
-const leftAfter = ({ items }: BulkResult): string[] => {
-  const { changes } = groupsOf(items);
-  return items.map(({ number }) => number).filter((number) => !changes.includes(number));
-};
-
-function LoadAfter({ courier }: { courier: BulkResult["courier"] }) {
-  if (!courier) return null;
-  const { courierName, before, after, load } = courier;
-  return (
-    <>
-      تدخل قائمة {courierName}، وتخرج معه بعد مسحها في المخزن.
-      <b className="block">
-        كان عليه {formatNumber(before)}، ويصير {formatNumber(after)} من حمولة {formatNumber(load)}
-      </b>
-    </>
   );
 }

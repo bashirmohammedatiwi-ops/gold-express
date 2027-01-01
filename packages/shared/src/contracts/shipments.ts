@@ -226,6 +226,8 @@ export const shipmentSchema = shipmentSummarySchema.extend({
   internalNote: z.string().nullable(),
   allowOpen: z.boolean(),
   handling: z.string().nullable(),
+  /** null بعد أن نستلمها: لا يعود لملصقها شأن */
+  isLabelPrinted: z.boolean().nullable(),
   /** ما دفعه من أجرة التوصيل من لم يأخذها. null إذا لم يدفع، ولمن يعدّ نقد المندوب حتى يُعدّ */
   feePaid: z.number().int().nullable(),
   /** آخر رابط الزبون. لمن يرى المبلغ، لأن الصفحة تعرضه */
@@ -286,6 +288,8 @@ export const shipmentListQuery = z.object({
   /** الشحنات التي بعهدة هذا المندوب الآن */
   courierId: z.uuid().or(z.literal(NO_ONE)).optional(),
   needsArea: z.stringbool().optional(),
+  /** سيأخذها المندوب من تاجرها، ولم يُسجَّل أن ملصقها خرج من الطابعة */
+  unprinted: z.stringbool().optional(),
   /** سُلّمت خارج دوام المندوب، وتنتظر توضيح المشرف */
   offHours: z.stringbool().optional(),
   late: z.stringbool().optional(),
@@ -399,11 +403,18 @@ const labelNumbers = z
   .transform((v) => [...new Set(v.split(","))])
   .refine((v) => v.length <= LABELS_BY_NUMBER, `${LABELS_BY_NUMBER} ملصق كحد أقصى`)
   .refine((v) => v.every(isShipmentNumber), "رقم شحنة غير صحيح");
-/** ملصق واحد لكل صفحة. label بقياس 100×150 ملم وsquare بقياس 100×100 ملم. */
-export const LABEL_PAPERS = ["label", "square"] as const;
+/**
+ * label بقياس 100×150 ملم وsquare بقياس 100×100، ملصق لكل صفحة في طابعة الملصقات. وa4 لمن عنده طابعة
+ * عادية: أربعة ملصقات في الورقة تُقص. تطلبه أيضاً نسخ التطبيق المنشورة، فلا يُحذف
+ */
+export const LABEL_PAPERS = ["label", "square", "a4"] as const;
 export type LabelPaper = (typeof LABEL_PAPERS)[number];
 const paper = z.enum(LABEL_PAPERS).default("label");
 export const labelsQuery = z.object({ numbers: labelNumbers, paper });
+/** أيّ هذه لم يُسجَّل بعد أن ملصقها طُبع، فلا يُسأل عن غيرها */
+export const waitingLabelsQuery = z.object({ numbers: labelNumbers });
+export const waitingLabelsSchema = z.object({ numbers: z.array(z.string()) });
+export type WaitingLabels = z.infer<typeof waitingLabelsSchema>;
 /** بلا أرقام: كل ما سيأخذه المندوب من متاجره، أو من واحد منها. ما أبقاه عنده لا يُطبع إلا برقمه */
 export const ownLabelsQuery = z.object({
   numbers: labelNumbers.optional(),

@@ -1,16 +1,18 @@
 "use client";
 
+import type { WaitingLabels } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button, ButtonLink, Dialog, FormError } from "@/components/ui";
 import { LabelSizeCards, useLabelPaper } from "@/features/shipments/label-paper";
 import { formatNumber } from "@/lib/format";
 import { useSave } from "@/lib/queries";
-import { send } from "../api";
+import { own, send } from "../api";
 
 /**
  * يفتح ملف الملصقات في لسان وحده، ثم يسأل: هل خرجت؟ فتح الملف لا يعني أنها طُبعت،
- * وبجوابه وحده نقول عن الطلب إن ملصقه جاهز.
+ * وبجوابه وحده نقول عن الطلب إن ملصقه جاهز. وما طُبع من قبل يُطبع ثانية بلا سؤال.
  */
 export function PrintLabels({
   numbers,
@@ -55,6 +57,10 @@ function PrintDialog({
   const paper = useLabelPaper();
   const [isSent, setSent] = useState(false);
   const save = useSave(() => send("/labels/printed", { numbers }));
+  const waiting = useQuery({
+    queryKey: ["orders", "labels-waiting", numbers],
+    queryFn: () => own<WaitingLabels>(`/labels/waiting?numbers=${numbers.join(",")}`),
+  }).data?.numbers;
   const isOne = numbers.length === 1;
   if (isSent) {
     return (
@@ -84,8 +90,10 @@ function PrintDialog({
       <div className="grid gap-4">
         <LabelSizeCards paper={paper} />
         <p className="text-sm text-muted">
-          لكل طرد ملصق برمز <bdi dir="ltr">QR</bdi> للتتبّع وباركود للمسح. اختر المقاس نفسه في
-          الطابعة واطبع بالحجم الفعلي <bdi dir="ltr">100%</bdi>.
+          {paper === "a4"
+            ? "أربعة ملصقات في كل ورقة، تقصّها على الخط المنقّط وتلصقها. "
+            : "لكل طرد ملصق. اختر المقاس نفسه في الطابعة. "}
+          اطبع بالحجم الفعلي <bdi dir="ltr">100%</bdi>.
         </p>
         <ButtonLink
           className="whitespace-normal! text-center max-sm:px-3!"
@@ -95,7 +103,7 @@ function PrintDialog({
           target="_blank"
           rel="noreferrer"
           prefetch={false}
-          onClick={() => setSent(true)}
+          onClick={() => (waiting?.length === 0 ? onPrinted() : setSent(true))}
         >
           <Printer aria-hidden className="size-5" />
           {isOne ? "افتح الملصق واطبعه" : `افتح الملصقات واطبعها (${formatNumber(numbers.length)})`}

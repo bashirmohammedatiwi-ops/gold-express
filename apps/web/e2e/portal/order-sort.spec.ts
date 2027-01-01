@@ -77,9 +77,11 @@ test("ترتيب بلا ملصق يطلب كل صفحة بفرزها ويمسح 
   const dialog = page.getByRole("dialog", { name: "طباعة الملصقات" });
   await expect(dialog.getByRole("link")).toHaveAttribute("href", /numbers=1000000018,1000000026&/);
   const sizes = dialog.getByRole("radio");
-  await expect(sizes).toHaveCount(2);
-  await expect(dialog.getByRole("radio", { name: /10×15/ })).toBeChecked();
-  await expect(dialog.getByRole("link")).toHaveAttribute("href", /&paper=label$/);
+  await expect(sizes).toHaveCount(3);
+  await expect(dialog.getByRole("radio", { name: /A4/ })).toBeChecked();
+  await expect(dialog.getByText("أربعة ملصقات في كل ورقة")).toBeVisible();
+  await expect(dialog.getByRole("link")).toHaveAttribute("href", /&paper=a4$/);
+  await fitsPhone(page, "portal-label-papers");
   await dialog.getByRole("radio", { name: /10×10/ }).check();
   await expect(dialog.getByRole("link")).toHaveAttribute(
     "href",

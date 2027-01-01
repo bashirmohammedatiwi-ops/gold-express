@@ -95,7 +95,7 @@
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | home                | الرئيسية                                                | `GET merchant-app/shipment-counts`، `GET merchant-app/money`، `GET merchant-app/notices/unread`                                                                                                                                                                                                                                      |
 | new، saved          | الطلب الجديد: كتابة، أو رسالة، أو ملف                   | `GET merchant-app/areas`، `GET merchant-app/goods-asked`، `GET merchant-app/goods`، `POST merchant-app/quote`، `POST merchant-app/message-reading`، `POST merchant-app/shipments`، `POST merchant-app/shipment-uploads`                                                                                                              |
-| print               | الملصقات، وما طُبع منها                                  | `GET merchant-app/labels`، `POST merchant-app/labels/printed`                                                                                                                                                                                                                                                                        |
+| print               | الملصقات، وما طُبع منها                                  | `GET merchant-app/labels`، `GET merchant-app/labels/waiting`، `POST merchant-app/labels/printed`                                                                                                                                                                                                                                     |
 | hand                | للمندوب: طلبه، وموعده، والعد، وما يبقى عندي             | `GET merchant-app/handover-work`، `POST merchant-app/pickups`، `PUT merchant-app/pickups/{}`، `POST merchant-app/pickups/{}/cancel`، `GET merchant-app/ready-parcels`، `POST merchant-app/handovers/{}/answer`، `POST merchant-app/hold-back`، `GET exports/my-handover`                                                             |
 | orders، order، scan | الطلبات                                                 | `GET merchant-app/shipments`، `GET merchant-app/shipments/{}`، `POST merchant-app/shipments/{}/changes`، `GET exports/my-shipments`، `GET exports/my-shipment`                                                                                                                                                                       |
 | cash                | المال: طلبه وسحب الطلب والكشف                           | `GET merchant-app/money`، `GET merchant-app/payout-offer`، `POST merchant-app/payouts`، `POST merchant-app/payouts/{}/cancel`، `GET merchant-app/payouts/{}`، `GET exports/my-money`                                                                                                                                                 |
@@ -288,6 +288,12 @@
 | المسار                    | الاختبار                                                   |
 | ------------------------- | --------------------------------------------------------- |
 | `GET merchant-app/labels` | التاجر يطبع كل الجاهز، أو شحنة بعينها، والفرع يطبعها أيضاً |
+
+### `src/modules/labels/printed-labels.test.ts`
+
+| المسار                            | الاختبار                                                                |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| `GET merchant-app/labels/waiting` | ما طبعه موظفنا دفعة يراه التاجر مطبوعاً، ويخرج من «بلا ملصق» عندنا وعنده |
 
 ### `src/modules/manifests/manifests.test.ts`
 

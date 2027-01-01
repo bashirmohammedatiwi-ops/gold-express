@@ -106,7 +106,9 @@ describe("ملصقات عدة شحنات في ملف واحد", () => {
       const square = await call("GET", `${path}paper=square`, undefined, key);
       expect(square.status).toBe(200);
       expect(square.res.body).toMatch(/\/MediaBox\s*\[0 0 283[.0-9]* 283[.0-9]*\]/);
-      expect((await call("GET", `${path}paper=a4`, undefined, key)).status).toBe(422);
+      const sheet = await call("GET", `${path}paper=a4`, undefined, key);
+      expect(sheet.res.body.match(/\/MediaBox\s*\[0 0 595[.0-9]* 841[.0-9]*\]/g)).toHaveLength(1);
+      expect((await call("GET", `${path}paper=a5`, undefined, key)).status).toBe(422);
     }
     // المكرر مرة واحدة، والمجهول يُرفض الطلب كله فلا تُنسى شحنة بلا ملصق
     const [one] = numbers;

@@ -358,6 +358,9 @@ function Troubles(part: PartProps) {
       <Flag {...part} name="notStored">
         لم تدخل المخزن بعد
       </Flag>
+      <Flag {...part} name="unprinted">
+        عند تاجرها بلا ملصق
+      </Flag>
       <Flag {...part} name="needsArea">
         بلا منطقة
       </Flag>

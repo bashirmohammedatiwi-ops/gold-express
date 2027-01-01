@@ -12,7 +12,7 @@ import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { pickups, shipments, stores } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { IS_READY, shipmentsOfMember } from "../../lib/scope.ts";
+import { IS_READY, IS_UNPRINTED, shipmentsOfMember } from "../../lib/scope.ts";
 import { workplaceOf } from "../../lib/workplace.ts";
 import { placesOf } from "./own-places.ts";
 import { readPickups } from "./pickup-view.ts";
@@ -45,7 +45,7 @@ export async function pickupPlaces(
       storeId: shipments.storeId,
       count: countOf(IS_READY),
       heldBack: countOf(sql`${shipments.heldBackAt} is not null`),
-      unprinted: countOf(sql`${IS_READY} and ${shipments.labelPrintedAt} is null`),
+      unprinted: countOf(IS_UNPRINTED),
     })
     .from(shipments)
     .where(and(shipmentsOfMember(member), eq(shipments.status, "new")))

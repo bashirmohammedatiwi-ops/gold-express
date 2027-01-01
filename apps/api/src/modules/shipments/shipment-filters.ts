@@ -27,7 +27,13 @@ import {
 } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { visibleAmount } from "../../lib/hidden-cash.ts";
-import { branchIdsOfRegion, IS_DELIVERED, IS_LATE, IS_OPEN } from "../../lib/scope.ts";
+import {
+  branchIdsOfRegion,
+  IS_DELIVERED,
+  IS_LATE,
+  IS_OPEN,
+  IS_UNPRINTED,
+} from "../../lib/scope.ts";
 import { endOf, startOf } from "../../lib/today.ts";
 import { hoursAgo } from "../branch-alerts/finding.ts";
 import { moneyIs } from "./money-place.ts";
@@ -189,6 +195,7 @@ export function wanted(actor: Actor, query: Filters, left = query): Condition[] 
     query.mine ? enteredBy(actor) : undefined,
     query.late ? IS_LATE : undefined,
     query.needsArea ? isNull(shipments.areaId) : undefined,
+    query.unprinted ? IS_UNPRINTED : undefined,
     query.offHours ? isNotNull(shipments.offHoursAt) : undefined,
     given(query.postponed, (when) => POSTPONED[when]),
     given(
