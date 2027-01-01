@@ -1,6 +1,18 @@
 /** طلب في عدة طرود: كل طرد شحنة، والأجرة واحدة والزبون واحد. القواعد في docs/decisions.md */
 import { DELIVERED_STATUSES, OPEN_STATUSES } from "@dahab/shared";
-import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import { changes } from "../../lib/audit.ts";
@@ -190,6 +202,15 @@ const SHARED = [
   ...PLACE,
   ...(["reference", "recipientName", "recipientPhone", "recipientPhone2"] as const),
 ];
+
+/**
+ * من يعدّل طلباً ينتظر من يعدّله قبله: كل منهم يقفل طرده ثم بقية طروده، فلو قفل اثنان طرديهما
+ * معاً لانتظر كل منهما الآخر. يُنادى قبل قفل الطرد. ولا ينتظره من يسلّم أو يمسح: هؤلاء أقفالهم كما كانت.
+ */
+export const waitForOrder = (tx: Tx, number: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(
+      hashtextextended('order:' || coalesce(${shipments.orderNumber}, ${shipments.number}), 0))
+    from ${shipments} where ${shipments.number} = ${number}`);
 
 /** ما تغيّر من بيانات الزبون في طرد يتغير في كل طرد من طلبه ما زال في طريقه إليه */
 export const shareWithOrder =

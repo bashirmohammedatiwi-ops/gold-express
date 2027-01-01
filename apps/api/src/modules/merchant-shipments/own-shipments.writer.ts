@@ -36,6 +36,7 @@ import {
   leaveOrderFee,
   type OrderPlace,
   pricedInOrder,
+  waitForOrder,
 } from "../shipments/order-parcels.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
 import {
@@ -234,6 +235,7 @@ export class OwnShipmentsWriter {
     fieldsFrom: (row: ShipmentRow) => Partial<NewFields> | Promise<Partial<NewFields>>,
     meta: RequestMeta,
   ): Promise<void> {
+    await waitForOrder(tx, number);
     const row = await lockNew(tx, member, number);
     const fields = await fieldsFrom(row);
     if (fields.governorate) assertWorksIn(member, fields.governorate);

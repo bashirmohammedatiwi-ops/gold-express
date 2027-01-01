@@ -8,7 +8,7 @@ import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { blankLabels, shipments } from "../../db/schema/index.ts";
 import { AppError } from "../../lib/errors.ts";
 import { isBeingCounted } from "../handovers/handover-items.ts";
-import { moveFee, noteFee, type OrderPlace, written } from "./order-parcels.ts";
+import { moveFee, noteFee, type OrderPlace, waitForOrder, written } from "./order-parcels.ts";
 import {
   type Author,
   recordEvent,
@@ -48,6 +48,7 @@ export async function growOrder(
   author: Author,
   insert: (base: ShipmentRow, order: OrderPlace) => Promise<ShipmentRow>,
 ): Promise<ShipmentRow> {
+  await waitForOrder(tx, base.number);
   const all = await elevated(tx, () => lockOrder(tx, base));
   const now = onlyRow(all.filter(({ id }) => id === base.id));
   const refused = noMoreParcels({
