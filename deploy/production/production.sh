@@ -210,10 +210,13 @@ restore() {
 }
 
 # تجربة الرجوع على خادم مستعار والحقيقي يعمل. restore هنا يجعلهما اثنين على مخزن نسخ واحد: يرسل الثاني سجله ونسخه
-# فوق نسخ الأول، وتخرج رسائله إلى الناس. فهنا لا أرشيف ولا مهام ولا بوابة ولا مخزن صور، وكل شيء يُحذف في آخرها
+# فوق نسخ الأول، وتخرج رسائله إلى الناس. فهنا لا أرشيف ولا مهام ولا بوابة ولا مخزن صور، وكل شيء يُحذف في آخرها.
+# فلا تبدأ إذا بقي أي قرص لنا، لا القاعدة وحدها: خادم ضاعت قاعدته عليه صور اليوم، وليست في النسخة
 rehearse() {
   installed
-  ! has_database || fail "a database is already here. Rehearse on an empty server, never on the real one"
+  local kept
+  kept=$(docker volume ls --quiet --filter "label=com.docker.compose.project=$PROJECT")
+  [[ -z $kept ]] || fail "this server already holds ${kept//$'\n'/, }. Rehearse on an empty server, never on the real one"
   check_docker
   build_needed
   export ARCHIVING=off BUCKET_URL='' MESSAGES=off PUSH=off ASSISTANT=off

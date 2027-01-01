@@ -143,11 +143,16 @@ in_store() {
   docker exec dahab-trial-store sh -c 'cd /store && find . -type f -exec sha256sum {} + | sort'
 }
 stored=$(in_store)
+docker volume create --label com.docker.compose.project=dahab dahab_files >/dev/null
+! ./production.sh rehearse >/dev/null 2>refused || fail "a rehearsal deleted the photos of a server that lost its database"
+grep "error:" refused
+docker volume rm dahab_files >/dev/null
 ./production.sh rehearse >rehearsed
 is "lines of the rehearsal that say it came back" \
   "$(grep -cE "^(the ledger balances: yes|photos: 3|rehearsal passed)" rehearsed)" 3
 is "what a rehearsal wrote to the copies" "$(in_store)" "$stored"
 ! docker volume inspect dahab_db >/dev/null 2>&1 || fail "the rehearsal left its database"
+is "builders left by all the builds" "$(docker ps --all --quiet --filter name=dahab-builder | wc -l)" 0
 ./production.sh restore
 gateway_port
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"
