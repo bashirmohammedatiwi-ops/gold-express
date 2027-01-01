@@ -42,10 +42,10 @@ with ways as (
 )
 insert into branch_routes (from_branch_id, to_branch_id, carried_by, hauler_name, driver_id,
   cost_center, cost_outskirts, cost_trip, days, leaves_at, hours)
-select w.f, w.t, case n % 3 when 2 then 'bus' when 0 then 'company' else 'courier' end,
-  case n % 3 when 2 then 'حافلات الرافدين' when 0 then 'شركة نقل السلام' end,
+select w.f, w.t, case n % 3 when 1 then 'bus' when 0 then 'company' else 'courier' end,
+  case n % 3 when 1 then 'حافلات الرافدين' when 0 then 'شركة نقل السلام' end,
   (select driver_id from trips where from_branch_id = w.f and to_branch_id = w.t limit 1),
-  500, 750, case n % 3 when 1 then 15000 else 25000 end,
+  500, 750, case n % 3 when 2 then 15000 else 25000 end,
   case n % 3 when 0 then '{0,2,4}'::int[] else '{}'::int[] end, '14:00', 6
 from ways, lateral (values (a, b), (b, a)) w (f, t)
 where n < last or last = 1;
