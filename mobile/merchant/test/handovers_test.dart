@@ -108,8 +108,10 @@ void main() {
       'count': 2,
       'flaws': <Json>[],
     });
-    expect(find.text('صارت 2 بعهدتنا'), findsOneWidget);
+    expect(find.text('صار عند الشركة طلبان'), findsOneWidget);
     expect(find.byType(SlideToConfirm), findsNothing);
+    await tap(tester, 'افتح ما عند الشركة');
+    expect(server.queries['GET /shipments'], containsPair('place', 'company'));
   });
 
   testWidgets('العدد مختلف: ينتظر عداً جديداً، ومن سبقه زميله يعرف من هو', (tester) async {

@@ -97,7 +97,11 @@ class _Money extends ConsumerWidget {
                   child: Text(switch (money.open) {
                     null => 'جاهز لك الآن',
                     OwnPayout(ownerBy: _?) => 'طلب متوقف، ينتظر قرارك',
-                    _ => 'طلبته، وينتظر الفرع',
+                    OwnPayout(status: PayoutStatus.out) => 'خرج به من يسلّمه إليك',
+                    OwnPayout(status: PayoutStatus.approved, method: PayoutMethod.sent) =>
+                      'وافق الفرع، ونرسله إليك',
+                    OwnPayout(status: PayoutStatus.approved) => 'جاهز في الفرع، فاحضر لتستلمه',
+                    _ => 'طلبته، وينتظر موافقة الفرع',
                   }, style: muted),
                 ),
                 IconButton(

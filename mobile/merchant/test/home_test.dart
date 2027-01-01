@@ -48,6 +48,24 @@ void main() {
     expect(find.text('السيرفر مشغول'), findsNothing);
   });
 
+  for (final (status, method, said) in [
+    ('requested', 'at_branch', 'طلبته، وينتظر موافقة الفرع'),
+    ('approved', 'at_branch', 'جاهز في الفرع، فاحضر لتستلمه'),
+    ('approved', 'sent', 'وافق الفرع، ونرسله إليك'),
+    ('out', 'sent', 'خرج به من يسلّمه إليك'),
+  ]) {
+    testWidgets('ماله الذي طلبه: أين وصل، من الرئيسية: $status $method', (tester) async {
+      await open(tester, {
+        'GET /money': (_) => money(
+          over: {
+            'open': payout(over: {'status': status, 'method': method}),
+          },
+        ),
+      });
+      expect(find.text(said), findsOneWidget);
+    });
+  }
+
   testWidgets('زر الرجوع في الهاتف: من أي قسم ومن حسابه إلى الرئيسية، ومنها يخرج', (tester) async {
     await open(tester, {});
     for (final section in [find.text('المال'), find.text('المزيد')]) {

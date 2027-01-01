@@ -6,6 +6,7 @@ import {
   type CourierReport,
   type Handover,
   notesOf,
+  type PayoutList,
   type Pickup,
   type ValueCheck,
 } from "@dahab/shared";
@@ -218,4 +219,67 @@ export async function cashierCountsShort(courierId: string, due: number, short: 
   const cashier = await Desk.withCode(CASHIER);
   const path = `/couriers/${courierId}/cash-counts`;
   return cashier.post<CashClosing>(path, { notes: notesOf(due - short) });
+}
+
+/** تاجر ومندوب لرحلة طلب واحد: لا طلب قديم عندهما، فكل رقم على الشاشة من هذه الرحلة */
+export async function newShopAndCourier(shop: { name: string; phone: string }) {
+  const manager = await Desk.withCode(MANAGER);
+  const { id: merchantId } = await manager.post<{ id: number }>("/merchants", {
+    ...{ ...shop, branchId: NAJAF, address: "شارع المدينة", goodsType: "عطور" },
+    allowOpen: false,
+  });
+  const phone = `0774${String(Date.now()).slice(-7)}`;
+  const { user, temporaryPassword } = await manager.post<{
+    user: { id: string };
+    temporaryPassword: string;
+  }>("/users", {
+    ...{ role: "courier", fullName: "حيدر كاظم", phone, scope: "branch" },
+    ...{ regionId: null, branchId: NAJAF, stationId: null },
+  });
+  return { merchantId, courierId: user.id, courier: await Desk.hired(phone, temporaryPassword) };
+}
+type Trip = Awaited<ReturnType<typeof newShopAndCourier>>;
+
+/** المندوب عند باب المتجر: يمسح كل ما فيه، ثم ينتظر كلمة التاجر */
+export async function countsAtDoor({ courier, merchantId }: Trip, storeId: number | null) {
+  const { id } = await courier.post<{ id: number }>("/handovers", { merchantId, storeId });
+  const { left } = await courier.get<Handover>(`/handovers/${id}`);
+  for (const { number } of left) await courier.post(`/handovers/${id}/items`, { code: number });
+  await courier.post(`/handovers/${id}/send`, {});
+  return left.length;
+}
+
+/** من المخزن إلى يد المندوب، وقد وافق على ما خرج معه */
+export async function goesOut({ courier, courierId }: Trip, numbers: string[], amount: number) {
+  const supervisor = await Desk.of(SUPERVISOR);
+  for (const number of numbers) {
+    const out = { requestId: crypto.randomUUID(), operation: "go_out", courierId };
+    await supervisor.post(`/shipments/${number}/operations`, out);
+  }
+  await courier.post(`/couriers/${courierId}/day/accept`, { count: numbers.length, amount });
+}
+
+/** وصلت زبائنها، وعدّ المحاسب نقد المندوب كاملاً، فصار مال التاجر في الفرع */
+export async function arrivesAndIsCounted({ courier, courierId }: Trip, numbers: string[]) {
+  for (const number of numbers) {
+    const arrival = { requestId: crypto.randomUUID(), operation: "deliver" };
+    await courier.post(`/shipments/${number}/operations`, arrival);
+  }
+  const { cash, commission } = await courier.get<CourierAppDay>("/courier-app/day");
+  await supervisorCloses(courierId);
+  await cashierCountsShort(courierId, cash - commission, 0);
+}
+
+/** الفرع يراجع ما طلبه التاجر ويوافق، ثم يسلّمه المحاسب بيده */
+export async function branchPays({ merchantId }: Trip, receiverName: string) {
+  const cashier = await Desk.withCode(CASHIER);
+  const { items } = await cashier.get<PayoutList>(`/payouts?merchantId=${merchantId}`);
+  const path = `/payouts/${items[0]?.id}`;
+  return {
+    approves: async () => {
+      await cashier.post(`${path}/review`, {});
+      await (await Desk.withCode(MANAGER)).post(`${path}/approve`, {});
+    },
+    handsOver: () => cashier.post(`${path}/hand-over`, { receiverName }),
+  };
 }

@@ -99,7 +99,7 @@ test("صاحب الحساب: الأقسام، والأجرة قبل الحفظ،
 test("بعد الاستلام: يغيّر العنوان ويتراجع، ويختار موعداً، ويطلب إيقافها", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
-  await owner.openStoredShipment("لمى سعد");
+  await owner.openStoredOrder("لمى سعد");
   await owner.shot("order-stored");
   await owner.tap("عدّلها");
   await owner.sees("ماذا يتغير؟");
@@ -140,7 +140,7 @@ test("مندوب عند زبون يدفع أقل: يوافق صاحب الحسا
   await owner.sees(/^وافقت على/);
   await owner.shot("amount-approved");
   await owner.tap("شحناتي");
-  await owner.openStoredShipment("وسام نجم");
+  await owner.openStoredOrder("وسام نجم");
   await owner.tap("عدّلها");
   await owner.tap(/^المبلغ/);
   await owner.typesOnPad("20000");

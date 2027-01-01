@@ -80,7 +80,7 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
   List<NumberedStep> _steps(OwnPayout payout) => [
     switch (payout.askedByName) {
       final name? => NumberedStep(
-        'وصل طلبك',
+        'وصل طلب المبلغ',
         state: StepMark.done,
         note: 'طلبه $name، ${formatMoment(payout.at)}',
       ),

@@ -203,7 +203,7 @@ void main() {
     await open(tester, server);
     await tap(tester, 'كشف 118');
     expect(server.queries['GET /dues'], {'payoutId': '118'});
-    expect(find.text('-215,000'), findsOneWidget);
+    expect(find.text('− 215,000'), findsOneWidget);
     expect(find.textContaining('استلمه ليان سعد'), findsOneWidget);
     await tap(tester, 'مريم حسن');
     expect(find.text('مبلغ مريم حسن غير صحيح؟'), findsOneWidget);

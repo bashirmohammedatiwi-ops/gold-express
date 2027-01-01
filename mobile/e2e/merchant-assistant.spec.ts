@@ -5,7 +5,7 @@ import { OWNER, Phone } from "./phone.ts";
 test("يكتب للمساعد من ملف الشحنة، ويؤكد ما جهزه، ثم يطلب موظفاً", async ({ browser }) => {
   const owner = await Phone.signedIn(browser, OWNER);
   await owner.tap("شحناتي");
-  await owner.openStoredShipment("هدى قاسم");
+  await owner.openStoredOrder("هدى قاسم");
   await owner.tap("عدّلها");
   await owner.tap(/^شيء آخر/);
   await owner.shot("assistant-empty");

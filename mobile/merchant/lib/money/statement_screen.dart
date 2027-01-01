@@ -69,30 +69,16 @@ class _Sums extends StatelessWidget {
       isRaised: true,
       spacing: 6,
       children: [
-        AmountLine('من الزبائن', cash),
-        AmountLine('الأجرة', -fee),
-        if (other != 0) AmountLine('غيرها', other),
-        Divider(color: context.palette.line),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 10,
-          children: [
-            const Text('الصافي', style: Texts.strong),
-            Text(
-              formatNumber(amount),
-              textDirection: TextDirection.ltr,
-              style: Texts.figure.copyWith(
-                fontSize: 26,
-                color: payout.amountColor(context.palette),
-              ),
-            ),
-          ],
+        Equation(
+          [('دفع الزبائن', cash), ('أجرة التوصيل', -fee), if (other != 0) ('غيرها', other)],
+          result: ('الصافي لك', amount),
+          color: payout.amountColor(context.palette),
         ),
         if (reason != null) Notice(reason, tone: Tone.bad),
         Text(
           [
-            payout.method.label,
+            // بعد الدفع يقول من استلمه، لا أين ينتظره
+            if (receiverName == null) payout.method.label,
             if (askedByName != null) 'طلبه $askedByName',
             if (receiverName != null) 'استلمه $receiverName',
           ].join('، '),
