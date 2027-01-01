@@ -98,6 +98,22 @@ void main() {
     expect(server.allTo('POST /labels/printed'), isEmpty);
   });
 
+  testWidgets('أكثر من مئة بلا ملصق: الزر يقول كم يخرج الآن، لا العدد كله', (tester) async {
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => packer(),
+        'GET /handover-work': (_) => handoverWork(
+          places: [
+            {...place(ready: 200), 'unprinted': 200},
+          ],
+        ),
+      }),
+    );
+    expect(find.text('اطبع أول 100'), findsOneWidget);
+    expect(find.text('200 بلا ملصق، ويخرج منها 100 في كل مرة'), findsOneWidget);
+  });
+
   testWidgets('يُبقي طلباً عنده، ويعيد غيره للمندوب', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => packer(),

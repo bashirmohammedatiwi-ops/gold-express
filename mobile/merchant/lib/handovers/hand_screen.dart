@@ -299,12 +299,17 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
       : NumberedStep(
           'اطبع الملصقات والصقها',
           state: isHere ? StepMark.later : StepMark.now,
-          note: place.unprinted == 1
-              ? 'طلب واحد بلا ملصق'
-              : '${formatNumber(place.unprinted)} منها بلا ملصق',
+          note: switch (place.unprinted) {
+            1 => 'طلب واحد بلا ملصق',
+            > mostLabels =>
+              '${formatNumber(place.unprinted)} بلا ملصق، ويخرج منها $mostLabels في كل مرة',
+            final count => '${formatNumber(count)} منها بلا ملصق',
+          },
           children: [
             AppButton(
-              'اطبع الناقص (${formatNumber(place.unprinted)})',
+              place.unprinted > mostLabels
+                  ? 'اطبع أول $mostLabels'
+                  : 'اطبع الناقص (${formatNumber(place.unprinted)})',
               icon: LucideIcons.printer,
               // المندوب الواقف قبل الطباعة، فالذهبي لتأكيد العدد
               kind: isHere ? ButtonKind.plain : ButtonKind.gold,
