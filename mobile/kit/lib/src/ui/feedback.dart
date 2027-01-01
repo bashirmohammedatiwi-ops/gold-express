@@ -111,6 +111,21 @@ class Loaded<T> extends StatelessWidget {
   };
 }
 
+/// ما قُرئ من قبل يبقى على الشاشة حين ينقطع الإنترنت، فنقول إنه قديم. رقم قديم بلا كلمة يُصدَّق
+Widget? staleNotice(AsyncValue<Object?> value, {required VoidCallback onRetry}) =>
+    value.hasError && value.hasValue
+    ? Notice(
+        'تعذّر التحديث. ما تراه قد يكون قديماً.',
+        tone: Tone.bad,
+        action: AppButton(
+          'حاول مرة ثانية',
+          kind: ButtonKind.plain,
+          isSmall: true,
+          onPressed: onRetry,
+        ),
+      )
+    : null;
+
 /// ما ظهر مع الانتقال نفسه يبقى، كسطر حفظ يعود به إلى القائمة
 const _withTheMove = Duration(milliseconds: 500);
 DateTime? _toastShownAt;

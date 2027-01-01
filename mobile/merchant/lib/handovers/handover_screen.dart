@@ -146,6 +146,7 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
       },
       children: [
         ?failureNotice,
+        ?staleNotice(found, onRetry: () => ref.invalidate(provider)),
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),

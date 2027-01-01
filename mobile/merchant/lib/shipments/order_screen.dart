@@ -59,6 +59,7 @@ class OrderScreen extends ConsumerWidget {
       ],
       onRefresh: () => ref.refresh(provider.future),
       children: [
+        ?staleNotice(found, onRetry: () => ref.invalidate(provider)),
         Loaded(
           found,
           onRetry: () => ref.invalidate(provider),

@@ -9,6 +9,7 @@ import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import 'copied_phone.dart';
 import 'kept_line.dart';
+import 'kept_shipments.dart';
 import 'order_filters.dart';
 import 'order_row.dart';
 import 'order_sections.dart';
@@ -73,7 +74,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           _SearchCount(filter, scope),
           OrderFilters(scope),
         ] else ...[
-          if (slice == OrderSlice.yours) const KeptLine(),
+          ?staleNotice(
+            ref.watch(countsProvider),
+            onRetry: () => _refresh(ref, filter, scope).ignore(),
+          ),
+          if (slice == OrderSlice.yours && ref.watch(keptHereProvider).isNotEmpty) const KeptLine(),
           OrderSections(
             section: (view: view, slice: slice),
             counts: scope.province == null && scope.storeId == null
