@@ -125,3 +125,13 @@ test("مهمة فشلت أو علقت تظهر في نبضة سيرفرها، و
   expect(await tasksAfter()).toEqual(["tasks", true]);
   await background.stop();
 });
+
+test("علامة كُتبت وساعة الخادم متقدمة لا تُسكت التنبيه حتى يأتي وقتها", async () => {
+  const ahead = (key: SignKey, by: string) =>
+    w.owner.query(`update system_signs set ok_at = now() + $2::interval where key = $1`, [key, by]);
+  await ahead("backup", "1 minute");
+  expect(await after(0)).toEqual([]);
+  await ahead("backup", "2 hours");
+  await ahead("background", "2 hours");
+  expect(await after(0)).toEqual(["background_stopped", "backup_late"]);
+});

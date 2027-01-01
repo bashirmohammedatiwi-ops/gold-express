@@ -41,6 +41,8 @@ export const LIMITS = {
   /** وقت كافٍ لتشغيل الترحيل قبل أن تنتهي أقسام السجلات */
   partitionMonths: 3,
   freeShare: 0.15,
+  /** فرق معتاد بين ساعتي السيرفر والقاعدة */
+  clock: 5 * MINUTE,
 };
 
 type Settings = Pick<Config, "TRAINING" | "PHOTOS_DIR">;
@@ -65,8 +67,11 @@ export async function alarmsNow(
 async function fromSigns(tx: Tx, now: Date, isTraining: boolean): Promise<Alarm[]> {
   const rows = await tx.select().from(systemSigns);
   const signs = new Map(rows.map((row) => [row.key, row]));
-  const isOlder = (at: Date | null | undefined, ms: number) =>
-    !at || now.getTime() - at.getTime() > ms;
+  // وقت لم يأتِ بعد كُتب وساعة الخادم متقدمة. لو صدّقناه لسكت التنبيه حتى يأتي
+  const isOlder = (at: Date | null | undefined, ms: number) => {
+    const age = at ? now.getTime() - at.getTime() : Number.POSITIVE_INFINITY;
+    return age > ms || age < -LIMITS.clock;
+  };
   const isSilent = (key: SignKey, ms: number) => isOlder(signs.get(key)?.okAt, ms);
   const isFailing = (key: SignKey, ms: number) => {
     const since = signs.get(key)?.failingSince;
@@ -93,23 +98,31 @@ async function fromLedger(tx: Tx, now: Date): Promise<Alarm[]> {
 
 /** يعمل فقط حيث شُغّل الأرشيف. بدونه ينبه backup_late */
 async function fromArchive(tx: Tx, now: Date): Promise<Alarm[]> {
-  const { is_on, last } = await archiveSign(tx);
+  const { is_on, last, started } = await archiveSign(tx);
   if (!is_on) return [];
-  const isLate = !last || now.getTime() - last.getTime() > LIMITS.archive;
+  // القاعدة تنسى آخر إرسال إذا سقطت أو استُرجعت، فنعدّ من إقلاعها ولا ننبه بعد كل سقوط
+  const isLate = now.getTime() - (last ?? started).getTime() > LIMITS.archive;
   return isLate ? ["archive_stopped"] : [];
 }
 
 /** من إحصاءات الأرشيف نقرأ الأوقات فقط، دون أسماء الملفات. */
 export async function archiveSign(tx: Tx) {
   type Time = string | Date | null;
-  const { rows } = await tx.execute<{ is_on: boolean; last: Time; failed: Time }>(sql`
+  const { rows } = await tx.execute<{
+    is_on: boolean;
+    last: Time;
+    failed: Time;
+    started: string | Date;
+  }>(sql`
     select current_setting('archive_mode') <> 'off' as is_on,
-      last_archived_time as last, last_failed_time as failed from pg_stat_archiver`);
-  const { is_on, last, failed } = onlyRow(rows);
+      last_archived_time as last, last_failed_time as failed,
+      pg_postmaster_start_time() as started from pg_stat_archiver`);
+  const { is_on, last, failed, started } = onlyRow(rows);
   return {
     is_on,
     last: last === null ? null : new Date(last),
     failed: failed === null ? null : new Date(failed),
+    started: new Date(started),
   };
 }
 
