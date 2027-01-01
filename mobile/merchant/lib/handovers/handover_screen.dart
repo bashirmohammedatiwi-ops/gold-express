@@ -109,8 +109,10 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> with Submitting
     return AppScreen(
       title: switch (handover) {
         null => 'كشف العد',
-        _ when !isWaiting => handover.kind.title,
-        _ => isPickup ? 'المندوب عندك' : 'استلام الرواجع',
+        // يعدّها من جديد وهي ما زالت عنده، فلا نقول «سلّمت»
+        OwnHandover(status: HandoverStatus.confirming || HandoverStatus.counting) =>
+          isPickup ? 'المندوب عندك' : 'استلام الرواجع',
+        _ => handover.kind.title,
       },
       subtitle: handover == null
           ? null
