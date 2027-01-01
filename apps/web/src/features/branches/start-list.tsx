@@ -81,7 +81,9 @@ export function StartList({
   const [isHidden, toggle] = useHiddenAdvice(branch.id);
   const now = needs.missing.filter((need) => !isLater(need, needs));
   const required = blocking(now);
-  const tips = advice(now);
+  const advised = advice(now);
+  // النصيحة لمن يقدر على شيء منها. الإدارة العليا مثلاً تتابع ولا تغيّر، فلا تشغلها
+  const tips = advised.some((need) => !needs.doers[need]) ? advised : [];
   const done = BRANCH_NEED_CODES.filter((need) => !needs.missing.includes(need));
   const isReady = required.length === 0;
   const isWorking = branch.stage !== "not_started";
