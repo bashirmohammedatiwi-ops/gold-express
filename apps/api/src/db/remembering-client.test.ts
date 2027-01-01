@@ -68,3 +68,14 @@ test("ما ثقُل بعد أن حُفظت خطته يعود إلى التخطي
   // اتصال جديد يخططها خمس مرات قبل أن يحفظها، فتختلط السريعة بالبطيئة
   expect(run("turns", [...twenty(5).slice(12), ...twenty(800).slice(8)])).toBeUndefined();
 });
+
+test("حين تمتلئ الأسماء يخرج الأقدم استعمالاً، لا ما يتكرر", () => {
+  run("busy", twenty(2));
+  run("forgotten", twenty(2));
+  for (let k = 0; k < 250; k += 1) {
+    run(`passing ${k}`, twenty(2));
+    nameOf("busy");
+  }
+  expect(nameOf("busy")).toBeDefined();
+  expect(nameOf("forgotten")).toBeUndefined();
+});

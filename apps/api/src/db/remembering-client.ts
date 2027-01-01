@@ -21,6 +21,7 @@ const MOST_COUNTED = 5000;
 /** م.ث. ما يأخذ أكثر منها يُخطط كل مرة */
 const HEAVY = 50;
 
+/** الأقدم استعمالاً أولها، وهو الذي يخرج حين تمتلئ */
 const names = new Map<string, string>();
 const heavy = new Set<string>();
 const runs = new Map<string, number[]>();
@@ -44,11 +45,19 @@ export function learn(text: string, took: number): void {
     names.delete(text);
     if (heavy.size >= MOST_COUNTED) heavy.clear();
     heavy.add(text);
-  } else if (!names.has(text) && names.size < MOST_NAMES) {
+  } else if (!names.has(text)) {
+    const [oldest] = names.keys();
+    if (oldest !== undefined && names.size >= MOST_NAMES) names.delete(oldest);
     names.set(text, `q_${createHash("sha256").update(text).digest("hex").slice(0, 32)}`);
   }
 }
-export const nameOf = (text: string): string | undefined => names.get(text);
+export function nameOf(text: string): string | undefined {
+  const name = names.get(text);
+  if (name === undefined) return undefined;
+  names.delete(text);
+  names.set(text, name);
+  return name;
+}
 
 /** رمز من كودنا: حروف لاتينية صغيرة لا غير، فلا يخرج ما كتبه أحد من علامتي النص */
 const CODE = /^[a-z][a-z_]{1,40}$/;
