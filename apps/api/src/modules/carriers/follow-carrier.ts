@@ -40,7 +40,8 @@ export async function followCarrier(tx: Tx, happening: ShipmentHappening): Promi
   }
 }
 
-async function assertNotListed(tx: Tx, { id }: ShipmentRow): Promise<void> {
+/** ما في قائمة شركة لا يخرج مع مندوب ولا في رحلة، فلا يُسند إلى مندوب أيضاً */
+export async function assertNotListed(tx: Tx, { id }: ShipmentRow): Promise<void> {
   const parcel = await parcelOf(tx, id);
   if (parcel?.status !== "listed" && parcel?.status !== "given") return;
   const { name } = await carrierOf(tx, parcel.carrierId);

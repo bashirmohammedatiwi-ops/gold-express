@@ -1,7 +1,13 @@
-import type { StoreWorkItem } from "@dahab/shared";
+import {
+  type Dispatch,
+  isoDayOf,
+  type Picked,
+  type ScanSession,
+  type StoreWorkItem,
+} from "@dahab/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
-import { startCarrier } from "../../../test/carrier.ts";
+import { handTo, startCarrier } from "../../../test/carrier.ts";
 
 let w: BranchWork;
 beforeAll(async () => {
@@ -61,4 +67,63 @@ test("تُجمع الرحلات حسب الوجهة بعد استبعاد محا
   expect(await departures(mosulManager)).toEqual([najaf]);
   await w.owner.query("update branches set stage = 'working' where id = $1", [w.basra.id]);
   expect(await departures(mosulManager)).toEqual([basra, najaf]);
+});
+
+test("ما في قائمة شركة توصيل لا يُعرض لرحلة ولا لمندوب، ويعود حين يُخرج منها", async () => {
+  const { manager, store, admin } = w.cookies;
+  const { basra, people } = w;
+  const carrier = await startCarrier(w, "manual");
+  const [local, far] = [await w.stored(), await w.stored()];
+  const planned = await w.stored();
+  const day = isoDayOf(new Date());
+  const [id, courierId] = [basra.id, people.courier.id];
+  await w.owner.query("update shipments set destination_branch_id = $1 where number = $2", [
+    w.najaf.id,
+    far,
+  ]);
+  await w.owner.query("update shipments set planned_courier_id = $1 where number = $2", [
+    courierId,
+    planned,
+  ]);
+  // الشركة هنا لا تأخذ كل ما في المحافظة: ما في قائمتها وحده يخرج من العمل
+  await w.must(admin, "PUT", `/api/carriers/${carrier}/prices`, {
+    prices: [
+      { governorate: "basra", centerFee: 4000, edgeFee: 6000, returnFee: 1000, isRouted: false },
+    ],
+  });
+  const now = async () => {
+    const work = await w.must<StoreWorkItem[]>(store, "GET", `/api/store-work?branchId=${id}`);
+    const waiting = (kind: string) =>
+      work.filter((item) => item.kind === kind).reduce((sum, item) => sum + item.waiting, 0);
+    const url = `/api/dispatch?branchId=${id}&day=${day}`;
+    const { total: ready } = await w.must<Dispatch>(manager, "GET", url);
+    const { id: session } = await w.must<{ id: number }>(store, "POST", "/api/scan-sessions", {
+      ...{ kind: "go_out", branchId: id, courierId },
+    });
+    const going = await w.must<ScanSession>(store, "GET", `/api/scan-sessions/${session}`);
+    return {
+      load: waiting("load"),
+      goOut: waiting("go_out"),
+      ready,
+      going: going.counters.missing,
+    };
+  };
+  const before = await now();
+  const batchId = await handTo(w, carrier, local, far, planned);
+  const during = await now();
+  expect(during).toEqual({
+    load: before.load - 1,
+    goOut: before.goOut - 1,
+    ready: before.ready - 2,
+    going: before.going - 1,
+  });
+  // ولا يُسند ما فيها إلى مندوب
+  const picked = await w.must<Picked>(manager, "POST", "/api/dispatch/pick", {
+    ...{ courierId, day, code: local, picked: 0 },
+  });
+  expect(picked).toMatchObject({ answer: "refused", message: expect.stringContaining("في قائمة") });
+  for (const number of [local, far, planned]) {
+    await w.must(store, "POST", `/api/carrier-batches/${batchId}/put-back`, { number });
+  }
+  expect(await now()).toEqual(before);
 });

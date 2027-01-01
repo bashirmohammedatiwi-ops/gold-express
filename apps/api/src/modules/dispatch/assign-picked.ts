@@ -13,6 +13,7 @@ import { shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
+import { assertNotListed } from "../carriers/follow-carrier.ts";
 import { courierInScope, courierRows } from "../courier-days/couriers.service.ts";
 import { findParcel } from "../scans/find-parcel.ts";
 import { claimRequest, completeRequest } from "../shipments/requests.ts";
@@ -112,6 +113,7 @@ export async function giveTo(
   meta: RequestMeta,
 ): Promise<void> {
   const { courierId, courierName, branchId } = target;
+  await assertNotListed(tx, row);
   assertAssignable(row, target, accepted);
   await tx.update(shipments).set({ plannedCourierId: courierId }).where(eq(shipments.id, row.id));
   await writeAudit(tx, meta, {
@@ -134,6 +136,7 @@ export async function pick(
     const row = await findParcel(tx, actor, normalizeCode(code));
     const found = { number: row.number, name: row.recipientName ?? row.merchantName };
     try {
+      await assertNotListed(tx, row);
       assertAssignable(row, target, []);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
