@@ -12,7 +12,7 @@ fail() {
 
 ! docker volume inspect dahab_db >/dev/null 2>&1 || fail "the real thing is installed here"
 # production.sh يحسبها، ونحن لا نبدأ القاعدة من هنا
-export DB_BUFFERS=0
+export DB_BUFFERS=0 COPIES_TYPE=s3 DATABASE_COPIES=/database PHOTO_COPIES=store:copies/photos
 room=$(mktemp -d)
 cp -R ../. "$room"
 cd "$room/production"
@@ -27,7 +27,7 @@ compose() {
     compose exec -T gateway wget -qO- http://127.0.0.1:2019/config/apps/http/servers |
       grep -oE 'api-[ab]:4000' | sort -u >"before-${!#}"
   fi
-  docker compose --project-name "$PROJECT" --file compose.yml --file trial.yml --env-file .env "$@"
+  docker compose --project-name "$PROJECT" --file compose.yml "${ALSO[@]}" --file trial.yml --env-file .env "$@"
 }
 SH
 cat >trial.yml <<'YML'
@@ -60,7 +60,7 @@ sed -e 's/^DASHBOARD=/&app.localhost/' -e 's/^PORTAL=/&portal.localhost/' -e 's/
   -e 's/^BACKUP_KEY_ID=/&trial/' -e 's/^BACKUP_KEY=/&trial-secret/' settings.example >.env
 
 compose() {
-  docker compose --project-name dahab --file compose.yml --file trial.yml --env-file .env "$@"
+  docker compose --project-name dahab --file compose.yml --file compose.alone.yml --file trial.yml --env-file .env "$@"
 }
 finish() {
   local result=$?

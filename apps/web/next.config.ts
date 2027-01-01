@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-/** في التطوير والاختبار فقط. على الخادم الحقيقي يوزع Caddy الطلبات، راجع deploy/production/Caddyfile */
+/** في التطوير والاختبار فقط. على الخادم الحقيقي يوزع Caddy الطلبات، راجع deploy/production/caddy */
 const apiUrl = process.env.API_URL;
 
 const config: NextConfig = {

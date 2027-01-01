@@ -1,0 +1,47 @@
+# بجانب تطبيقات أخرى، خلف خادم الويب الموجود. الشرح في BESIDE.md
+# الحدود لخادم بمعالجين و8 غيغابايت، ومجموعها 4.7 غيغابايت ولو امتلأت كلها. الفارغ منها يأخذ نحو غيغابايت
+# ربع الحصة المعتادة: إذا ازدحم الخادم تسبقنا التطبيقات الأخرى
+x-last: &last
+  cpu_shares: 256
+  cpus: 1
+  pids_limit: 300
+
+x-api: &api
+  <<: *last
+  # ملف فيه 500 ملصق يحتاج نحو 700 ميغابايت وهو يُرسم
+  mem_limit: 1g
+  environment: { DB_POOL_SIZE: "8" }
+
+services:
+  db:
+    <<: *last
+    mem_limit: 1g
+    shm_size: 256m
+    environment: { PGBACKREST_PROCESS_MAX: "1" }
+    volumes: ["copies:/copies"]
+  pooler:
+    <<: *last
+    mem_limit: 64m
+  backup:
+    <<: *last
+    mem_limit: 384m
+    environment: { PGBACKREST_PROCESS_MAX: "1" }
+    volumes: ["copies:/copies"]
+  api-a: *api
+  api-b: *api
+  tasks:
+    <<: *api
+    mem_limit: 768m
+  web:
+    <<: *last
+    mem_limit: 384m
+  gateway:
+    <<: *last
+    mem_limit: 128m
+    environment: { LAYOUT: beside, FRONT: private_ranges }
+    # من داخل الخادم فقط. خادم الويب الموجود يوصل إليه
+    ports: ["127.0.0.1:${BESIDE}:8080"]
+
+volumes:
+  # النسخ الاحتياطية حتى يُكتب مخزن خارجي في .env
+  copies:

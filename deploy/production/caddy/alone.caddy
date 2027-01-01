@@ -1,0 +1,20 @@
+# 80 و443 لنا. الشهادات يصدرها Caddy ويجددها وحده
+{$DASHBOARD} {
+	import web
+}
+
+{$PORTAL} {
+	import web
+}
+
+{$CARRIERS} {
+	import web
+}
+
+{$MERCHANT} {
+	import app merchant
+}
+
+{$COURIER} {
+	import app courier
+}

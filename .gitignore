@@ -3,6 +3,7 @@ apps/api/data
 dist
 .next
 .env
+.env.removed-*
 *.tsbuildinfo
 next-env.d.ts
 test-results

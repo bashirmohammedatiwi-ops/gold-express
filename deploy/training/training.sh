@@ -22,15 +22,6 @@ start() {
     "http://127.0.0.1:$(value PORT)/api/health" >/dev/null
 }
 
-# المتصفح يحذف 443 من العنوان، فلا يطابق عنواناً كُتب معه
-check_address() {
-  [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:([1-9][0-9]{0,4}))?$ ]] ||
-    fail "$1 is not an address like training.example.com or 203.0.113.5:8443"
-  local port=${BASH_REMATCH[3]:-8443}
-  ((port != 443)) || fail "write $1 without :443, or give it another port"
-  ((port <= 65535)) || fail "$port is not a port"
-}
-
 install() {
   local name dashboard=${1:-} merchant=${2:-} courier=${3:-} portal=${4:-} port=${5:-8088}
   [[ -n $portal ]] ||
@@ -38,13 +29,9 @@ install() {
   for name in "$dashboard" "$merchant" "$courier" "$portal"; do
     check_address "$name"
   done
-  [[ -z $(printf '%s\n' "$dashboard" "$merchant" "$courier" "$portal" | sort | uniq --repeated) ]] ||
-    fail "each of the four needs an address of its own"
-  if [[ ! $port =~ ^[0-9]+$ ]] || ((port < 1024 || port > 65535)); then fail "$port is not a free port"; fi
+  check_unique "$dashboard" "$merchant" "$courier" "$portal"
   [[ ! -f .env ]] || fail "already installed, or stopped halfway. Use: ./training.sh update"
-  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-    fail "port $port is taken. Give another one after the four addresses"
-  fi
+  check_port "$port" "Give another one after the four addresses"
   check_server
   (
     umask 077

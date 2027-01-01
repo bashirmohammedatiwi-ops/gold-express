@@ -73,3 +73,6 @@ COPY --from=rclone/rclone:1 /usr/local/bin/rclone /usr/local/bin/
 COPY deploy/production/db/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
 COPY deploy/production/db/pgbouncer.ini /etc/pgbouncer/pgbouncer.ini
 COPY deploy/production/db/backup.sh deploy/production/db/pooler.sh deploy/production/db/verify-restored.sql /usr/local/bin/
+COPY deploy/production/db/pgbackrest.sh /usr/local/bin/pgbackrest
+# القرص الجديد يأخذ صاحبه من هنا: النسخ التي تبقى على الخادم
+RUN install --directory --owner postgres --mode 755 /copies && install --directory --owner postgres --mode 750 /copies/database

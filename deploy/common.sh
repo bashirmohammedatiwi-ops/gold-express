@@ -15,9 +15,33 @@ random() {
   openssl rand -hex "$1"
 }
 
-# كل أمر يسمي مشروعه وملفيه، فلا يصل مشروعاً غيره
+# ملفات تُضاف إلى compose.yml
+ALSO=()
+# غيغابايت للبناء. جُرّب بـ3 ونجح، وهو أبطأ قليلاً
+BUILD_MEMORY=4
+
+# كل أمر يسمي مشروعه وملفاته، فلا يصل مشروعاً غيره
 compose() {
-  docker compose --project-name "$PROJECT" --file compose.yml --env-file .env "$@"
+  docker compose --project-name "$PROJECT" --file compose.yml "${ALSO[@]}" --env-file .env "$@"
+}
+
+# المتصفح يحذف 443 من العنوان، فلا يطابق عنواناً كُتب معه
+check_address() {
+  [[ $1 =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+(:([1-9][0-9]{0,4}))?$ ]] ||
+    fail "$1 is not an address like app.example.com or 203.0.113.5:8443"
+  local port=${BASH_REMATCH[3]:-8443}
+  ((port != 443)) || fail "write $1 without :443, or give it another port"
+  ((port <= 65535)) || fail "$port is not a port"
+}
+
+check_unique() {
+  [[ -z $(printf '%s\n' "$@" | sort | uniq --repeated) ]] || fail "each address must be different from the others"
+}
+
+# منفذ داخل الخادم يصل إليه خادم الويب الموجود
+check_port() {
+  if [[ ! $1 =~ ^[0-9]{4,5}$ ]] || ((10#$1 < 1024 || 10#$1 > 65535)); then fail "$1 is not a free port"; fi
+  if (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; then fail "port $1 is taken. ${2:-}"; fi
 }
 
 check_docker() {
@@ -32,7 +56,8 @@ check_room() {
   local memory disk
   memory=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
   disk=$(df --output=avail --block-size=1M "$(docker info --format '{{.DockerRootDir}}')" | tail -1)
-  ((memory >= 4500)) || fail "building needs 4.5 GB of free memory, and only $memory MB is free"
+  ((memory >= BUILD_MEMORY * 1000 + 500)) ||
+    fail "building needs $BUILD_MEMORY.5 GB of free memory, and only $memory MB is free"
   ((disk >= 17000)) || fail "building needs 17 GB of free disk, and only $disk MB is free"
 }
 
@@ -55,7 +80,7 @@ build() (
   trap 'docker buildx rm --force "$BUILDER" >/dev/null 2>&1 || true' EXIT
   docker buildx inspect "$BUILDER" >/dev/null 2>&1 || docker buildx create --name "$BUILDER" \
     --driver docker-container \
-    --driver-opt memory=4g --driver-opt cpu-shares=256 --driver-opt cgroup-parent=/docker \
+    --driver-opt "memory=${BUILD_MEMORY}g" --driver-opt cpu-shares=256 --driver-opt cgroup-parent=/docker \
     --driver-opt cpu-period=100000 --driver-opt "cpu-quota=$(build_quota)" \
     --buildkitd-flags "--oci-max-parallelism 1" >/dev/null
   compose build --builder "$BUILDER" "$@"

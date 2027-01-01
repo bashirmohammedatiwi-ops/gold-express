@@ -1,4 +1,14 @@
-# كل عنوان يصل السيرفر من نفسه، فتبقى جلسة الدخول محصورة به. الشهادات يصدرها Caddy ويجددها وحده
+# LAYOUT: alone لخادم وحده، وbeside خلف خادم ويب موجود. وهذا الملف ما يشتركان به
+{
+	servers {
+		# من نصدق منه عنوان الزائر. الخادم وحده لا يصدق أحداً، فلا يصله طلب من نفسه
+		trusted_proxies static {$FRONT:127.0.0.1/32}
+		# الأقرب إلينا هو الصحيح. ما كتبه الزائر بنفسه يأتي قبله في السطر
+		trusted_proxies_strict
+	}
+}
+
+# كل عنوان يصل السيرفر من نفسه، فتبقى جلسة الدخول محصورة به
 (api) {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
@@ -17,7 +27,7 @@
 			health_uri /api/health
 			health_interval 2s
 			health_timeout 2s
-			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-For {client_ip}
 		}
 	}
 }
@@ -48,22 +58,4 @@
 	}
 }
 
-{$DASHBOARD} {
-	import web
-}
-
-{$PORTAL} {
-	import web
-}
-
-{$CARRIERS} {
-	import web
-}
-
-{$MERCHANT} {
-	import app merchant
-}
-
-{$COURIER} {
-	import app courier
-}
+import {$LAYOUT:alone}.caddy

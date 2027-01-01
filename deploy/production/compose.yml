@@ -1,4 +1,5 @@
 # الخادم الحقيقي. كل ما تصنعه اسمه dahab، وتشغيله من production.sh
+# ومعه ملف ثانٍ دائماً: compose.alone.yml لخادم وحده، أو compose.beside.yml بجانب تطبيقات أخرى
 name: dahab
 
 x-common: &common
@@ -28,6 +29,7 @@ x-settings: &settings
   MESSAGES: ${MESSAGES}
   MESSAGES_KEY: ${MESSAGES_KEY}
   MESSAGES_SENDER: ${MESSAGES_SENDER}
+  SIGN_IN_CODES: ${SIGN_IN_CODES:-}
   PUSH: ${PUSH:-}
   PUSH_KEY: ${PUSH_KEY:-}
   ASSISTANT: ${ASSISTANT:-}
@@ -56,7 +58,10 @@ x-api: &api
     retries: 6
 
 # القاعدة ترسل سجل تغييراتها أولاً بأول، وbackup يأخذ النسخ. فمفاتيح المخزن عندهما وحدهما
+# COPIES_TYPE: s3، أو posix حين تبقى النسخ على هذا الخادم. يحسبها production.sh
 x-backup: &backup
+  PGBACKREST_REPO1_TYPE: ${COPIES_TYPE}
+  PGBACKREST_REPO1_PATH: ${DATABASE_COPIES}
   PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_ENDPOINT}
   PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET}
   PGBACKREST_REPO1_S3_REGION: ${BACKUP_REGION}
@@ -141,7 +146,7 @@ services:
       RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY: ${BACKUP_KEY}
       RCLONE_CONFIG_STORE_NO_CHECK_BUCKET: "true"
       RCLONE_CONFIG_COPY_TYPE: crypt
-      RCLONE_CONFIG_COPY_REMOTE: store:${BACKUP_BUCKET}/photos
+      RCLONE_CONFIG_COPY_REMOTE: ${PHOTO_COPIES}
       # الأسماء أرقام عشوائية من عندنا، فلا يُخفى إلا المحتوى
       RCLONE_CONFIG_COPY_FILENAME_ENCRYPTION: "off"
       RCLONE_CONFIG_LIVE_TYPE: s3
@@ -208,8 +213,7 @@ services:
       MERCHANT: ${MERCHANT}
       COURIER: ${COURIER}
       API_SERVERS: api-a:4000 api-b:4000
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
-    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./caddy:/etc/caddy:ro", "certificates:/data"]
     networks: [front]
     depends_on: [api-a, api-b, web]
 

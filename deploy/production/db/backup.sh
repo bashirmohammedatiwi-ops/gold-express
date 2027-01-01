@@ -242,8 +242,14 @@ restore() {
   chown --recursive 1000:1000 /data
 }
 
+has_copy() {
+  as_db pgbackrest --stanza=dahab --output=json info | grep '"stop":[0-9]\{9,\}' >/dev/null
+}
+
 watch() {
   until as_db pgbackrest --stanza=dahab stanza-create; do sleep 60; done
+  # مخزن جديد كُتب في .env: آخر نجاح كان في مكان آخر، فلا ننتظر الليل
+  has_copy || "$0" save || echo "the first backup in this place failed" >&2
   while true; do
     if older_than backup '25 hours' || { [[ $(date +%H) == 02 ]] && older_than backup '3 hours'; }; then
       "$0" save || { echo "backup failed, trying again in an hour" >&2 && sleep "$RETRY_AFTER"; }
@@ -286,6 +292,7 @@ case ${1:-} in
   restore-test) restore_test ;;
   move-photos) alone && move_photos "${2:-}" ;;
   check-time) check_time "$2" ;;
+  has-copy) has_copy ;;
   restore) restore "${2:-}" ;;
-  *) fail "usage: backup.sh watch | save [accept-removed] | restore-test | move-photos [finish] | check-time <time> | restore [time]" ;;
+  *) fail "usage: backup.sh watch | save [accept-removed] | restore-test | move-photos [finish] | check-time <time> | has-copy | restore [time]" ;;
 esac

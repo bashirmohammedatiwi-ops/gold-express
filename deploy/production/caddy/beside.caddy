@@ -1,0 +1,32 @@
+# خلف خادم الويب الموجود، وهو من يحمل الشهادة. العنوان كاملاً مع منفذه: بلا نطاق تشترك كلها برقم الخادم ويفرقها المنفذ وحده
+http://:8080 {
+	@dashboard header Host {$DASHBOARD}
+	handle @dashboard {
+		import web
+	}
+
+	@portal header Host {$PORTAL}
+	handle @portal {
+		import web
+	}
+
+	@carriers header Host {$CARRIERS}
+	handle @carriers {
+		import web
+	}
+
+	@merchant header Host {$MERCHANT}
+	handle @merchant {
+		import app merchant
+	}
+
+	@courier header Host {$COURIER}
+	handle @courier {
+		import app courier
+	}
+
+	# بلا هذا يفتح عنوان لا نعرفه صفحة بيضاء جوابها 200، فلا يعرف أحد أن خادم الويب لا يمرر العنوان كما في .env
+	handle {
+		respond "{http.request.hostport} is not one of the addresses in .env. The web server must pass the address as it was typed (nginx: proxy_set_header Host $http_host)." 421
+	}
+}
