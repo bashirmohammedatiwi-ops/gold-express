@@ -182,6 +182,12 @@ void main() {
     await press(tester, 'أضف الطرد 2');
     expect(find.text('اكتب المبلغ، أو صفراً'), findsOneWidget);
     expect(server.allTo('POST /shipments/260000001/parcels'), isEmpty);
+    await writeIn(tester, 'كم يدفع الزبون عنه؟', '45');
+    await press(tester, 'أضف الطرد 2');
+    expect(find.text('اكتب المبلغ كاملاً'), findsOneWidget);
+    await press(tester, 'تقصد 45,000؟');
+    expect(writtenIn(tester, 'كم يدفع الزبون عنه؟'), '45,000');
+    expect(server.allTo('POST /shipments/260000001/parcels'), isEmpty);
     await writeIn(tester, 'كم يدفع الزبون عنه؟', '0');
     await press(tester, 'أضف الطرد 2');
     expect(find.textContaining('تعذر الاتصال'), findsOneWidget);
