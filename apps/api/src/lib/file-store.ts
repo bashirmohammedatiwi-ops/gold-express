@@ -42,6 +42,13 @@ export class FolderStore implements FileStore {
   }
 }
 
+/** يكتب ملفاً صغيراً ويقرؤه ويحذفه. مخزن وقف أو مفتاح رُفض نعرفه قبل أن يشتكي منه أحد */
+export async function tryStore(store: FileStore): Promise<void> {
+  const key = await store.save(Buffer.from("trial"));
+  await store.read(key);
+  await store.remove(key);
+}
+
 type Settings = Pick<
   Config,
   "FILES_DIR" | "PHOTOS_DIR" | "BUCKET_URL" | "BUCKET_REGION" | "BUCKET_KEY_ID" | "BUCKET_KEY"

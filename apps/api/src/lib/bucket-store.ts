@@ -1,11 +1,18 @@
 /** ملفاتنا في مخزن خارجي يفهم S3، مثل Cloudflare R2. المخزن مغلق، وكل قراءة تمر من السيرفر بصلاحيتها */
 import { randomUUID } from "node:crypto";
 import { AwsClient } from "aws4fetch";
+import { AppError } from "./errors.ts";
 import type { FileStore } from "./file-store.ts";
 
 const WAIT_MS = 15_000;
 /** يعيد ما رده المخزن بخطأ عنده أو لكثرة الطلبات. اسم الملف نفسه، فالإعادة لا تكرره */
 const RETRIES = 3;
+
+/** عطل عند شركة التخزين، ولا يقف به شيء غير الصور والملفات. سببه في السجل */
+function storeDown(cause: unknown): AppError {
+  const message = "مخزن الصور والملفات لا يجيب الآن، وباقي النظام يعمل. أعد المحاولة بعد دقائق";
+  return Object.assign(new AppError(503, "store_down", message), { cause });
+}
 
 interface Bucket {
   /** عنوان المخزن ومعه المجلد داخله */
@@ -43,15 +50,19 @@ export class BucketStore implements FileStore {
   }
 
   async #ask(method: string, key: string, body?: Buffer): Promise<Response> {
-    const answer = await this.#client.fetch(`${this.#url}/${key}`, {
-      method,
-      signal: AbortSignal.timeout(WAIT_MS),
-      ...(body && { body: new Uint8Array(body) }),
-    });
-    const isGone = method === "DELETE" && answer.status === 404;
-    if (answer.ok || isGone) return answer;
+    const url = `${this.#url}/${key}`;
+    const signal = AbortSignal.timeout(WAIT_MS);
+    const answer = await this.#client
+      .fetch(url, { method, signal, ...(body && { body: new Uint8Array(body) }) })
+      .catch((error) => {
+        throw storeDown(error);
+      });
+    const isMissing = answer.status === 404;
+    if (answer.ok || (isMissing && method === "DELETE")) return answer;
     // جواب المخزن فيه رمز الخطأ واسم الملف، ولا سر فيه
     const why = (await answer.text()).slice(0, 300);
-    throw new Error(`the bucket answered ${answer.status} to ${method} ${key}: ${why}`);
+    const error = new Error(`the bucket answered ${answer.status} to ${method} ${key}: ${why}`);
+    // ملف ضاع وحده عطل عندنا، وإعادة المحاولة لا ترجعه
+    throw isMissing && method === "GET" ? error : storeDown(error);
   }
 }

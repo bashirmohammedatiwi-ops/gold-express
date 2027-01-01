@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { buffer } from "node:stream/consumers";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { BucketStore } from "./bucket-store.ts";
+import { tryStore } from "./file-store.ts";
 
 /** مخزن صغير يفهم ما نرسله. busy كم طلباً يرده قبل أن يجيب */
 const held = new Map<string, Buffer>();
@@ -61,5 +62,21 @@ test("إذا انشغل المخزن يعيد، ولا يحفظ الملف مر�
   await store.save(Buffer.from("x"));
   expect(held.size).toBe(1);
   busy = 100;
-  await expect(store.save(Buffer.from("y"))).rejects.toThrow(/answered 503 to PUT/);
+  await expect(store.save(Buffer.from("y"))).rejects.toMatchObject({
+    ...{ status: 503, code: "store_down" },
+    cause: { message: expect.stringContaining("answered 503 to PUT") },
+  });
+});
+
+test("مخزن لا يُوصل إليه عطل خارجي له جواب مفهوم، لا خطأ في النظام", async () => {
+  const gone = new BucketStore({
+    url: "http://127.0.0.1:1/x",
+    region: "auto",
+    keyId: "id",
+    key: "k",
+  });
+  await expect(gone.read("a")).rejects.toMatchObject({ status: 503, code: "store_down" });
+  await expect(tryStore(gone)).rejects.toMatchObject({ code: "store_down" });
+  await tryStore(store);
+  expect(held.size).toBe(0);
 });

@@ -19,7 +19,7 @@ import { handleError } from "./http/error-handler.ts";
 import { type App, createServer, type Module, registerModules } from "./http/module.ts";
 import { Background } from "./lib/background.ts";
 import { forbidden } from "./lib/errors.ts";
-import { createStores } from "./lib/file-store.ts";
+import { createStores, tryStore } from "./lib/file-store.ts";
 import { allOf } from "./lib/in-turn.ts";
 import { Signs } from "./lib/signs.ts";
 import { SessionsService } from "./modules/auth/sessions.service.ts";
@@ -28,6 +28,7 @@ import { MODULES } from "./modules/index.ts";
 import { MemberSessions } from "./modules/merchant-team/member-sessions.ts";
 
 const CLEAN_UP_EVERY = 3_600_000;
+const TRY_STORE_EVERY = 300_000;
 
 const health = z.object({
   ok: z.literal(true),
@@ -98,6 +99,8 @@ export async function buildApp(config: Config, modules: readonly Module[] = MODU
         () => expireFiles(db, files),
       ),
   });
+  // فشله يظهر في المراقبة باسم tasks_failing، وفي السجل باسمه
+  background.add({ name: "file_store", everyMs: TRY_STORE_EVERY, run: () => tryStore(files) });
   app.addHook("onClose", async () => {
     await background.stop();
     await preparer.stop();
