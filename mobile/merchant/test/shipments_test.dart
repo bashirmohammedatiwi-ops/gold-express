@@ -386,6 +386,31 @@ void main() {
       expect(find.textContaining('لم تُقبل'), findsNothing);
     });
 
+    testWidgets('يصحح المرفوضة وفي النموذج طلب آخر: يُسأل أولاً، ثم يعرف ماذا يصحح', (
+      tester,
+    ) async {
+      await saveOffline(tester);
+      send = (_) => const Refusal(409, 'no_price', 'لا نوصل', {'areaId': 'لا نوصل إليها بعد'});
+      await wait(tester);
+      await writeIn(tester, 'اسم الزبون', 'نور كاظم');
+      Future<void> fix() async {
+        await press(tester, 'مريم حسن');
+        await press(tester, 'صحّحها');
+      }
+
+      await fix();
+      await press(tester, 'أكمل ما أكتبه');
+      expect(writtenIn(tester, 'اسم الزبون'), 'نور كاظم');
+      await fix();
+      await press(tester, 'امسحه وصحّح طلب مريم حسن');
+      expect(writtenIn(tester, 'اسم الزبون'), 'مريم حسن');
+      expect(find.text('تصحّح طلب مريم حسن. لم يُقبل: لا نوصل إليها بعد'), findsOneWidget);
+      await tester.tap(find.byTooltip('اتركه الآن'));
+      await tester.pumpAndSettle();
+      expect(writtenIn(tester, 'اسم الزبون'), isEmpty);
+      expect(find.text('لم تُقبل: لا نوصل إليها بعد'), findsOneWidget, reason: 'يبقى ينتظره');
+    });
+
     testWidgets('له متجران وفتح التطبيق من جديد: يصحح المرفوضة في متجرها، بلا سؤال عنه', (
       tester,
     ) async {

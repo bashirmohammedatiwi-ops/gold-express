@@ -236,6 +236,9 @@ class ShipmentForm {
   /// «45» يقصد به صاحبه 45,000
   int? get likelyAmount => isPrepaid ? null : likelyOf(_typed);
 
+  /// كتب فيه شيئاً يضيع إذا بدأ غيره
+  bool get isStarted => [phone, name, address, amount].any((field) => field.text.trim().isNotEmpty);
+
   bool get isPhoneReady => isMobile(phone.text);
 
   /// null أثناء الكتابة ما دام ما كُتب صحيحاً حتى الآن
