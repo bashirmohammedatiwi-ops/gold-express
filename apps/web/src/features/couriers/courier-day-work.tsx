@@ -37,7 +37,11 @@ function Closed({ day, mayReopen }: { day: CourierDay; mayReopen: boolean }) {
     <Panel className="flex flex-wrap items-center gap-4 p-5">
       <CircleCheck aria-hidden className="size-9 text-good" />
       <p className="flex-1">
-        <span className="block text-lg font-bold">انتهى يومه، وبقي معه ما أمام الشاهد</span>
+        <span className="block text-lg font-bold">
+          {day.held.length > 0
+            ? `انتهى يومه، وبقي معه ${counted(day.held.length, "shipment")}`
+            : "انتهى يومه، ولم يبقَ معه شيء"}
+        </span>
         <span className="text-muted">
           شهد {day.witnessName}
           {day.closedAt && `، ${formatMoment(day.closedAt)}`}
