@@ -251,8 +251,8 @@ class _Tried extends StatelessWidget {
         Text(number, textDirection: TextDirection.ltr, textAlign: TextAlign.right),
         Text(
           hasAddress
-              ? 'أرسلنا إلى سيرفرك كل خطوة منها. انظر في السجل هل وصلت.'
-              : 'مرت بكل خطواتها. أضف عنوان الإشعارات ثم جرّب ثانية، فتصل سيرفرك كل خطوة.',
+              ? 'أرسلنا إلى سيرفرك كل خطوة منه. انظر في السجل هل وصلت.'
+              : 'مر بكل خطواته. أضف عنوان الإشعارات ثم جرّب ثانية، فتصل سيرفرك كل خطوة.',
         ),
         if (hasAddress)
           AppButton(

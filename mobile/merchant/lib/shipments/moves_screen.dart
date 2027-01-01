@@ -7,6 +7,7 @@ import 'forget_customer.dart';
 import 'order_row.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
+import 'where.dart';
 
 /// ما جرى للشحنة من أولها، ورقمها، وصور طردها
 class MovesScreen extends ConsumerWidget {
@@ -51,9 +52,11 @@ class _Timeline extends StatelessWidget {
       children: [
         Text('الآن', style: muted),
         Text(
-          inOrderWords(shipment.title),
+          shipment.placeText,
           style: Texts.title.copyWith(color: shipment.tone.textColor(context.palette)),
         ),
+        // الجملة نفسها التي في صفحته، فلا يُقال مكانه بكلمتين
+        Text(whereIsFile(shipment)),
         Text(formatMoment(shipment.statusChangedAt), style: muted),
         const SizedBox(height: 14),
         ColoredBox(color: context.palette.line, child: const SizedBox(height: 1)),

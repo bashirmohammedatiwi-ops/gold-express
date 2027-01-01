@@ -104,7 +104,10 @@ class _CompensationScreenState extends ConsumerState<CompensationScreen> with Su
     final found = ref.watch(provider);
     final it = found.value;
     return AppScreen(
-      title: it?.reason.label ?? 'التعويض',
+      title: switch (it) {
+        final it? => inOrderWords(it.reason.label),
+        null => 'التعويض',
+      },
       subtitle: it?.recipientName ?? it?.number,
       isBlue: true,
       onBack: () => backToHelp(context),

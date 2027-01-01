@@ -23,7 +23,7 @@ class CompensationRow extends StatelessWidget {
     final OwnCompensation(:amount, :decidedAt, :reason, :state) = compensation;
     return LineRow(
       title: compensation.recipientName ?? compensation.number,
-      detail: [reason.label, state.label].join('، '),
+      detail: [inOrderWords(reason.label), state.label].join('، '),
       note: decidedAt == null ? null : 'القرار ${formatMoment(decidedAt)}',
       mark: Dot(state.tone),
       aside: amount == null ? null : Text(formatNumber(amount), style: Texts.strong),
@@ -47,7 +47,7 @@ class DecisionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final OwnCompensation(:id, :reason, :recipientName, :number, :state, :waitsForName) =
         compensation;
-    final about = '${reason.label}، ${recipientName ?? number}.';
+    final about = '${inOrderWords(reason.label)}، ${recipientName ?? number}.';
     return InkWell(
       borderRadius: Shape.card,
       onTap: () => context.push('/help/compensations/$id'),

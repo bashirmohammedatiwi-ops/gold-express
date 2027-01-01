@@ -449,7 +449,7 @@ void main() {
     expect(saved, contains('حديثة'));
   });
 
-  testWidgets('شحنة كتبها من أُوقف: يقرر فيها صاحب الحساب من رئيسيته', (tester) async {
+  testWidgets('طلب كتبه من أُوقف: يقرر فيه صاحب الحساب من رئيسيته', (tester) async {
     final late = [
       {
         ...{'id': 4, 'memberName': 'كرار عادل', 'writtenAt': '2026-12-26T07:00:00Z'},
@@ -468,8 +468,8 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('هدى سالم: 30,000'), findsOneWidget);
-    expect(find.textContaining('كتبها كرار عادل بلا إنترنت'), findsOneWidget);
-    await press(tester, 'أنشئها');
+    expect(find.textContaining('كتبه كرار عادل بلا إنترنت'), findsOneWidget);
+    await press(tester, 'أضفه');
     expect(find.text('هدى سالم: 30,000'), findsNothing);
   });
 }

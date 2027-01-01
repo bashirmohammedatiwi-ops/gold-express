@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
+import '../shipments/where.dart';
 import 'help_data.dart';
 import 'open_sent.dart';
 import 'sent_photos.dart';
@@ -160,9 +161,9 @@ class _SelectState extends State<_Select> {
       children: [
         AppCard.rows([
           LineRow(
-            title: inOrderWords(shipment.title),
-            note: shipment.placeText,
-            mark: const DiamondIcon(LucideIcons.package),
+            title: shipment.placeText,
+            note: whereIsFile(shipment),
+            mark: shipment.place.mark,
           ),
         ]),
         if (!shipment.mayReport) const Notice('لم نستلم هذا الطلب، فلا يضيع عندنا ولا يتلف.'),
