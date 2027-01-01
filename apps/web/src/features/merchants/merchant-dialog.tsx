@@ -1,6 +1,7 @@
 "use client";
 
 import type { Merchant } from "@dahab/shared";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BranchField } from "@/components/choices";
 import { Dialog, FormActions, fieldErrors, SelectField, TextField } from "@/components/ui";
@@ -23,8 +24,9 @@ export function MerchantDialog({
   const me = useMe();
   const [state, setState] = useState(merchant ? stateOf(merchant) : "active");
   const [isExempt, setExempt] = useState(merchant ? merchant.noFollowUpReason !== null : false);
+  const router = useRouter();
   const save = useSave((body: object) =>
-    api(merchant ? `/merchants/${merchant.id}` : "/merchants", {
+    api<{ id: number } | undefined>(merchant ? `/merchants/${merchant.id}` : "/merchants", {
       method: merchant ? "PATCH" : "POST",
       body,
     }),
@@ -49,7 +51,13 @@ export function MerchantDialog({
                 noFollowUpReason: noFollowUpReason ?? "",
               }),
             },
-            { onSuccess: onClose },
+            {
+              onSuccess: (created) => {
+                onClose();
+                // في صفحته خطوته التالية: كيف يدخل، ومتاجره، وأول شحنة منه
+                if (!merchant && created) router.push(`/merchants/${created.id}`);
+              },
+            },
           );
         }}
         className="grid gap-4 sm:grid-cols-2"

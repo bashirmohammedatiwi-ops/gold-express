@@ -32,7 +32,8 @@ test("تاجر كُتب مرتين: يُضم، ورقمه الثاني يفتح 
   await adding.getByLabel("رقم الموبايل").fill(phone);
   await adding.getByLabel("الفرع المسؤول").selectOption({ label: "فرع النجف" });
   await adding.getByRole("button", { name: "إضافة التاجر" }).click();
-  await expect(adding).toBeHidden();
+  await expect(page).toHaveURL(/\/merchants\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("دار الكتب النجف");
 
   await page.goto("/merchants/32");
   await page.getByRole("button", { name: "ضم حساب مكرر" }).click();
