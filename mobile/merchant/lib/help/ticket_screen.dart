@@ -48,6 +48,9 @@ class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingP
   /// يكتب ما بقي ليُفتح طلب انتهى
   bool _isReopening = false;
 
+  /// ما قاله ولم نعرف هل وصل، وآخر سطر رآه حين كتبه. بهما يعرف السيرفر أن المعاد هو الأول
+  ({OwnTicketStep step, Object? note, int? sawLine})? _unanswered;
+
   @override
   void dispose() {
     _text.dispose();
@@ -61,21 +64,45 @@ class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingP
       showToast(context, 'تغيّرت الرسالة. راجعها قبل أن ترسل.');
       return;
     }
+    final sawLine = switch (_unanswered) {
+      final before? when before.step == step && before.note == said['note'] => before.sawLine,
+      _ => current.value?.lines.lastOrNull?.id,
+    };
+    _unanswered = (step: step, note: said['note'], sawLine: sawLine);
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/tickets/${widget.id}/steps', {
         'step': step.code,
         ...said,
+        'sawLine': ?sawLine,
       }),
     );
     if (!mounted) return;
     refreshTickets(ref);
-    if (!isDone) return;
+    if (isDone) _arrived();
+  }
+
+  void _arrived() {
     setState(() {
+      _unanswered = null;
+      failure = null;
       _isReopening = false;
       sentPhotos.clear();
     });
     _text.clear();
     showEnd();
+  }
+
+  /// ضاع الجواب وظهر كلامه في المحادثة: وصل، فلا يبقى في الخانة ليرسله ثانية
+  void _lookForIt(OwnTicket ticket) {
+    final said = _unanswered;
+    if (said == null || isBusy) return;
+    final isThere = ticket.lines.any(
+      (line) =>
+          line.id > (said.sawLine ?? 0) &&
+          line.kind.code == said.step.code &&
+          line.note == said.note,
+    );
+    if (isThere) _arrived();
   }
 
   Future<void> _rate() async {
@@ -126,6 +153,7 @@ class _TicketScreenState extends ConsumerState<_Thread> with Submitting, TakingP
   @override
   Widget build(BuildContext context) {
     final provider = ticketProvider(widget.id);
+    ref.listen(provider, (_, next) => next.value == null ? null : _lookForIt(next.value!));
     final found = ref.watch(provider);
     if (found.error case ApiFailure(status: 401 || 403 || 404)) {
       return AppScreen(

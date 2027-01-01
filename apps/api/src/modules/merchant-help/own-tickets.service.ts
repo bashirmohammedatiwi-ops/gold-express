@@ -73,7 +73,11 @@ export class OwnTicketsService {
       const report = await readReport(tx, member, body);
       const { topic } = ownProblemOf(body.problem);
       const sent = await sentAs(tx, member, body.requestId);
-      if (sent) return { isNew: true, ticket: await find(tx, member, sent) };
+      if (sent) {
+        // عدّل كلامه قبل أن يعيد. لا نفتح ثانية، ولا نقول «وصل» لكلام لم نحفظه
+        if (sent.text !== report.text) throw reused();
+        return { isNew: true, ticket: await find(tx, member, sent.id) };
+      }
       // ترسل شاشة الشحنة وقت آخر حركة رأتها. لا نرفض إعادة محاولة نجحت قبل تغيّر الحالة.
       const { shipment } = report;
       if (
@@ -97,9 +101,7 @@ export class OwnTicketsService {
       }
       await assertNotFlooding(tx, member);
       const opened = await openFor(tx, member, body, report);
-      if (!opened) {
-        throw new AppError(409, "request_reused", "وصلنا هذا الطلب. افتح طلباتك لتراه");
-      }
+      if (!opened) throw reused();
       await attachPhotos(tx, member, opened.id, body.photoIds);
       await noticeRepeated(tx, opened);
       await writeAudit(tx, meta, {
@@ -139,13 +141,19 @@ export class OwnTicketsService {
   }
 }
 
-async function sentAs(tx: Tx, member: Member, requestId: string): Promise<number | undefined> {
+async function sentAs(tx: Tx, member: Member, requestId: string) {
   const [row] = await tx
-    .select({ id: tickets.id })
+    .select({ id: tickets.id, text: tickets.text })
     .from(tickets)
     .where(and(eq(tickets.requestId, requestId), eq(tickets.openedByMember, member.id)));
-  return row?.id;
+  return row;
 }
+const reused = () =>
+  new AppError(
+    409,
+    "request_reused",
+    "وصلت رسالتك الأولى، فافتح رسائلك وأضف إليها ما غيّرته. وإذا كانت هذه غيرها فأرسلها مرة ثانية",
+  );
 
 export async function assertNotFlooding(tx: Tx, member: Member): Promise<void> {
   const today = and(

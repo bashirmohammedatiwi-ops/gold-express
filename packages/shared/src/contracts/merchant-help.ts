@@ -40,14 +40,20 @@ export const OWN_TICKET_LABELS: Record<TicketStatus, string> = {
 
 export const OWN_TICKET_STEPS = ["answer", "confirm", "reopen"] as const;
 export type OwnTicketStep = (typeof OWN_TICKET_STEPS)[number];
+/**
+ * آخر سطر رآه حين كتب، ويبقى نفسه مع كل إعادة. قوله نفسه بعد هذا السطر هو الأول وصل وضاع جوابه،
+ * ولو كتبنا له بعده. ومن رأى كلامه ثم كتبه ثانية يرسل سطراً أحدث. النسخ القديمة لا ترسله
+ */
+const sawLine = z.number().int().positive().optional();
 export const ownTicketStepBody = z.discriminatedUnion("step", [
-  z.object({ step: z.literal("answer"), note: text(1000, 1), photoIds }).strict(),
-  z.object({ step: z.literal("reopen"), note: text(1000, 3) }).strict(),
+  z.object({ step: z.literal("answer"), note: text(1000, 1), photoIds, sawLine }).strict(),
+  z.object({ step: z.literal("reopen"), note: text(1000, 3), sawLine }).strict(),
   z
     .object({
       step: z.literal("confirm"),
       rating: z.enum(TICKET_RATING_CODES).nullable(),
       note: optionalText(1000),
+      sawLine,
     })
     .strict(),
 ]);
