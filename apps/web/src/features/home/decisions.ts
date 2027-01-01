@@ -335,6 +335,18 @@ function aboutTeam(
   if (!team) return items;
   const inBranch = branchId ? `&branchId=${branchId}` : "";
   const { count, first } = withoutManager;
+  // فرع فُتح اليوم: مديره لا يعرف بماذا يبدأ، ولا شحنة تخرج بلا مندوب
+  if (branchId && team.couriers === 0) {
+    items.push({
+      key: "couriers",
+      icon: UserX,
+      tone: "warn",
+      title: "لا مندوب في الفرع بعد",
+      detail: "أضف المندوبين ومن يعمل في المخزن والصندوق قبل أول شحنة",
+      action: mayAssign ? "أضفهم" : "راجع الموظفين",
+      href: `/users?branchId=${branchId}`,
+    });
+  }
   if (first && (count === 1 || mayBrowse)) {
     items.push({
       key: "manager",

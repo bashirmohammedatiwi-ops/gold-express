@@ -25,7 +25,7 @@ export function AreaCard({
           {areaName}{" "}
           {!isCenter && <span className="ms-1 text-xs font-normal text-muted">الأطراف</span>}
         </span>
-        <span className="figure">{formatNumber(count)}</span>
+        <span className="figure whitespace-nowrap">{formatNumber(count)}</span>
       </h2>
       {unplanned > 0 && <UnplannedPart area={area} place={place} />}
       {planned.length > 0 && (

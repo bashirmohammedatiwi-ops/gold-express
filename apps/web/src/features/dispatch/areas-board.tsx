@@ -36,7 +36,7 @@ import { RankDialog } from "./rank-dialog";
 
 const GAPS = Object.keys(AREA_GAPS) as AreaGap[];
 const EMPTY: Record<AreaGap | "all", string> = {
-  all: "لا منطقة لهذا الفرع بعد. تُضاف من الإعدادات.",
+  all: "لا منطقة لهذا الفرع بعد. تضيفها الإدارة في شاشة «المناطق».",
   no_courier: "لكل منطقة مندوب.",
   no_priority: "لكل منطقة فيها مندوب ترتيب.",
 };
