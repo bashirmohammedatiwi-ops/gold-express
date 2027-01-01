@@ -1,10 +1,16 @@
 /** دفعة التاجر وأسطرها كما يراها من له صلاحية المال في فريقه */
-import { memberCan, OWN_PAYOUT_REFUSALS, type OwnDue, type OwnPayout } from "@dahab/shared";
-import { and, desc, eq, type SQL, sql } from "drizzle-orm";
+import {
+  memberCan,
+  OWN_PAYOUT_REFUSALS,
+  type OwnDue,
+  type OwnPayout,
+  type OwnShipment,
+} from "@dahab/shared";
+import { and, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import { merchantDues, payouts } from "../../db/schema/index.ts";
 import type { Member } from "../../lib/member.ts";
-import { accountOf } from "../payouts/balances.ts";
+import { accountOf, IS_SHOWN } from "../payouts/balances.ts";
 import type { PayoutRow } from "../payouts/payout-rules.ts";
 import { duesWhere } from "../payouts/payout-view.ts";
 
@@ -84,6 +90,25 @@ async function sumsOfLines(tx: Tx, ids: number[]) {
       .groupBy(merchantDues.payoutId),
   );
   return new Map(rows.map(({ payoutId, ...rest }) => [payoutId, rest]));
+}
+
+/** أين مال شحنة وصلت. من يستلم شريكه ماله لا يُقال له «جاهز لك» */
+export async function dueOfShipment(
+  tx: Tx,
+  member: Member,
+  shipmentId: number,
+): Promise<OwnShipment["due"]> {
+  if (!memberCan(member, "money.use")) return null;
+  const { merchantId } = member;
+  const where = and(
+    IS_SHOWN,
+    eq(merchantDues.shipmentId, shipmentId),
+    eq(merchantDues.merchantId, merchantId),
+    eq(merchantDues.kind, "delivery"),
+    or(isNull(merchantDues.payeeId), eq(merchantDues.payeeId, merchantId)),
+  );
+  const [due] = await elevated(tx, () => duesWhere(tx, false, where, { limit: 1 }));
+  return due ? { place: due.place, payoutId: due.payoutId } : null;
 }
 
 /** اسم الزبون ورقم شحنته فقط. المحاسب لا يرى هاتفاً ولا عنواناً */

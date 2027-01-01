@@ -30,8 +30,11 @@ class OrderMoney extends StatelessWidget {
           if (chargeOfReturn(order) case final charge?) Text(charge, style: Texts.strong),
         ] else ...[
           PayLines(pays: codAmount, fee: fee, net: net),
-          if (codAmount > 0 && net != null && net > 0)
-            Text(whenYours(place), style: Texts.body.copyWith(color: palette.muted)),
+          if (codAmount > 0 && (net ?? 1) > 0)
+            if (order.due case final due?)
+              _WhereMoney(due)
+            else if (net != null)
+              Text(whenYours(place), style: Texts.body.copyWith(color: palette.muted)),
           if (fee != null && codAmount > 0 && codAmount < fee)
             const Notice('المبلغ أقل من أجرة التوصيل، فيُسجل الفرق عليك.', tone: Tone.warn),
         ],
@@ -46,6 +49,41 @@ class OrderMoney extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// وصل الطلب، فأين ماله؟ بأسماء شاشة «المال» نفسها، ويفتح الكشف الذي هو فيه
+class _WhereMoney extends StatelessWidget {
+  const _WhereMoney(this.due);
+  final OwnShipmentDue due;
+
+  @override
+  Widget build(BuildContext context) {
+    final OwnShipmentDue(:place, :payoutId) = due;
+    final (title, note, icon, tone) = switch (place) {
+      DuePlace.waiting => (
+        'ماله عند المندوب',
+        'يصير جاهزاً لك عندما يصل الفرع',
+        LucideIcons.bike,
+        Tone.warn,
+      ),
+      DuePlace.available => ('ماله جاهز لك', 'تطلبه من «المال»', LucideIcons.wallet, Tone.good),
+      DuePlace.reserved => (
+        'ماله في كشف $payoutId',
+        'لم تستلمه بعد',
+        LucideIcons.fileText,
+        Tone.neutral,
+      ),
+      DuePlace.paid => ('استلمت ماله', 'في كشف $payoutId', LucideIcons.check, Tone.good),
+      DuePlace.held => ('نتحقق من ماله', 'فيه مشكلة مفتوحة', LucideIcons.search, Tone.bad),
+      DuePlace.unknown => ('صار في حسابك', null, LucideIcons.wallet, Tone.neutral),
+    };
+    return LineRow(
+      title: title,
+      note: note,
+      mark: DiamondIcon(icon, tone: tone),
+      onTap: payoutId == null ? null : () => context.push('/money/statements/$payoutId'),
     );
   }
 }
