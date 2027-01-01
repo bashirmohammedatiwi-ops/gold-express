@@ -12,7 +12,7 @@ import {
 } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PhotoStrip } from "@/components/photo-strip";
 import {
   Button,
@@ -108,19 +108,29 @@ function Talk({ ticket }: { ticket: OwnTicket }) {
       ) : (
         replyBy && <Notice tone="neutral">نرد عليك حتى {formatMoment(replyBy)}.</Notice>
       )}
-      {steps.includes("confirm") && <IsSolved id={ticket.id} />}
-      {steps.includes("answer") && <Answer id={ticket.id} />}
-      {steps.includes("reopen") && !steps.includes("answer") && <Reopen id={ticket.id} />}
+      {steps.includes("confirm") && <IsSolved ticket={ticket} />}
+      {steps.includes("answer") && <Answer ticket={ticket} />}
+      {steps.includes("reopen") && !steps.includes("answer") && <Reopen ticket={ticket} />}
     </>
   );
 }
 
-const useStep = (id: number) =>
-  useSave((step: OwnTicketStepBody) => send(`/tickets/${id}/steps`, step));
+/** ما أُعيد بعد أن ضاع جوابه يحمل آخر سطر رآه أول مرة، فلا يُكتب مرتين ولو كتبنا له بينهما */
+function useStep({ id, lines }: OwnTicket) {
+  const unanswered = useRef<OwnTicketStepBody>(null);
+  return useSave(async (step: OwnTicketStepBody) => {
+    const before = unanswered.current;
+    const isAgain = before?.step === step.step && before.note === step.note;
+    const sawLine = isAgain ? before.sawLine : lines.at(-1)?.id;
+    unanswered.current = { ...step, sawLine };
+    await send(`/tickets/${id}/steps`, unanswered.current);
+    unanswered.current = null;
+  });
+}
 
 /** حُلّت؟ تقييمه يغلقها، وكتابته تحت تعيدها إلينا */
-function IsSolved({ id }: { id: number }) {
-  const save = useStep(id);
+function IsSolved({ ticket }: { ticket: OwnTicket }) {
+  const save = useStep(ticket);
   const [rating, setRating] = useState<TicketRating>();
   return (
     <Panel waiting className="grid gap-3 p-5">
@@ -147,8 +157,8 @@ function IsSolved({ id }: { id: number }) {
   );
 }
 
-function Answer({ id }: { id: number }) {
-  const save = useStep(id);
+function Answer({ ticket }: { ticket: OwnTicket }) {
+  const save = useStep(ticket);
   const picked = usePickedPhotos();
   const [round, setRound] = useState(0);
   return (
@@ -179,8 +189,8 @@ function Answer({ id }: { id: number }) {
   );
 }
 
-function Reopen({ id }: { id: number }) {
-  const save = useStep(id);
+function Reopen({ ticket }: { ticket: OwnTicket }) {
+  const save = useStep(ticket);
   return (
     <Panel className="p-5">
       <form
