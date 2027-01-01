@@ -5,7 +5,7 @@ import { Phone, UNLINKED_OWNER } from "./phone.ts";
 test("صاحب الحساب يربط متجره: مفتاح تجريبي، وتجربة، ثم مفتاح حقيقي برمز", async ({ browser }) => {
   const owner = await Phone.open(browser, UNLINKED_OWNER);
   await owner.signUp();
-  await owner.tap("حسابي");
+  await owner.tap("المزيد");
   await owner.tap(/ربط متجرك/);
   await owner.sees("كيف تبدأ؟");
   await owner.shot("link-empty");
@@ -17,7 +17,7 @@ test("صاحب الحساب يربط متجره: مفتاح تجريبي، وت�
   await owner.shot("link-secret");
   await owner.tap("حفظته");
   await owner.tap("جرّب الآن");
-  await owner.sees(/سُلّمت الشحنة التجريبية/);
+  await owner.sees(/وصل الطلب التجريبي/);
   await owner.shot("link-key");
 
   await owner.tap(/أضف عنوان الإشعارات/);

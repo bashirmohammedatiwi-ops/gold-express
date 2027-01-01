@@ -101,7 +101,7 @@ void main() {
     expect(find.text('عند الشركة'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tap(tester, find.text('ما حدث للطلب'));
-    expect(find.text('في المخزن'), findsOneWidget);
+    expect(find.textContaining('في مخزننا'), findsOneWidget);
     expect(find.text('آخر ما حدث'), findsOneWidget);
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
     expect(top('عُدّلت بياناته'), lessThan(top('دخل المخزن')));

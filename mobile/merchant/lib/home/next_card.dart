@@ -142,7 +142,7 @@ class _Coming extends ConsumerWidget {
         if (pickup.missed case final missed?) 'زارك مندوب ولم يستلم: $missed.',
         'جاهز له: ${countOrders(place.ready)}${bare == 0
             ? ''
-            : place.ready == 1
+            : bare == place.ready
             ? '، بلا ملصق'
             : '، منها ${formatNumber(bare)} بلا ملصق'}.',
         ?place.storeName,

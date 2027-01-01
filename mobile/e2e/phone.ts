@@ -171,7 +171,7 @@ export class Phone {
 
   /** نبحث باسمه لأن البطاقات البعيدة لا تُنشأ قبل الوصول إليها بالتمرير */
   async openStoredOrder(name: string): Promise<void> {
-    await this.tap("الطلبات");
+    await this.opensTab("الطلبات");
     await this.write(SHIPMENT_SEARCH, name);
     await this.tap(storedFor(name));
   }
@@ -180,6 +180,25 @@ export class Phone {
   async tap(name: string | RegExp): Promise<void> {
     await this.page.waitForTimeout(STILL_MS);
     await this.page.getByRole("button", { name }).first().click();
+  }
+
+  /** قسم من أسفل الشاشة، ومعه عدده إن كان فيه. اسمه كاملاً، فلا يُفتح «اختصارات الرئيسية» مكان «الرئيسية» */
+  async opensTab(name: string): Promise<void> {
+    await this.page.waitForTimeout(STILL_MS);
+    await this.page
+      .getByRole("button", { name: new RegExp(`^(\\d+ )?${name}$`) })
+      .last()
+      .click();
+  }
+
+  /** ما في الخانة لا يصل المتصفح قبل أن تُضغط */
+  async finds(text: string, label: string): Promise<void> {
+    const field = this.page.getByLabel(label, { exact: true });
+    await field.scrollIntoViewIfNeeded();
+    await expect(async () => {
+      await field.click();
+      await expect(field).toHaveValue(text, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
   }
 
   /** عنوان الشاشة في نسخة المتصفح يغطي طرف الزر، ولا يمنع إصبعاً */

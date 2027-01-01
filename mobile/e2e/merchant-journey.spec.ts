@@ -58,7 +58,7 @@ test("طلب جديد، ثم ملصقه، ثم المندوب، حتى يستل�
   const { items } = await own<OwnShipmentList>("/shipments?place=yours");
   const numbers = items.map((order) => order.number);
   expect(count).toBe(numbers.length);
-  await owner.tap("الرئيسية");
+  await owner.opensTab("الرئيسية");
   await owner.page.reload();
   await owner.sees(/عدّها حيدر كاظم/);
   await owner.shot("09-home-confirm");
@@ -94,7 +94,7 @@ test("طلب جديد، ثم ملصقه، ثم المندوب، حتى يستل�
 
   // الرقم نفسه الذي رآه قبل الحفظ
   await owner.page.goto("/#/home");
-  await owner.tap("المال");
+  await owner.opensTab("المال");
   await owner.sees("جاهز لك الآن");
   await owner.sees("40,000");
   await owner.shot("15-money-ready");
@@ -115,7 +115,7 @@ test("طلب جديد، ثم ملصقه، ثم المندوب، حتى يستل�
   await owner.shot("19-approved");
   await branch.handsOver();
   await owner.page.reload();
-  await owner.tap("المال");
+  await owner.opensTab("المال");
   await owner.sees("ما استلمته سابقاً");
   await owner.shot("20-money-after");
   await owner.tap(/^كشف .*40,000|40,000.*مدفوع/);

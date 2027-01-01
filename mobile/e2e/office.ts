@@ -2,11 +2,11 @@
 import { readFileSync } from "node:fs";
 import {
   type CashClosing,
+  type CourierAppDay,
   type CourierDay,
   type CourierReport,
   type Handover,
   notesOf,
-  type PayoutList,
   type Pickup,
   type ValueCheck,
 } from "@dahab/shared";
@@ -273,7 +273,9 @@ export async function arrivesAndIsCounted({ courier, courierId }: Trip, numbers:
 /** الفرع يراجع ما طلبه التاجر ويوافق، ثم يسلّمه المحاسب بيده */
 export async function branchPays({ merchantId }: Trip, receiverName: string) {
   const cashier = await Desk.withCode(CASHIER);
-  const { items } = await cashier.get<PayoutList>(`/payouts?merchantId=${merchantId}`);
+  const { items } = await cashier.get<{ items: { id: number }[] }>(
+    `/payouts?merchantId=${merchantId}`,
+  );
   const path = `/payouts/${items[0]?.id}`;
   return {
     approves: async () => {
