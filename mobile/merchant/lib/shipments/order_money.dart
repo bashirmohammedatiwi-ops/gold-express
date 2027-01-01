@@ -6,6 +6,7 @@ import '../changes/asking_change.dart';
 import '../printing/print_screen.dart';
 import 'order_row.dart';
 import 'pay_lines.dart';
+import 'where.dart';
 
 /// ما يدفعه الزبون وما يبقى لصاحبه. وما لم يصل لا يُوعد صاحبه بمال منه
 class OrderMoney extends StatelessWidget {
@@ -20,14 +21,17 @@ class OrderMoney extends StatelessWidget {
     return AppCard(
       children: [
         const Text('المبلغ', style: Texts.title),
-        if (isGone)
+        if (isGone) ...[
           Text(
             codAmount == 0
                 ? 'لم يكن على الزبون مبلغ.'
                 : 'كان على الزبون ${formatNumber(codAmount)}، ولم يُؤخذ منه.',
-          )
-        else ...[
+          ),
+          if (chargeOfReturn(order) case final charge?) Text(charge, style: Texts.strong),
+        ] else ...[
           PayLines(pays: codAmount, fee: fee, net: net),
+          if (codAmount > 0 && net != null && net > 0)
+            Text(whenYours(place), style: Texts.body.copyWith(color: palette.muted)),
           if (fee != null && codAmount > 0 && codAmount < fee)
             const Notice('المبلغ أقل من أجرة التوصيل، فيُسجل الفرق عليك.', tone: Tone.warn),
         ],

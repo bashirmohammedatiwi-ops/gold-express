@@ -87,6 +87,27 @@ String _sentence({
   }
 }
 
+/// متى يصير «الصافي لك» له. رقم أخضر وحده يُقرأ كأنه صار في يده.
+/// نفس جمل بوابته هنا وفي [chargeOfReturn]: apps/web/src/features/portal/orders/where.ts
+String whenYours(OwnPlace place) =>
+    place == OwnPlace.arrived ? 'صار في حسابك.' : 'يُحسب لك عندما يدفع الزبون.';
+
+/// كم على صاحبه عن طلب يرجع إليه أو رجع. null لمن لا يرى الأجرة، ولما لا نعرفه
+String? chargeOfReturn(OwnShipment order) {
+  final back = order.back;
+  final paid = back?.paidByCustomer;
+  if (back == null || paid == null) return null;
+  final charge = switch (back.owed) {
+    null when order.siblings.isEmpty => null,
+    null => 'أجرة الراجع تُعرف عندما تنتهي بقية طرود الطلب.',
+    0 => 'لا أجرة عليك.',
+    final owed when back.isCharged => 'حُسبت عليك أجرة الراجع ${formatNumber(owed)}.',
+    final owed => 'تُحسب عليك أجرة الراجع ${formatNumber(owed)} عند رجوعه.',
+  };
+  final said = [if (paid > 0) 'دفع الزبون أجرة التوصيل ${formatNumber(paid)}.', ?charge];
+  return said.isEmpty ? null : said.join(' ');
+}
+
 /// لماذا عليه هذه الخطوة، بجملة تحت مكان الطلب. نفس جمل بوابته: order-page.tsx
 String? whyNext(OwnStep? step) => switch (step) {
   OwnStep.print => 'بلا ملصق لا يعرف المندوب أين يذهب به. اطبعه وألصقه على الطرد.',

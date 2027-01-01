@@ -59,6 +59,60 @@ void main() {
     });
   }
 
+  testWidgets('الصافي لمن لم يصل طلبه ليس وعداً: يقول متى يصير له', (tester) async {
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => owner(),
+        'GET /shipments/260000001': (_) => pickedUp(over: {'place': 'courier', 'stage': 'courier'}),
+      }),
+    );
+    expect(find.text('الصافي لك'), findsOneWidget);
+    expect(find.text('يُحسب لك عندما يدفع الزبون.'), findsOneWidget);
+  });
+
+  for (final (name, back, charge) in [
+    (
+      'دفع الزبون الأجرة',
+      {'paidByCustomer': 5000, 'owed': 0, 'isCharged': false},
+      'دفع الزبون أجرة التوصيل 5,000. لا أجرة عليك.',
+    ),
+    (
+      'في طريقه إليه',
+      {'paidByCustomer': 0, 'owed': 3000, 'isCharged': false},
+      'تُحسب عليك أجرة الراجع 3,000 عند رجوعه.',
+    ),
+    (
+      'رجع',
+      {'paidByCustomer': 0, 'owed': 3000, 'isCharged': true},
+      'حُسبت عليك أجرة الراجع 3,000.',
+    ),
+    ('لا يرى الأجرة', {'paidByCustomer': null, 'owed': null, 'isCharged': true}, null),
+  ]) {
+    testWidgets('الراجع يقول لماذا رجع وكم عليه: $name', (tester) async {
+      await open(
+        tester,
+        FakeServer({
+          'GET /me': (_) => owner(),
+          'GET /shipments/260000001': (_) => pickedUp(
+            over: {
+              ...{'place': 'back', 'placeText': 'راجع إليك', 'stage': null, 'title': 'راجعة إليك'},
+              'back': {'why': 'رفض الطلب', ...back},
+            },
+          ),
+        }),
+      );
+      expect(find.text('السبب: رفض الطلب'), findsOneWidget);
+      expect(find.textContaining('راجع إليك'), findsOneWidget);
+      expect(
+        find.textContaining('أجرة'),
+        charge == null ? findsNothing : findsOneWidget,
+        reason: 'الأجرة لمن يراها',
+      );
+      if (charge != null) expect(find.text(charge), findsOneWidget);
+    });
+  }
+
   testWidgets('الخطوة التي عليه زر واحد: يطبع، ثم يطلب المندوب', (tester) async {
     var file = shipmentFile(over: {'next': next('print')});
     final server = FakeServer({

@@ -8,7 +8,7 @@ import {
   deliveryLines,
   reversed,
 } from "@dahab/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { agreements, merchantDues, users } from "../../db/schema/index.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
@@ -22,7 +22,7 @@ import { holdCourier } from "../courier-days/duty.ts";
 import { whoOwes } from "../courier-days/main-courier.ts";
 import { pauseAfterCancels } from "../early-pay/pause.ts";
 import { hasLeftBox, lockMerchantMoney, payeeOf, recountOpenPayout } from "../payouts/dues.ts";
-import { owedAtReturn } from "../shipments/order-parcels.ts";
+import { isOpen, owedAtReturn, siblingsOf } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { carrierFeeOf } from "./carrier-fee.ts";
 import { recordFeePaid, undoFeePaid } from "./fee-paid.ts";
@@ -292,6 +292,34 @@ async function chargeReturn(tx: Tx, happening: ShipmentHappening): Promise<void>
   await addDue(tx, after, "return_fee", { at, amount: -fee, fee, cashAt: at });
   await recountOpenPayout(tx, after.merchantId);
 }
+
+/**
+ * أجرة الرجوع كما يراها صاحب الشحنة. رجعت: ما حُسب عليه فعلاً. وفي طريقها إليه: ما يُحسب عند رجوعها
+ * بالقاعدة نفسها. null: طرد آخر من طلبها ما زال في الطريق، أو حُسبت في النظام القديم فلا نعرف كم
+ */
+export const returnOwed = (tx: Tx, row: ShipmentRow): Promise<number | null> =>
+  elevated(tx, async () => {
+    if (row.splitFromId !== null) return 0;
+    if (await wasReturnCharged(tx, row)) return null;
+    if (row.status === "returned") {
+      const { charged } = onlyRow(
+        await tx
+          .select({ charged: sql<number>`coalesce(sum(${merchantDues.fee}), 0)`.mapWith(Number) })
+          .from(merchantDues)
+          .where(
+            and(
+              eq(merchantDues.shipmentId, row.id),
+              eq(merchantDues.kind, "return_fee"),
+              isNull(merchantDues.voidAt),
+            ),
+          ),
+      );
+      if (charged > 0) return charged;
+    }
+    if ((await siblingsOf(tx, row)).some(isOpen)) return null;
+    if (row.status === "returned") return 0;
+    return Math.max(0, await owedAtReturn(tx, row, () => returnFeeOf(tx, row)));
+  });
 
 async function returnFeeOf(tx: Tx, row: ShipmentRow): Promise<number> {
   if (row.agreementId !== null) {

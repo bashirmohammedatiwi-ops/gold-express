@@ -1586,8 +1586,22 @@ class OwnShipmentSibling {
   final int? fee;
 }
 
+class OwnShipmentBack {
+  const OwnShipmentBack({required this.why, required this.paidByCustomer, required this.owed, required this.isCharged});
+  factory OwnShipmentBack.fromJson(Map<String, dynamic> json) => OwnShipmentBack(
+    why: json['why'] == null ? null : json['why'] as String,
+    paidByCustomer: json['paidByCustomer'] == null ? null : (json['paidByCustomer'] as num).toInt(),
+    owed: json['owed'] == null ? null : (json['owed'] as num).toInt(),
+    isCharged: json['isCharged'] as bool,
+  );
+  final String? why;
+  final int? paidByCustomer;
+  final int? owed;
+  final bool isCharged;
+}
+
 class OwnShipment {
-  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.fragile, required this.parcelSize, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt, required this.channelId, required this.channelName, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.siblings, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount});
+  const OwnShipment({required this.number, required this.reference, required this.oldNumber, required this.fragile, required this.parcelSize, required this.recipientName, required this.recipientPhone, required this.governorate, required this.areaName, required this.storeName, required this.codAmount, required this.title, required this.tone, required this.place, required this.placeText, required this.next, required this.isHeldBack, required this.isPrinted, required this.stage, required this.need, required this.postponedTo, required this.courierName, required this.parcel, required this.createdAt, required this.statusChangedAt, required this.channelId, required this.channelName, required this.storeId, required this.areaId, required this.address, required this.recipientPhone2, required this.declaredValue, required this.pieces, required this.description, required this.goods, required this.notes, required this.allowOpen, required this.fee, required this.net, required this.siblings, required this.steps, required this.customerText, required this.mayEdit, required this.mayReport, required this.mayPrint, required this.photos, required this.mayPhoto, required this.changes, required this.options, required this.dates, required this.amount, required this.back});
   factory OwnShipment.fromJson(Map<String, dynamic> json) => OwnShipment(
     number: json['number'] as String,
     reference: json['reference'] == null ? null : json['reference'] as String,
@@ -1640,6 +1654,7 @@ class OwnShipment {
     options: [for (final one in json['options'] as List<dynamic>) OwnChangeOption.fromJson(one as Map<String, dynamic>)],
     dates: OwnChangeDates.fromJson(json['dates'] as Map<String, dynamic>),
     amount: OwnAmount.fromJson(json['amount'] as Map<String, dynamic>),
+    back: json['back'] == null ? null : OwnShipmentBack.fromJson(json['back'] as Map<String, dynamic>),
   );
   final String number;
   final String? reference;
@@ -1692,6 +1707,7 @@ class OwnShipment {
   final List<OwnChangeOption> options;
   final OwnChangeDates dates;
   final OwnAmount amount;
+  final OwnShipmentBack? back;
 }
 
 class OwnOrderTemplate {

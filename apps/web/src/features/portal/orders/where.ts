@@ -3,6 +3,7 @@ import {
   inOrderWords,
   isoDayOf,
   type OwnPlace,
+  type OwnShipment,
   type OwnShipmentSummary,
   type OwnStep,
 } from "@dahab/shared";
@@ -16,7 +17,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { DotTone } from "@/components/ui";
-import { formatDate, namedDay } from "@/lib/format";
+import { formatDate, formatNumber, namedDay } from "@/lib/format";
 
 /** الأربعة التي يمر بها كل طلب، بترتيبها. وما خرج منها له مكانه تحتها */
 export const PATH = ["yours", "company", "courier", "arrived"] as const satisfies OwnPlace[];
@@ -60,6 +61,8 @@ const HIS: readonly [string, string][] = [
   ["إليك", "إليه"],
   ["منك", "منه"],
   ["الصافي لك", "الصافي له"],
+  ["يُحسب لك", "يُحسب له"],
+  ["في حسابك", "في حسابه"],
   ["عليك", "عليه"],
   ["أبقيته", "أبقاه"],
   ["ولم تطلب", "ولم يطلب"],
@@ -102,6 +105,26 @@ function atYours({ next, isPrinted, isHeldBack }: Order): string {
   if (!isPrinted) return "لم يُرسل بعد، وملصقه لم يُطبع";
   if (next?.step === "ask_courier") return "جاهز، ولم تطلب المندوب بعد";
   return "جاهز، وينتظر المندوب";
+}
+
+/** متى يصير «الصافي لك» له. نفس جمل تطبيقه هنا وفي chargeOfReturn: mobile/merchant where.dart */
+export const whenYours = (place: OwnPlace): string =>
+  place === "arrived" ? "صار في حسابك." : "يُحسب لك عندما يدفع الزبون.";
+
+/** كم على صاحبه عن طلب يرجع إليه أو رجع. null لمن لا يرى الأجرة، ولما لا نعرفه */
+export function chargeOfReturn({ back, siblings }: OwnShipment): string | null {
+  if (!back || back.paidByCustomer === null) return null;
+  const { owed, paidByCustomer: paid } = back;
+  const said = [
+    paid > 0 && `دفع الزبون أجرة التوصيل ${formatNumber(paid)}.`,
+    owed === null && siblings.length > 0 && "أجرة الراجع تُعرف عندما تنتهي بقية طرود الطلب.",
+    owed === 0 && "لا أجرة عليك.",
+    !!owed &&
+      (back.isCharged
+        ? `حُسبت عليك أجرة الراجع ${formatNumber(owed)}.`
+        : `تُحسب عليك أجرة الراجع ${formatNumber(owed)} عند رجوعه.`),
+  ].filter(Boolean);
+  return said.length > 0 ? said.join(" ") : null;
 }
 
 /** أين تُعمل خطوته التالية */

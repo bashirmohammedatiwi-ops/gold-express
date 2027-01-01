@@ -45,6 +45,10 @@ class _OrderWhereState extends ConsumerState<OrderWhere> with Submitting {
     // الخطوة تقول أين هو ولماذا، فلا تُكتب الجملة مرتين
     final said = whyNext(step) ?? whereIsFile(order);
     final title = whereTitle(order);
+    final why = order.back?.why;
+    // «راجع إليك» مرة تكفي، والسؤال بعدها لماذا
+    final repeats = said == title || why != null && step == null && order.place == OwnPlace.back;
+    final muted = Texts.body.copyWith(color: palette.muted);
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -67,7 +71,8 @@ class _OrderWhereState extends ConsumerState<OrderWhere> with Submitting {
                   spacing: 2,
                   children: [
                     Text(title, style: Texts.title),
-                    if (said != title) Text(said, style: Texts.body.copyWith(color: palette.muted)),
+                    if (!repeats) Text(said, style: muted),
+                    if (why != null) Text('السبب: ${inOrderWords(why)}', style: muted),
                   ],
                 ),
               ),

@@ -12,21 +12,28 @@ import { IMAGES, OWN_PHOTOS } from "../photos/photo-picker";
 import { shrinkPhoto } from "../photos/shrink";
 import { changeableIn } from "./changes";
 import { MoneyLines, MoneyWarning } from "./money-lines";
-import { asIs, type Say } from "./where";
+import { asIs, chargeOfReturn, type Say, whenYours } from "./where";
 
 /** كم منه، كما في شاشة الإضافة. ما لا يمشي إلى الزبون لا يُوعد صاحبه بمال منه */
 export function OrderMoney({ order, say = asIs }: { order: OwnShipment; say?: Say }) {
   const isGoing = order.place !== "back" && order.place !== "ended";
+  const charge = chargeOfReturn(order);
   return (
     <Ticket>
       <h2 className="mb-2 text-lg">{isGoing ? "المال" : "كان على الزبون"}</h2>
       {isGoing ? (
         <>
           <MoneyLines paid={order.codAmount} fee={order.fee} net={order.net} say={say} />
+          {order.codAmount > 0 && (order.net ?? 0) > 0 && (
+            <p className="mt-2 text-muted">{say(whenYours(order.place))}</p>
+          )}
           <MoneyWarning paid={order.codAmount} fee={order.fee} say={say} />
         </>
       ) : (
-        <p className="figure text-2xl text-muted">{formatMoney(order.codAmount)}</p>
+        <>
+          <p className="figure text-2xl text-muted">{formatMoney(order.codAmount)}</p>
+          {charge && <p className="mt-2">{say(charge)}</p>}
+        </>
       )}
       {order.amount.text && !order.amount.ask && (
         <p className={order.amount.tone === "bad" ? "mt-2 text-bad" : "mt-2 text-muted"}>
