@@ -68,7 +68,11 @@ export function TransferWork({ id }: { id: number }) {
   }
   return (
     <WorkPanel
-      actions={<Actions key={status} transfer={transfer} onRecount={() => setAgain(true)} />}
+      actions={
+        actions.length > 0 && (
+          <Actions key={status} transfer={transfer} onRecount={() => setAgain(true)} />
+        )
+      }
     >
       <Sent transfer={transfer} />
       <Path transfer={transfer} />
@@ -84,7 +88,7 @@ const Intro = ({ transfer: { kind, senderName, carrierName, seal, status } }: Pr
     <span className="text-muted">
       {status === "sent"
         ? `من ${senderName}${carrierName ? `، مع ${carrierName}` : ""}${seal ? `، ختم الكيس ${seal}` : ""}. ما أُرسل يظهر بعد عدّك.`
-        : "المطلوب يظهر بعد عدّك."}
+        : `${kind === "remit" ? "أبقِ في الصندوق رصيد التشغيل ودفعات التجار الجاهزة، وعدّ الباقي كله. " : ""}المطلوب يظهر بعد عدّك.`}
     </span>
   </p>
 );
@@ -159,15 +163,15 @@ function Sent({ transfer }: Props) {
 
 /** من مرّ عليه النقد، وما عدّه كل طرف */
 function Path({ transfer }: Props) {
-  const { receiveCounts, sent, received, witnesses, caseIds } = transfer;
+  const { sendCounts, receiveCounts, sent, received, witnesses, caseIds } = transfer;
   const lastReceived = received ?? receiveCounts.at(-1)?.total;
   const people: [string, string | null][] = [
     ["اعتمده", transfer.approvedByName],
-    ["عدّه وأرسله", transfer.senderName],
+    [transfer.sentAt ? "عدّه وأرسله" : sendCounts.length > 0 ? "عدّه" : "يعدّه", transfer.senderName],
     ["رقم الختم", transfer.seal],
     ["يحمله", transfer.carrierName],
     ["خرج", transfer.sentAt && formatMoment(transfer.sentAt)],
-    ["استلمه", transfer.receiverName],
+    [transfer.receivedAt ? "استلمه" : "يستلمه", transfer.receiverName],
     ["وصل", transfer.receivedAt && formatMoment(transfer.receivedAt)],
     ["شهد على الفرق", transfer.acceptedByName],
     ["ملاحظة", transfer.note],
@@ -203,7 +207,6 @@ function Actions({ transfer, onRecount }: Props & { onRecount: () => void }) {
   const amount = formatNumber(sent ?? sendCounts.at(-1)?.total ?? 0);
   // الإرسال لن ينجح مهما ضغطه، فيبقى له العدّ وحده
   const mustRecount = step.error instanceof RequestError && step.error.code === "box_moved";
-  if (actions.length === 0) return null;
   const now = (name: string, label: string, body?: object) => (
     <Button
       size="main"

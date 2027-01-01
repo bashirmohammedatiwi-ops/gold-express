@@ -10,7 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, namedDay } from "@/lib/format";
 import { branchDayQuery, payoutCountsQuery, remitPlanQuery } from "@/lib/money-queries";
 import { useMoneyReader } from "@/lib/money-reader";
 
@@ -40,7 +40,7 @@ export function AccountantTasks({ branchId }: { branchId: number }) {
     : !day.data
       ? pending
       : day.data.closedAt
-        ? "انتهى اليوم"
+        ? `انتهى عمل ${namedDay(day.data.day)}`
         : boxes || couriers
           ? `المتبقي · ${formatNumber(couriers)} مندوب، ${formatNumber(boxes)} صندوق`
           : day.data.canClose

@@ -40,8 +40,9 @@ test("توريد من صندوق الفرع حتى يعدّه محاسب الإ�
   await expect(manager.getByRole("button", { name: "اعتمد التوريد" })).toHaveCount(0);
 
   // يعدّ قبل أن يعرف المطلوب، فلا يكتبه بدل أن يعدّه
-  await accountant.goto("/remit");
-  await expect(accountant.getByText("المطلوب يظهر بعد عدّك.")).toBeVisible();
+  await accountant.goto("/cash");
+  await accountant.getByRole("link", { name: "افتحه" }).click();
+  await expect(accountant.getByText(/وعدّ الباقي كله\. المطلوب يظهر بعد عدّك\./)).toBeVisible();
   await writeNotes(accountant, 50_000);
   await expect(accountant.getByText(/أرسل ما عددته كما هو/)).toBeVisible();
   const { openTransferId: id } = await (
@@ -106,7 +107,7 @@ test("توريد من صندوق الفرع حتى يعدّه محاسب الإ�
   expect(await file()).toMatchObject({ status: "received", received: amount, caseIds: [] });
 
   // والفرع يعرف أنه وصل، ولا يبقى عليه شيء
-  await accountant.reload();
+  await accountant.goto("/remit");
   await expect(accountant.getByText("لم يعتمد المدير توريداً جديداً بعد")).toBeVisible();
   await expect(accountant.locator(`a[href="/remit/${id}"]`).first()).toBeVisible();
   await fitsPhone(accountant, "remittance-done");
