@@ -239,6 +239,13 @@ class ShipmentForm {
   /// كتب فيه شيئاً يضيع إذا بدأ غيره
   bool get isStarted => [phone, name, address, amount].any((field) => field.text.trim().isNotEmpty);
 
+  /// كل ما يغيّره بيده كما هو الآن، ولو لم يكتمل. يُقارن بما كان عند فتح الشاشة
+  String get written => [
+    for (final field in _fields) field.text.trim(),
+    for (final line in goods) '${line.goodId}×${line.count}',
+    ...[isPrepaid, addsFee, fragile, allowOpen, parcelSize, area?.id, governorate],
+  ].join('\n');
+
   bool get isPhoneReady => isMobile(phone.text);
 
   /// null أثناء الكتابة ما دام ما كُتب صحيحاً حتى الآن
@@ -302,13 +309,15 @@ class ShipmentForm {
   };
 
   void dispose() {
-    for (final field in [
-      ...[phone, name, address, phone2, amount, value],
-      ...[pieces, description, notes, reference],
-    ]) {
+    for (final field in _fields) {
       field.dispose();
     }
   }
+
+  List<TextEditingController> get _fields => [
+    ...[phone, name, address, phone2, amount, value],
+    ...[pieces, description, notes, reference],
+  ];
 }
 
 bool isMobile(String phone) => RegExp(r'^07\d{9}$').hasMatch(phone);

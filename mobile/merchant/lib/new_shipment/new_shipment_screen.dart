@@ -10,6 +10,7 @@ import '../shipments/form_fields.dart';
 import '../shipments/form_spots.dart';
 import '../shipments/kept_shipments.dart';
 import '../shipments/known_customers.dart';
+import '../shipments/leave_writing.dart';
 import '../shipments/shipment_data.dart';
 import '../shipments/shipment_form.dart';
 import '../store/no_internet_yet.dart';
@@ -327,12 +328,14 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   Future<void> _fix(KeptShipment kept) async {
     bool mayFix() => mounted && _label == null && _pending == null && _step == _Step.write;
     if (_form.isStarted && _fixing == null) {
-      final leaves = await showSheet<bool>(
+      final leaves = await leavesWriting(
         context,
         title: 'تترك ما تكتبه الآن؟',
-        child: _LeaveWriting(kept.recipientName),
+        text: 'لم تحفظ الطلب الذي تكتبه، ويُمسح إذا فتحت غيره.',
+        stay: 'أكمل ما أكتبه',
+        leave: 'امسحه وصحّح طلب ${kept.recipientName}',
       );
-      if (leaves != true || !mayFix()) return;
+      if (!leaves || !mayFix()) return;
     }
     late final List<OwnArea> areas;
     final isRead = await submit(() async => areas = await ref.read(areasProvider.future));
@@ -486,27 +489,6 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     final fault when hasSpot(fault.key) && fault.key != 'labelNumber' => null,
     final fault => Notice(fault.value, tone: Tone.bad),
   };
-}
-
-/// في النموذج طلب لم يُحفظ، وهو يفتح غيره مكانه
-class _LeaveWriting extends StatelessWidget {
-  const _LeaveWriting(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      const Text('لم تحفظ الطلب الذي تكتبه، ويُمسح إذا فتحت غيره.'),
-      AppButton('أكمل ما أكتبه', onPressed: () => Navigator.pop(context, false)),
-      AppButton(
-        'امسحه وصحّح طلب $name',
-        kind: ButtonKind.plain,
-        onPressed: () => Navigator.pop(context, true),
-      ),
-    ],
-  );
 }
 
 /// ما امتلأ من الرسالة يُراجع، والرسالة نفسها تحته ليقارن
