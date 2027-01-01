@@ -2,7 +2,7 @@
 
 import { type CountInput, NOTES, type NoteCounts, toLatinDigits, totalOf } from "@dahab/shared";
 import { type LucideIcon, Minus, Plus } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button, DialogEnd, FormActions, FormError, fieldErrors, WorkPanel } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { useMe } from "@/lib/queries";
@@ -42,6 +42,18 @@ const Step = ({
     <Icon aria-hidden className="size-5" />
   </button>
 );
+
+/** Enter ينزل إلى الفئة التالية كآلة العدّ، ومن آخرها إلى زر التثبيت. لا يثبّت عدّاً لم يكتمل */
+function toNextNote(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  const input = event.currentTarget;
+  const inputs = [...(input.closest("[data-unsaved]")?.querySelectorAll("input") ?? [])];
+  const next = inputs[inputs.indexOf(input) + 1];
+  const around = input.closest("form, section");
+  (next ?? around?.querySelector<HTMLButtonElement>("[data-confirm], [type=submit]"))?.focus();
+  next?.select();
+}
 
 function NoteCounter({
   written,
@@ -98,6 +110,7 @@ function NoteCounter({
                 aria-invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
                 onChange={(event) => write(`${note}`, event.target.value)}
+                onKeyDown={toNextNote}
                 className="h-11 w-20 rounded-control border border-control-line bg-field text-center text-base font-bold tabular-nums"
               />
               <Step
@@ -233,6 +246,7 @@ export function CountPanel({
       actions={
         <>
           <Button
+            data-confirm
             size="main"
             variant="gold"
             disabled={input === undefined}

@@ -49,7 +49,18 @@ test("العدّ الأعمى يرفض التحويل الصامت ويقبل ا
   await expect(save).toHaveText("ثبّت العدّ: 17,000");
   await other.clear();
   await expect(save).toHaveText("ثبّت العدّ: 15,000");
-  await save.click();
+
+  // Enter ينزل من فئة إلى فئة ثم إلى الزر، ولا يثبّت عدّاً لم يكتمل
+  await note.press("Enter");
+  await expect(other).toBeFocused();
+  for (const last of ["500", "250"]) {
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel(`عدد فئة ${last}`, { exact: true })).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(save).toBeFocused();
+  expect(sent).toEqual([]);
+  await page.keyboard.press("Enter");
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ notes: { "5000": 3 } });
 });
