@@ -15,10 +15,12 @@ const SHOWN = 4;
 export function PhoneTabs() {
   const sections = useSections();
   const { section: open } = useOpenSection(sections);
-  const shown = sections.slice(0, SHOWN);
+  const shown = sections.filter(({ isTyped }) => !isTyped).slice(0, SHOWN);
   const counts = useMenuCounts();
   // ما ينتظره في قسم لا يظهر هنا يُعدّ على «المزيد»
-  const inMore = sections.slice(SHOWN).reduce((sum, { href }) => sum + (counts[href] ?? 0), 0);
+  const inMore = sections
+    .filter((section) => !shown.includes(section))
+    .reduce((sum, { href }) => sum + (counts[href] ?? 0), 0);
   return (
     <nav
       aria-label="الأقسام"

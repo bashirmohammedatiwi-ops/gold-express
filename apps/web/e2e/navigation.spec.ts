@@ -48,6 +48,20 @@ test.describe("مدير الفرع على الهاتف", () => {
     );
   });
 
+  test("تحت الإبهام عمل من يقف: توزيعه وعملياته، والإدخال في المزيد", async ({ page }) => {
+    await page.goto("/");
+    const bar = page.getByRole("navigation", { name: "الأقسام", exact: true }).last();
+    await expect(bar.getByRole("link")).toHaveText([
+      "الرئيسية",
+      "الطلبات",
+      "العمليات",
+      "الأسطول",
+      /^المزيد/,
+    ]);
+    await bar.getByRole("link", { name: /^المزيد/ }).click();
+    await expect(page.getByRole("link", { name: "إدخال البيانات" }).first()).toBeVisible();
+  });
+
   test("يبدّل موضع الأقسام من المزيد ويعود إليها", async ({ page }) => {
     await page.goto("/menu");
     await page.getByRole("button", { name: "استخدم الشريط العلوي" }).click();

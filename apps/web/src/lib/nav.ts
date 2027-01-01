@@ -61,6 +61,8 @@ interface MenuItem {
   hasCards?: true;
   /** شاشاته كثيرة ومجموعة في صفحته، فلا تُسرد في القائمة ولا في الشريط */
   isLong?: true;
+  /** كتابة طويلة بلوحة مفاتيح: مكانها على الهاتف «المزيد»، لا تحت إبهام من يعمل واقفاً */
+  isTyped?: true;
   /** شاشات أخرى داخله لا اسم لها في القائمة */
   covers?: readonly string[];
 }
@@ -189,7 +191,7 @@ const COMPANY: readonly MenuItem[] = [
     tabs: BRANCH_TABS,
     covers: ["/dispatch"],
   },
-  dataEntry,
+  { ...dataEntry, isTyped: true },
   orders,
   {
     href: "/trips",
@@ -213,7 +215,7 @@ const BRANCH: readonly MenuItem[] = [
     icon: House,
     needsAny: ["dashboard.use"],
   },
-  dataEntry,
+  { ...dataEntry, isTyped: true },
   orders,
   {
     href: "/store",
