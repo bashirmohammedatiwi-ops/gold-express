@@ -1,7 +1,7 @@
 import type { Area, CourierRow, ReturnCounts, ScanResult } from "@dahab/shared";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { resetRequestCounts } from "../../api/test/e2e-database.ts";
-import { createShipment, MANAGER, shot, signedInOnce } from "./helpers.ts";
+import { createShipment, MANAGER, shot, shotAll, signedInOnce } from "./helpers.ts";
 
 test.beforeAll(resetRequestCounts);
 
@@ -245,7 +245,17 @@ test("استلام رحلة: سؤال عن شحنة رحلة أخرى، وما �
   await expect(end).toContainText(second);
   await expect(end).toContainText("999888777");
   await expect(end).not.toContainText(stranger);
-  await shot(page, "ware-missing");
+  await shotAll(page, "ware-missing");
+  // الأقرب ما لا يفتح قضية على السائق: الباقي ما زال ينزل من السيارة في أغلب المرات
+  await expect(end.getByRole("button", { name: /أكملها|أغلقها/ })).toHaveText([
+    "أكملها لاحقاً",
+    /^أغلقها وأبلّغ عن/,
+  ]);
+  await end.getByRole("button", { name: "أكملها لاحقاً" }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${mine}$`));
+  await expect(page.getByText("ناقصة")).toHaveCount(0);
+  await page.getByRole("button", { name: "امسح ما وصل، بقيت 1" }).click();
+  await page.getByRole("button", { name: "إنهاء" }).click();
   await end.getByRole("button", { name: /أغلقها وأبلّغ عن/ }).click();
   await page.getByLabel("ما تعرفه عنها").fill("لم تكن في السيارة");
   await page.getByRole("button", { name: /وأغلق الرحلة/ }).click();
