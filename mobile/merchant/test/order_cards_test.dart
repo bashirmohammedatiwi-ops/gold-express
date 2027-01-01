@@ -107,6 +107,17 @@ void main() {
     expect(find.textContaining('وصل 260000001'), findsNothing);
   });
 
+  testWidgets('باقي التسليم الجزئي يرجع بلا مبلغ، فلا يُكتب عليه «مدفوع»', (tester) async {
+    await _open(
+      tester,
+      _server([
+        shipment(over: {'codAmount': 0, 'place': 'back', 'title': 'راجعة إليك', 'stage': null}),
+      ]),
+    );
+    expect(find.textContaining('راجع إليك'), findsOneWidget);
+    expect(find.text('مدفوع'), findsNothing);
+  });
+
   testWidgets('القائمة والبحث لا يبنيان خمسين بطاقة دفعة واحدة', (tester) async {
     final server = _server([
       for (var i = 0; i < 50; i++)

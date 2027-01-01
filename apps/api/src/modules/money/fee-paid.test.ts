@@ -89,6 +89,7 @@ describe("من هاتف المندوب", () => {
     expect(dues.items).toMatchObject([{ kind: "return_paid", amount: 0, number }]);
     const own = await merchant.must<OwnShipment>("GET", `shipments/${number}`);
     expect(own.steps.at(-1)?.title).toBe("لم تُسلَّم: رفض الطلب، ودفع الزبون أجرة التوصيل");
+    expect(own.back).toEqual({ why: "رفض الطلب", paidByCustomer: 5000, owed: 0, isCharged: false });
     await expectClean();
   });
 

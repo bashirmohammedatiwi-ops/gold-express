@@ -147,7 +147,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref
-    ..listen(workplaceProvider, (_, _) => router.go('/'))
+    // أول معرفة بمن دخل لا تنقله: قد يكون جاء من رابط طلب، أو أعاد فتح الصفحة التي كان فيها.
+    // وتغيّر مكان العمل أو الخروج منه يبدأ من الأول
+    ..listen(workplaceProvider, (before, _) => before == null ? router.refresh() : router.go('/'))
     ..onDispose(router.dispose);
   return router;
 });

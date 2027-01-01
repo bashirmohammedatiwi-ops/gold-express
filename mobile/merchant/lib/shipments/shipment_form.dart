@@ -3,6 +3,10 @@ import 'package:flutter/widgets.dart';
 
 import '../shop/shop_data.dart';
 
+/// ما يقصده من كتب «45» في خانة مبلغ. null لمبلغ مكتوب كاملاً
+int? likelyOf(int? typed) =>
+    typed != null && typed > 0 && typed < leastAmount ? typed * leastAmount : null;
+
 /// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
 class ShipmentForm {
   ShipmentForm({this._storeId, required this.allowOpen});
@@ -230,10 +234,10 @@ class ShipmentForm {
   bool get needsValue => codAmount == 0 || (codAmount ?? 0) > valueNeededAbove;
 
   /// «45» يقصد به صاحبه 45,000
-  int? get likelyAmount => switch (_typed) {
-    final typed? when !isPrepaid && typed > 0 && typed < leastAmount => typed * leastAmount,
-    _ => null,
-  };
+  int? get likelyAmount => isPrepaid ? null : likelyOf(_typed);
+
+  /// كتب فيه شيئاً يضيع إذا بدأ غيره
+  bool get isStarted => [phone, name, address, amount].any((field) => field.text.trim().isNotEmpty);
 
   bool get isPhoneReady => isMobile(phone.text);
 

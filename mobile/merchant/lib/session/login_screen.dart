@@ -2,6 +2,7 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shipments/kept_line.dart';
 import 'activation_steps.dart';
 import 'code_step.dart';
 import 'forgot_password.dart';
@@ -155,6 +156,7 @@ class _EnterScreenState extends State<_EnterScreen> with Submitting {
       AppButton('أول مرة، أو نسيت كلمة السر', kind: ButtonKind.plain, onPressed: widget.onForgot),
     ],
     children: [
+      const KeptHere(sentWhen: 'وتُرسل عندما يدخل من كتبها.'),
       AppCard(
         spacing: 16,
         children: [

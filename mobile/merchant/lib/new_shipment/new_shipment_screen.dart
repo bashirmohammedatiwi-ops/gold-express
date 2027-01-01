@@ -66,7 +66,9 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   /// الرسالة التي امتلأت منها الخانات، ليقارنها وهو يراجع
   String? _message;
   CheckedLabel? _label;
-  bool _fixing = false;
+
+  /// المرفوض الذي يصححه الآن مكان طلب جديد
+  KeptShipment? _fixing;
 
   /// ضغط الحفظ وفيه نقص، فتظهر الأخطاء تحت خاناتها
   bool _tried = false;
@@ -154,13 +156,13 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   }
 
   void _useLabel(CheckedLabel checked) {
-    if (_step != _Step.label || !_matches(checked) || _fixing) return;
+    if (_step != _Step.label || !_matches(checked) || _fixing != null) return;
     _label = checked;
     _go(_Step.write);
   }
 
   void _openLabel() {
-    if (isBusy || _pending != null || _fixing) return;
+    if (isBusy || _pending != null || _fixing != null) return;
     if (canUseBlank(widget.now, _form.storeId)) return _go(_Step.label);
     // كل ملصق مطبوع لمتجر بعينه
     showToast(context, 'اختر المتجر أولاً');
@@ -168,7 +170,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   }
 
   Future<void> _removeLabel(CheckedLabel label) async {
-    if (isBusy || _pending != null || _fixing) return;
+    if (isBusy || _pending != null || _fixing != null) return;
     final remove = await showSheet<bool>(
       context,
       title: 'إزالة الملصق ${label.number}؟',
@@ -251,18 +253,20 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     _start(_empty(), const Uuid().v4(), at: _Step.saved);
   }
 
-  /// null: انقطع الإنترنت، فبقي في الهاتف ويُرسل وحده
+  /// null: لم يصل، فبقي في الهاتف ويُرسل وحده. انقطع الإنترنت، أو انتهت جلسته وهو يكتب فيُرسل
+  /// حين يدخل. وقد تُغلق هذه الشاشة قبل الرد، فنعرف كاتبه ورقم إرساله من قبل الإرسال
   Future<OwnShipment?> _send(Map<String, Object?> shipment) async {
     final kept = ref.read(keptShipmentsProvider.notifier);
+    final written = KeptShipment.by(widget.now, shipment);
     try {
       final saved = OwnShipment.fromJson(
         await ref.read(apiProvider).post('/merchant-app/shipments', shipment),
       );
-      await kept.drop(_requestId);
+      await kept.drop(written.requestId);
       return saved;
     } on ApiFailure catch (failure) {
-      if (failure.status != 0) rethrow;
-      await kept.keep(KeptShipment.by(ref.read(nowProvider), shipment));
+      if (failure.status != 0 && failure.status != 401) rethrow;
+      await kept.keep(written);
       return null;
     }
   }
@@ -306,7 +310,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
       _pending = null;
       _label = null;
       _message = null;
-      _fixing = false;
+      _fixing = null;
       _tried = false;
       _requestId = requestId;
       _step = at;
@@ -315,13 +319,23 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     WidgetsBinding.instance.addPostFrameCallback((_) => done.dispose());
   }
 
-  /// رقم الإرسال نفسه، فلا يُنشأ مرتين
+  /// رقم الإرسال نفسه، فلا يُنشأ مرتين. وما بدأ بكتابته لا يُمسح بلا سؤال
   Future<void> _fix(KeptShipment kept) async {
-    final areas = await ref.read(areasProvider.future);
-    if (!mounted || _label != null || _pending != null || _step != _Step.write) return;
+    bool mayFix() => mounted && _label == null && _pending == null && _step == _Step.write;
+    if (_form.isStarted && _fixing == null) {
+      final leaves = await showSheet<bool>(
+        context,
+        title: 'تترك ما تكتبه الآن؟',
+        child: _LeaveWriting(kept.recipientName),
+      );
+      if (leaves != true || !mayFix()) return;
+    }
+    late final List<OwnArea> areas;
+    final isRead = await submit(() async => areas = await ref.read(areasProvider.future));
+    if (!isRead || !mayFix()) return;
     _start(ShipmentForm.kept(kept.shipment, areas), kept.requestId);
     setState(() {
-      _fixing = true;
+      _fixing = kept;
       _tried = true;
     });
   }
@@ -413,6 +427,16 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
               action: HeaderAction(LucideIcons.x, 'إزالة الملصق', () => _removeLabel(label)),
             ),
           )
+        else if (_fixing case final fixing?)
+          Notice(
+            'تصحّح طلب ${fixing.recipientName}. لم يُقبل: ${fixing.problem}',
+            tone: Tone.warn,
+            action: HeaderAction(
+              LucideIcons.x,
+              'اتركه الآن',
+              () => isBusy ? null : _start(_empty(), const Uuid().v4()),
+            ),
+          )
         else
           KeptCard(onFix: _fix),
         if (_message case final message?) _FromMessage(message, missing: missing),
@@ -442,7 +466,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
           onChanged: _redraw,
           isNew: true,
           previous: _recent.firstOrNull,
-          onLabel: _fixing || label != null ? null : _openLabel,
+          onLabel: _fixing != null || label != null ? null : _openLabel,
         ),
       ],
     );
@@ -454,6 +478,27 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     final fault when hasSpot(fault.key) && fault.key != 'labelNumber' => null,
     final fault => Notice(fault.value, tone: Tone.bad),
   };
+}
+
+/// في النموذج طلب لم يُحفظ، وهو يفتح غيره مكانه
+class _LeaveWriting extends StatelessWidget {
+  const _LeaveWriting(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      const Text('لم تحفظ الطلب الذي تكتبه، ويُمسح إذا فتحت غيره.'),
+      AppButton('أكمل ما أكتبه', onPressed: () => Navigator.pop(context, false)),
+      AppButton(
+        'امسحه وصحّح طلب $name',
+        kind: ButtonKind.plain,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+    ],
+  );
 }
 
 /// ما امتلأ من الرسالة يُراجع، والرسالة نفسها تحته ليقارن

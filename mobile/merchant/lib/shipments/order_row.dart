@@ -74,7 +74,7 @@ class OrderRow extends ConsumerWidget {
                             style: Texts.strong,
                           ),
                           // من يجهّز ويسلّم لا يعنيه المبلغ
-                          if (ref.watch(nowProvider).seesAmounts)
+                          if (ref.watch(nowProvider).seesAmounts && !_isBackWithNothing)
                             Text(
                               priceText(order.codAmount),
                               style: Texts.strong.copyWith(
@@ -117,6 +117,10 @@ class OrderRow extends ConsumerWidget {
           OwnPlace.back => palette.back,
           _ => palette.ink,
         };
+
+  /// باقي التسليم الجزئي يرجع وحده بلا مبلغ. «مدفوع» بالأخضر تقول إن ماله وصل
+  bool get _isBackWithNothing =>
+      order.codAmount == 0 && (order.place == OwnPlace.back || order.place == OwnPlace.ended);
 
   String get _identity => [
     order.number,

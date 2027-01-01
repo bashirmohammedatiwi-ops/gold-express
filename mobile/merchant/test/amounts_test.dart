@@ -44,7 +44,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.textContaining(RegExp(r'^1[34]:\d\d$')), findsOneWidget);
-    expect(find.text('يصلك 35,000'), findsOneWidget);
+    expect(find.text('الصافي لك 35,000'), findsOneWidget);
     // ما ينتظر جوابه له ذهبي واحد. وما عنده من طلبات بطاقته وحدها تحته
     void hasOneGold() => expect(
       tester
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.lastTo('POST /amounts/3/answer'), {'answer': 'approve'});
     expect(find.text('وافقت على 40,000'), findsOneWidget);
-    expect(find.text('يصلك 35,000'), findsNothing);
+    expect(find.text('الصافي لك 35,000'), findsNothing);
   });
 
   testWidgets('فوق حده يرسلها إلى صاحب الحساب، ومن سبقه زميله يعرف من هو', (tester) async {
@@ -88,7 +88,7 @@ void main() {
     });
     await open(tester, server);
     expect(find.text('التخفيض 5,000، وحدك 3,000'), findsOneWidget);
-    expect(find.textContaining('يصلك'), findsNothing);
+    expect(find.textContaining('الصافي لك'), findsNothing);
     expect(find.text('وافق'), findsNothing);
     await tap(tester, 'أرسلها إلى ليان');
     expect(server.lastTo('POST /amounts/3/answer'), {'answer': 'to_owner'});

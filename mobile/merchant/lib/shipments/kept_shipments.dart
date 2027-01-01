@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -106,9 +107,27 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     ref
       ..listen(meProvider, (_, _) => _waitForSignIn.clear())
       ..onDispose(() => _askAgain?.cancel());
-    final saved = await _storage.read(key: _key);
-    if (saved == null) return const [];
-    return [for (final one in jsonDecode(saved) as List) KeptShipment.fromJson(one as Json)];
+    return _readKept();
+  }
+
+  /// ما لا يُقرأ، لأن الهاتف بدّل مفتاح التشفير أو كتبته نسخة أخرى، لا يمنع حفظ ما بعده
+  static Future<List<KeptShipment>> _readKept() async {
+    try {
+      final saved = await _storage.read(key: _key);
+      return [for (final one in jsonDecode(saved ?? '[]') as List) ?_kept(one)];
+    } on PlatformException {
+      return const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  static KeptShipment? _kept(Object? one) {
+    try {
+      return KeptShipment.fromJson(one as Json);
+    } on TypeError {
+      return null;
+    }
   }
 
   /// المصححة تحل محل نفسها
@@ -142,8 +161,8 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<_Sent> _send(KeptShipment one) async {
     final me = ref.read(meProvider);
-    // لم نعرف بعد من دخل
-    if (!me.hasValue) return _Sent.noConnection;
+    // لم نعرف بعد من دخل. ومن يدخل الآن ما زال الجواب القديم «لا أحد» ظاهراً حتى يصل الجديد
+    if (me.isLoading || !me.hasValue) return _Sent.noConnection;
     if (me.value?.current?.memberId != one.memberId) return _toOwner(one, null);
     try {
       await ref.read(apiProvider).post('/merchant-app/shipments', one.shipment);

@@ -9,6 +9,8 @@ import '../money/wallet_privacy.dart';
 import '../notices/notice_bell.dart';
 import '../session/activation.dart';
 import '../session/me.dart';
+import '../shipments/kept_line.dart';
+import '../shipments/kept_shipments.dart';
 import '../shipments/shipment_data.dart';
 import '../tabs.dart';
 import '../team/work_text.dart';
@@ -49,8 +51,16 @@ class HomeScreen extends ConsumerWidget {
       children: [
         if (!now.isMerchantActive)
           const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
+        ?staleNotice(
+          ref.watch(countsProvider),
+          onRetry: () {
+            refreshNeeds(ref);
+            ref.invalidate(countsProvider);
+          },
+        ),
         const SectionTitle('أين طلباتك الآن'),
         const WhereNow(),
+        if (ref.watch(keptHereProvider).isNotEmpty) const KeptLine(),
         // مندوب واقف عند زبون ينتظر كلمته، فقبل كل ما يُعمل
         for (final need in urgent) need.card(isFirst: need == urgent.first),
         const NextCard(),

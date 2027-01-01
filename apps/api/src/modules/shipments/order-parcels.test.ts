@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { CourierAppDay, CourierResultAnswer, Shipment } from "@dahab/shared";
+import type { CourierAppDay, CourierResultAnswer, OwnShipment, Shipment } from "@dahab/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type BranchWork, createBranchWork, inDays } from "../../../test/branch-work.ts";
+import { createMerchantApp } from "../../../test/merchant-app.ts";
 import { balances, countCash, resetMoney } from "../../../test/money.ts";
 
 /** طلب في عدة طرود. كل قاعدة في docs/decisions.md لها اختبار هنا */
@@ -258,6 +259,25 @@ describe("الأجرة والعمولة", () => {
     expect(await dues(one, two)).toEqual([
       expect.objectContaining({ kind: "return_fee", amount: -1000 }),
     ]);
+  });
+
+  test("صاحب الطلب يعرف أجرة الرجوع قبل أن يرجع، والرقم نفسه بعد أن حُسبت", async () => {
+    const merchant = await createMerchantApp(w).join("07801111111");
+    const [one = "", two = ""] = await out([10_000, 20_000]);
+    const back = async (number: string) =>
+      (await merchant.must<OwnShipment>("GET", `shipments/${number}`)).back;
+    expect(await back(one), "ما زال في الطريق إلى الزبون").toBeNull();
+    await w.act(courier, one, "fail_attempt", { reason: "refused" });
+    await giveBack(one);
+    expect(await back(one), "أخوه لم ينته بعد").toMatchObject({ owed: null, isCharged: true });
+    await w.owner.query(
+      `update shipments set status = 'at_warehouse', direction = 'return', holder_type = 'branch',
+         holder_user_id = null, holder_name = null, current_branch_id = $1 where number = $2`,
+      [w.najaf.id, two],
+    );
+    expect(await back(two)).toMatchObject({ owed: 1000, paidByCustomer: 0, isCharged: false });
+    await w.returnToMerchant(w.cookies.najafStore, two, w.najaf);
+    expect(await back(two)).toMatchObject({ owed: 1000, isCharged: true });
   });
 
   test("أُلغي تسليم الذي عليه الأجرة ثم رجع، وغيره عند الزبون: تُحسب أجرة التوصيل", async () => {

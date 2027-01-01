@@ -10,9 +10,11 @@ import '../help/sent_photos.dart';
 import '../help/taking_photos.dart';
 import '../printing/print_screen.dart';
 import '../session/me.dart';
+import 'form_fields.dart';
 import 'order_money.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
+import 'shipment_form.dart';
 
 /// كما في السيرفر: MOST_PARCELS في packages/shared
 const _most = 10;
@@ -87,7 +89,12 @@ class _AddingState extends ConsumerState<_Adding> with Submitting, TakingPhotos 
 
   int? _typed(TextEditingController field) => int.tryParse(digitsOf(field.text));
 
-  String? get _missing => _typed(_amount) == null ? 'اكتب المبلغ، أو صفراً' : null;
+  int? get _likely => likelyOf(_typed(_amount));
+  String? get _missing => switch (_typed(_amount)) {
+    null => 'اكتب المبلغ، أو صفراً',
+    _ when _likely != null => 'اكتب المبلغ كاملاً',
+    _ => null,
+  };
 
   Future<void> _save() async {
     if (_missing != null) return setState(() => _tried = true);
@@ -141,6 +148,8 @@ class _AddingState extends ConsumerState<_Adding> with Submitting, TakingPhotos 
               error: errorOf('codAmount') ?? (_tried ? _missing : null),
               onChanged: _redraw,
             ),
+            if (_likely case final amount?)
+              LikelyAmount(amount, field: _amount, onChanged: () => _redraw('')),
             AppField('البضاعة', controller: _goods, error: errorOf('description')),
             AppField(
               'عدد القطع',

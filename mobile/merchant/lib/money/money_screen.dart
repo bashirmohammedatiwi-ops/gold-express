@@ -50,6 +50,7 @@ class MoneyScreen extends ConsumerWidget {
       },
       children: [
         if (old != null && needsAnswer(old)) OldBalanceCard(old),
+        ?staleNotice(found, onRetry: () => ref.invalidate(ownMoneyProvider)),
         Loaded(
           found,
           onRetry: () => ref.invalidate(ownMoneyProvider),

@@ -128,7 +128,10 @@ class _TicketsState extends ConsumerState<_Tickets> {
         ),
         if (topics.isNotEmpty)
           ChoiceChips<String?>(
-            options: [(null, 'كل المواضيع'), for (final topic in topics) (topic, topic)],
+            options: [
+              (null, 'كل المواضيع'),
+              for (final topic in topics) (topic, inOrderWords(topic)),
+            ],
             chosen: _topic,
             onChoose: (topic) => setState(() => _topic = topic),
           ),

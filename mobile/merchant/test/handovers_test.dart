@@ -139,6 +139,8 @@ void main() {
     await tap(tester, 'العدد مختلف');
     expect(find.text('المندوب يعدّها من جديد'), findsOneWidget);
     expect(find.text('العدد مختلف'), findsNothing);
+    expect(find.text('المندوب عندك'), findsOneWidget, reason: 'لم يسلّمها بعد');
+    expect(find.text('سلّمت'), findsNothing);
   });
 
   testWidgets('الرواجع: يضغط على المعيبة وحدها، ويتراجع عنها', (tester) async {

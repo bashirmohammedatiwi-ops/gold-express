@@ -154,3 +154,21 @@ class DetailFields extends StatelessWidget {
     ],
   );
 }
+
+/// «45» في خانة مبلغ: يسأله هل يقصد 45,000، ويكتبها بضغطة
+class LikelyAmount extends StatelessWidget {
+  const LikelyAmount(this.amount, {super.key, required this.field, required this.onChanged});
+  final int amount;
+  final TextEditingController field;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    'تقصد ${formatNumber(amount)}؟',
+    kind: ButtonKind.plain,
+    onPressed: () {
+      field.text = formatNumber(amount);
+      onChanged();
+    },
+  );
+}

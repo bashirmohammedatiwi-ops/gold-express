@@ -66,9 +66,12 @@ class Welcome extends StatelessWidget {
 
 /// قبل أن يُعرف من دخل: أزرق كبداية التطبيق وأول شاشة فيه، فلا تلمع بيضاء بينهما
 class Opening extends StatelessWidget {
-  const Opening(this.who, {super.key, required this.onRetry});
+  const Opening(this.who, {super.key, required this.onRetry, this.ifFailed});
   final AsyncValue<Object?> who;
   final VoidCallback onRetry;
+
+  /// ما يُقال مع الخطأ، كأن ما كتبه محفوظ في هاتفه
+  final Widget? ifFailed;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -80,7 +83,14 @@ class Opening extends StatelessWidget {
           style: const TextStyle(color: Palette.onHero),
           child: ProgressIndicatorTheme(
             data: const ProgressIndicatorThemeData(color: Palette.onHero),
-            child: Loaded(who, onRetry: onRetry, builder: (_) => const SizedBox.shrink()),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Loaded(who, onRetry: onRetry, builder: (_) => const SizedBox.shrink()),
+                if (ifFailed case final said? when who.hasError)
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: said),
+              ],
+            ),
           ),
         ),
       ),

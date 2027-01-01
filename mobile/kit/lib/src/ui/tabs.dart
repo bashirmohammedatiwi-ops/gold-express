@@ -188,6 +188,7 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = isShown ? context.palette.link : context.palette.muted;
+    final count = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -215,10 +216,14 @@ class _TabButton extends StatelessWidget {
                   ),
                 ),
                 Badge(
-                  label: Text('${tab.waiting}', style: Texts.small.copyWith(height: 1.3)),
-                  // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه
+                  label: Text(
+                    '${tab.waiting}',
+                    textScaler: count,
+                    style: Texts.small.copyWith(height: 1.3),
+                  ),
+                  // خارج طرف الأيقونة، ويكبر مع الخط فلا يُقص رقمه، إلى حد لا يغطيها
                   offset: const Offset(9, -5),
-                  largeSize: MediaQuery.textScalerOf(context).scale(18),
+                  largeSize: count.scale(18),
                   isLabelVisible: tab.waiting > 0,
                   backgroundColor: Palette.gold,
                   textColor: Palette.onGold,

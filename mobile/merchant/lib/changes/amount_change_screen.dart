@@ -108,6 +108,6 @@ class _AmountChangeState extends ConsumerState<AmountChange> with Submitting {
     null => 'بدل ${priceText(widget.shipment.codAmount)}',
     final fee when typed == 0 => 'أجرة التوصيل ${formatNumber(fee)} تُحسب عليك',
     final fee when typed < fee => belowFeeText(fee, typed),
-    final fee => 'يصلك ${formatNumber(typed - fee)}',
+    final fee => 'الصافي لك ${formatNumber(typed - fee)}',
   };
 }

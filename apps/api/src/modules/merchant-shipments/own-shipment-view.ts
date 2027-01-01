@@ -20,6 +20,7 @@ import {
   PHOTO_LIMITS,
   parcelOf,
   postponeUntil,
+  reasonShown,
 } from "@dahab/shared";
 import { and, asc, eq, gte, type SQL, sql } from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
@@ -31,6 +32,8 @@ import { rulesAtBranch } from "../../lib/workplace.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
 import { goodsOf } from "../merchant-shop/shipment-goods.ts";
+import { feePaidBy } from "../money/fee-paid.ts";
+import { returnOwed } from "../money/shipment-money.ts";
 import { siblingsOf } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { isHeldBack, NEXT_FACTS, placedOf } from "./own-next.ts";
@@ -204,6 +207,19 @@ async function atCreation(
   };
 }
 
+/** ما رجع أو يرجع: أول ما يسأل عنه صاحبه «لماذا؟»، ثم «كم عليّ؟» */
+async function backOf(tx: Tx, member: Member, row: ShipmentRow): Promise<OwnShipment["back"]> {
+  const isBack = row.direction === "return" || row.returnDecidedAt !== null;
+  if (!isBack || row.status === "cancelled" || row.status === "lost") return null;
+  const seesFee = memberCan(member, "fee.read");
+  return {
+    why: reasonShown(row),
+    paidByCustomer: seesFee ? await feePaidBy(tx, row.id) : null,
+    owed: seesFee ? await returnOwed(tx, row) : null,
+    isCharged: row.status === "returned",
+  };
+}
+
 export async function viewOwnShipment(
   tx: Tx,
   member: Member,
@@ -224,6 +240,7 @@ export async function viewOwnShipment(
   const editable = mayEdit(member, row);
   const fresh = editable && row.id === newPlainId;
   const taken = fresh ? [] : await parcelPhotosOf(tx, row.id);
+  const back = await backOf(tx, member, row);
   return {
     ...summary,
     storeId: row.storeId,
@@ -255,6 +272,7 @@ export async function viewOwnShipment(
       day: row.postponedTo && formatDate(row.postponedTo),
       link: `${trackingBase}${row.trackingToken}`,
     }),
+    back,
     mayEdit: editable,
     mayReport: isWithUs(row.status) && mayReportShipment(member),
     mayPrint,

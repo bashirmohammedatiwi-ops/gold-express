@@ -115,4 +115,4 @@ String _titleOf(OwnAmountAsk ask) => switch (ask) {
 
 String _netText(int net) => net < 0
     ? 'أجرة التوصيل أكبر منه بـ${formatNumber(-net)}، وتُحسب عليك'
-    : 'يصلك ${formatNumber(net)}';
+    : 'الصافي لك ${formatNumber(net)}';

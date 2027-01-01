@@ -26,6 +26,30 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     if (!isDone) showToast(context, failure?.message ?? '');
   }
 
+  /// لمسة واحدة بالخطأ لا تُضيع دوره: من يطلب بعدها ينتظر الرد من أوله
+  Future<void> _askCancel() async {
+    final isSure = await showSheet<bool>(
+      context,
+      title: 'تلغي طلب المبلغ؟',
+      child: Builder(
+        builder: (sheet) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            const Text('يبقى مالك في حسابك. وإن طلبته مرة ثانية يبدأ انتظار الرد من جديد.'),
+            AppButton(
+              'نعم، ألغه',
+              kind: ButtonKind.danger,
+              onPressed: () => Navigator.pop(sheet, true),
+            ),
+            AppButton('لا', kind: ButtonKind.plain, onPressed: () => Navigator.pop(sheet)),
+          ],
+        ),
+      ),
+    );
+    if ((isSure ?? false) && mounted) await _answer('cancel');
+  }
+
   @override
   Widget build(BuildContext context) {
     final payout = widget.payout;
@@ -49,7 +73,13 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
           isSmall: true,
           onPressed: () => context.push('/money/statements/${payout.id}'),
         ),
-        if (payout.mayCancel) _cancel('ألغِ طلب المبلغ'),
+        if (payout.mayCancel)
+          AppButton(
+            'ألغِ طلب المبلغ',
+            kind: ButtonKind.plain,
+            isBusy: isBusy,
+            onPressed: _askCancel,
+          ),
         Text(
           payout.mayCancel ? 'تطلب غيره بعد أن يُدفع هذا أو تلغيه.' : 'تطلب غيره بعد أن يُدفع هذا.',
           textAlign: TextAlign.center,
@@ -108,9 +138,6 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
     ),
   ];
 
-  Widget _cancel(String label) =>
-      AppButton(label, kind: ButtonKind.plain, isBusy: isBusy, onPressed: () => _answer('cancel'));
-
   Widget _paused(OwnPayout payout, String amount, String until) => AppCard(
     tone: CardTone.waiting,
     children: [
@@ -134,7 +161,14 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
                 onPressed: () => _answer('confirm'),
               ),
             ),
-            Expanded(child: _cancel('ألغِه')),
+            Expanded(
+              child: AppButton(
+                'ألغِه',
+                kind: ButtonKind.plain,
+                isBusy: isBusy,
+                onPressed: () => _answer('cancel'),
+              ),
+            ),
           ],
         ),
     ],

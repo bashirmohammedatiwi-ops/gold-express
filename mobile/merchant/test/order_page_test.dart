@@ -28,6 +28,31 @@ void main() {
   Json packer() => me(job: 'packing', powers: const []);
   Json next(String step) => {'step': step, 'text': step};
 
+  testWidgets('بقية الطرود تقول «وصل» كما تقولها كل شاشة، لا «سُلّم»', (tester) async {
+    Json other(int no, String title) => {
+      'number': '26000000$no',
+      'no': no,
+      'status': 'delivered',
+      'title': title,
+      'codAmount': 10000,
+      'fee': 0,
+    };
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => owner(),
+        'GET /shipments/260000001': (_) => shipmentFile(
+          over: {
+            'parcel': {'order': '260000001', 'no': 1, 'of': 3},
+            'siblings': [other(2, 'سُلّم'), other(3, 'سُلّم جزئياً')],
+          },
+        ),
+      }),
+    );
+    expect(find.text('وصل، 10,000'), findsOneWidget);
+    expect(find.text('وصل جزئياً، 10,000'), findsOneWidget);
+  });
+
   for (final (place, stop, said) in [
     ('yours', 0, 'عندك، لم يُرسل بعد'),
     ('company', 1, 'عند الشركة'),
@@ -56,6 +81,60 @@ void main() {
       expect(find.text('أضف طرداً إلى هذا الطلب'), isHere);
       expect(find.text('أبقه عندي'), isHere);
       expect(find.text('ألغِ الطلب'), isHere);
+    });
+  }
+
+  testWidgets('الصافي لمن لم يصل طلبه ليس وعداً: يقول متى يصير له', (tester) async {
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => owner(),
+        'GET /shipments/260000001': (_) => pickedUp(over: {'place': 'courier', 'stage': 'courier'}),
+      }),
+    );
+    expect(find.text('الصافي لك'), findsOneWidget);
+    expect(find.text('يُحسب لك عندما يدفع الزبون.'), findsOneWidget);
+  });
+
+  for (final (name, back, charge) in [
+    (
+      'دفع الزبون الأجرة',
+      {'paidByCustomer': 5000, 'owed': 0, 'isCharged': false},
+      'دفع الزبون أجرة التوصيل 5,000. لا أجرة عليك.',
+    ),
+    (
+      'في طريقه إليه',
+      {'paidByCustomer': 0, 'owed': 3000, 'isCharged': false},
+      'تُحسب عليك أجرة الراجع 3,000 عند رجوعه.',
+    ),
+    (
+      'رجع',
+      {'paidByCustomer': 0, 'owed': 3000, 'isCharged': true},
+      'حُسبت عليك أجرة الراجع 3,000.',
+    ),
+    ('لا يرى الأجرة', {'paidByCustomer': null, 'owed': null, 'isCharged': true}, null),
+  ]) {
+    testWidgets('الراجع يقول لماذا رجع وكم عليه: $name', (tester) async {
+      await open(
+        tester,
+        FakeServer({
+          'GET /me': (_) => owner(),
+          'GET /shipments/260000001': (_) => pickedUp(
+            over: {
+              ...{'place': 'back', 'placeText': 'راجع إليك', 'stage': null, 'title': 'راجعة إليك'},
+              'back': {'why': 'رفض الطلب', ...back},
+            },
+          ),
+        }),
+      );
+      expect(find.text('السبب: رفض الطلب'), findsOneWidget);
+      expect(find.textContaining('راجع إليك'), findsOneWidget);
+      expect(
+        find.textContaining('أجرة'),
+        charge == null ? findsNothing : findsOneWidget,
+        reason: 'الأجرة لمن يراها',
+      );
+      if (charge != null) expect(find.text(charge), findsOneWidget);
     });
   }
 
@@ -127,6 +206,12 @@ void main() {
     expect(find.text('صوّر البضاعة'), findsNothing);
     await press(tester, 'أضف الطرد 2');
     expect(find.text('اكتب المبلغ، أو صفراً'), findsOneWidget);
+    expect(server.allTo('POST /shipments/260000001/parcels'), isEmpty);
+    await writeIn(tester, 'كم يدفع الزبون عنه؟', '45');
+    await press(tester, 'أضف الطرد 2');
+    expect(find.text('اكتب المبلغ كاملاً'), findsOneWidget);
+    await press(tester, 'تقصد 45,000؟');
+    expect(writtenIn(tester, 'كم يدفع الزبون عنه؟'), '45,000');
     expect(server.allTo('POST /shipments/260000001/parcels'), isEmpty);
     await writeIn(tester, 'كم يدفع الزبون عنه؟', '0');
     await press(tester, 'أضف الطرد 2');

@@ -35,11 +35,8 @@ test("تاجر انتقل فرعه: يرى كشفه، ويعترض على سطر
   await owner.sees("نراجعه");
   await owner.shot("real-old-sent");
 
-  const openAgain = async () => {
-    await owner.page.reload();
-    await owner.opensTab("المال");
-    await owner.tap(/القديم/);
-  };
+  // يفتح التطبيق من جديد على الشاشة نفسها، لا على الرئيسية
+  const openAgain = () => owner.page.reload();
   await decideObjection(moved.decider, 30_000);
   await openAgain();
   await owner.sees("صار 10,000");

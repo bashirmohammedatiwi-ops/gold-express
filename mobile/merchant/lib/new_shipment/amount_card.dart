@@ -45,14 +45,7 @@ class AmountCard extends ConsumerWidget {
             ),
           ),
           if (form.likelyAmount case final amount?)
-            AppButton(
-              'تقصد ${formatNumber(amount)}؟',
-              kind: ButtonKind.plain,
-              onPressed: () {
-                form.amount.text = formatNumber(amount);
-                onChanged();
-              },
-            ),
+            LikelyAmount(amount, field: form.amount, onChanged: onChanged),
           if (seesFee)
             ChoiceChips<bool>(
               wraps: true,

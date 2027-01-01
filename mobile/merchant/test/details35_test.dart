@@ -75,7 +75,7 @@ void main() {
     );
     expect(find.text('أرسل التتبع'), findsNothing);
     expect(find.byType(Road), findsNothing);
-    expect(find.textContaining('يصلك'), findsNothing);
+    expect(find.textContaining('الصافي لك'), findsNothing);
     expect(find.textContaining('أجرة التوصيل'), findsNothing);
     await tap(tester, find.text('ما حدث للطلب'));
     expect(find.text('لم يحدث شيء بعد'), findsOneWidget);
