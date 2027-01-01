@@ -30,7 +30,13 @@ import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { type CarrierUser, tellsHere } from "../../lib/carrier-user.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
-import { carrierOf, lockParcel, saveCarrier, waitForOrderOf } from "../carriers/carrier-file.ts";
+import {
+  carrierOf,
+  lockParcel,
+  saveCarrier,
+  waitForOrderOf,
+  waitForOrdersOf,
+} from "../carriers/carrier-file.ts";
 import type { NewsReader } from "../carriers/carrier-news.ts";
 import { assertRoom, keepPhoto, photoHash } from "../photos/photo-files.ts";
 import {
@@ -128,6 +134,10 @@ export class PortalWork {
     if (parcels.length === 0) return [];
     const carrier = await carrierOf(tx, user.carrierId);
     const unheard: PortalReceived["refused"] = [];
+    await waitForOrdersOf(
+      tx,
+      parcels.map(({ id }) => id),
+    );
     for (const { id, number } of parcels) {
       const outcome = await this.#news.hear(tx, carrier, id, {
         ...{ externalId: `portal:${code}:${id}`, code, saidAt: new Date() },

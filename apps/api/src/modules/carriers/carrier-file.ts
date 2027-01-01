@@ -9,7 +9,7 @@ import {
   shipments,
 } from "../../db/schema/index.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
-import { waitForOrder } from "../shipments/order-parcels.ts";
+import { waitForOrders } from "../shipments/order-parcels.ts";
 import { SHIPMENT_LOCK, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 export type CarrierRecord = typeof carriers.$inferSelect & { name: string };
@@ -80,14 +80,22 @@ export const saveTheirNumber = (tx: Tx, shipmentId: number, carrierNumber: strin
 export const BATCH_LOCK = "no key update";
 
 /** قبل lockParcel لمن يصل إليه خبر: التسليم يأخذ أجرة الطلب من طرد آخر. راجع waitForOrder */
-export async function waitForOrderOf(tx: Tx, parcelId: number): Promise<void> {
+export const waitForOrderOf = (tx: Tx, parcelId: number) => waitForOrdersOf(tx, [parcelId]);
+
+export async function waitForOrdersOf(tx: Tx, parcelIds: readonly number[]): Promise<void> {
+  if (parcelIds.length === 0) return;
   await elevated(tx, async () => {
-    const [found] = await tx
+    const found = await tx
       .select({ number: shipments.number })
       .from(carrierParcels)
       .innerJoin(shipments, eq(shipments.id, carrierParcels.shipmentId))
-      .where(eq(carrierParcels.id, parcelId));
-    if (found) await waitForOrder(tx, found.number);
+      .where(inArray(carrierParcels.id, [...parcelIds]));
+    if (found.length > 0) {
+      await waitForOrders(
+        tx,
+        found.map(({ number }) => number),
+      );
+    }
   });
 }
 

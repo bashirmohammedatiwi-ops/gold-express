@@ -5,6 +5,7 @@ import type { Tx } from "../../db/client.ts";
 import { areas, bags, scans, shipments } from "../../db/schema/index.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { AppError } from "../../lib/errors.ts";
+import { assertNotListed } from "../carriers/follow-carrier.ts";
 import { closeMissing } from "../cases/shipment-cases.ts";
 import { receiveLost } from "../compensations/follow-loss.ts";
 import type { CourierDaysService } from "../courier-days/courier-days.service.ts";
@@ -192,6 +193,7 @@ async function putInBag({ tx, session }: Scanning, row: ShipmentRow): Promise<Sh
     throw refuse("elsewhere");
   }
   if (row.bagId !== null) throw refuse("in_bag");
+  await assertNotListed(tx, row);
   const bag = await assertBagOpen(tx, session);
   if (targetBranch(row) !== bag.toBranchId) throw refuse("other_destination");
   await tx.update(shipments).set({ bagId }).where(eq(shipments.id, row.id));

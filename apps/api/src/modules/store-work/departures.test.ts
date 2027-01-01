@@ -127,3 +127,36 @@ test("ما في قائمة شركة توصيل لا يُعرض لرحلة ولا
   }
   expect(await now()).toEqual(before);
 });
+
+test("لا تجتمع الشحنة في كيس وفي قائمة شركة توصيل، أيهما كان أولاً", async () => {
+  const { store } = w.cookies;
+  const carrier = await startCarrier(w, "manual");
+  const [listed, bagged] = [await w.stored(), await w.stored()];
+  await w.owner.query("update shipments set destination_branch_id = $1 where number = any($2)", [
+    w.najaf.id,
+    [listed, bagged],
+  ]);
+  const list = (code: string) =>
+    w.call(store, "POST", `/api/carriers/${carrier}/scan`, { branchId: w.basra.id, code });
+  const { id: bagId } = await w.must<{ id: number }>(store, "POST", "/api/bags", {
+    ...{ fromBranchId: w.basra.id, toBranchId: w.najaf.id },
+  });
+  const bag = await w.openSession(store, "bag", { bagId }, w.basra);
+  const inList = await list(listed);
+  expect(inList.statusCode).toBe(200);
+  const refused = (await w.scan(store, bag, listed)).scan;
+  expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("في قائمة") });
+  expect((await w.scan(store, bag, bagged)).scan.ok).toBe(true);
+  const inBag = await list(bagged);
+  expect(inBag.statusCode).toBe(409);
+  expect(inBag.json().code).toBe("in_bag");
+
+  // من خرجت من مكانها الأول تدخل الآخر
+  await w.must(store, "POST", `/api/carrier-batches/${inList.json().batchId}/put-back`, {
+    number: listed,
+  });
+  expect((await w.scan(store, bag, listed)).scan.ok).toBe(true);
+  const unbag = await w.openSession(store, "unbag", { bagId }, w.basra);
+  expect((await w.scan(store, unbag, bagged)).scan.ok).toBe(true);
+  expect((await list(bagged)).statusCode).toBe(200);
+});
