@@ -8,7 +8,7 @@ readonly NEEDED=(DASHBOARD PORTAL MERCHANT COURIER BACKUP_ENDPOINT BACKUP_BUCKET
 readonly MADE=(OWNER_PASSWORD APP_PASSWORD SECRETS_KEY BACKUP_PASSWORD)
 
 # ما في جلسة صاحب الخادم يغلب .env عند Docker
-unset "${!COMPOSE_@}" "${NEEDED[@]}" CARRIERS "${MADE[@]}" SECRETS_KEY_OLD "${!ASSISTANT@}" "${!BUCKET_@}" "${!MESSAGES@}" "${!PUSH@}" "${!APP_@}"
+unset ARCHIVING "${!COMPOSE_@}" "${NEEDED[@]}" CARRIERS "${MADE[@]}" SECRETS_KEY_OLD "${!ASSISTANT@}" "${!BUCKET_@}" "${!MESSAGES@}" "${!PUSH@}" "${!APP_@}"
 
 # ربع ذاكرة هذا الخادم، فالسيرفرات والواجهة معها عليه. يُحسب كل مرة، فـ.env قد يأتي من خادم أكبر.
 # مقرب إلى 256، فتحديث النواة يغيّر المجموع قليلاً، وكل تغيير هنا يعيد إنشاء القاعدة أثناء update
@@ -209,6 +209,23 @@ restore() {
   echo "restored. Take a new copy now: ./production.sh backup"
 }
 
+# تجربة الرجوع على خادم مستعار والحقيقي يعمل. restore هنا يجعلهما اثنين على مخزن نسخ واحد: يرسل الثاني سجله ونسخه
+# فوق نسخ الأول، وتخرج رسائله إلى الناس. فهنا لا أرشيف ولا مهام ولا بوابة ولا مخزن صور، وكل شيء يُحذف في آخرها
+rehearse() {
+  installed
+  ! has_database || fail "a database is already here. Rehearse on an empty server, never on the real one"
+  check_docker
+  build_needed
+  export ARCHIVING=off BUCKET_URL='' MESSAGES=off PUSH=off ASSISTANT=off
+  trap 'compose down --volumes' EXIT
+  local began=$SECONDS
+  in_backup restore
+  migrate
+  compose run --rm --no-deps tasks node src/cli/check-restored.ts
+  compose run --rm --no-deps tasks sh -c 'echo "photos: $(find /data/photos -type f 2>/dev/null | wc -l)"'
+  echo "rehearsal passed in $((SECONDS - began))s without the build. Everything here is deleted now, .env is yours to delete"
+}
+
 case ${1:-} in
   install) install ;;
   update) update "${2:-}" ;;
@@ -216,6 +233,7 @@ case ${1:-} in
   backup) installed && compose exec backup backup.sh save "${2:-}" ;;
   restore-test) installed && compose exec backup backup.sh restore-test ;;
   restore) restore "${2:-}" ;;
+  rehearse) rehearse ;;
   status) installed && compose ps --all && compose exec backup gosu postgres pgbackrest --stanza=dahab info ;;
-  *) fail "usage: ./production.sh install | update [all] | admin | backup [accept-removed] | restore-test | restore [time] | status" ;;
+  *) fail "usage: ./production.sh install | update [all] | admin | backup [accept-removed] | restore-test | restore [time] | rehearse | status" ;;
 esac

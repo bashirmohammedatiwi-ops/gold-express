@@ -81,7 +81,8 @@ services:
       - -c
       - shared_buffers=${DB_BUFFERS}
       - -c
-      - archive_mode=on
+      # off في rehearse وحده
+      - archive_mode=${ARCHIVING:-on}
       - -c
       - archive_timeout=60
       - -c

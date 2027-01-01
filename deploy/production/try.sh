@@ -139,6 +139,15 @@ step "the server is lost, and a new one starts from the copy alone"
 sql "update users set full_name = 'After the backup' where phone like '%7701234567'" >/dev/null
 sleep 75
 compose down --volumes >/dev/null 2>&1
+in_store() {
+  docker exec dahab-trial-store sh -c 'cd /store && find . -type f -exec sha256sum {} + | sort'
+}
+stored=$(in_store)
+./production.sh rehearse >rehearsed
+is "lines of the rehearsal that say it came back" \
+  "$(grep -cE "^(the ledger balances: yes|photos: 3|rehearsal passed)" rehearsed)" 3
+is "what a rehearsal wrote to the copies" "$(in_store)" "$stored"
+! docker volume inspect dahab_db >/dev/null 2>&1 || fail "the rehearsal left its database"
 ./production.sh restore
 gateway_port
 is "a change made after the backup" "$(sql "select full_name from users limit 1")" "After the backup"
