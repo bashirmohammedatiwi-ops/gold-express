@@ -527,6 +527,23 @@ describe("زبون واحد", () => {
         w.call(w.cookies.najafStore, "PATCH", `/api/shipments/${number}`, { address }),
     ));
 
+  test("يسلّم المندوب طرداً ويغيّر الموظف عنوان الذي عليه الأجرة في اللحظة نفسها: ينجح الاثنان", async () => {
+    for (let round = 0; round < 12; round++) {
+      const [one = "", two = ""] = await out([10_000, 60_000]);
+      const both = await Promise.all([
+        deliver(one, 10_000),
+        w.call(w.cookies.admin, "POST", `/api/shipments/${two}/changes`, {
+          ...{ requestId: randomUUID(), asker: "customer", kind: "address", value: "قرب الجسر" },
+          reason: null,
+        }),
+      ]);
+      expect(both.filter(({ statusCode }) => statusCode >= 300).map(({ body }) => body)).toEqual(
+        [],
+      );
+      expect(await fees(one, two)).toEqual([FEE, 0]);
+    }
+  });
+
   test("ومثلهما تغييران بعد الاستلام، وتغيير مع إضافة طرد", async () => {
     await race(
       async () => (await arrived([10_000, 60_000])) as [string, string],

@@ -49,6 +49,8 @@ export const branchNeedsSchema = z.object({
   /** مناطقه الآن بلا مندوب يأخذها */
   uncovered: z.number().int(),
   /** مندوبون بلا عمولة ولا راتب، لا عندهم ولا من أرقام الفرع والشركة */
+  unpaidCount: z.number().int(),
+  /** أسماؤهم لمن يحدد الأجر أو يرى الموظفين. لغيره فارغة */
   unpaid: z.array(z.object({ id: z.uuid(), name: z.string() })),
   /** لما ينقص وليس من عمل القارئ: أدوار من يكمله الآن. فارغة إذا لا أحد بعد */
   doers: z.partialRecord(z.enum(BRANCH_NEED_CODES), z.array(z.string())),

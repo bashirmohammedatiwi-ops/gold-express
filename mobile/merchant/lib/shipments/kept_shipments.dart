@@ -94,6 +94,13 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   /// ما كُتب والمكان الأول مغلق. يعود إليه حين يُفتح
   static const _besideKey = 'kept_shipments_beside';
+
+  /// يبقى ما كتبه على الشاشة، فيعيد. والحفظ فوق ما لا نراه يمحو طلباً آخر
+  static const _nowhere = ApiFailure(
+    0,
+    'phone_locked',
+    'لم يستطع هاتفك حفظ الطلب الآن. انتظر قليلاً ثم اضغط الحفظ مرة ثانية.',
+  );
   bool _isSending = false;
 
   /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، ونسأل كل ساعة: قد يوقفه صاحب
@@ -113,13 +120,14 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     return _readKept();
   }
 
-  /// المكان الأول لا يفتحه الهاتف الآن. فشلٌ قد يزول، فلا يُكتب فوق ما فيه
-  bool _isLocked = false;
+  /// ما لا يفتحه الهاتف الآن. فشلٌ قد يزول، فلا يُكتب فوق ما فيه ولا يُحذف
+  Set<String> _locked = {};
 
   Future<List<KeptShipment>> _readKept() async {
     final main = await _readAt(_key);
-    _isLocked = main == null;
-    return _joined(main ?? const [], await _readAt(_besideKey) ?? const []);
+    final beside = await _readAt(_besideKey);
+    _locked = {if (main == null) _key, if (beside == null) _besideKey};
+    return _joined(main ?? const [], beside ?? const []);
   }
 
   /// null: لم يفتحه الهاتف. وما كتبته نسخة أخرى ولا نفهمه لا يمنع حفظ ما بعده
@@ -150,7 +158,12 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   /// المصححة تحل محل نفسها
   Future<void> keep(KeptShipment kept) => _write((all) => [..._without(all, kept.requestId), kept]);
-  Future<void> drop(String requestId) => _write((all) => _without(all, requestId).toList());
+
+  /// ما أُرسل مباشرة لم يُحفظ، فلا يُفتح له شيء
+  Future<void> drop(String requestId) async {
+    if (!(await future).any((one) => one.requestId == requestId)) return;
+    await _write((all) => _without(all, requestId).toList());
+  }
 
   /// هل يُرسل الآن ما يكتبه [memberId]؟ فُتح تطبيقه من الهاتف، فنتأكد أولاً أنه ما زال هو
   Future<bool> mayPost(int memberId) async {
@@ -179,6 +192,9 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
             return isAnySent;
         }
       }
+    } on ApiFailure {
+      // أُغلقت الخزنة في الطريق. ما أُرسل ولم يُحذف يعرفه السيرفر برقمه إذا عاد
+      return isAnySent;
     } finally {
       _isSending = false;
     }
@@ -245,10 +261,12 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   Future<void> _write(List<KeptShipment> Function(List<KeptShipment> all) change) {
     final turn = _lastWrite.then((_) async {
       var all = await future;
-      if (_isLocked) all = _joined(await _readKept(), all);
+      if (_locked.isNotEmpty) all = _joined(await _readKept(), all);
+      final place = [_key, _besideKey].where((key) => !_locked.contains(key)).firstOrNull;
+      if (place == null) throw _nowhere;
       all = change(all);
-      await _storage.write(key: _isLocked ? _besideKey : _key, value: jsonEncode(all));
-      if (!_isLocked) await _storage.delete(key: _besideKey);
+      await _storage.write(key: place, value: jsonEncode(all));
+      if (place == _key && !_locked.contains(_besideKey)) await _storage.delete(key: _besideKey);
       state = AsyncData(all);
     });
     _lastWrite = turn.catchError((_) {});

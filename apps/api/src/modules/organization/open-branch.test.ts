@@ -340,6 +340,9 @@ describe("ما ينقصه قبل أن يبدأ", () => {
     expect(await unpaid()).toEqual([]);
     await pay({ commission: 0 });
     expect(await unpaid()).toEqual([courier.id]);
+    // من لا يحدد الأجر ولا يرى الموظفين يعرف العدد وحده
+    const clerk = await w.signIn(await w.addPerson("data_entry", "branch", { branchId: id }));
+    expect(await needs(id, clerk)).toMatchObject({ unpaid: [], unpaidCount: 1 });
     await pay({ commission: 0, salary: 600_000 });
     expect(await unpaid()).toEqual([]);
     await pay({ commission: 0, rates: [{ governorate: null, isCenter: false, fee: 1000 }] });

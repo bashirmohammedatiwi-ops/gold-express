@@ -54,7 +54,9 @@ export const branchNeeds = (db: Db, actor: Actor, id: number): Promise<BranchNee
       return {
         missing,
         areasAtOpening: branch.areasAtOpening,
-        ...{ areas: own, unpriced, uncovered, unpaid },
+        ...{ areas: own, unpriced, uncovered, unpaidCount: unpaid.length },
+        // الأسماء لمن يحدد الأجر أو يرى الموظفين، والعدد يكفي غيرهم
+        unpaid: can(actor, "cash.approve") || can(actor, "users.read") ? unpaid : [],
         doers: await doersOf(tx, actor, branch, missing),
       };
     });

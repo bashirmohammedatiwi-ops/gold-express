@@ -26,10 +26,11 @@ class SlowStorage extends TestFlutterSecureStoragePlatform {
 class LockedStorage extends TestFlutterSecureStoragePlatform {
   LockedStorage() : super({});
   bool isLocked = false;
+  bool isAllLocked = false;
 
   @override
   Future<String?> read({required String key, required Map<String, String> options}) =>
-      isLocked && key == 'kept_shipments'
+      isAllLocked || (isLocked && key == 'kept_shipments')
       ? throw PlatformException(code: 'locked')
       : super.read(key: key, options: options);
 }
@@ -93,5 +94,18 @@ void main() {
     expect(await all, ['قديمة', 'جديدة', 'ثالثة']);
     expect(await opened((kept) => kept.drop('جديدة')), ['قديمة', 'ثالثة']);
     expect(await opened((_) async {}), ['قديمة', 'ثالثة']);
+
+    // لا يُفتح شيء: يُقال له ولا يُكتب فوق ما في المكانين
+    storage.isLocked = true;
+    await opened((kept) => kept.keep(shipment('رابعة')));
+    storage.isAllLocked = true;
+    await opened((kept) async {
+      await expectLater(kept.keep(shipment('خامسة')), throwsA(isA<ApiFailure>()));
+      await kept.drop('أُرسلت مباشرة');
+    });
+    storage
+      ..isLocked = false
+      ..isAllLocked = false;
+    expect(await opened((_) async {}), ['قديمة', 'ثالثة', 'رابعة']);
   });
 }

@@ -45,10 +45,12 @@ function placeOf(need: BranchNeed, { id, governorate }: Branch): [action: string
 }
 
 /** رقم ما ينقص أو اسمه، حيث يُعرف */
-function stateOf(need: BranchNeed, { unpriced, uncovered, unpaid }: BranchNeeds) {
+function stateOf(need: BranchNeed, { unpriced, uncovered, unpaid, unpaidCount }: BranchNeeds) {
   if (need === "prices" && unpriced > 0) return `بلا سعر: ${counted(unpriced, "area")}`;
   if (need === "covered") return `بلا مندوب: ${counted(uncovered, "area")}`;
   if (need !== "commission") return undefined;
+  if (unpaid.length === 0)
+    return unpaidCount > 0 ? `بلا أجر: ${counted(unpaidCount, "courier")}` : undefined;
   const names = unpaid.slice(0, NAMED).map(({ name }) => name);
   return `بلا أجر: ${names.join("، ")}${unpaid.length > NAMED ? "، وغيرهم" : ""}`;
 }
