@@ -26,6 +26,8 @@ const ALLOW = /:id\/permission_allow(_foreground_only)?_button$/;
 /** ما تسأله كاميرا الهاتف أول مرة تُفتح: نافذة أندرويد، ثم صفحة منها */
 const isQuestion = ({ id, words }: Shown): boolean =>
   /:id\/permission_deny(_and_dont_ask_again)?_button$/.test(id) || /^next$/i.test(words);
+/** شاشة أندرويد الأولى تتأخر على جهاز مشغول، فتغطي نافذتها تطبيقنا. وتوقف تطبيقنا نفسه يبقى خطأ */
+const LAUNCHER_IS_LATE = /^(Quickstep|Pixel Launcher|System UI) isn't responding$/;
 /** الالتقاط ثم القبول في كاميرا أندرويد */
 const SHUTTER = /:id\/shutter_button$/;
 const KEEP_PHOTO = /:id\/done_button$/;
@@ -64,7 +66,7 @@ export class AndroidPhone {
     const page = shell(
       "uiautomator dump /data/local/tmp/screen.xml >&2 && cat /data/local/tmp/screen.xml",
     );
-    return [...page.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const shown = [...page.matchAll(/<node [^>]*>/g)].map(([node]) => {
       const of = (name: string) => plain(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
       const [left = 0, top = 0, right = 0, bottom = 0] = (of("bounds").match(/\d+/g) ?? []).map(
         Number,
@@ -81,6 +83,10 @@ export class AndroidPhone {
         isFocused: of("focused") === "true",
       };
     });
+    const isCovered = shown.some(({ words }) => LAUNCHER_IS_LATE.test(words));
+    const patience = isCovered && shown.find(({ words }) => words === "Wait");
+    if (patience) this.#press(patience);
+    return shown;
   }
 
   async #wait(what: string, find: (shown: Shown[]) => Shown | undefined, timeout = 30_000) {

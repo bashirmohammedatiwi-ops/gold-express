@@ -30,11 +30,15 @@ from trips t join shipments s on s.status = 'in_transit'
 update shipments s set holder_user_id = t.driver_id, holder_name = t.driver_name, trip_id = t.id
 from trip_shipments l join trips t on t.id = l.trip_id where l.shipment_id = s.id;
 
--- مسار لكل فرعين بينهما رحلات، ذهاباً ورجوعاً. وآخر اثنين بلا مسار، فتظهر رحلتهما بلا كلفة
+-- مسار لكل فرعين بينهما رحلات، ذهاباً ورجوعاً، والنجف أولاً: منها نجرب المسار الذي تحمله حافلة،
+-- وعدد الرحلات وحده يتغير مع يوم التجربة. وآخر اثنين بلا مسار، فتظهر رحلتهما بلا كلفة
 with ways as (
   select least(from_branch_id, to_branch_id) as a, greatest(from_branch_id, to_branch_id) as b,
-    row_number() over (order by count(*) desc, 1, 2) as n, count(*) over () as last
-  from trips group by 1, 2
+    row_number() over (
+      order by bool_or(f.name = 'فرع النجف' or o.name = 'فرع النجف') desc, count(*) desc, 1, 2
+    ) as n, count(*) over () as last
+  from trips join branches f on f.id = from_branch_id join branches o on o.id = to_branch_id
+  group by 1, 2
 )
 insert into branch_routes (from_branch_id, to_branch_id, carried_by, hauler_name, driver_id,
   cost_center, cost_outskirts, cost_trip, days, leaves_at, hours)

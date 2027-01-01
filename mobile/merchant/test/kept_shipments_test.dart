@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -19,6 +20,18 @@ class SlowStorage extends TestFlutterSecureStoragePlatform {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     await super.write(key: key, value: value, options: options);
   }
+}
+
+/// هاتف لا يفتح خزنته للقراءة حيناً، كما يحدث بعد تشغيله مباشرة
+class LockedStorage extends TestFlutterSecureStoragePlatform {
+  LockedStorage() : super({});
+  bool isLocked = false;
+
+  @override
+  Future<String?> read({required String key, required Map<String, String> options}) =>
+      isLocked && key == 'kept_shipments'
+      ? throw PlatformException(code: 'locked')
+      : super.read(key: key, options: options);
 }
 
 KeptShipment shipment(String id) => KeptShipment(
@@ -55,4 +68,30 @@ void main() {
       reopened.dispose();
     });
   }
+
+  test('لم تُفتح الخزنة حين بدأ: ما يُحفظ بعدها لا يمحو ما كان فيها، ويجتمعان حين تُفتح', () async {
+    final storage = LockedStorage();
+    FlutterSecureStoragePlatform.instance = storage;
+    Future<List<String>> opened(Future<void> Function(KeptShipments kept) work) async {
+      final phone = ProviderContainer(overrides: [meProvider.overrideWith(_NoOne.new)])
+        ..listen(keptShipmentsProvider, (_, _) {});
+      await phone.read(keptShipmentsProvider.future);
+      await work(phone.read(keptShipmentsProvider.notifier));
+      final all = phone.read(keptShipmentsProvider).requireValue;
+      phone.dispose();
+      return [for (final one in all) one.requestId];
+    }
+
+    await opened((kept) => kept.keep(shipment('قديمة')));
+    storage.isLocked = true;
+    expect(await opened((kept) => kept.keep(shipment('جديدة'))), ['جديدة']);
+    expect(await opened((_) async {}), ['جديدة']);
+    final all = opened((kept) async {
+      storage.isLocked = false;
+      await kept.keep(shipment('ثالثة'));
+    });
+    expect(await all, ['قديمة', 'جديدة', 'ثالثة']);
+    expect(await opened((kept) => kept.drop('جديدة')), ['قديمة', 'ثالثة']);
+    expect(await opened((_) async {}), ['قديمة', 'ثالثة']);
+  });
 }

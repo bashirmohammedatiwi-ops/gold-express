@@ -91,6 +91,9 @@ enum _Sent {
 class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   static const _storage = FlutterSecureStorage();
   static const _key = 'kept_shipments';
+
+  /// ما كُتب والمكان الأول مغلق. يعود إليه حين يُفتح
+  static const _besideKey = 'kept_shipments_beside';
   bool _isSending = false;
 
   /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، ونسأل كل ساعة: قد يوقفه صاحب
@@ -110,17 +113,32 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     return _readKept();
   }
 
-  /// ما لا يُقرأ، لأن الهاتف بدّل مفتاح التشفير أو كتبته نسخة أخرى، لا يمنع حفظ ما بعده
-  static Future<List<KeptShipment>> _readKept() async {
+  /// المكان الأول لا يفتحه الهاتف الآن. فشلٌ قد يزول، فلا يُكتب فوق ما فيه
+  bool _isLocked = false;
+
+  Future<List<KeptShipment>> _readKept() async {
+    final main = await _readAt(_key);
+    _isLocked = main == null;
+    return _joined(main ?? const [], await _readAt(_besideKey) ?? const []);
+  }
+
+  /// null: لم يفتحه الهاتف. وما كتبته نسخة أخرى ولا نفهمه لا يمنع حفظ ما بعده
+  static Future<List<KeptShipment>?> _readAt(String key) async {
     try {
-      final saved = await _storage.read(key: _key);
+      final saved = await _storage.read(key: key);
       return [for (final one in jsonDecode(saved ?? '[]') as List) ?_kept(one)];
     } on PlatformException {
-      return const [];
+      return null;
     } on FormatException {
       return const [];
     }
   }
+
+  static List<KeptShipment> _joined(List<KeptShipment> first, List<KeptShipment> second) => [
+    for (final one in first)
+      if (!second.any((other) => other.requestId == one.requestId)) one,
+    ...second,
+  ];
 
   static KeptShipment? _kept(Object? one) {
     try {
@@ -226,8 +244,11 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<void> _write(List<KeptShipment> Function(List<KeptShipment> all) change) {
     final turn = _lastWrite.then((_) async {
-      final all = change(await future);
-      await _storage.write(key: _key, value: jsonEncode(all));
+      var all = await future;
+      if (_isLocked) all = _joined(await _readKept(), all);
+      all = change(all);
+      await _storage.write(key: _isLocked ? _besideKey : _key, value: jsonEncode(all));
+      if (!_isLocked) await _storage.delete(key: _besideKey);
       state = AsyncData(all);
     });
     _lastWrite = turn.catchError((_) {});
