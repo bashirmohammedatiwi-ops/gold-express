@@ -24,7 +24,7 @@ class AppTabBar extends StatelessWidget {
   final List<AppTab> tabs;
 
   /// زر عمل في وسط التنقل، لا شاشة أولى
-  final Widget? middle;
+  final BarDiamond? middle;
   final int shown;
   final ValueChanged<int> onOpen;
 
@@ -66,7 +66,7 @@ class BarDiamond extends StatelessWidget {
   final VoidCallback onTap;
 
   /// ما يبرز منه فوق التنقل، على آخر المحتوى
-  static const rise = 34.0;
+  double get rise => isNamed ? 34 : 26;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -164,9 +164,7 @@ class TabbedScreensState extends State<TabbedScreens> {
               data: bar == null
                   ? around
                   : around.copyWith(
-                      padding: around.padding.copyWith(
-                        bottom: bar.middle == null ? 0 : BarDiamond.rise,
-                      ),
+                      padding: around.padding.copyWith(bottom: bar.middle?.rise ?? 0),
                     ),
               // الرسالة العابرة على شاشات كل الأقسام معاً، فلا تتحرك بين الصفحات
               child: HeroMode(enabled: false, child: widget.child),
