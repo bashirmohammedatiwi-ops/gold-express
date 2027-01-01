@@ -31,6 +31,7 @@ import { branchNameOf, IS_OPEN, shipmentsOfMember } from "../../lib/scope.ts";
 import { rulesAtBranch } from "../../lib/workplace.ts";
 import { needsAmountAnswer, ownAmountOf } from "../amounts/own-amount-view.ts";
 import { ownChangesOf } from "../changes/own-change-view.ts";
+import { dueOfShipment } from "../merchant-money/own-payout-view.ts";
 import { goodsOf } from "../merchant-shop/shipment-goods.ts";
 import { feePaidBy } from "../money/fee-paid.ts";
 import { returnOwed } from "../money/shipment-money.ts";
@@ -273,6 +274,7 @@ export async function viewOwnShipment(
       link: `${trackingBase}${row.trackingToken}`,
     }),
     back,
+    due: summary.place === "arrived" ? await dueOfShipment(tx, member, row.id) : null,
     mayEdit: editable,
     mayReport: isWithUs(row.status) && mayReportShipment(member),
     mayPrint,

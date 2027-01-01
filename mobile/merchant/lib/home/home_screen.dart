@@ -13,6 +13,7 @@ import '../shipments/kept_line.dart';
 import '../shipments/kept_shipments.dart';
 import '../shipments/shipment_data.dart';
 import '../tabs.dart';
+import '../store/no_internet_yet.dart';
 import '../team/work_text.dart';
 import 'needs.dart';
 import 'next_card.dart';
@@ -35,6 +36,7 @@ class HomeScreen extends ConsumerWidget {
       for (final need in needs)
         if (!need.isUrgent) need,
     ];
+    final openedFrom = ref.watch(openedFromProvider);
     final hasMore = ref.watch(ordersProvider(neededOrders)).value?.nextCursor != null;
     return AppScreen(
       title: now.merchantName,
@@ -53,18 +55,21 @@ class HomeScreen extends ConsumerWidget {
           const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
         ?staleNotice(
           ref.watch(countsProvider),
+          since: ref.watch(lastCountsProvider).value?.since,
           onRetry: () {
             refreshNeeds(ref);
             ref.invalidate(countsProvider);
           },
         ),
+        if (openedFrom != null) const NoInternetYet(),
         const SectionTitle('أين طلباتك الآن'),
         const WhereNow(),
         if (ref.watch(keptHereProvider).isNotEmpty) const KeptLine(),
         // مندوب واقف عند زبون ينتظر كلمته، فقبل كل ما يُعمل
         for (final need in urgent) need.card(isFirst: need == urgent.first),
         const NextCard(),
-        if (missing != null && (needs.isEmpty || missing.hasError)) MissingNeeds(missing),
+        if (missing != null && (needs.isEmpty || missing.hasError) && openedFrom == null)
+          MissingNeeds(missing),
         if (calm.isNotEmpty) ...[
           TitleWithAll(
             'ينتظر جوابك',

@@ -188,6 +188,17 @@ describe("يبلّغ عن مشكلة", () => {
     expect(await ticketsOf(owner)).toHaveLength(1);
   });
 
+  test("شكوى ضاع ردها ثم أُرسلت بكلام آخر: لا تُفتح ثانية، ولا يضيع ما غيّره بلا أن يعرف", async () => {
+    const body = problem({ problem: "person", text: "تأخر الرد" });
+    const { ticket } = await owner.must<OwnProblemSent>("POST", "tickets", body);
+    const again = await owner.must<OwnProblemSent>("POST", "tickets", body);
+    expect(again.ticket.id).toBe(ticket.id);
+    const changed = await owner.call("POST", "tickets", { ...body, text: "تأخر الرد ساعتين" });
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({ code: "request_reused" });
+    expect(await ticketsOf(owner)).toEqual([ticket.id]);
+  });
+
   test("الطلب نفسه ثلاث مرات في اللحظة نفسها يعيد الطلب المسجل", async () => {
     const body = problem({ problem: "late", number: await shipped() });
     const sent = await Promise.all(
@@ -381,6 +392,34 @@ describe("الرد والإغلاق", () => {
     const twice = await step(owner, id, said);
     expect(twice.lines.filter(({ kind }) => kind === "answer")).toHaveLength(1);
     expect(twice).toMatchObject({ status: "open", isReplied: true });
+  });
+
+  test("رد ضاع جوابه وكتبنا بعده: إعادته لا تكرره، وقوله الكلام نفسه بعد أن رآه رد جديد", async () => {
+    const { ticket } = await report(owner, { problem: "late", number: await shipped() });
+    const seen = (one: OwnTicket) => one.lines.at(-1)?.id;
+    const { id } = ticket;
+    const answers = (one: OwnTicket) => one.lines.filter(({ kind }) => kind === "answer").length;
+    const said = { step: "answer", note: "نعم", photoIds: [], sawLine: seen(ticket) };
+    await step(owner, id, said);
+    await staffStep(support, id, { step: "ask", note: "وهل العنوان صحيح؟" });
+    const resent = await step(owner, id, said);
+    expect(answers(resent)).toBe(1);
+    expect(resent.status).toBe("waiting");
+    const again = await step(owner, id, { ...said, sawLine: seen(resent) });
+    expect(answers(again)).toBe(2);
+    // نسخة لا ترسل ما رآه تبقى كما كانت
+    const { sawLine: _, ...old } = said;
+    expect(answers(await step(owner, id, old))).toBe(2);
+  });
+
+  test("تأكيد ضاع جوابه ثم فُتحت بعده: إعادته لا تغلقها ثانية", async () => {
+    const { id } = (await report(owner, { problem: "late", number: await shipped() })).ticket;
+    await staffStep(support, id, { step: "solve", note: "تصل غداً" });
+    const solved = await owner.must<OwnTicket>("GET", `tickets/${id}`);
+    const yes = { step: "confirm", rating: "good", note: null, sawLine: solved.lines.at(-1)?.id };
+    await step(owner, id, yes);
+    await step(owner, id, { step: "reopen", note: "لم تصل" });
+    expect(await step(owner, id, yes)).toMatchObject({ status: "open" });
   });
 
   test("يؤكد ويقيّم، ثم يفتحها من جديد خلال سبعة أيام فقط", async () => {

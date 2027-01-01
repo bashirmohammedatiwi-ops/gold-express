@@ -53,6 +53,52 @@ void main() {
     expect(find.text('وصل جزئياً، 10,000'), findsOneWidget);
   });
 
+  for (final (place, payoutId, said, note) in [
+    ('waiting', null, 'ماله عند المندوب', 'يصير جاهزاً لك عندما يصل الفرع'),
+    ('available', null, 'ماله جاهز لك', 'تطلبه من «المال»'),
+    ('reserved', 2042, 'ماله في كشف 2042', 'لم تستلمه بعد'),
+    ('held', null, 'نتحقق من ماله', 'فيه مشكلة مفتوحة'),
+    ('paid', 2042, 'استلمت ماله', 'في كشف 2042'),
+  ]) {
+    testWidgets('طلب وصل يقول أين ماله الآن: $place', (tester) async {
+      await open(
+        tester,
+        FakeServer({
+          'GET /me': (_) => owner(),
+          'GET /payouts/2042': (_) => payout(),
+          'GET /dues': (_) => page([]),
+          'GET /shipments/260000001': (_) => shipmentFile(
+            over: {
+              ...{'place': 'arrived', 'stage': null, 'mayEdit': false, 'mayPrint': false},
+              'due': {'place': place, 'payoutId': payoutId},
+            },
+          ),
+        }),
+      );
+      expect(find.text(said), findsOneWidget);
+      expect(find.text(note), findsOneWidget);
+      expect(find.text('صار في حسابك.'), findsNothing);
+      if (payoutId == null) return;
+      await press(tester, said);
+      expect(find.textContaining('$payoutId'), findsWidgets);
+      expect(find.text(said), findsNothing);
+    });
+  }
+
+  testWidgets('من لا يرى المال، وخادم سابق لا يقول أين هو: تبقى الجملة العامة', (tester) async {
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => owner(),
+        'GET /shipments/260000001': (_) => shipmentFile(
+          over: {'place': 'arrived', 'stage': null, 'mayEdit': false, 'mayPrint': false},
+        ),
+      }),
+    );
+    expect(find.text('صار في حسابك.'), findsOneWidget);
+    expect(find.textContaining('ماله'), findsNothing);
+  });
+
   for (final (place, stop, said) in [
     ('yours', 0, 'عندك، لم يُرسل بعد'),
     ('company', 1, 'عند الشركة'),

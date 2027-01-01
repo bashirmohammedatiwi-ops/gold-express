@@ -11,7 +11,8 @@ import { WaitingRows } from "./waiting-dialog";
 
 /**
  * نهاية استلام رحلة وفيها ما لم يُمسح: ما هو، وما يوضع جانباً.
- * يُغلقها الآن ويبلّغ عن الناقص، أو يتركها ليكمل حين يجده.
+ * الأول «أكملها لاحقاً»: الباقي في أغلب المرات ما زال ينزل من السيارة، والرحلة تبقى في عمل المخزن حتى تُغلق.
+ * أما إغلاقها فيفتح قضايا فقدان على السائق، فلا يكون أقرب زر. وكذلك ترتيب الزرين في صفحة الرحلة.
  */
 export function ArrivalEndDialog({
   session: { id, subject },
@@ -67,11 +68,19 @@ export function ArrivalEndDialog({
       )}
       {query.error && <ListState query={query} empty={false} emptyText="" />}
       <div className="sticky -bottom-6 -mx-6 -mb-6 grid gap-2.5 bg-panel px-6 pt-3 pb-6 sm:grid-cols-2">
-        <Button size="main" onClick={() => setReporting(true)}>
-          أغلقها وأبلّغ عن {count}
-        </Button>
-        <Button size="main" variant="secondary" busy={isLeaving} onClick={onLeave}>
+        <p className="text-muted sm:col-span-2">
+          إذا بقي شيء في السيارة فأكملها لاحقاً. تبقى الرحلة مفتوحة في عملك.
+        </p>
+        <Button size="main" busy={isLeaving} onClick={onLeave}>
           أكملها لاحقاً
+        </Button>
+        <Button
+          size="main"
+          variant="secondary"
+          disabled={isLeaving}
+          onClick={() => setReporting(true)}
+        >
+          أغلقها وأبلّغ عن {count}
         </Button>
       </div>
     </Dialog>

@@ -2,7 +2,7 @@
 import { maskPhone } from "@dahab/shared";
 import { and, eq, type SQL, sql } from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
-import { shipmentEvents, shipments } from "../../db/schema/index.ts";
+import { carrierParcels, shipmentEvents, shipments } from "../../db/schema/index.ts";
 import { type Actor, type Signer, signerOf } from "../../lib/actor.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { Member } from "../../lib/member.ts";
@@ -96,3 +96,8 @@ export const forTimeline = ({ before, after }: { before: Values; after: Values }
 /** الفرع الذي تقصده الشحنة في اتجاهها الحالي */
 export const HEADED_TO = sql`case ${shipments.direction} when 'return' then ${shipments.originBranchId}
   else ${shipments.destinationBranchId} end`;
+
+/** في قائمة شركة توصيل ولم تصر بعهدتها: لا تُحمّل في رحلة ولا تخرج مع مندوب، فلا تُعرض لهما */
+export const IN_CARRIER_LIST = sql`exists (select 1 from ${carrierParcels}
+  where ${carrierParcels.shipmentId} = ${shipments.id}
+    and ${carrierParcels.status} in ('listed', 'given'))`;

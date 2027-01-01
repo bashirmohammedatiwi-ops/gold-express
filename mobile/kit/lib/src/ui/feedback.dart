@@ -111,11 +111,12 @@ class Loaded<T> extends StatelessWidget {
   };
 }
 
-/// ما قُرئ من قبل يبقى على الشاشة حين ينقطع الإنترنت، فنقول إنه قديم. رقم قديم بلا كلمة يُصدَّق
-Widget? staleNotice(AsyncValue<Object?> value, {required VoidCallback onRetry}) =>
+/// ما قُرئ من قبل يبقى على الشاشة حين ينقطع الإنترنت، فنقول إنه قديم. رقم قديم بلا كلمة يُصدَّق.
+/// [since] وقته إذا عرفناه
+Widget? staleNotice(AsyncValue<Object?> value, {required VoidCallback onRetry, String? since}) =>
     value.hasError && value.hasValue
     ? Notice(
-        'تعذّر التحديث. ما تراه قد يكون قديماً.',
+        'تعذّر التحديث. ما تراه ${since == null ? 'قد يكون قديماً' : 'من $since'}.',
         tone: Tone.bad,
         action: AppButton(
           'حاول مرة ثانية',

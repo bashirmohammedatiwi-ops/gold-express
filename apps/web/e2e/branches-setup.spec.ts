@@ -69,7 +69,7 @@ test.describe("الإدارة العامة", () => {
     await expect(dialog).toContainText("وتنتقل إليه منطقتان");
     await shotAll(page, "branch-start");
     await dialog.getByRole("button", { name: "ابدأ العمل فيه" }).click();
-    await expect(page.getByRole("heading", { name: "قبل أن يبدأ الفرع" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "ابدأ العمل فيه" })).toBeHidden();
     await page.goto("/settings/areas?governorate=anbar");
     await expect(page.getByRole("row", { name: /القضاء الشمالي.*فرع الفلوجة/ })).toBeVisible();
   });

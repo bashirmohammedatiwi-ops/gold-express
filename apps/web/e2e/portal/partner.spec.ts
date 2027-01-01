@@ -148,6 +148,22 @@ test("كشف الشريك: ما وصل لتجاره وعمولته معاً، و
   await expect(page.getByRole("heading", { name: "المال الذي طلبته" })).toBeVisible();
   await expect(page.getByText(formatMoney(available), { exact: true })).toBeVisible();
   await expect(page.getByText("يراجعه الفرع الآن.")).toBeVisible();
+
+  // الإلغاء يُسأل عنه: ضغطة بالخطأ تُضيع دوره
+  await page.goto("/money");
+  const cancel = page.getByRole("button", { name: "ألغِ طلب المال" });
+  await cancel.click();
+  const sure = page.getByRole("dialog", { name: /^إلغاء طلب/ });
+  await expect(sure).toContainText(formatMoney(available));
+  await shotAll(page, "portal-cancel-money");
+  await sure.getByRole("button", { name: "لا", exact: true }).click();
+  await expect(sure).toHaveCount(0);
+  expect((await own<OwnMoney>(page, "/money")).open).not.toBeNull();
+  await cancel.click();
+  await sure.getByRole("button", { name: "نعم، ألغه" }).click();
+  await expect(sure).toHaveCount(0);
+  await expect(cancel).toHaveCount(0);
+  expect((await own<OwnMoney>(page, "/money")).open).toBeNull();
 });
 
 test("الشريك يبحث عن قسم بلوحة المفاتيح ويرجع إلى نفس الشاشة", async ({ page }) => {

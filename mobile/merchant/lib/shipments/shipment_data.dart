@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/me.dart';
+import '../store/kept_reads.dart';
+import '../store/phone_store.dart';
 
 /// ما تعرضه القائمة. مع البحث لا يُنظر إلى القسم
 typedef OrdersFilter = ({OwnView view, String q, OrderSlice? slice});
@@ -128,12 +132,24 @@ AsyncNotifierProvider<OrdersPages, Paged<OwnShipmentRow>> orderPages(
 ) => scope == allOrders ? ordersProvider(filter) : _filteredOrders((filter, scope));
 
 final countsProvider = FutureProvider.autoDispose<OwnShipmentCounts>((ref) async {
-  ref
-    ..watch(workplaceProvider)
-    ..refreshWhileShown();
-  return OwnShipmentCounts.fromJson(
-    await ref.read(apiProvider).get('/merchant-app/shipment-counts'),
+  final memberId = ref.watch(workplaceProvider);
+  final store = ref.read(phoneStoreProvider);
+  ref.refreshWhileShown();
+  final counts = await ref.read(apiProvider).get('/merchant-app/shipment-counts');
+  unawaited(
+    store.keep(KeptList.counts, memberId, counts).then((_) {
+      if (ref.mounted) ref.invalidate(lastCountsProvider);
+    }),
   );
+  return OwnShipmentCounts.fromJson(counts);
+});
+
+/// آخر أعداد وصلت هذا الهاتف ومتى، لمن فتحه والإنترنت مقطوع. لا تُعرض بلا وقتها
+final lastCountsProvider = FutureProvider.autoDispose<Kept<OwnShipmentCounts>?>((ref) {
+  ref.watch(workplaceProvider);
+  return ref
+      .read(phoneStoreProvider)
+      .read(KeptList.counts, (json) => OwnShipmentCounts.fromJson(json! as Json));
 });
 
 final shipmentProvider = FutureProvider.autoDispose.family<OwnShipment, String>((
@@ -156,29 +172,64 @@ final amountAsksProvider = FutureProvider.autoDispose<List<OwnAmountAsk>>((ref) 
 });
 
 /// كل المناطق المفتوحة. نادراً ما تتغير، فتُقرأ مرة
-final areasProvider = FutureProvider<List<OwnArea>>((ref) async {
-  ref.watch(workplaceProvider);
-  final areas = await ref.read(apiProvider).getList('/merchant-app/areas');
-  return areas.map(OwnArea.fromJson).toList();
+final areasProvider = FutureProvider<List<OwnArea>>(
+  (ref) => ref.listOrKept(KeptList.areas, '/merchant-app/areas', OwnArea.fromJson),
+);
+
+/// أجور متاجره في الهاتف. لا تتغير إلا بقرار من الإدارة، فتُقرأ مرة في اليوم.
+/// ومن له متاجر كثيرة تُحفظ أجور أولها فقط، فلا يثقل فتح التطبيق
+final keptFeesProvider = FutureProvider<Kept<List<OwnFees>>?>((ref) async {
+  const stores = 5;
+  final memberId = ref.watch(workplaceProvider);
+  final store = ref.read(phoneStoreProvider);
+  Future<Kept<List<OwnFees>>?> inPhone() => store.read(
+    KeptList.fees,
+    (json) => [for (final one in json! as List) OwnFees.fromJson(one as Json)],
+  );
+  final kept = await inPhone();
+  if (!ref.watch(serverAnsweredProvider)) return kept;
+  if (kept != null && DateTime.now().difference(kept.readAt) < const Duration(days: 1)) return kept;
+  final now = ref.read(meProvider).value?.current;
+  if (now == null) return null;
+  try {
+    final fees = [
+      for (final id in now.stores.isEmpty ? [null] : now.stores.take(stores).map((one) => one.id))
+        await ref.read(apiProvider).get('/merchant-app/fees', {'storeId': id}),
+    ];
+    await store.keep(KeptList.fees, memberId, fees);
+    return await inPhone();
+  } on ApiFailure {
+    return kept;
+  }
 });
 
-/// أجرة التوصيل قبل الحفظ، لمن يراها
-final quoteProvider = FutureProvider.autoDispose.family<int, ({int? storeId, int areaId})>((
-  ref,
-  place,
-) async {
-  final quote = await ref.read(apiProvider).post('/merchant-app/quote', {
-    'storeId': place.storeId,
-    'areaId': place.areaId,
-  });
-  return OwnQuote.fromJson(quote).fee;
-});
+/// الأجرة، ومتى عرفناها إذا كانت من الهاتف
+typedef Quote = ({int fee, String? since});
+
+/// أجرة التوصيل قبل الحفظ، لمن يراها. السيرفر يحسبها من جديد حين يصل الطلب
+final quoteProvider = FutureProvider.autoDispose.family<Quote, ({int? storeId, int areaId})>(
+  (ref, place) => ref.freshOrKept(
+    () async {
+      final quote = await ref.read(apiProvider).post('/merchant-app/quote', {
+        'storeId': place.storeId,
+        'areaId': place.areaId,
+      });
+      return (fee: OwnQuote.fromJson(quote).fee, since: null);
+    },
+    () async {
+      final kept = await ref.read(keptFeesProvider.future);
+      final store = kept?.content.where((one) => one.storeId == place.storeId).firstOrNull;
+      final group = store?.groups.where((one) => one.areaIds.contains(place.areaId)).firstOrNull;
+      return group == null ? null : (fee: group.fee, since: kept!.since);
+    },
+  ),
+);
 
 /// تتبع الوجهة والمتجر وهو يكتب، ولا يُسأل السيرفر عنها لمن لا يراها
 int? watchFee(WidgetRef ref, {required int? storeId, required OwnArea? area}) {
   if (area == null || !ref.watch(nowProvider).can(MemberPower.feeRead)) return null;
   final quote = ref.watch(quoteProvider((storeId: storeId, areaId: area.id)));
-  return quote is AsyncData<int> ? quote.value : null;
+  return quote is AsyncData<Quote> ? quote.value.fee : null;
 }
 
 /// بعد إنشاء شحنة أو تغييرها أو إلغائها

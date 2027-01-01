@@ -133,11 +133,16 @@ void refreshCompensations(WidgetRef ref) => ref
   ..invalidate(compensationsProvider)
   ..invalidate(compensationProvider);
 
+/// ما كتب عنه ولم نعرف هل وصل، ورقم إرساله. يبقى إذا أُغلقت الشاشة أو بدأت من جديد لأن الطلب تحرك،
+/// فلا تُفتح شكوى ثانية لأن جواب الأولى ضاع. في ذاكرة التطبيق وحدها
+typedef _About = ({OwnProblem problem, String? number, int? payoutId});
+final _unanswered = Provider<Map<_About, String>>((ref) {
+  ref.watch(workplaceProvider);
+  return {};
+});
+
 /// يرسل البلاغ إلى الدعم
 mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submitting<W> {
-  /// نفسه عند إعادة المحاولة، فلا يُفتح طلبان
-  final _requestId = const Uuid().v4();
-
   /// null إذا لم يصل
   Future<OwnProblemSent?> report(
     OwnProblem problem, {
@@ -149,6 +154,8 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
     List<int> photoIds = const [],
   }) async {
     OwnProblemSent? sent;
+    final about = (problem: problem, number: number, payoutId: payoutId);
+    final ids = ref.read(_unanswered);
     await submit(() async {
       if (verify != null) {
         final member = ref.read(nowProvider).memberId;
@@ -175,7 +182,7 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
       );
       sent = OwnProblemSent.fromJson(
         await ref.read(apiProvider).post(path.toString(), {
-          'requestId': _requestId,
+          'requestId': ids.putIfAbsent(about, () => const Uuid().v4()),
           'problem': problem.code,
           'number': number,
           'payoutId': payoutId,
@@ -185,6 +192,8 @@ mixin Reporting<W extends ConsumerStatefulWidget> on ConsumerState<W>, Submittin
         }),
       );
     });
+    // وصلت، أو قال السيرفر إن التي قبلها وصلت وهذه غيرها
+    if (sent != null || failure?.code == 'request_reused') ids.remove(about);
     if (mounted && sent != null) refreshTickets(ref);
     return sent;
   }

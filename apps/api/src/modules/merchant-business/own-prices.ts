@@ -1,5 +1,5 @@
 /** أسعار التاجر كما سيدفعها: بدالة التسعير نفسها التي تُحسب بها شحنته */
-import type { OwnGovernoratePrice, OwnPrices } from "@dahab/shared";
+import type { OwnFees, OwnGovernoratePrice, OwnPrices } from "@dahab/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
 import { agreements, stores } from "../../db/schema/index.ts";
@@ -36,6 +36,22 @@ export const ownPrices = (db: Db, member: Member, storeId?: number): Promise<Own
               isAgreed: source?.endsWith("agreement") ?? false,
             },
       ),
+    };
+  });
+
+/** ما لا سعر له لا يُذكر، فيقول التطبيق إنه لا يعرفه */
+export const ownFees = (db: Db, member: Member, asked?: number): Promise<OwnFees> =>
+  db.asMember(member, async (tx) => {
+    const storeId = (await storeOf(tx, member, asked))?.id ?? null;
+    const areas = (await feesOf(tx, member, storeId)).flatMap(({ id, fee, governorate }) =>
+      fee !== null && worksIn(member, governorate) ? [{ id, fee }] : [],
+    );
+    return {
+      storeId,
+      groups: [...Map.groupBy(areas, ({ fee }) => fee)].map(([fee, all]) => ({
+        fee,
+        areaIds: all.map(({ id }) => id),
+      })),
     };
   });
 

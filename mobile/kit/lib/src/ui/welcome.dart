@@ -14,45 +14,51 @@ class Welcome extends StatelessWidget {
   final List<Widget> footer;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.palette.hero,
-    bottomNavigationBar: footer.isEmpty ? null : _footer(context),
-    body: SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        child: ReadingColumn(
-          padding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
-          child: Ground(
-            isBlue: true,
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 14,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Image.asset(
-                      'images/wordmark-white.png',
-                      package: 'dahab_kit',
-                      height: 44,
-                      semanticLabel: 'ذهب اكسبرس',
+  Widget build(BuildContext context) {
+    // ما دام يكتب فالمكان للحقول. لو بقي الاسم بفراغه لاختفت كلمة السر تحت لوحة المفاتيح
+    final isTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      backgroundColor: context.palette.hero,
+      bottomNavigationBar: footer.isEmpty ? null : _footer(context),
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          child: ReadingColumn(
+            padding: EdgeInsets.fromLTRB(16, isTyping ? 12 : 64, 16, isTyping ? 12 : 24),
+            child: Ground(
+              isBlue: true,
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Image.asset(
+                        'images/wordmark-white.png',
+                        package: 'dahab_kit',
+                        height: 44,
+                        semanticLabel: 'ذهب اكسبرس',
+                      ),
                     ),
-                  ),
-                  Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: Texts.body.copyWith(fontSize: 18, color: Palette.onHeroMuted),
-                  ),
-                  const SizedBox(height: 12),
-                  ...children,
-                ],
+                    if (!isTyping) ...[
+                      Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: Texts.body.copyWith(fontSize: 18, color: Palette.onHeroMuted),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    ...children,
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   /// ما دام يكتب يبقى زر العمل وحده فوق لوحة المفاتيح، ومكانه لا يرتفع فوقها وحده
   Widget _footer(BuildContext context) {

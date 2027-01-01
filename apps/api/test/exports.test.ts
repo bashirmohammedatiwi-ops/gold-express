@@ -290,6 +290,7 @@ const WITHOUT_FILE: Record<string, string> = {
   "/api/merchant-app/payout-offer": "حساب لحظته قبل أن يطلب، والكشف نفسه ينزل بعد طلبه",
   "/api/merchant-app/shipment-counts": "أرقام على أزرار القائمة",
   "/api/merchant-app/areas": "أسماء للاختيار",
+  "/api/merchant-app/fees": "أرقام يحملها هاتفه، والأسعار نفسها في ملف my-prices",
   "/api/merchant-app/photos/{id}": "الصورة نفسها ملف",
   "/api/photos/{id}": "الصورة نفسها ملف",
   "/api/merchant-app/amounts": "ما ينتظر رد الموظف الآن، ويزول خلال دقائق",

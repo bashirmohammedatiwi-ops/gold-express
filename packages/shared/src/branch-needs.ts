@@ -1,20 +1,88 @@
-/** ما يحتاجه الفرع قبل أن يبدأ. القائمة نفسها أمام من يفتحه، وعلى صفحته حتى يبدأ */
-export const BRANCH_NEEDS = {
-  manager: { label: "مدير الفرع", why: "يدير موظفيه ويوافق على دفعاته" },
-  store: { label: "من يعمل في المخزن", why: "يستلم الشحنات ويخرجها" },
-  cashier: { label: "من يستلم النقد", why: "يعدّ نقد المندوبين" },
-  courier: { label: "مندوب", why: "يوصل الشحنات ويحمل الرحلات" },
-  routes: { label: "مسار منه ومسار إليه", why: "تأخذ الرحلات منهما من يحملها وكلفتها" },
-  areas: { label: "مناطق يوصل إليها", why: "بلا منطقة لا تصله شحنة" },
-  prices: { label: "سعر لكل مناطقه", why: "بلا سعر لا تُقبل شحنة إليها" },
-  phone: { label: "هاتف الفرع", why: "يتصل به المندوب والتاجر" },
-  emergency: { label: "رقم الإسعاف", why: "يؤكده مدير الفرع بمكالمة" },
-} as const;
-export type BranchNeed = keyof typeof BRANCH_NEEDS;
-export const BRANCH_NEED_CODES = Object.keys(BRANCH_NEEDS) as [BranchNeed, ...BranchNeed[]];
-/** يبدأ بدونها، وتبقى في القائمة حتى تُكتب */
-const MAY_WAIT: readonly BranchNeed[] = ["phone", "emergency"];
+import type { Permission } from "./access.ts";
 
-/** ما يمنع بدايته من هذه */
+interface Need {
+  label: string;
+  why: string;
+  /** من يملكها يكمل السطر. غيره يقرأ من يسأل */
+  permission: Permission;
+  /** يعمل الفرع بدونه، ويعمل به أحسن */
+  isAdvice?: true;
+}
+
+/** ما يحتاجه الفرع قبل أن يعمل. القائمة نفسها أمام من يفتحه، وعلى صفحته ورئيسية مديره حتى تكتمل */
+const NEEDS = {
+  manager: {
+    label: "مدير الفرع",
+    why: "يدير موظفيه ويوافق على دفعاته",
+    permission: "users.write",
+  },
+  store: {
+    label: "من يعمل في المخزن",
+    why: "يستلم الشحنات ويخرجها",
+    permission: "users.write",
+  },
+  cashier: { label: "من يستلم النقد", why: "يعدّ نقد المندوبين", permission: "users.write" },
+  courier: { label: "مندوب", why: "يوصل الشحنات ويحمل الرحلات", permission: "users.write" },
+  areas: {
+    label: "مناطق يوصل إليها",
+    why: "بلا منطقة لا تصله شحنة",
+    permission: "prices.write",
+  },
+  prices: {
+    label: "سعر لكل مناطقه",
+    why: "بلا سعر لا تُقبل شحنة إليها",
+    permission: "prices.write",
+  },
+  covered: {
+    label: "مندوب لكل منطقة",
+    why: "يوزّع النظام شحناتها عليه بضغطة",
+    permission: "couriers.supervise",
+    isAdvice: true,
+  },
+  commission: {
+    label: "أجر لكل مندوب",
+    why: "عمولة أو راتب، له أو لمندوبي الفرع كلهم",
+    permission: "cash.approve",
+    isAdvice: true,
+  },
+  box: {
+    label: "أول عدّ للصندوق",
+    why: "يبدأ الصندوق من رقم معدود، ولو كان فارغاً",
+    permission: "cash.receive",
+    isAdvice: true,
+  },
+  merchants: {
+    label: "أول تاجر",
+    why: "بلا تاجر يوصل الفرع شحنات الفروع الأخرى وحدها",
+    permission: "merchants.write",
+    isAdvice: true,
+  },
+  routes: {
+    label: "مسار منه ومسار إليه",
+    why: "تأخذ الرحلات منهما من يحملها وكلفتها. بلا مسار تبقى بلا كلفة",
+    permission: "branches.write",
+    isAdvice: true,
+  },
+  phone: {
+    label: "هاتف الفرع",
+    why: "يتصل به المندوب والتاجر",
+    permission: "branches.write",
+    isAdvice: true,
+  },
+  emergency: {
+    label: "رقم الإسعاف",
+    why: "يؤكده مدير الفرع بمكالمة",
+    permission: "branches.write",
+    isAdvice: true,
+  },
+} as const satisfies Record<string, Need>;
+export type BranchNeed = keyof typeof NEEDS;
+export const BRANCH_NEEDS: Record<BranchNeed, Need> = NEEDS;
+export const BRANCH_NEED_CODES = Object.keys(BRANCH_NEEDS) as [BranchNeed, ...BranchNeed[]];
+
+/** ما لا يعمل الفرع بدونه من هذه. وحده يمنع كلمة «جاهز» */
 export const blocking = (missing: readonly BranchNeed[]): BranchNeed[] =>
-  missing.filter((need) => !MAY_WAIT.includes(need));
+  missing.filter((need) => !BRANCH_NEEDS[need].isAdvice);
+/** يعمل بدونه. يبقى في القائمة حتى يكتمل أو يخفيه المدير */
+export const advice = (missing: readonly BranchNeed[]): BranchNeed[] =>
+  missing.filter((need) => BRANCH_NEEDS[need].isAdvice);

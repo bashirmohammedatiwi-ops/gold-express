@@ -7,7 +7,7 @@ import {
   TICKET_REOPEN_DAYS,
   TOP_LEVEL,
 } from "@dahab/shared";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { ticketEvents } from "../../db/schema/index.ts";
 import type { Signer } from "../../lib/actor.ts";
@@ -76,20 +76,29 @@ export async function takeOwnerStep(
   }
 }
 
-/** ضغط الزر مرتين: آخر ما في التذكرة هو كلامه نفسه */
+/**
+ * أُعيد ما وصل. من يقول آخر سطر رآه نبحث بعده كله، فقد نكون كتبنا له قبل أن يعيد. وصفحة الزبون والنسخ
+ * القديمة لا تقوله، فننظر في آخر سطر وحده
+ */
 export async function saidBefore(
   tx: Tx,
   { memberId, fullName }: Signer,
   ticketId: number,
   body: OwnerStep,
 ): Promise<boolean> {
-  const [last] = await tx
+  const isOfTicket = eq(ticketEvents.ticketId, ticketId);
+  const { sawLine } = body;
+  const later = tx
     .select()
     .from(ticketEvents)
-    .where(eq(ticketEvents.ticketId, ticketId))
-    .orderBy(desc(ticketEvents.id))
-    .limit(1);
-  if (!last || last.actorId !== null) return false;
-  const isSame = (last.memberId ?? undefined) === memberId && last.actorName === fullName;
-  return isSame && last.kind === body.step && last.note === body.note;
+    .where(sawLine === undefined ? isOfTicket : and(isOfTicket, gt(ticketEvents.id, sawLine)))
+    .orderBy(desc(ticketEvents.id));
+  return (await (sawLine === undefined ? later.limit(1) : later)).some(
+    (one) =>
+      one.actorId === null &&
+      (one.memberId ?? undefined) === memberId &&
+      one.actorName === fullName &&
+      one.kind === body.step &&
+      one.note === body.note,
+  );
 }

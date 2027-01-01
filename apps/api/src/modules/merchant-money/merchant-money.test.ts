@@ -5,6 +5,7 @@ import type {
   OwnMoney,
   OwnPayout,
   OwnPayoutList,
+  OwnShipment,
   PayoutDestination,
   PayoutDetail,
   PayoutOffer,
@@ -249,6 +250,29 @@ describe("طلب المال", () => {
       status: "paid",
       receiverName: "علي حسن",
     });
+  });
+
+  test("صفحة الطلب تقول أين ماله: عند المندوب، ثم جاهز، ثم في كشف، ثم استلمه. لمن يرى المال وحده", async () => {
+    const number = await w.stored({ merchantId: shop, storeId });
+    const dueOf = async (by = owner) =>
+      (await by.must<OwnShipment>("GET", `shipments/${number}`)).due;
+    expect(await dueOf()).toBeNull();
+    await w.owner.query("delete from courier_days");
+    await w.goOut(courier, number);
+    await w.mustAct(w.cookies.courier, number, "deliver");
+    expect(await dueOf()).toEqual({ place: "waiting", payoutId: null });
+    const { device: service } = await hire("customer_service");
+    expect(await dueOf(service)).toBeNull();
+    expect((await w.closeDay(courier)).statusCode).toBe(200);
+    await w.must(w.cookies.witness, "POST", `/api/couriers/${courier.id}/cash-counts`, {
+      notes: { "1000": 48 },
+    });
+    expect(await dueOf()).toEqual({ place: "available", payoutId: null });
+    const { id } = await ask(owner);
+    expect(await dueOf()).toEqual({ place: "reserved", payoutId: id });
+    await approved(id);
+    await stepped(w.cookies.witness, id, "hand-over", { receiverName: "علي حسن" });
+    expect(await dueOf()).toEqual({ place: "paid", payoutId: id });
   });
 
   test("يلغيه من طلبه أو صاحب الحساب، ولا يلغي المحاسب طلب غيره", async () => {

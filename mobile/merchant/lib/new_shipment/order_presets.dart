@@ -77,7 +77,7 @@ class _OrderPresetsState extends ConsumerState<OrderPresets> {
         ? quoteProvider((storeId: form.storeId, areaId: area.id))
         : null;
     final price = quote == null ? null : ref.watch(quote);
-    final fee = price is AsyncData<int> ? price.value : null;
+    final fee = price is AsyncData<Quote> ? price.value.fee : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,

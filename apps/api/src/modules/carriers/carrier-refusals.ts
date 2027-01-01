@@ -7,6 +7,7 @@ import { type CarrierRecord, parcelOf } from "./carrier-file.ts";
 
 type Refusal =
   | "elsewhere"
+  | "in_bag"
   | "returning"
   | "needs_area"
   | "carriers_own"
@@ -17,6 +18,7 @@ type Refusal =
   | "change_open";
 const REFUSALS: Record<Refusal, string> = {
   elsewhere: "ليست في مخزن هذا الفرع الآن",
+  in_bag: "داخل كيس. أخرجها منه أولاً",
   returning: "راجعة إلى تاجرها",
   needs_area: "حدد منطقتها أولاً",
   carriers_own: "أرسلتها إلينا شركة توصيل، فلا تُحول إلى شركة أخرى",
@@ -40,6 +42,7 @@ export async function assertMayGo(
   }
   if (past) throw refuse("passed_one");
   if (row.status !== "at_warehouse" || row.currentBranchId !== branchId) throw refuse("elsewhere");
+  if (row.bagId !== null) throw refuse("in_bag");
   if (row.direction === "return") throw refuse("returning");
   if (row.areaId === null) throw refuse("needs_area");
   if (await isFromCarrier(tx, row.merchantId)) throw refuse("carriers_own");

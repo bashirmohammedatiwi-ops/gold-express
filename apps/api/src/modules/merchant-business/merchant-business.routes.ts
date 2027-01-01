@@ -4,6 +4,7 @@ import {
   ownBusinessReportSchema,
   ownCustomerListQuery,
   ownCustomerListSchema,
+  ownFeesSchema,
   ownPricesQuery,
   ownPricesSchema,
 } from "@dahab/shared";
@@ -12,7 +13,7 @@ import type { Module } from "../../http/module.ts";
 import { PhoneMarks } from "../customers/phone-marks.ts";
 import { merchantBusinessExports } from "./merchant-business.exports.ts";
 import { ownCustomers } from "./own-customer-list.ts";
-import { ownPrices } from "./own-prices.ts";
+import { ownFees, ownPrices } from "./own-prices.ts";
 import { ownReport } from "./own-report.ts";
 
 export const merchantBusinessModule: Module = {
@@ -28,6 +29,14 @@ export const merchantBusinessModule: Module = {
         schema: { querystring: ownPricesQuery, response: { 200: ownPricesSchema } },
       },
       async (request) => ownPrices(db, memberOf(request), request.query.storeId),
+    );
+    app.get(
+      "/api/merchant-app/fees",
+      {
+        onRequest: allowMember("fee.read"),
+        schema: { querystring: ownPricesQuery, response: { 200: ownFeesSchema } },
+      },
+      async (request) => ownFees(db, memberOf(request), request.query.storeId),
     );
     app.get(
       "/api/merchant-app/customer-list",

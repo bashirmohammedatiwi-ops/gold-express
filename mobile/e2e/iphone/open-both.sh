@@ -15,7 +15,9 @@ for app in merchant courier; do
   xcrun simctl install "$phone" "$built"
   : > "$shots/asked.log"
   xcrun simctl launch "$phone" "com.dahabexpress.$app"
-  sleep 20
+  # محاكٍ بدأ الآن قد يتأخر دقيقة قبل أن يعمل فيه شيء
+  for _ in $(seq 60); do grep -q "GET /api/" "$shots/asked.log" && break; sleep 2; done
+  sleep 10
   # يرمي خطأ إذا توقف التطبيق بعد فتحه
   xcrun simctl spawn "$phone" launchctl list | grep "com.dahabexpress.$app"
   xcrun simctl io "$phone" screenshot "$shots/iphone-$app.png"

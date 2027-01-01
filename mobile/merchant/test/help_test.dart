@@ -282,6 +282,7 @@ void main() {
       'step': 'confirm',
       'rating': 'good',
       'note': null,
+      'sawLine': 1,
     });
     await tap(tester, 'لا، بقي شيء');
     await tester.enterText(find.byType(TextField), 'لم تصل بعد');
@@ -291,6 +292,7 @@ void main() {
       'step': 'answer',
       'note': 'لم تصل بعد',
       'photoIds': <int>[],
+      'sawLine': 1,
     });
   });
 

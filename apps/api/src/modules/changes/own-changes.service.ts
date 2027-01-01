@@ -16,6 +16,7 @@ import { assertOwn, lockOwn } from "../merchant-shipments/own-shipment-row.ts";
 import { mayEdit } from "../merchant-shipments/own-shipment-view.ts";
 import { ownerOf } from "../merchant-team/owner-account.ts";
 import type { PhoneCodes } from "../merchant-team/phone-codes.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import type { ShipmentRow } from "../shipments/shipment-row.ts";
 import { currentValue, situationOf } from "./change-facts.ts";
 import { endChange, isField, openChangesOf, tellSupport } from "./change-file.ts";
@@ -59,6 +60,7 @@ export class OwnChangesService {
   ): Promise<void> {
     const proof = await this.#prove(member, number, body.code);
     await this.#db.asMember(member, async (tx) => {
+      await waitForOrder(tx, number);
       const row = await lockOwn(tx, member, number);
       if (await wasAsked(tx, { askedByMember: member.id }, row, body)) return;
       await this.askIn(tx, member, row, body, meta, { byAssistant, proof });
@@ -107,6 +109,7 @@ export class OwnChangesService {
     meta: RequestMeta,
   ): Promise<void> {
     return this.#db.asMember(member, async (tx) => {
+      await waitForOrder(tx, number);
       const row = await lockOwn(tx, member, number);
       const change = (await openChangesOf(tx, row.id)).find((open) => open.id === id);
       if (!change || !mayWithdraw(member, change)) {

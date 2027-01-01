@@ -5,7 +5,9 @@ import { ASKED_BY_PARTNER, Phone } from "./phone.ts";
 test("منصة تطلب العمل باسم تاجر: يوافق برمز من رئيسيته، ثم يخرج منها", async ({ browser }) => {
   const owner = await Phone.open(browser, ASKED_BY_PARTNER);
   await owner.signUp();
-  await owner.tap("كلها");
+  // زر «كلها» يظهر حين لا تتسع الرئيسية للأوامر، وعددها من ساعة التشغيل
+  await owner.sees("أين طلباتك الآن");
+  await owner.page.goto("/#/home/needs");
   await owner.sees("شريك يطلب العمل باسمك");
   await owner.shot("partner-ask");
   await owner.tap("أوافق");

@@ -7,7 +7,7 @@ import type { Actor } from "../../lib/actor.ts";
 import { notFound } from "../../lib/errors.ts";
 import { branchesInScope, branchNameOf } from "../../lib/scope.ts";
 import { IS_ON_ITS_WAY_BACK } from "../handovers/handover-items.ts";
-import { HEADED_TO } from "../shipments/shipment-row.ts";
+import { HEADED_TO, IN_CARRIER_LIST } from "../shipments/shipment-row.ts";
 
 const COUNT = sql<number>`count(*)::int`;
 const inStore = (branchId: number) =>
@@ -98,7 +98,7 @@ async function departures(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
     with stored as materialized (
       select ${HEADED_TO} as target, direction, governorate, count(*) as parcels
       from ${shipments}
-      where ${inStore(branchId)} and ${HEADED_TO} <> ${branchId}
+      where ${inStore(branchId)} and ${HEADED_TO} <> ${branchId} and not ${IN_CARRIER_LIST}
       group by 1, 2, 3
     )
     select target as "toBranchId",
@@ -156,7 +156,9 @@ async function outings(tx: Tx, branchId: number): Promise<StoreWorkItem[]> {
     .select({ id: users.id, name: users.fullName, count: COUNT })
     .from(shipments)
     .innerJoin(users, eq(users.id, shipments.plannedCourierId))
-    .where(and(inStore(branchId), isNotNull(shipments.plannedCourierId)))
+    .where(
+      and(inStore(branchId), isNotNull(shipments.plannedCourierId), sql`not ${IN_CARRIER_LIST}`),
+    )
     .groupBy(users.id)
     .orderBy(asc(users.fullName));
   return rows.map(({ id, name, count }) => ({

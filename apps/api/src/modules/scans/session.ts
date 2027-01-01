@@ -40,7 +40,7 @@ import { branchesInScope, inBranches } from "../../lib/scope.ts";
 import { IS_MISSING } from "../cases/shipment-cases.ts";
 import { type HeldRow, heldBy, lockCourier, viewHeld } from "../courier-days/held.ts";
 import { IS_ON_ITS_WAY_BACK } from "../handovers/handover-items.ts";
-import { HEADED_TO, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
+import { HEADED_TO, IN_CARRIER_LIST, SHIPMENT_LOCK } from "../shipments/shipment-row.ts";
 import { isOfOrderWith } from "./order-scan.ts";
 
 export type SessionRow = typeof scanSessions.$inferSelect;
@@ -152,19 +152,20 @@ async function merchantSubject(tx: Tx, id?: number) {
 function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
   const { kind, branchId } = session;
   const stored = and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "at_warehouse"));
+  const mayLeave = and(stored, sql`not ${IN_CARRIER_LIST}`);
   switch (kind) {
     case "receive":
       return and(eq(shipments.currentBranchId, branchId), eq(shipments.status, "picked_up"));
     case "load":
       return and(
-        stored,
+        mayLeave,
         sql`${HEADED_TO} = (select ${trips.toBranchId} from ${trips} where ${trips.id} = ${session.tripId})`,
       );
     case "arrive":
       return sql`${shipments.tripId} = ${session.tripId}`;
     case "go_out":
       return and(
-        stored,
+        mayLeave,
         or(
           sql`${shipments.plannedCourierId} = ${session.courierId}`,
           isOfOrderWith(session.courierId),
@@ -172,7 +173,7 @@ function waitingIn(tx: Tx, session: SessionRow): SQL | undefined | null {
       );
     case "bag":
       return and(
-        stored,
+        mayLeave,
         isNull(shipments.bagId),
         sql`${HEADED_TO} = (select ${bags.toBranchId} from ${bags} where ${bags.id} = ${session.bagId})`,
       );

@@ -10,8 +10,10 @@ import '../shipments/form_fields.dart';
 import '../shipments/form_spots.dart';
 import '../shipments/kept_shipments.dart';
 import '../shipments/known_customers.dart';
+import '../shipments/leave_writing.dart';
 import '../shipments/shipment_data.dart';
 import '../shipments/shipment_form.dart';
+import '../store/no_internet_yet.dart';
 import '../tabs.dart';
 import 'amount_card.dart';
 import 'blank_label_step.dart';
@@ -257,11 +259,14 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   /// حين يدخل. وقد تُغلق هذه الشاشة قبل الرد، فنعرف كاتبه ورقم إرساله من قبل الإرسال
   Future<OwnShipment?> _send(Map<String, Object?> shipment) async {
     final kept = ref.read(keptShipmentsProvider.notifier);
+    final api = ref.read(apiProvider);
     final written = KeptShipment.by(widget.now, shipment);
+    if (!await kept.mayPost(written.memberId)) {
+      await kept.keep(written);
+      return null;
+    }
     try {
-      final saved = OwnShipment.fromJson(
-        await ref.read(apiProvider).post('/merchant-app/shipments', shipment),
-      );
+      final saved = OwnShipment.fromJson(await api.post('/merchant-app/shipments', shipment));
       await kept.drop(written.requestId);
       return saved;
     } on ApiFailure catch (failure) {
@@ -323,12 +328,14 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   Future<void> _fix(KeptShipment kept) async {
     bool mayFix() => mounted && _label == null && _pending == null && _step == _Step.write;
     if (_form.isStarted && _fixing == null) {
-      final leaves = await showSheet<bool>(
+      final leaves = await leavesWriting(
         context,
         title: 'تترك ما تكتبه الآن؟',
-        child: _LeaveWriting(kept.recipientName),
+        text: 'لم تحفظ الطلب الذي تكتبه، ويُمسح إذا فتحت غيره.',
+        stay: 'أكمل ما أكتبه',
+        leave: 'امسحه وصحّح طلب ${kept.recipientName}',
       );
-      if (leaves != true || !mayFix()) return;
+      if (!leaves || !mayFix()) return;
     }
     late final List<OwnArea> areas;
     final isRead = await submit(() async => areas = await ref.read(areasProvider.future));
@@ -419,6 +426,10 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
         ),
       ],
       children: [
+        if (ref.watch(openedFromProvider) case final since?)
+          NoInternetYet(
+            text: 'لا إنترنت الآن. المناطق والبضاعة كما كانت $since. يُحفظ طلبك هنا ويُرسل وحده.',
+          ),
         if (label != null)
           spot(
             'labelNumber',
@@ -478,27 +489,6 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
     final fault when hasSpot(fault.key) && fault.key != 'labelNumber' => null,
     final fault => Notice(fault.value, tone: Tone.bad),
   };
-}
-
-/// في النموذج طلب لم يُحفظ، وهو يفتح غيره مكانه
-class _LeaveWriting extends StatelessWidget {
-  const _LeaveWriting(this.name);
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      const Text('لم تحفظ الطلب الذي تكتبه، ويُمسح إذا فتحت غيره.'),
-      AppButton('أكمل ما أكتبه', onPressed: () => Navigator.pop(context, false)),
-      AppButton(
-        'امسحه وصحّح طلب $name',
-        kind: ButtonKind.plain,
-        onPressed: () => Navigator.pop(context, true),
-      ),
-    ],
-  );
 }
 
 /// ما امتلأ من الرسالة يُراجع، والرسالة نفسها تحته ليقارن

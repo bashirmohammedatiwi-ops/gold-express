@@ -3,16 +3,18 @@
 import type { OwnMoney, OwnPayout } from "@dahab/shared";
 import { HandCoins } from "lucide-react";
 import Link from "next/link";
+import { type ComponentProps, useState } from "react";
 import { StepsLine } from "@/components/steps-line";
 import { Button, Callout, FormError, Panel, PanelTitle, textLink } from "@/components/ui";
 import { formatMoment, formatMoney } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
+import { SureDialog } from "../shell/sure-dialog";
 import { wayText } from "./withdrawal";
 
 /** أين وصل ما طلبه. ما أوقفناه ينتظر كلمة صاحب الحساب، فلا يدفعه لون إلى أحد الزرين */
 export function OpenPayout({ payout, money }: { payout: OwnPayout; money: OwnMoney }) {
-  const save = useSave((step: "cancel" | "confirm") => send(`/payouts/${payout.id}/${step}`));
+  const confirm = useSave(() => send(`/payouts/${payout.id}/confirm`));
   const receivers = money.destination.receivers.join("، أو ");
   if (payout.ownerBy) {
     return (
@@ -27,7 +29,7 @@ export function OpenPayout({ payout, money }: { payout: OwnPayout; money: OwnMon
               {formatMoment(payout.ownerBy)}، وبعدها يُلغى وحده ويعود المبلغ إليك.
             </p>
             {receivers && <p>المستلم: {receivers}</p>}
-            <FormError error={save.error} />
+            <FormError error={confirm.error} />
           </>
         }
         actions={
@@ -35,18 +37,14 @@ export function OpenPayout({ payout, money }: { payout: OwnPayout; money: OwnMon
             <>
               <Button
                 variant="secondary"
-                busy={save.isPending}
-                onClick={() => save.mutate("confirm")}
+                busy={confirm.isPending}
+                onClick={() => confirm.mutate(undefined)}
               >
                 أؤكده
               </Button>
-              <Button
-                variant="danger"
-                disabled={save.isPending}
-                onClick={() => save.mutate("cancel")}
-              >
+              <CancelPayout payout={payout} variant="danger" disabled={confirm.isPending}>
                 ألغه
-              </Button>
+              </CancelPayout>
             </>
           )
         }
@@ -90,15 +88,39 @@ export function OpenPayout({ payout, money }: { payout: OwnPayout; money: OwnMon
           {wayText(payout.method, money.branchName)}
           {receivers ? `، باسم ${receivers}` : "، لمن يحضر باسمه في هويته"}.
         </p>
-        <FormError error={save.error} />
         {payout.mayCancel && (
           <div>
-            <Button variant="quiet" busy={save.isPending} onClick={() => save.mutate("cancel")}>
+            <CancelPayout payout={payout} variant="quiet">
               ألغِ طلب المال
-            </Button>
+            </CancelPayout>
           </div>
         )}
       </div>
     </Panel>
+  );
+}
+
+/** يسأل قبل الإلغاء كتطبيق الهاتف: ضغطة بالخطأ تُضيع دوره عند من يراجع الطلبات */
+function CancelPayout({
+  payout,
+  ...button
+}: { payout: OwnPayout } & Pick<
+  ComponentProps<typeof Button>,
+  "variant" | "disabled" | "children"
+>) {
+  const [isAsking, setAsking] = useState(false);
+  return (
+    <>
+      <Button {...button} onClick={() => setAsking(true)} />
+      {isAsking && (
+        <SureDialog
+          path={`/payouts/${payout.id}/cancel`}
+          title={`إلغاء طلب ${formatMoney(payout.amount)}؟`}
+          description="يبقى مالك في حسابك. وإن طلبته مرة ثانية يبدأ انتظار الرد من جديد."
+          action="ألغه"
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }

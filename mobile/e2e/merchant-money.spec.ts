@@ -29,6 +29,8 @@ test("المحاسب طلب المال ثم أُوقف: يلغيه صاحب ال
   await owner.opensTab("المال");
   await owner.shot("money-paused");
   await owner.tap("ألغِه");
+  await owner.sees("تلغي طلب المبلغ؟");
+  await owner.tap("نعم، ألغه");
   await expect(owner.page.getByText(/أوقفنا طلب/)).toHaveCount(0);
   await owner.shot("money");
 

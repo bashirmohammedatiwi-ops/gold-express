@@ -1,5 +1,5 @@
 /** أسعار التاجر وزبائنه وتقريره، كما يقرؤها تطبيقه */
-import type { OwnBusinessReport, OwnCustomerList, OwnPrices } from "@dahab/shared";
+import type { OwnBusinessReport, OwnCustomerList, OwnFees, OwnPrices } from "@dahab/shared";
 import readXlsx from "read-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type BranchWork, createBranchWork } from "../../../test/branch-work.ts";
@@ -92,6 +92,25 @@ describe("الأسعار", () => {
 
     const [rows] = await file(`my-prices?format=xlsx&storeId=${first}`);
     expect(rows).toEqual(expect.arrayContaining(["البصرة", "الزبير", "3500", "4000", "نعم"]));
+  });
+
+  test("أجرة كل منطقة كما يحسبها الطلب، ليحملها الهاتف. ولا تصل من لا يراها ولا تاجراً آخر", async () => {
+    const fees = (by: Device, store: number | null) =>
+      by.call("GET", store === null ? "fees" : `fees?storeId=${store}`);
+    for (const storeId of [first, second]) {
+      const { groups } = (await fees(m.owner, storeId)).json<OwnFees>();
+      const carried = groups.flatMap(({ fee, areaIds }) =>
+        areaIds.map((areaId) => ({ areaId, fee })),
+      );
+      expect(carried.length).toBeGreaterThan(1);
+      for (const { areaId, fee } of carried) {
+        const quote = await m.owner.must<{ fee: number }>("POST", "quote", { storeId, areaId });
+        expect(quote.fee).toBe(fee);
+      }
+    }
+    expect((await fees(entry, first)).statusCode).toBe(403);
+    expect((await fees(m.stranger, first)).statusCode).toBe(404);
+    expect((await fees(m.stranger, null)).statusCode).toBe(200);
   });
 });
 

@@ -1,6 +1,18 @@
 /** طلب في عدة طرود: كل طرد شحنة، والأجرة واحدة والزبون واحد. القواعد في docs/decisions.md */
 import { DELIVERED_STATUSES, OPEN_STATUSES } from "@dahab/shared";
-import { and, asc, desc, eq, gt, inArray, isNull, ne, notInArray, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { elevated, onlyRow, type Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import { changes } from "../../lib/audit.ts";
@@ -190,6 +202,20 @@ const SHARED = [
   ...PLACE,
   ...(["reference", "recipientName", "recipientPhone", "recipientPhone2"] as const),
 ];
+
+/**
+ * من يعدّل طلباً أو يسلّم منه ينتظر من سبقه: كل منهم يقفل طرده ثم بقية طروده، فلو قفل اثنان طرديهما
+ * معاً لانتظر كل منهما الآخر. يُنادى قبل قفل الطرد. ولا ينتظره من يمسح: لا يقفل إلا طرده.
+ */
+export const waitForOrder = (tx: Tx, number: string) => waitForOrders(tx, [number]);
+
+/** لمن يغيّر طروداً من طلبات كثيرة: كلها أولاً وبترتيب واحد، فلا ينتظر اثنان أحدهما الآخر */
+export const waitForOrders = (tx: Tx, numbers: readonly string[]) =>
+  tx.execute(sql`with found as materialized (
+      select distinct
+        hashtextextended('order:' || coalesce(${shipments.orderNumber}, ${shipments.number}), 0) as key
+      from ${shipments} where ${inArray(shipments.number, [...numbers])} order by key)
+    select pg_advisory_xact_lock(key) from found`);
 
 /** ما تغيّر من بيانات الزبون في طرد يتغير في كل طرد من طلبه ما زال في طريقه إليه */
 export const shareWithOrder =

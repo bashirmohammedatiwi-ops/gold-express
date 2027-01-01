@@ -15,7 +15,7 @@ class SignOutButton extends ConsumerStatefulWidget {
 class _SignOutButtonState extends ConsumerState<SignOutButton> with Submitting {
   Future<void> _leave() => submit(() async {
     await ref.read(apiProvider).post('/merchant-app/auth/logout');
-    if (mounted) ref.invalidate(meProvider);
+    if (mounted) await ref.read(meProvider.notifier).again();
   });
 
   @override

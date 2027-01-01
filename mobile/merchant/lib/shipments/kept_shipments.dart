@@ -91,6 +91,16 @@ enum _Sent {
 class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   static const _storage = FlutterSecureStorage();
   static const _key = 'kept_shipments';
+
+  /// ما كُتب والمكان الأول مغلق. يعود إليه حين يُفتح
+  static const _besideKey = 'kept_shipments_beside';
+
+  /// يبقى ما كتبه على الشاشة، فيعيد. والحفظ فوق ما لا نراه يمحو طلباً آخر
+  static const _nowhere = ApiFailure(
+    0,
+    'phone_locked',
+    'لم يستطع هاتفك حفظ الطلب الآن. انتظر قليلاً ثم اضغط الحفظ مرة ثانية.',
+  );
   bool _isSending = false;
 
   /// ليست له جلسة تُرسل بها، ولم يخرج من عمله. تنتظر دخوله، ونسأل كل ساعة: قد يوقفه صاحب
@@ -110,17 +120,33 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
     return _readKept();
   }
 
-  /// ما لا يُقرأ، لأن الهاتف بدّل مفتاح التشفير أو كتبته نسخة أخرى، لا يمنع حفظ ما بعده
-  static Future<List<KeptShipment>> _readKept() async {
+  /// ما لا يفتحه الهاتف الآن. فشلٌ قد يزول، فلا يُكتب فوق ما فيه ولا يُحذف
+  Set<String> _locked = {};
+
+  Future<List<KeptShipment>> _readKept() async {
+    final main = await _readAt(_key);
+    final beside = await _readAt(_besideKey);
+    _locked = {if (main == null) _key, if (beside == null) _besideKey};
+    return _joined(main ?? const [], beside ?? const []);
+  }
+
+  /// null: لم يفتحه الهاتف. وما كتبته نسخة أخرى ولا نفهمه لا يمنع حفظ ما بعده
+  static Future<List<KeptShipment>?> _readAt(String key) async {
     try {
-      final saved = await _storage.read(key: _key);
+      final saved = await _storage.read(key: key);
       return [for (final one in jsonDecode(saved ?? '[]') as List) ?_kept(one)];
     } on PlatformException {
-      return const [];
+      return null;
     } on FormatException {
       return const [];
     }
   }
+
+  static List<KeptShipment> _joined(List<KeptShipment> first, List<KeptShipment> second) => [
+    for (final one in first)
+      if (!second.any((other) => other.requestId == one.requestId)) one,
+    ...second,
+  ];
 
   static KeptShipment? _kept(Object? one) {
     try {
@@ -132,7 +158,20 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   /// المصححة تحل محل نفسها
   Future<void> keep(KeptShipment kept) => _write((all) => [..._without(all, kept.requestId), kept]);
-  Future<void> drop(String requestId) => _write((all) => _without(all, requestId).toList());
+
+  /// ما أُرسل مباشرة لم يُحفظ، فلا يُفتح له شيء
+  Future<void> drop(String requestId) async {
+    if (!(await future).any((one) => one.requestId == requestId)) return;
+    await _write((all) => _without(all, requestId).toList());
+  }
+
+  /// هل يُرسل الآن ما يكتبه [memberId]؟ فُتح تطبيقه من الهاتف، فنتأكد أولاً أنه ما زال هو
+  Future<bool> mayPost(int memberId) async {
+    if (ref.read(serverAnsweredProvider)) return true;
+    await ref.read(meProvider.notifier).confirm();
+    return ref.read(serverAnsweredProvider) &&
+        ref.read(meProvider).value?.current?.memberId == memberId;
+  }
 
   /// ترسل ما ينتظر بترتيب كتابته. ترجع true إذا وصل شيء منها
   Future<bool> send() async {
@@ -153,6 +192,9 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
             return isAnySent;
         }
       }
+    } on ApiFailure {
+      // أُغلقت الخزنة في الطريق. ما أُرسل ولم يُحذف يعرفه السيرفر برقمه إذا عاد
+      return isAnySent;
     } finally {
       _isSending = false;
     }
@@ -161,6 +203,7 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<_Sent> _send(KeptShipment one) async {
     final me = ref.read(meProvider);
+    if (!ref.read(serverAnsweredProvider)) return _Sent.noConnection;
     // لم نعرف بعد من دخل. ومن يدخل الآن ما زال الجواب القديم «لا أحد» ظاهراً حتى يصل الجديد
     if (me.isLoading || !me.hasValue) return _Sent.noConnection;
     if (me.value?.current?.memberId != one.memberId) return _toOwner(one, null);
@@ -217,8 +260,13 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<void> _write(List<KeptShipment> Function(List<KeptShipment> all) change) {
     final turn = _lastWrite.then((_) async {
-      final all = change(await future);
-      await _storage.write(key: _key, value: jsonEncode(all));
+      var all = await future;
+      if (_locked.isNotEmpty) all = _joined(await _readKept(), all);
+      final place = [_key, _besideKey].where((key) => !_locked.contains(key)).firstOrNull;
+      if (place == null) throw _nowhere;
+      all = change(all);
+      await _storage.write(key: place, value: jsonEncode(all));
+      if (place == _key && !_locked.contains(_besideKey)) await _storage.delete(key: _besideKey);
       state = AsyncData(all);
     });
     _lastWrite = turn.catchError((_) {});

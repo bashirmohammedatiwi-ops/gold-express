@@ -4,7 +4,7 @@ import { and, eq, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.ts";
 import { shipments } from "../../db/schema/index.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
-import type { ShipmentRow } from "../shipments/shipment-row.ts";
+import { IN_CARRIER_LIST, type ShipmentRow } from "../shipments/shipment-row.ts";
 
 /** ما يحسب من حمله: ما يبقى معه، وما وُزع عليه */
 export const loadOf = ({ held, mustReturn, planned }: CourierRow): number =>
@@ -12,7 +12,7 @@ export const loadOf = ({ held, mustReturn, planned }: CourierRow): number =>
 export const roomOf = (courier: CourierRow): number => Math.max(0, courier.load - loadOf(courier));
 export const isWorking = ({ isActive, onLeave }: CourierRow): boolean => isActive && !onLeave;
 
-/** في المخزن، وتُسلَّم من هذا الفرع في هذا اليوم أو قبله، وليست في كيس */
+/** في المخزن، وتُسلَّم من هذا الفرع في هذا اليوم أو قبله، وليست في كيس ولا في قائمة شركة توصيل */
 export const readyIn = (branchId: number, day: string): SQL | undefined =>
   and(
     eq(shipments.currentBranchId, branchId),
@@ -20,6 +20,7 @@ export const readyIn = (branchId: number, day: string): SQL | undefined =>
     eq(shipments.direction, "forward"),
     eq(shipments.destinationBranchId, branchId),
     isNull(shipments.bagId),
+    sql`not ${IN_CARRIER_LIST}`,
     or(isNull(shipments.postponedTo), lte(shipments.postponedTo, day)),
   );
 

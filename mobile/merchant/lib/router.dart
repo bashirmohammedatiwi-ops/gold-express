@@ -67,6 +67,8 @@ import 'uploads/uploads_screen.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final behindGate = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    // رابط من البوابة لا شاشة له هنا يفتح أول عمله، لا صفحة خطأ
+    onException: (_, _, router) => router.go('/'),
     // «/» وكل قسم ليس من عمله تنتهي عند أول شاشة في عمله، لا عند رفض لا مخرج منه
     redirect: (context, state) {
       final now = ref.read(meProvider).value?.current;
@@ -202,6 +204,8 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
         parentNavigatorKey: over,
         builder: (context, state) => const PrepareScreen(),
       ),
+      // رابط من البوابة، واسمها هناك غير اسمها هنا
+      GoRoute(path: 'new', redirect: (_, _) => Section.add.path),
       GoRoute(
         // رابط من نسخة سابقة: البحث صار في «الطلبات» نفسها
         path: 'search',

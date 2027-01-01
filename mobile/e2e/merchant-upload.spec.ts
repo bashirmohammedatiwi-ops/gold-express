@@ -31,9 +31,9 @@ test("مدير المتجر يرفع ملفه، فيُنشأ الصحيح ويع
   await page.mouse.wheel(0, 2000);
   await manager.shot("upload-columns");
 
-  await manager.tap("أنشئ الجاهزة: 3");
-  await expect(page.getByRole("button", { name: /أُنشئت/ })).toBeVisible();
+  await manager.tap("أضف الجاهزة: 3");
+  await expect(page.getByRole("button", { name: /أُضيفت/ })).toBeVisible();
   await manager.shot("upload-done");
-  await manager.tap(/أُنشئت/);
+  await manager.tap(/أُضيفت/);
   await expect(page.getByRole("button", { name: /نور سالم/ }).first()).toBeVisible();
 });

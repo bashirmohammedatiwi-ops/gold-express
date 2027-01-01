@@ -27,6 +27,7 @@ import {
 import { PARCEL_SIZES } from "./merchant-presets.ts";
 import { phoneCode } from "./merchant-team.ts";
 import { ownSiblingSchema, parcelPlaceSchema } from "./order-parcels.ts";
+import { DUE_PLACES } from "./payouts.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
 import { addParcelBody, LABELS_AT_ONCE, shipmentCreateBody } from "./shipments.ts";
 
@@ -223,6 +224,11 @@ const ownBackSchema = z.object({
   owed: z.number().int().nullable(),
   isCharged: z.boolean(),
 });
+const ownShipmentDueSchema = z.object({
+  place: z.enum(DUE_PLACES),
+  /** الكشف الذي هو فيه، أو دُفع فيه */
+  payoutId: id.nullable(),
+});
 export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   channelId: id.nullable(),
   channelName: z.string().nullable(),
@@ -262,6 +268,8 @@ export const ownShipmentSchema = ownShipmentSummarySchema.extend({
   amount: ownAmountSchema,
   /** لما يرجع إليه أو رجع: لماذا، وكم عليه. null لغيره */
   back: ownBackSchema.nullable(),
+  /** أين مال ما وصل، كما في صفحة المال. null قبل أن يصل، ولمن لا يرى المال، ولمن يستلم غيره ماله */
+  due: ownShipmentDueSchema.nullable(),
 });
 export type OwnShipment = z.infer<typeof ownShipmentSchema>;
 

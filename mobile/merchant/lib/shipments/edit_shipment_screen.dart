@@ -9,6 +9,7 @@ import '../new_shipment/details_card.dart';
 import '../new_shipment/goods_card.dart';
 import 'form_fields.dart';
 import 'form_spots.dart';
+import 'leave_writing.dart';
 import 'order_screen.dart';
 import 'shipment_data.dart';
 import 'shipment_form.dart';
@@ -52,6 +53,13 @@ class _Edit extends ConsumerStatefulWidget {
 
 class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
   late final _form = ShipmentForm.of(widget.shipment, widget.areas);
+  late final String _before;
+
+  @override
+  void initState() {
+    super.initState();
+    _before = _form.written;
+  }
 
   @override
   void dispose() {
@@ -83,32 +91,51 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
     backToOrders(context);
   }
 
+  /// زر الشاشة وزر الهاتف. والحفظ الجاري يرجع به وحده
+  Future<void> _leave() async {
+    if (isBusy) return;
+    final leaves =
+        _form.written == _before ||
+        await leavesWriting(
+          context,
+          title: 'تترك ما عدّلته؟',
+          text: 'لم تحفظ التعديل، ويبقى الطلب كما كان.',
+          stay: 'أكمل التعديل',
+          leave: 'اتركه بلا حفظ',
+        );
+    if (leaves && mounted) backToOrders(context);
+  }
+
   void _redraw() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
     _form.fee = watchFee(ref, storeId: _form.storeId, area: _form.area);
-    return AppScreen(
-      title: 'تعديل الطلب',
-      subtitle: 'لم يأخذه المندوب بعد، فتعدّل ما تريد',
-      onBack: () => backToOrders(context),
-      footer: [
-        ?failureNotice,
-        if (_tried && _form.problems.isNotEmpty) Missing(missingText(_form.problems.length)),
-        AppButton(
-          'احفظ التعديل',
-          icon: LucideIcons.check,
-          kind: ButtonKind.gold,
-          isBusy: isBusy,
-          onPressed: _save,
-        ),
-      ],
-      children: [
-        CustomerCard(_form, errorOf: _errorOf, spot: spot, looksUp: false, onChanged: _redraw),
-        GoodsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
-        AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
-        DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
-      ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
+      child: AppScreen(
+        title: 'تعديل الطلب',
+        subtitle: 'لم يأخذه المندوب بعد، فتعدّل ما تريد',
+        onBack: _leave,
+        footer: [
+          ?failureNotice,
+          if (_tried && _form.problems.isNotEmpty) Missing(missingText(_form.problems.length)),
+          AppButton(
+            'احفظ التعديل',
+            icon: LucideIcons.check,
+            kind: ButtonKind.gold,
+            isBusy: isBusy,
+            onPressed: _save,
+          ),
+        ],
+        children: [
+          CustomerCard(_form, errorOf: _errorOf, spot: spot, looksUp: false, onChanged: _redraw),
+          GoodsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
+          AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
+          DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
+        ],
+      ),
     );
   }
 }

@@ -50,7 +50,7 @@ import {
 } from "./operation-effects.ts";
 import { assertInput, feePaidWith } from "./operation-input.ts";
 import { operatorOf } from "./operator.ts";
-import { leaveOrderFee, takeOrderFee } from "./order-parcels.ts";
+import { leaveOrderFee, takeOrderFee, waitForOrder } from "./order-parcels.ts";
 import { rejoin, splitOff } from "./parts.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
@@ -154,6 +154,8 @@ export class OperationsService {
     if (await claimRequest(tx, { actorId: actor.id }, { id: requestId, operation, number })) {
       return resultOf(await lockShipment(tx, actor, number));
     }
+    // يأخذ الأجرة من طرد آخر، ومن يعدّل ذاك يعود إلى هذا
+    if (DELIVERS.includes(operation)) await waitForOrder(tx, number);
     const row = await lockShipment(tx, actor, number);
     const after = await this.apply(tx, actor, row, input, courierId);
     await completeRequest(tx, requestId, row.id);

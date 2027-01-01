@@ -166,7 +166,7 @@ class _OpenRequestState extends ConsumerState<OpenRequest> with Submitting {
                 'ألغِه',
                 kind: ButtonKind.plain,
                 isBusy: isBusy,
-                onPressed: () => _answer('cancel'),
+                onPressed: _askCancel,
               ),
             ),
           ],

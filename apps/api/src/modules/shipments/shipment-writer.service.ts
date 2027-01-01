@@ -29,7 +29,7 @@ import {
   senderOf,
 } from "./new-shipment.ts";
 import { operatorOf } from "./operator.ts";
-import { insertParcels, type OrderPlace, pricedInOrder } from "./order-parcels.ts";
+import { insertParcels, type OrderPlace, pricedInOrder, waitForOrder } from "./order-parcels.ts";
 import { claimRequest, completeRequest } from "./requests.ts";
 import {
   forTimeline,
@@ -226,6 +226,7 @@ export class ShipmentWriter {
     meta: RequestMeta,
   ) {
     return this.#db.asActor(actor, async (tx) => {
+      await waitForOrder(tx, number);
       const row = await lockShipment(tx, actor, number);
       const mode = editable(await operatorOf(tx, actor), row);
       const { areaChange, ...fields } = input;

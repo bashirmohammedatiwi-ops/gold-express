@@ -101,9 +101,9 @@ void main() {
     expect(find.text('و1 غيرها'), findsOneWidget);
     expect(find.byTooltip('تنزيل'), findsOneWidget);
 
-    await tap(tester, 'أنشئ الجاهزة: 3');
+    await tap(tester, 'أضف الجاهزة: 3');
     expect(created, 3);
-    expect(find.text('أُنشئت: 3'), findsOneWidget);
+    expect(find.text('أُضيفت: 3'), findsOneWidget);
     expect(find.text('اطبعها واطلب المندوب'), findsOneWidget);
   });
 
@@ -120,9 +120,9 @@ void main() {
       },
     });
     await send(tester, server);
-    await tap(tester, 'أنشئ الجاهزة: 3');
+    await tap(tester, 'أضف الجاهزة: 3');
     expect(find.text('السيرفر مشغول'), findsOneWidget);
-    expect(find.text('أُنشئت: 1'), findsOneWidget);
+    expect(find.text('أُضيفت: 1'), findsOneWidget);
     await tap(tester, 'أكمل الباقي: 2');
     expect(created, 3);
   });
@@ -148,7 +148,7 @@ void main() {
       },
     );
     await send(tester, server);
-    expect(find.textContaining('أنشئ'), findsNothing);
+    expect(find.textContaining('أضف'), findsNothing);
     await tap(tester, 'اختر عموده');
     await tap(tester, 'حساب');
     expect(server.lastTo('PUT /shipment-uploads/3/columns'), {
@@ -159,7 +159,7 @@ void main() {
       ],
       'inThousands': false,
     });
-    expect(find.text('أنشئ الجاهزة: 3'), findsOneWidget);
+    expect(find.text('أضف الجاهزة: 3'), findsOneWidget);
   });
 
   testWidgets('المكررة لا تُنشأ حتى يقول نعم', (tester) async {
@@ -177,9 +177,9 @@ void main() {
       },
     );
     await send(tester, server);
-    expect(find.text('أنشئ الجاهزة: 3'), findsOneWidget);
-    await tap(tester, 'أنشئ المكررة أيضاً: 2');
-    await tap(tester, 'أنشئ الجاهزة: 5');
+    expect(find.text('أضف الجاهزة: 3'), findsOneWidget);
+    await tap(tester, 'أضف المكررة أيضاً: 2');
+    await tap(tester, 'أضف الجاهزة: 5');
     // وافق مرة على ما رآه، والطلب الثاني يكمل الباقي وحده
     expect(server.allTo('POST /shipment-uploads/3/create'), [
       {'withDoubtful': true},

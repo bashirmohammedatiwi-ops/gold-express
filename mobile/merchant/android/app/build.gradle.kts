@@ -7,11 +7,19 @@ plugins {
 }
 
 /** كما كُتب عند البناء: --dart-define=TRAINING=true */
-val isTraining =
+val defines =
     (findProperty("dart-defines") as String?)
         .orEmpty()
         .split(",")
-        .any { String(Base64.getDecoder().decode(it)) == "TRAINING=true" }
+        .map { String(Base64.getDecoder().decode(it)) }
+val isTraining = "TRAINING=true" in defines
+
+/** بوابة التاجر، وروابط طلباتها تُفتح هنا: --dart-define=PORTAL=https://... بلا عنوان لا يُفتح رابط */
+val portalHost =
+    defines
+        .firstOrNull { it.startsWith("PORTAL=https://") }
+        ?.removePrefix("PORTAL=https://")
+        ?: "portal.invalid"
 
 android {
     namespace = "com.dahabexpress.merchant"
@@ -30,6 +38,7 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["appLabel"] = "ذهب اكسبرس للتجار"
+        manifestPlaceholders["portalHost"] = portalHost
         // نسخة التدريب تطبيق آخر على الهاتف، فلا تحل محل الحقيقية ولا تختلط بها
         if (isTraining) {
             applicationIdSuffix = ".training"

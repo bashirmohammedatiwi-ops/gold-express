@@ -2,13 +2,13 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/me.dart';
+import '../store/kept_reads.dart';
+import '../store/phone_store.dart';
 
 /// بضاعته المحفوظة. يقرؤها الطلب الجديد أيضاً، فلا تُسأل مرة ثانية لكل طلب
-final ownGoodsProvider = FutureProvider<List<OwnGood>>((ref) async {
-  ref.watch(workplaceProvider);
-  final goods = await ref.read(apiProvider).getList('/merchant-app/goods');
-  return goods.map(OwnGood.fromJson).toList();
-});
+final ownGoodsProvider = FutureProvider<List<OwnGood>>(
+  (ref) => ref.listOrKept(KeptList.goods, '/merchant-app/goods', OwnGood.fromJson),
+);
 
 final ownStoresProvider = FutureProvider.autoDispose<List<OwnStore>>((ref) async {
   ref.watch(workplaceProvider);

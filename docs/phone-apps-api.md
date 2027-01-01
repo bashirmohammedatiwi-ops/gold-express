@@ -48,7 +48,7 @@
 | الدخول، ونسيت كلمتي، وتفعيل الحساب                 | `/login`، `/forgot`، `/activation`                                | `GET merchant-app/auth`، `POST merchant-app/auth/login`، `POST merchant-app/auth/code`، `POST merchant-app/auth/password`، `GET merchant-app/activation`، `POST merchant-app/auth/logout`                                                                                                                                                                                                 |
 | اختيار مكان العمل، وقبول دعوة فريق                 | `/place`                                                          | `GET merchant-app/me`، `POST merchant-app/place`، `POST merchant-app/invites/accept`                                                                                                                                                                                                                                                                                                      |
 | الرئيسية: أين الطلبات، ثم ما يحتاجني               | `/home`، `needs`                                                  | `GET merchant-app/shipment-counts`، `GET merchant-app/handover-work`، `GET merchant-app/money`، `GET merchant-app/amounts`، `POST merchant-app/amounts/{}/answer`، `GET merchant-app/late-shipments`، `POST merchant-app/late-shipments/{}/create`، `POST merchant-app/late-shipments/{}/delete`                                                                                          |
-| طلب جديد في شاشة واحدة، وما بعد حفظه               | `/new`                                                            | `GET merchant-app/areas`، `POST merchant-app/quote`، `GET merchant-app/goods`، `GET merchant-app/presets`، `POST merchant-app/shipments`، `POST merchant-app/late-shipments`، `POST merchant-app/message-reading`، `GET merchant-app/customers`، `POST merchant-app/customer-lookups`، `POST merchant-app/customer-lookups/{}/acceptance`                                                 |
+| طلب جديد في شاشة واحدة، وما بعد حفظه               | `/new`                                                            | `GET merchant-app/areas`، `POST merchant-app/quote`، `GET merchant-app/fees`، `GET merchant-app/goods`، `GET merchant-app/presets`، `POST merchant-app/shipments`، `POST merchant-app/late-shipments`، `POST merchant-app/message-reading`، `GET merchant-app/customers`، `POST merchant-app/customer-lookups`، `POST merchant-app/customer-lookups/{}/acceptance`                        |
 | ملصق مطبوع من قبل يُربط بطلب جديد                   | `/new`، «تفاصيل إضافية»                                           | `POST merchant-app/blank-labels/check`، `POST merchant-app/blank-labels/shipments`                                                                                                                                                                                                                                                                                                        |
 | الملصقات: قياس الورق، وما طُبع منها                 | `/print`                                                          | `GET merchant-app/labels`، `POST merchant-app/labels/printed`                                                                                                                                                                                                                                                                                                                             |
 | للمندوب: ملصقاته، وموعده، والعد، وما يبقى عندي     | `/hand`، `count`                                                  | `GET merchant-app/handover-work`، `GET merchant-app/shipments`، `GET merchant-app/ready-parcels`، `POST merchant-app/pickups`، `PUT merchant-app/pickups/{}`، `POST merchant-app/pickups/{}/cancel`، `POST merchant-app/hold-back`، `POST merchant-app/pickup-checks/{}`                                                                                                                  |
@@ -297,15 +297,16 @@
 
 ### `src/modules/merchant-business/merchant-business.test.ts`
 
-| المسار                                | الاختبار                                                               |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `GET exports/my-customers`            | كل زبون مرة عند آخر طلب له، بأعداد طلباته من هذا التاجر وحده          |
-| `GET exports/my-prices`               | سعر متجر وحده، وموظف لا يرى الأجرة لا يراه، والتاجر الآخر يرى سعره هو     |
-| `GET exports/my-report`               | ما أُضيف في هذه الأيام وما صار به، والراجع بأسبابه، والمال لما وصل وحده |
-| `GET merchant-app/customer-list`      | الصفحات لا تكرر زبوناً ولا تنساه                                         |
-| `GET merchant-app/prices`             | سعر متجر وحده، وموظف لا يرى الأجرة لا يراه، والتاجر الآخر يرى سعره هو     |
-| `GET merchant-app/report`             | أيام معكوسة أو أطول من ثلاثة أشهر مرفوضة، والمحاسب عمله الكشوف         |
-| `POST merchant-app/customer-removals` | موظف متجر يرى زبائن متجره، ومن حذفه التاجر لا يعود إلا بطلب جديد        |
+| المسار                                | الاختبار                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET exports/my-customers`            | كل زبون مرة عند آخر طلب له، بأعداد طلباته من هذا التاجر وحده                   |
+| `GET exports/my-prices`               | سعر متجر وحده، وموظف لا يرى الأجرة لا يراه، والتاجر الآخر يرى سعره هو              |
+| `GET exports/my-report`               | ما أُضيف في هذه الأيام وما صار به، والراجع بأسبابه، والمال لما وصل وحده          |
+| `GET merchant-app/customer-list`      | الصفحات لا تكرر زبوناً ولا تنساه                                                  |
+| `GET merchant-app/fees`               | أجرة كل منطقة كما يحسبها الطلب، ليحملها الهاتف. ولا تصل من لا يراها ولا تاجراً آخر |
+| `GET merchant-app/prices`             | سعر متجر وحده، وموظف لا يرى الأجرة لا يراه، والتاجر الآخر يرى سعره هو              |
+| `GET merchant-app/report`             | أيام معكوسة أو أطول من ثلاثة أشهر مرفوضة، والمحاسب عمله الكشوف                  |
+| `POST merchant-app/customer-removals` | موظف متجر يرى زبائن متجره، ومن حذفه التاجر لا يعود إلا بطلب جديد                 |
 
 ### `src/modules/merchant-help/merchant-help.test.ts`
 

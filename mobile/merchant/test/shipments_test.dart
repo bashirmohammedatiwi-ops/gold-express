@@ -357,6 +357,11 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       answers['GET /me'] = noConnection;
       await open(tester, FakeServer(answers));
+      expect(find.text('تنتظر الإنترنت: 1'), findsOneWidget);
+      // نسخة سابقة لم تحفظ حسابه، فلا يُفتح له شيء حتى يجيب السيرفر
+      await tester.pumpWidget(const SizedBox());
+      await const FlutterSecureStorage().delete(key: 'kept_account');
+      await open(tester, FakeServer(answers));
       expect(find.textContaining('طلبات لم تُرسل بعد: 1'), findsOneWidget);
     });
 
