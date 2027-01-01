@@ -31,13 +31,19 @@ update shipments s set holder_user_id = t.driver_id, holder_name = t.driver_name
 from trip_shipments l join trips t on t.id = l.trip_id where l.shipment_id = s.id;
 
 -- مسار لكل فرعين بينهما رحلات، ذهاباً ورجوعاً، والنجف أولاً: منها نجرب المسار الذي تحمله حافلة،
--- وعدد الرحلات وحده يتغير مع يوم التجربة. وآخر اثنين بلا مسار، فتظهر رحلتهما بلا كلفة
-with ways as (
+-- وعدد الرحلات وحده يتغير مع يوم التجربة وساعتها. وقد لا تكون للنجف رحلة في الطريق، فلها مسار مع
+-- البصرة في كل حال. وآخر اثنين بلا مسار، فتظهر رحلتهما بلا كلفة
+with linked as (
+  select from_branch_id, to_branch_id, 1 as trip from trips
+  union all
+  select f.id, o.id, null from branches f, branches o
+  where f.name = 'فرع النجف' and o.name = 'فرع البصرة'
+), ways as (
   select least(from_branch_id, to_branch_id) as a, greatest(from_branch_id, to_branch_id) as b,
     row_number() over (
-      order by bool_or(f.name = 'فرع النجف' or o.name = 'فرع النجف') desc, count(*) desc, 1, 2
+      order by bool_or(f.name = 'فرع النجف' or o.name = 'فرع النجف') desc, count(trip) desc, 1, 2
     ) as n, count(*) over () as last
-  from trips join branches f on f.id = from_branch_id join branches o on o.id = to_branch_id
+  from linked join branches f on f.id = from_branch_id join branches o on o.id = to_branch_id
   group by 1, 2
 )
 insert into branch_routes (from_branch_id, to_branch_id, carried_by, hauler_name, driver_id,
