@@ -19,6 +19,8 @@ x-settings: &settings
   TRUST_PROXY: uniquelocal
   DATABASE_URL: postgres://dahab_app:${APP_PASSWORD}@pooler:6432/dahab
   SECRETS_KEY: ${SECRETS_KEY}
+  # فارغ إلا في شهر تبديل المفتاح
+  SECRETS_KEY_OLD: ${SECRETS_KEY_OLD:-}
   BUCKET_URL: ${BUCKET_URL}
   BUCKET_REGION: ${BUCKET_REGION}
   BUCKET_KEY_ID: ${BUCKET_KEY_ID}
@@ -26,8 +28,10 @@ x-settings: &settings
   MESSAGES: ${MESSAGES}
   MESSAGES_KEY: ${MESSAGES_KEY}
   MESSAGES_SENDER: ${MESSAGES_SENDER}
-  PUSH: ${PUSH}
-  PUSH_KEY: ${PUSH_KEY}
+  PUSH: ${PUSH:-}
+  PUSH_KEY: ${PUSH_KEY:-}
+  ASSISTANT: ${ASSISTANT:-}
+  ASSISTANT_KEY: ${ASSISTANT_KEY:-}
   APP_OLDEST: ${APP_OLDEST}
   APP_NEWEST: ${APP_NEWEST}
   APP_URL: ${APP_URL}

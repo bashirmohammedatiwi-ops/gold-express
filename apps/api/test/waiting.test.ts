@@ -49,6 +49,22 @@ test("إعدادات السيرفر: الخادم الحقيقي يبدأ بلا
   for (const name of settings) expect([undefined, "off"], name).toContain(fresh[name]);
 });
 
+test("ما يُكتب في .env يصل السيرفر: كل إعداد في الجدول يمرره ملف التشغيل وله سطر في المثال", () => {
+  const production = new URL("../../../deploy/production/", import.meta.url);
+  const passed = readFileSync(new URL("compose.yml", production), "utf8");
+  const example = readFileSync(new URL("settings.example", production), "utf8");
+  const named = [...section.matchAll(/`([A-Z][A-Z_]+)(?:=[^`]*)?`/g)].flatMap(
+    ([, name]) => name ?? [],
+  );
+  expect(named).toContain("ASSISTANT_KEY");
+  // بدونه يقفل تبديل المفتاح كل الموظفين خارج النظام
+  for (const name of [...named, "SECRETS_KEY_OLD"]) {
+    expect(passed, name).toMatch(new RegExp(`^ +${name}: `, "m"));
+    // عنوان البوابة يُكتب اسماً بلا https
+    expect(example, name).toMatch(new RegExp(`^${name.replace("_ORIGIN", "")}=`, "m"));
+  }
+});
+
 test("الأقسام الاختيارية كلها في الجدول، ولا يعمل واحد منها في شركة جديدة", async () => {
   const optional = MODULES.flatMap(({ optional: about }) => about?.label ?? []);
   expect(modules.toSorted()).toEqual(optional.toSorted());
