@@ -95,11 +95,22 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   /// ما عنده ينتظر خطوة واحدة، ومكانها «للمندوب»
   Widget? _toHand(MemberNow now) {
     if (!Section.hand.isFor(now)) return null;
+    final work = ref.watch(handoverWorkProvider).value;
     final places = [
-      for (final place in ref.watch(handoverWorkProvider).value?.places ?? const <OwnPickupPlace>[])
+      for (final place in work?.places ?? const <OwnPickupPlace>[])
         if (place.ready > 0) place,
     ];
-    if (places.isEmpty) return null;
+    if (work == null || places.isEmpty) return null;
+    // المندوب واقف عنده، فتأكيد العدد قبل تجهيز غيره
+    final counted = places.where((place) => countsAt(work, place).isNotEmpty).firstOrNull;
+    if (counted != null) {
+      return AppButton(
+        'أكّد العدد وسلّم',
+        icon: LucideIcons.check,
+        kind: ButtonKind.gold,
+        onPressed: () => context.go(handPath(counted.storeId)),
+      );
+    }
     final waiting = places.where((place) => place.pickup == null).firstOrNull;
     return AppButton(
       waiting == null ? 'افتح موعد المندوب' : 'جهّزها للمندوب',

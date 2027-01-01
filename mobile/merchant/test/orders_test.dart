@@ -42,6 +42,18 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
   }
 
+  testWidgets('المندوب واقف عنده: زر الطلبات يؤكد العدد، لا يبدأ التجهيز من جديد', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(),
+      'GET /handover-work': (_) => handoverWork(places: [place()], confirms: [handoverRow()]),
+    });
+    await open(tester, server);
+    await tap(tester, 'الطلبات');
+    expect(find.text('جهّزها للمندوب'), findsNothing);
+    await tap(tester, 'أكّد العدد وسلّم');
+    expect(find.text('المندوب عندك الآن'), findsWidgets);
+  });
+
   testWidgets('الطلبات بأماكنها: المكان والبحث يصلان السيرفر، والصفحة تعود إليهما', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => me(),
