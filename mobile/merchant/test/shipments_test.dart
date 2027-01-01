@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +49,20 @@ void main() {
         tabs,
         reason: job,
       );
+    }
+  });
+
+  testWidgets('رابط قسم ليس من عمله يرجعه إلى أوله، لا إلى رفض', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'packing', powers: ['shipments.read', 'shipments.handover']),
+    });
+    await open(tester, server);
+    for (final path in ['/money', '/new', '/home']) {
+      GoRouter.of(tester.element(find.byType(AppTabBar))).go(path);
+      await tester.pumpAndSettle();
+      expect(find.text('ليست لديك صلاحية'), findsNothing, reason: path);
+      expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).tabs.length, 3, reason: path);
+      expect(server.received.where((one) => one.$1 == 'GET /money'), isEmpty, reason: path);
     }
   });
 

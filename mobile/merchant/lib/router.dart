@@ -67,10 +67,13 @@ import 'uploads/uploads_screen.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final behindGate = GlobalKey<NavigatorState>();
   final router = GoRouter(
-    // «/» تنتهي دائماً عند أول شاشة في عمله
+    // «/» وكل قسم ليس من عمله تنتهي عند أول شاشة في عمله، لا عند رفض لا مخرج منه
     redirect: (context, state) {
       final now = ref.read(meProvider).value?.current;
-      return state.matchedLocation == '/' && now != null ? Section.firstFor(now).path : null;
+      if (now == null) return null;
+      final at = state.matchedLocation;
+      final isNotHis = Section.values.any((one) => one.path == at && !one.isFor(now));
+      return at == '/' || isNotHis ? Section.firstFor(now).path : null;
     },
     routes: [
       ShellRoute(
