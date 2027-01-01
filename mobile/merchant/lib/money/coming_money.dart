@@ -38,6 +38,7 @@ class ComingMoney extends ConsumerWidget {
           note: 'نخصمه من أول مال يصل',
           mark: const DiamondIcon(LucideIcons.minus, tone: Tone.bad),
           aside: _Amount(-owes),
+          onTap: () => context.go('/money/places/${DuePlace.available.code}'),
         ),
     ]);
   }

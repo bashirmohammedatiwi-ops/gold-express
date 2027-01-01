@@ -33,12 +33,15 @@ class PlaceScreen extends ConsumerWidget {
       OwnMoney(:final held) when place == DuePlace.held => held,
       _ => null,
     };
+    final isDebt = amount != null && amount < 0;
     return AppScreen(
       actions: const [WalletVisibility()],
-      title: placeTitles[place]?.$1 ?? 'المال',
-      subtitle: placeTitles[place]?.$2,
+      title: isDebt ? 'عليك' : placeTitles[place]?.$1 ?? 'المال',
+      subtitle: isDebt ? 'نخصمه من أول مال يصل' : placeTitles[place]?.$2,
       scrollBelow: amount != null,
-      below: amount == null ? null : HeroAmount(amount, label: 'الصافي لك'),
+      below: amount == null
+          ? null
+          : HeroAmount(amount, label: isDebt ? 'الباقي عليك' : 'الصافي لك'),
       onBack: () => context.go('/money'),
       onRefresh: () {
         ref.invalidate(ownMoneyProvider);

@@ -29,6 +29,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// المساعدة في «المزيد»، ومن له رئيسية يفتحه من رأسها
+  Future<void> openHelp(WidgetTester tester) async {
+    await tap(tester, 'المزيد');
+    await tap(tester, 'المساعدة');
+  }
+
+  /// صفحة الطلب من قائمة الطلبات
+  Future<void> openOrder(WidgetTester tester) async {
+    await tap(tester, 'الطلبات');
+    await tap(tester, 'مريم حسن');
+  }
+
   const attention = 'GET /tickets/attention';
 
   testWidgets('مركز المساعدة وحده يقرأ العد الكلي ويفتح الأقدم دون تكرار الطلبات', (tester) async {
@@ -52,15 +64,14 @@ void main() {
     });
     await open(tester, server, large: true);
     expect(server.allTo(attention), isEmpty);
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
+    await openHelp(tester);
     expect(server.allTo(attention), hasLength(1));
     expect(find.text('57'), findsOneWidget);
     expect(find.text('سؤال الفرع'), findsOneWidget);
     expect(find.text('مراجعة موعد'), findsOneWidget);
     expect(find.text('طلب حديث'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tap(tester, 'ننتظر ردك · افتح الطلب');
+    await tap(tester, 'ننتظر ردك · افتحها');
     expect(server.allTo('GET /tickets/8'), isNotEmpty);
     await tester.enterText(find.byType(TextField), 'أرجو اعتماد الموعد.');
     await tester.pump();
@@ -72,13 +83,13 @@ void main() {
     expect(server.allTo(attention).length, greaterThan(1));
     expect(find.text('سؤال الفرع'), findsNothing);
     expect(find.text('مراجعة موعد'), findsOneWidget);
-    expect(find.text('أجبنا عنه · راجع الجواب'), findsOneWidget);
-    final add = find.byTooltip('تذكرة جديدة لشحنة');
+    expect(find.text('أجبنا عنها · اقرأ الجواب'), findsOneWidget);
+    final add = find.byTooltip('مشكلة في طلب');
     await tester.ensureVisible(add);
     await tester.pumpAndSettle();
     await tester.tap(add);
     await tester.pumpAndSettle();
-    expect(find.text('أي شحنة؟'), findsOneWidget);
+    expect(find.text('أي طلب؟'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -95,13 +106,13 @@ void main() {
       'GET /tickets/31': (_) => first,
     });
     await open(tester, server);
-    await tap(tester, 'المساعدة');
-    await tap(tester, 'ننتظر ردك · افتح الطلب');
+    await openHelp(tester);
+    await tap(tester, 'ننتظر ردك · افتحها');
     waiting = false;
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     expect(server.allTo(attention).length, greaterThan(1));
-    expect(find.text('ننتظر ردك · افتح الطلب'), findsNothing);
+    expect(find.text('ننتظر ردك · افتحها'), findsNothing);
   });
 
   testWidgets('رفض عرض الطلبات يحجب البيانات حتى لو وصلت المعاينة', (tester) async {
@@ -115,11 +126,10 @@ void main() {
       'GET /tickets': (_) => const Refusal(403, 'forbidden', 'غير متاح'),
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
-    expect(find.text('تعذّر عرض طلباتك في الحساب الحالي.'), findsOneWidget);
-    expect(find.text('أين شحنتي'), findsNothing);
-    expect(find.text('ننتظر ردك · افتح الطلب'), findsNothing);
+    await openHelp(tester);
+    expect(find.text('تعذّر عرض رسائلك في الحساب الحالي.'), findsOneWidget);
+    expect(find.text('أين طلبي'), findsNothing);
+    expect(find.text('ننتظر ردك · افتحها'), findsNothing);
   });
 
   testWidgets('أسباب الشحنة بالترتيب وضمن العمل، ولا يظهر طلب لشحنة أخرى أو كشف', (tester) async {
@@ -137,23 +147,23 @@ void main() {
       'GET /tickets/31': (_) => ticket(status: 'waiting'),
     });
     await open(tester, server, large: true);
-    await tap(tester, 'مريم حسن');
+    await openOrder(tester);
     expect(server.allTo(path), isEmpty);
-    await tap(tester, 'عندي مشكلة');
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     expect(server.allTo(path), hasLength(1));
     expect(find.text('طلب بعيد'), findsNothing);
     expect(find.text('كشف بعيد'), findsNothing);
     expect(find.text('ننتظر ردك'), findsOneWidget);
     expect(find.text('ضاعت أو تأخرت'), findsNothing);
     expect(find.text('وصلت تالفة'), findsNothing);
-    expect(find.text('مبلغ الشحنة غير صحيح'), findsNothing);
-    expect(find.text('طلب آخر'), findsOneWidget);
+    expect(find.text('مبلغ الطلب غير صحيح'), findsNothing);
+    expect(find.text('شيء آخر'), findsOneWidget);
     expect(find.text('شكوى على شخص'), findsOneWidget);
     expect(tester.widgetList<ChoiceTile>(find.byType(ChoiceTile)).map((tile) => tile.label), [
-      'طلب آخر',
+      'شيء آخر',
       'شكوى على شخص',
     ]);
-    await tap(tester, 'أين شحنتي');
+    await tap(tester, 'أين طلبي');
     expect(find.textContaining('راجع سؤال الفريق'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -180,11 +190,11 @@ void main() {
       'GET /tickets/31': (_) => ticket(status: 'waiting'),
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
-    expect(find.text('تابع طلب 31'), findsOneWidget);
-    expect(find.text('تابع طلب 19'), findsNothing);
-    expect(find.text('تابع طلب 42'), findsNothing);
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
+    expect(find.text('تابع رسالة 31'), findsOneWidget);
+    expect(find.text('تابع رسالة 19'), findsNothing);
+    expect(find.text('تابع رسالة 42'), findsNothing);
     await tap(tester, 'ضاعت أو تأخرت');
     expect(find.textContaining('راجع سؤال الفريق'), findsOneWidget);
     expect(server.allTo('POST /tickets'), isEmpty);
@@ -203,8 +213,8 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     })..camera.add(TakenPhoto(pixel));
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'وصلت تالفة');
     expect(find.text('الصور المرفوعة: 0 من 2'), findsOneWidget);
     await tap(tester, 'صوّر');
@@ -218,12 +228,9 @@ void main() {
     expect(find.text('صوّر'), findsOneWidget);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
-    await tap(tester, 'طلب آخر');
-    await tap(tester, 'متى يُتوقع وصول الشحنة؟');
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      'متى يُتوقع وصول الشحنة؟',
-    );
+    await tap(tester, 'شيء آخر');
+    await tap(tester, 'متى يصل الطلب؟');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'متى يصل الطلب؟');
     await tester.enterText(find.byType(TextField), 'متى يصل الطلب إلى الزبون؟');
     await tester.pumpAndSettle();
     await tap(tester, 'أرسل المشكلة');
@@ -249,13 +256,13 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'طلبات هذه الشحنة');
-    expect(find.textContaining('لم نستلم هذه الشحنة'), findsOneWidget);
+    await openOrder(tester);
+    await tap(tester, 'رسائلك عن هذا الطلب');
+    expect(find.textContaining('لم نستلم هذا الطلب'), findsOneWidget);
     expect(tester.widgetList<ChoiceTile>(find.byType(ChoiceTile)).map((tile) => tile.label), [
-      'طلب آخر',
+      'شيء آخر',
     ]);
-    await tap(tester, 'طلب آخر');
+    await tap(tester, 'شيء آخر');
     expect(
       tester.widget<AppButton>(find.widgetWithText(AppButton, 'أرسل المشكلة')).onPressed,
       isNull,
@@ -269,7 +276,7 @@ void main() {
     expect(sent['text'], 'أريد تحديد موعد الاستلام');
     expect(sent['payoutId'], isNull);
     expect(sent['photoIds'], isEmpty);
-    expect(find.text('وصلنا طلبك'), findsOneWidget);
+    expect(find.text('وصلتنا رسالتك'), findsOneWidget);
   });
 
   testWidgets('عند ضياع الرد يحتفظ بالنص ومعرّف المحاولة ويعيدها باختيار الموظف', (tester) async {
@@ -284,8 +291,8 @@ void main() {
       'GET /tickets/31': (_) => ticket(),
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'ضاعت أو تأخرت');
     await tester.enterText(find.byType(TextField), 'لم تصل بعد');
     await tap(tester, 'أرسل المشكلة');
@@ -296,7 +303,7 @@ void main() {
     final attempts = server.allTo('POST /tickets');
     expect(attempts, hasLength(2));
     expect(attempts.first, attempts.last);
-    expect(find.text('وصلنا طلبك'), findsOneWidget);
+    expect(find.text('وصلتنا رسالتك'), findsOneWidget);
   });
 
   testWidgets('التغيّر قبل الإرسال يعيد عرض الأسباب المتاحة دون إرسال المسودة القديمة', (
@@ -316,14 +323,14 @@ void main() {
       },
     });
     await open(tester, server);
-    await tap(tester, 'مريم حسن');
-    await tap(tester, 'عندي مشكلة');
+    await openOrder(tester);
+    await tap(tester, 'عندي مشكلة في هذا الطلب');
     await tap(tester, 'ضاعت أو تأخرت');
     changed = true;
     await tap(tester, 'أرسل المشكلة');
     expect(server.allTo('POST /tickets'), isEmpty);
     expect(find.text('ضاعت أو تأخرت'), findsNothing);
-    expect(find.text('طلب آخر'), findsOneWidget);
+    expect(find.text('شيء آخر'), findsOneWidget);
     expect(server.allTo(path), hasLength(2));
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
@@ -345,23 +352,22 @@ void main() {
             ]),
     });
     await open(tester, server);
-    await tester.tap(find.byTooltip('المساعدة'));
-    await tester.pumpAndSettle();
-    await tap(tester, 'كل طلباتك');
+    await openHelp(tester);
+    await tap(tester, 'كل رسائلك');
     expect(find.byType(DownloadAction), findsOneWidget);
     await tap(tester, 'ننتظر ردك');
     expect(find.byType(DownloadAction), findsNothing);
-    expect(find.textContaining('المحمّلة فقط'), findsOneWidget);
+    expect(find.textContaining('نبحث فيما عرضناه وحده'), findsOneWidget);
     await tap(tester, 'عرض الأقدم');
     expect(server.queries['GET /tickets'], {'cursor': '31'});
     await tester.enterText(find.byType(TextField), '٢٦');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(find.textContaining('طلب 26'), findsOneWidget);
-    expect(find.textContaining('طلب 31'), findsNothing);
+    expect(find.textContaining('رسالة 26'), findsOneWidget);
+    expect(find.textContaining('رسالة 31'), findsNothing);
     await tester.tap(find.byTooltip('إلغاء التصفية'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('طلب 31'), findsOneWidget);
+    expect(find.textContaining('رسالة 31'), findsOneWidget);
     expect(find.byType(DownloadAction), findsOneWidget);
     expect(calls, 2);
   });

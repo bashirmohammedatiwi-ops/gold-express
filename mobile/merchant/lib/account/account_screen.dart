@@ -69,7 +69,7 @@ class AccountScreen extends ConsumerWidget {
         ]),
         if (now.isActivating)
           const Notice(
-            'سحب المال وفريقك وقواعد متجرك تُفتح بعد أن نتصل بك ونوافق.',
+            'سحب المال وموظفوك وقواعد متجرك تُفتح بعد أن نتصل بك ونوافق.',
             tone: Tone.warn,
           ),
         if (!now.isMerchantActive)

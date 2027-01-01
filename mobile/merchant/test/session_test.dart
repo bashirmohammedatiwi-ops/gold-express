@@ -30,7 +30,7 @@ void main() {
     expect(find.text('هذا الجهاز جديد على حسابك'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
-    expect(find.text('أين شحناتك الآن'), findsOneWidget);
+    expect(find.text('أين طلباتك الآن'), findsOneWidget);
     expect(server.lastTo('POST /auth/login')['phone'], '07700000001');
   });
 
@@ -101,8 +101,8 @@ void main() {
     await tester.tap(find.text('أقبل وأبدأ'));
     await tester.pumpAndSettle();
     expect(server.lastTo('POST /invites/accept'), {'memberId': 7});
-    expect(find.text('شحناتي'), findsOneWidget);
-    expect(find.text('فريقي'), findsNothing);
+    expect(find.text('الطلبات'), findsOneWidget);
+    expect(find.text('موظفوك'), findsNothing);
   });
 
   testWidgets('من أُوقف وهو داخل يعود إلى شاشة الدخول', (tester) async {
@@ -114,10 +114,11 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     isStopped = true;
-    await tester.tap(find.text('حسابي'));
+    await tester.tap(find.text('المزيد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('فريقي'));
+    await tester.ensureVisible(find.text('موظفوك'));
+    await tester.tap(find.text('موظفوك'));
     await tester.pumpAndSettle();
-    expect(find.text('شحناتك ومالك في مكان واحد.'), findsOneWidget);
+    expect(find.text('طلباتك ومالك في مكان واحد.'), findsOneWidget);
   });
 }

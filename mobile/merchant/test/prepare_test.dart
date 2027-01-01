@@ -3,6 +3,7 @@ import 'package:dahab_kit/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:merchant/shipments/orders_screen.dart';
 import 'package:merchant/shipments/prepare_screen.dart';
 import 'package:merchant/shipments/shipment_data.dart';
 
@@ -29,19 +30,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('المسح في المنتصف لا يفتح إنشاء شحنة، والرجوع يستعيد الرئيسية', (tester) async {
+  /// ما عنده بلا ملصق، ومنه يختار عدة
+  Future<void> choose(WidgetTester tester, String mark) async {
+    await tap(tester, 'الطلبات');
+    await tap(tester, mark);
+    await tap(tester, 'اختر عدة');
+  }
+
+  testWidgets('«طلب جديد» في منتصف الشريط، والمسح من رأس الطلبات لا يضيف طلباً', (tester) async {
     final server = FakeServer({'GET /me': (_) => me()});
     await open(tester, server);
     final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
-    expect(bar.tabs.map((tab) => tab.label), ['الرئيسية', 'المحفظة', 'التقارير', 'حسابي']);
-    final scanner = find.byType(BarDiamond);
-    expect(tester.getCenter(scanner).dx, 160);
-    await tester.tap(scanner);
+    expect(bar.tabs.map((tab) => tab.label), ['الرئيسية', 'الطلبات', 'للمندوب', 'المال']);
+    expect(tester.getCenter(find.byType(BarDiamond)).dx, 160);
+    await tap(tester, 'الطلبات');
+    await tester.tap(find.byTooltip('امسح ملصقاً'));
     await tester.pumpAndSettle();
     expect(find.text('أمام الكاميرا'), findsOneWidget);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
-    expect(find.text('إنشاء شحنة'), findsOneWidget);
+    expect(find.text('طلب جديد'), findsOneWidget);
     expect(server.allTo('POST /shipments'), isEmpty);
     expect(server.allTo('GET /report'), isEmpty);
   });
@@ -49,6 +57,8 @@ void main() {
   testWidgets('يختار وصلين من ثلاثة ولا يؤكد الطباعة حتى يوافق على رقميهما', (tester) async {
     final server = FakeServer({
       'GET /me': (_) => me(),
+      'GET /shipment-counts': (_) => shipmentCounts({'yours': 3, 'unprinted': 3}),
+      'GET /shipments/260000001': (_) => shipmentFile(),
       'GET /shipments': (_) => page([
         shipment(),
         shipment(number: '260000002', over: {'recipientName': 'كرار حيدر'}),
@@ -58,28 +68,32 @@ void main() {
       'POST /labels/printed': (_) => {'ok': true},
     });
     await open(tester, server);
-    await tap(tester, 'جاهز للطباعة');
+    await choose(tester, 'بلا ملصق 3');
     expect(server.queries['GET /shipments'], {
       'place': 'yours',
       'view': 'running',
       'mark': 'unprinted',
     });
-    await tap(tester, 'حدّد للطباعة أو التأجيل');
     await tap(tester, 'مريم حسن');
     await tap(tester, 'سعد علي');
-    await tap(tester, 'تجهيز المحدد (2)');
-    await tap(tester, 'اطبع المحدد');
-    await tap(tester, '10 × 10');
+    await tap(tester, 'ماذا تعمل بها؟ (2)');
+    await tap(tester, 'اطبع ملصقاتها');
+    expect(find.text('طباعة ملصقين'), findsOneWidget);
+    await tap(tester, 'ملصق 10×10');
+    await tap(tester, 'أرسل الملف لمن يطبعه');
     expect(server.queries['GET /labels'], {'numbers': '260000001,260000003', 'paper': 'square'});
     expect(find.text('لم يجهز الملف'), findsOneWidget);
     expect(server.allTo('POST /labels/printed'), isEmpty);
-    await tap(tester, 'تأكيد الطباعة');
+    await tester.tap(find.byTooltip('رجوع').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'ماذا تعمل بها؟ (2)');
+    await tap(tester, 'طبعتها من قبل');
     expect(find.text('260000001، 260000003'), findsOneWidget);
     await tap(tester, 'رجوع للاختيار');
     expect(server.allTo('POST /labels/printed'), isEmpty);
-    await tap(tester, 'تجهيز المحدد (2)');
-    await tap(tester, 'تأكيد الطباعة');
-    await tap(tester, 'أؤكد خروج الملصقات');
+    await tap(tester, 'ماذا تعمل بها؟ (2)');
+    await tap(tester, 'طبعتها من قبل');
+    await tap(tester, 'نعم، طُبعت كلها');
     expect(server.allTo('POST /labels/printed'), [
       {
         'numbers': ['260000001', '260000003'],
@@ -87,16 +101,17 @@ void main() {
     ]);
     expect(server.allTo('POST /hold-back'), isEmpty);
     expect(find.byType(PrepareScreen), findsNothing);
-    expect(find.text('جاهز للطباعة'), findsOneWidget);
+    expect(find.byType(OrdersScreen), findsOneWidget);
   });
 
   for (final held in [false, true]) {
     testWidgets(
-      'تغيير حالة التأجيل من ${held ? 'مؤجلة' : 'جاهزة'} بعد تأكيد واضح وإعادة المحاولة',
+      '${held ? 'يعيد ما أبقاه للمندوب' : 'يبقي طلباً عنده'} بعد تأكيد واضح وإعادة المحاولة',
       (tester) async {
         var rejected = true;
         final server = FakeServer({
           'GET /me': (_) => me(),
+          'GET /shipment-counts': (_) => shipmentCounts({'yours': 1, 'heldBack': held ? 1 : 0}),
           'GET /shipments': (_) => page([
             shipment(over: {'isHeldBack': held}),
           ]),
@@ -104,15 +119,14 @@ void main() {
               rejected ? const Refusal(409, 'in_handover', 'بدأ عدّ المندوب') : {'ok': true},
         });
         await open(tester, server);
-        await tap(tester, held ? 'مؤجلة عندك' : 'عندك');
-        await tap(tester, held ? 'حدّد لإعادة النقل' : 'حدّد للطباعة أو التأجيل');
+        await choose(tester, held ? 'أبقيتها عندك 1' : 'عندك');
         await tap(tester, 'حدّد المعروض');
         for (final first in [true, false]) {
           rejected = first;
-          await tap(tester, 'تجهيز المحدد (1)');
-          await tap(tester, held ? 'أعد للنقل' : 'أجّل النقل');
+          await tap(tester, 'ماذا تعمل بها؟ (1)');
+          await tap(tester, held ? 'أعدها للمندوب' : 'أبقها عندي');
           expect(server.allTo('POST /hold-back'), hasLength(first ? 0 : 1));
-          await tap(tester, held ? 'نعم، أعد للنقل' : 'نعم، أجّل النقل');
+          await tap(tester, held ? 'نعم، أعدها للمندوب' : 'نعم، أبقها عندي');
           if (first) expect(find.text('بدأ عدّ المندوب'), findsOneWidget);
         }
         expect(server.lastTo('POST /hold-back'), {
@@ -129,34 +143,33 @@ void main() {
     var rows = [shipment()];
     final server = FakeServer({'GET /me': (_) => me(), 'GET /shipments': (_) => page(rows)});
     await open(tester, server);
-    await tap(tester, 'جاهز للطباعة');
-    await tap(tester, 'حدّد للطباعة أو التأجيل');
+    await choose(tester, 'عندك');
     final container = ProviderScope.containerOf(
       tester.element(find.byType(PrepareScreen)),
       listen: false,
     );
     await tap(tester, 'حدّد المعروض');
-    await tap(tester, 'تجهيز المحدد (1)');
-    await tap(tester, 'تأكيد الطباعة');
+    await tap(tester, 'ماذا تعمل بها؟ (1)');
+    await tap(tester, 'طبعتها من قبل');
     rows = [shipment(number: '260000004')];
     container.invalidate(ordersProvider);
     await tester.pumpAndSettle();
-    await tap(tester, 'أؤكد خروج الملصقات');
+    await tap(tester, 'نعم، طُبعت كلها');
     expect(server.allTo('POST /labels/printed'), isEmpty);
-    expect(find.text('تجهيز المحدد (0)'), findsOneWidget);
+    expect(find.text('ماذا تعمل بها؟ (0)'), findsOneWidget);
   });
 
-  testWidgets('المطّلع لا يستطيع الطباعة ولا التأجيل من القائمة أو الأدوات', (tester) async {
-    final server = FakeServer({'GET /me': (_) => me(job: 'viewer', powers: const [])});
+  testWidgets('المطّلع يرى ما عنده ولا يطبع ولا يُبقي', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => me(job: 'viewer', powers: const []),
+      'GET /shipment-counts': (_) => shipmentCounts({'yours': 3, 'unprinted': 3}),
+    });
     await open(tester, server);
-    await tap(tester, 'كل الجارية');
-    await tap(tester, 'جاهز للطباعة');
-    expect(find.text('حدّد للطباعة أو التأجيل'), findsNothing);
-    await tap(tester, 'حسابي');
-    await tester.tap(find.byTooltip('أدوات المتجر'));
-    await tester.pumpAndSettle();
-    expect(find.text('جاهز للطباعة'), findsNothing);
-    expect(find.text('جاهز للنقل'), findsNothing);
+    await tap(tester, 'الطلبات');
+    await tap(tester, 'بلا ملصق 3');
+    expect(find.text('اختر عدة'), findsNothing);
+    expect(find.text('للمندوب'), findsNothing);
+    expect(find.text('جهّزها للمندوب'), findsNothing);
     expect(server.allTo('GET /labels'), isEmpty);
   });
 }

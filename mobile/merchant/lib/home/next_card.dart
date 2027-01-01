@@ -75,7 +75,7 @@ class _Here extends StatelessWidget {
     icon: const DiamondIcon(LucideIcons.bike, tone: Tone.warn),
     title: 'المندوب عندك الآن',
     note: [
-      '${count.courierName == null ? 'عدّ' : 'عدّ ${count.courierName}'} ${countOrders(count.count)}. تأكد من العدد وسلّمه.',
+      'عدّها ${count.courierName ?? 'المندوب'}: ${countOrders(count.count)}. تأكد من العدد وسلّمها.',
       ?count.storeName,
     ].join(' '),
     actions: [
@@ -140,7 +140,11 @@ class _Coming extends ConsumerWidget {
       title: pickupText(pickup),
       note: [
         if (pickup.missed case final missed?) 'زارك مندوب ولم يستلم: $missed.',
-        'يأخذ منك ${countOrders(place.ready)}${bare == 0 ? '، وكلها مطبوعة' : '، منها ${formatNumber(bare)} بلا ملصق'}.',
+        'جاهز له: ${countOrders(place.ready)}${bare == 0
+            ? ''
+            : place.ready == 1
+            ? '، بلا ملصق'
+            : '، منها ${formatNumber(bare)} بلا ملصق'}.',
         ?place.storeName,
       ].join(' '),
       actions: [

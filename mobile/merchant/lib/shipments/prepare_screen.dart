@@ -425,7 +425,7 @@ class _PrepareState extends ConsumerState<_Prepare> with Submitting {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (_searching)
-                Text('النتائج ${shown.length} من ${rows.length} محمّلة', style: Texts.body),
+                Text('النتائج ${shown.length} من ${rows.length} معروضة', style: Texts.body),
               if (shown.isNotEmpty && !_onlySelected)
                 AppButton(
                   clear
@@ -489,7 +489,7 @@ class _SelectionMeter extends StatelessWidget {
             if (store != null)
               Text(store!, style: Texts.small.copyWith(color: Palette.onHeroMuted)),
             Text(
-              'المحدد ${formatNumber(selected)} من ${formatNumber(total)} محمّلة',
+              'المحدد ${formatNumber(selected)} من ${formatNumber(total)} معروضة',
               style: Texts.strong.copyWith(color: Palette.onHero),
             ),
             LinearProgressIndicator(

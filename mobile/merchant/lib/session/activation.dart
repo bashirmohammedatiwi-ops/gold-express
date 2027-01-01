@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../tabs.dart';
 import 'me.dart';
 
 final _activationProvider = FutureProvider.autoDispose<OwnActivationPageNow?>((ref) async {
@@ -25,7 +26,7 @@ class ActivationHome extends ConsumerWidget {
     final activation = ref.watch(_activationProvider);
     return AppScreen(
       title: now.merchantName,
-      actions: [HeaderAction(LucideIcons.circleUserRound, 'حسابي', () => context.go('/account'))],
+      actions: [HeaderWord(Section.more.tab.label, () => context.go(Section.more.path))],
       onRefresh: () => ref.refresh(_activationProvider.future),
       footer: [
         AppButton(
@@ -35,7 +36,7 @@ class ActivationHome extends ConsumerWidget {
           onPressed: () => context.go('/new'),
         ),
         AppButton(
-          'عندي ملف Excel',
+          'ملف Excel',
           icon: LucideIcons.fileSpreadsheet,
           kind: ButtonKind.plain,
           onPressed: () => context.push('/uploads'),

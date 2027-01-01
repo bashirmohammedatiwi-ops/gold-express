@@ -114,8 +114,13 @@ class _SavedStepState extends ConsumerState<SavedStep> {
           AppCard(
             children: [PayLines(pays: order.codAmount, fee: order.fee, net: order.net)],
           ),
-        if (widget.entered.length > 1) ...[
-          SectionTitle('أضفتها الآن (${formatNumber(widget.entered.length)})', isOnHero: true),
+        if (widget.entered.isNotEmpty) ...[
+          SectionTitle(
+            widget.entered.length == 1
+                ? 'الطلب الذي أضفته'
+                : 'أضفتها الآن (${formatNumber(widget.entered.length)})',
+            isOnHero: true,
+          ),
           AppCard.rows([for (final one in widget.entered.take(_most)) SavedItem(one)]),
         ],
       ],

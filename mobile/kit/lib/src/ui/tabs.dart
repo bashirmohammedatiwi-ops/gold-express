@@ -66,7 +66,7 @@ class BarDiamond extends StatelessWidget {
   final VoidCallback onTap;
 
   /// ما يبرز منه فوق التنقل، على آخر المحتوى
-  static const rise = 26.0;
+  static const rise = 34.0;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -86,12 +86,12 @@ class BarDiamond extends StatelessWidget {
               child: OverflowBox(
                 maxHeight: 120,
                 child: Transform.translate(
-                  offset: Offset(0, isNamed ? -20 : -10),
+                  offset: Offset(0, isNamed ? -29 : -10),
                   child: Diamond(
-                    side: isNamed ? 58 : 68,
+                    side: isNamed ? 52 : 68,
                     color: context.palette.panel,
                     child: Diamond(
-                      side: isNamed ? 45 : 54,
+                      side: isNamed ? 40 : 54,
                       color: Palette.gold,
                       child: Icon(icon, size: 28, color: Palette.onGold),
                     ),

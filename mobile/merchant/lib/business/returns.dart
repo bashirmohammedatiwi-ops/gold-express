@@ -90,8 +90,8 @@ class _ReturnsState extends ConsumerState<_Returns> {
       isApart: true,
       isSliver: true,
       emptyText: pages.value?.nextCursor != null
-          ? 'لا توجد استلامات أخرى في هذه الصفحة. يمكنك متابعة البحث في الدفعات الأقدم.'
-          : 'لا توجد استلامات أخرى مسجّلة.',
+          ? 'لا شيء آخر هنا. اعرض الأقدم لترى ما قبله.'
+          : 'لم تستلم راجعاً غيره.',
       onRetry: () => ref.invalidate(_arrivals),
       onMore: () => ref.read(_arrivals.notifier).more(),
       row: (item) => AppCard.rows([_receipt(item, 'تم الاستلام')]),
@@ -113,7 +113,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
       isApart: true,
       isSliver: true,
       emptyText: ready ? 'لا راجع جاهز فيما عرضناه.' : 'لا طلبات راجعة الآن.',
-      moreLabel: 'تحميل المزيد',
+      moreLabel: 'عرض المزيد',
       onRetry: () => ref.invalidate(_orders),
       onMore: () => ref.read(_orders.notifier).more(),
       row: OrderCard.new,
@@ -196,7 +196,7 @@ class _ReturnsState extends ConsumerState<_Returns> {
             options: const [
               (_View.current, 'كل الراجع'),
               (_View.ready, 'جاهز للاستلام'),
-              (_View.arrived, 'سجل الواصل'),
+              (_View.arrived, 'ما استلمته'),
             ],
             chosen: _view,
             onChoose: (view) => setState(() => _view = view),

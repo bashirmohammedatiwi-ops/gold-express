@@ -72,7 +72,7 @@ class FindScreen extends ConsumerWidget {
       footer: [
         if (mayCheckPapers(now))
           AppButton(
-            'جرد الوصولات',
+            'طابق أوراق الوصولات',
             kind: ButtonKind.plain,
             icon: LucideIcons.clipboardCheck,
             onPressed: () => context.pushReplacement(papersPath),

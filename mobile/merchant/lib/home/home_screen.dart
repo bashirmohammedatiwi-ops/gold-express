@@ -94,10 +94,11 @@ class _Money extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    money.open == null ? 'جاهز لك الآن' : 'طلبته، وينتظر الفرع',
-                    style: muted,
-                  ),
+                  child: Text(switch (money.open) {
+                    null => 'جاهز لك الآن',
+                    OwnPayout(ownerBy: _?) => 'طلب متوقف، ينتظر قرارك',
+                    _ => 'طلبته، وينتظر الفرع',
+                  }, style: muted),
                 ),
                 IconButton(
                   tooltip: hidden ? 'أظهر المبلغ' : 'أخفِ المبلغ',
@@ -125,7 +126,7 @@ class _Money extends ConsumerWidget {
                       semanticsLabel: hidden ? 'المبلغ مخفي' : null,
                       style: Texts.figure.copyWith(fontSize: 30, height: 1.2),
                     ),
-                    Text('دينار', style: muted),
+                    const Text('دينار', style: Texts.strong),
                   ],
                 ),
                 AppButton(

@@ -35,7 +35,7 @@ class TeamScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     final working = team.value?.members.where((one) => one.state == TeamMemberState.active).length;
     return AppScreen(
-      title: 'فريقي',
+      title: 'موظفوك',
       subtitle: working == null ? null : 'يعمل الآن: $working',
       onBack: () => context.go('/more'),
       actions: [

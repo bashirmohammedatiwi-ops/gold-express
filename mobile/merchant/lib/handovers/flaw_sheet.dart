@@ -41,7 +41,11 @@ class _FlawChoiceState extends State<_FlawChoice> {
       children: [
         for (final one in ReturnFlaw.values)
           if (one != ReturnFlaw.unknown)
-            ChoiceRow(one.label, isChosen: one == kind, onTap: () => setState(() => _kind = one)),
+            ChoiceRow(
+              inOrderWords(one.label),
+              isChosen: one == kind,
+              onTap: () => setState(() => _kind = one),
+            ),
         AppField('ماذا وجدت؟ اختياري', controller: _note, onChanged: (_) => setState(() {})),
         AppButton(
           'سجّل المشكلة',

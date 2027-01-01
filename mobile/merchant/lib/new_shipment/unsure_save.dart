@@ -72,7 +72,7 @@ class LostStore extends StatelessWidget {
       if (mayRestart)
         AppButton('اترك ما كتبته وابدأ من جديد', onPressed: onRestart)
       else
-        AppButton('ارجع إلى حسابي', onPressed: () => context.go(Section.account.path)),
+        AppButton('افتح المزيد', onPressed: () => context.go(Section.account.path)),
     ],
   );
 }

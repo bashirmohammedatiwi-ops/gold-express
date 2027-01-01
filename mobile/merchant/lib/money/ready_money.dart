@@ -25,7 +25,7 @@ class BigAmount extends StatelessWidget {
           textDirection: TextDirection.ltr,
           style: Texts.figure.copyWith(fontSize: 38, height: 1.3),
         ),
-        Text('دينار', style: Texts.body.copyWith(color: context.palette.muted)),
+        const Text('دينار', style: Texts.strong),
       ],
     ),
   );
@@ -103,7 +103,7 @@ class ReadyMoney extends ConsumerWidget {
     return switch (withdrawal) {
       Withdrawal.tooLittle => Notice('أقل ما تطلبه ${formatNumber(minimum)}، فيبقى لك حتى يزيد.'),
       Withdrawal.noReceiver => const Notice(
-        'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجري».',
+        'لم يُسجل من يستلم المال بعد. اطلب من صاحب الحساب أن يسجله من «قواعد متجرك».',
       ),
       Withdrawal.open || Withdrawal.closed => null,
     };

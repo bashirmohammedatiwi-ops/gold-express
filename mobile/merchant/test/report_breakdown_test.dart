@@ -71,6 +71,7 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     Future<void> tap(String name) => _tap(tester, find.text(name));
+    await tap('المزيد');
     await tap('التقارير');
     await _tap(tester, find.textContaining('تاريخ الإضافة ·'));
     await tap('الكرادة');

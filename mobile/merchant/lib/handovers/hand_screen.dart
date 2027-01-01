@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../printing/print_screen.dart';
-import '../scan/paper_screen.dart';
 import '../session/me.dart';
 import '../shipments/shipment_data.dart';
 import '../tabs.dart';
-import 'blank_labels.dart';
 import 'hand_orders.dart';
+import 'hand_parts.dart';
 import 'hand_returns.dart';
 import 'handover_data.dart';
 import 'packing_card.dart';
@@ -37,6 +36,9 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
   late bool _chosen = widget.storeId != null || widget.accountOnly;
   OwnPickupTime? _time;
 
+  /// خرج المتجر الذي اختاره من القائمة. لا ينتقل موعده إلى متجر غيره بلا أن يختاره
+  bool _isGone = false;
+
   // إعادة المحاولة لنفس المكان والموعد تستعمل الرقم نفسه فقط.
   final _requests = <(int?, String, PickupPart), String>{};
 
@@ -52,6 +54,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
     _storeId = widget.storeId;
     _chosen = widget.storeId != null || widget.accountOnly;
     _time = null;
+    _isGone = false;
     failure = null;
   }
 
@@ -61,6 +64,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
       _storeId = storeId;
       _chosen = true;
       _time = null;
+      _isGone = false;
       failure = null;
     });
   }
@@ -70,7 +74,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
     if (place.ready == 0 || place.pickup != null) return null;
     final chosen = _time;
     return chosen == null
-        ? place.times.firstOrNull
+        ? (_isGone ? null : place.times.firstOrNull)
         : place.times.where((t) => t.day == chosen.day && t.part == chosen.part).firstOrNull;
   }
 
@@ -154,9 +158,15 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
       setState(_reset);
     });
     ref.listen(handoverWorkProvider, (_, next) {
-      if (next.isLoading || next.hasError || _time == null) return;
+      if (next.isLoading || next.hasError || !_chosen) return;
       final selected = next.value?.places.where((p) => p.storeId == _storeId).firstOrNull;
-      if (selected == null || _timeAt(selected) == null) setState(() => _time = null);
+      final isLost = selected == null || _time != null && _timeAt(selected) == null;
+      if (isLost) {
+        setState(() {
+          _time = null;
+          _isGone = selected == null;
+        });
+      }
     });
     final now = ref.watch(nowProvider);
     final work = ref.watch(handoverWorkProvider);
@@ -211,15 +221,31 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
+              if (_isGone && place != null)
+                Notice(
+                  'لم يبقَ في المتجر الذي اخترته ما يأخذه المندوب. هذا ${place.storeName ?? 'الحساب'}، فاختر موعده.',
+                  tone: Tone.warn,
+                ),
               // المندوب واقف عنده ويسأل عن تغليف طلب
               for (final one in work.packing) PackingCard(one, key: ValueKey(one.id)),
+              // عدّ لمكان لم يبقَ له طلب عنده، فلا يضيع تأكيده
+              for (final row in work.confirms)
+                if (row.kind == HandoverKind.pickup &&
+                    !places.any((one) => countsAt(work, one).contains(row)))
+                  AppCard(
+                    tone: CardTone.waiting,
+                    children: [
+                      const Text('المندوب عندك الآن', style: Texts.title),
+                      CountToConfirm(row),
+                    ],
+                  ),
               if (place == null)
-                _Nothing(mayAdd: Section.add.isFor(now))
+                NothingToHand(mayAdd: Section.add.isFor(now))
               else
                 ..._at(place, work, now),
               ReturnsToTake(work),
               const HandedBefore(),
-              _Helpers(storeId: place?.storeId, ready: place?.ready ?? 0),
+              HandHelpers(storeId: place?.storeId, ready: place?.ready ?? 0),
             ],
           ),
         ),
@@ -245,7 +271,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
     final mixed = work.places.length > 1;
     return [
       if (place.ready == 0 && counts.isEmpty && place.pickup == null)
-        _Nothing(mayAdd: Section.add.isFor(now))
+        NothingToHand(mayAdd: Section.add.isFor(now))
       else ...[
         AppCard(
           children: [
@@ -356,6 +382,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
                 _chosen = true;
                 _storeId = place.storeId;
                 _time = one;
+                _isGone = false;
                 failure = null;
               });
             },
@@ -376,84 +403,6 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
     'سلّمه الطلبات وأكّد العدد',
     state: counts.isEmpty ? StepMark.later : StepMark.now,
     note: counts.isEmpty ? 'يعدّها معك، ثم تؤكد من هنا' : null,
-    children: [
-      for (final row in counts) ...[
-        Text(
-          '${row.courierName == null ? 'عدّ المندوب' : 'عدّ ${row.courierName}'} ${countOrders(row.count)}. تأكد من العدد وسلّمه.',
-          style: Texts.body,
-        ),
-        AppButton(
-          'أكّد العدد وسلّم',
-          icon: LucideIcons.check,
-          kind: ButtonKind.gold,
-          onPressed: () => context.push('/handovers/${row.id}'),
-        ),
-      ],
-    ],
+    children: [for (final row in counts) CountToConfirm(row)],
   );
-}
-
-class _Nothing extends StatelessWidget {
-  const _Nothing({required this.mayAdd});
-  final bool mayAdd;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    children: [
-      const Text('لا طلبات جاهزة للمندوب', style: Texts.title),
-      Text(
-        'كل طلب جديد يُحفظ يظهر هنا وحده.',
-        style: Texts.body.copyWith(color: context.palette.muted),
-      ),
-      if (mayAdd)
-        AppButton(
-          'أضف طلباً',
-          icon: LucideIcons.plus,
-          kind: ButtonKind.gold,
-          onPressed: () => context.go(Section.add.path),
-        ),
-    ],
-  );
-}
-
-/// أعمال تجهيز لا يحتاجها كل تاجر كل يوم، فهي آخر القسم لا بين خطواته
-class _Helpers extends ConsumerWidget {
-  const _Helpers({required this.storeId, required this.ready});
-  final int? storeId;
-  final int ready;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = ref.watch(nowProvider);
-    final rows = [
-      if (ready > 1)
-        LineRow(
-          title: 'عدّ طلباتك بالكاميرا',
-          note: 'تتأكد قبل أن يصل المندوب أن كلها أمامك',
-          mark: const DiamondIcon(LucideIcons.scanBarcode),
-          onTap: () => context.push(storeId == null ? '/hand/count' : '/hand/count?store=$storeId'),
-        ),
-      if (mayIssueLabels(now))
-        LineRow(
-          title: 'ملصقات فارغة',
-          note: 'تطبعها قبل الطلب، وتربط رقمها به عند حفظه',
-          mark: const DiamondIcon(LucideIcons.qrCode),
-          onTap: () => openBlankLabels(context, ref, storeId ?? now.stores.firstOrNull?.id),
-        ),
-      if (mayCheckPapers(now))
-        LineRow(
-          title: 'طابق أوراق الوصولات',
-          note: 'تمسحها، ونقول لك أين كل طلب منها',
-          mark: const DiamondIcon(LucideIcons.clipboardCheck),
-          onTap: () => context.push(papersPath),
-        ),
-    ];
-    return rows.isEmpty
-        ? const SizedBox.shrink()
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [const SectionTitle('يساعدك في التجهيز'), AppCard.rows(rows)],
-          );
-  }
 }

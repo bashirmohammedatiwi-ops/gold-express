@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:merchant/new_shipment/new_shipment_screen.dart';
 import 'package:merchant/session/me.dart';
 
 import 'fake_server.dart';
+import 'writing.dart';
 
 void main() {
   setUp(startEmptyPhone);
@@ -36,12 +38,10 @@ void main() {
     'POST /shipments': (_) => shipmentFile(),
   });
 
-  Future<void> tap(WidgetTester tester, String text) async {
-    final target = find.text(text).last;
-    await tester.ensureVisible(target);
-    await tester.pumpAndSettle();
-    await tester.tap(target);
-    await tester.pumpAndSettle();
+  /// الملصق المطبوع من قبل بين التفاصيل، فأكثر الطلبات لا تحتاجه
+  Future<void> openLabel(WidgetTester tester) async {
+    await press(tester, 'تفاصيل إضافية');
+    await press(tester, 'عندي ملصق مطبوع من قبل');
   }
 
   Future<void> open(WidgetTester tester, FakeServer server) async {
@@ -52,32 +52,30 @@ void main() {
     await tester.runAsync(loadFonts);
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tap(tester, 'ملصق جاهز');
+    await openLabel(tester);
   }
 
   Future<void> input(WidgetTester tester, String number) async {
     await tester.enterText(find.byType(TextField).last, number);
-    await tap(tester, 'تحقّق من الملصق');
+    await press(tester, 'تحقّق من الملصق');
   }
 
   Future<void> saveOrder(WidgetTester tester) async {
-    await typeOnPad(tester, '07705550121');
-    await tap(tester, 'استعمل بياناته');
-    await typeOnPad(tester, '45000');
-    expect(find.text('ملصق $label · الكرادة'), findsOneWidget);
-    await tap(tester, 'احفظ بـ45,000، والتالية');
+    await writeOrder(tester);
+    expect(find.text('ملصق جاهز $label، الكرادة'), findsOneWidget);
+    await press(tester, 'احفظ الطلب');
   }
 
   testWidgets('لا يُعامل رابط تتبّع شحنة عادية كرقم ملصق فارغ', (tester) async {
     final server = clerk(save: (_) => shipmentFile(number: label));
     server.label = 'https://tracking.example/track/$label';
     await open(tester, server);
-    await tap(tester, 'امسح بالكاميرا');
-    await tap(tester, 'أمام الكاميرا');
+    await press(tester, 'امسح بالكاميرا');
+    await press(tester, 'أمام الكاميرا');
     expect(server.allTo(check), isEmpty);
     expect(server.allTo(create), isEmpty);
     server.label = label;
-    await tap(tester, 'أمام الكاميرا');
+    await press(tester, 'أمام الكاميرا');
     expect(server.allTo(check), [
       {'number': label, 'storeId': 1},
     ]);
@@ -92,15 +90,15 @@ void main() {
     expect(find.textContaining('دون أحرف'), findsOneWidget);
     await input(tester, '١٠٠٠٠٦۰۷۴۲');
     expect(server.lastTo(check), {'number': label, 'storeId': 1});
-    expect(find.textContaining('ملصق جاهز · $label'), findsOneWidget);
+    expect(find.textContaining('ملصق جاهز $label'), findsOneWidget);
     await tester.tap(find.byTooltip('إزالة الملصق'));
     await tester.pumpAndSettle();
-    await tap(tester, 'احتفظ بالملصق');
-    expect(find.textContaining('ملصق جاهز · $label'), findsOneWidget);
+    await press(tester, 'احتفظ بالملصق');
+    expect(find.textContaining('ملصق جاهز $label'), findsOneWidget);
     await tester.tap(find.byTooltip('إزالة الملصق'));
     await tester.pumpAndSettle();
-    await tap(tester, 'متابعة بملصق جديد');
-    expect(find.text('ملصق جاهز'), findsOneWidget);
+    await press(tester, 'أكمل بملصق جديد');
+    expect(find.textContaining('ملصق جاهز'), findsNothing);
     expect(server.allTo(create), isEmpty);
   });
 
@@ -117,30 +115,29 @@ void main() {
     );
     server.label = label;
     await open(tester, server);
-    await tap(tester, 'امسح بالكاميرا');
+    await press(tester, 'امسح بالكاميرا');
     expect(find.textContaining('امسح رمز QR أو الباركود على الملصق الفارغ'), findsOneWidget);
-    await tap(tester, 'أمام الكاميرا');
+    await press(tester, 'أمام الكاميرا');
     expect(server.allTo(check), [
       {'number': label, 'storeId': 1},
     ]);
     expect(server.allTo(create), isEmpty);
     await saveOrder(tester);
     expect(find.text('لم نتأكد من الحفظ'), findsOneWidget);
-    expect(find.byType(TypingPad), findsNothing);
+    expect(find.text('هاتف الزبون'), findsNothing);
     final first = server.lastTo(create);
     expect(first['labelNumber'], label);
     expect(first['storeId'], 1);
     expect(first['requestId'], isNotEmpty);
     expect(first['codAmount'], 45000);
     expect(first.containsKey('moreParcels'), isFalse);
-    await tap(tester, 'أعد إرسال الشحنة نفسها');
+    await press(tester, 'أعد إرسال الطلب نفسه');
     expect(find.text('لم نتأكد من الحفظ'), findsOneWidget);
-    await tap(tester, 'أعد إرسال الشحنة نفسها');
+    await press(tester, 'أعد إرسال الطلب نفسه');
     expect(server.allTo(create), [first, first, first]);
     expect(server.allTo('POST /shipments'), isEmpty);
-    await tester.pump(const Duration(milliseconds: 1300));
-    await tester.pumpAndSettle();
-    expect(find.text('ملصق جاهز'), findsOneWidget);
+    expect(find.text('حُفظ طلب مريم حسن'), findsOneWidget);
+    await press(tester, 'طلب آخر');
     expect(find.byTooltip('إزالة الملصق'), findsNothing);
   });
 
@@ -162,7 +159,7 @@ void main() {
         await input(tester, label);
         await saveOrder(tester);
         final first = server.lastTo(create);
-        await tap(tester, 'أعد إرسال الشحنة نفسها');
+        await press(tester, 'أعد إرسال الطلب نفسه');
         expect(server.allTo(create), [first, first]);
         expect(find.text('لم نتأكد من الحفظ'), findsNothing);
         expect(find.text(conflict ? 'هذا الرقم غير متاح' : 'راجع مبلغ الطلب'), findsWidgets);
@@ -178,7 +175,7 @@ void main() {
     await input(tester, label);
     await saveOrder(tester);
     expect(find.text('هذا الملصق مستخدم'), findsOneWidget);
-    expect(find.textContaining('ملصق جاهز · $label'), findsOneWidget);
+    expect(find.textContaining('ملصق جاهز $label'), findsOneWidget);
     expect(server.allTo('POST /shipments'), isEmpty);
   });
 
@@ -194,18 +191,19 @@ void main() {
     await tester.runAsync(loadFonts);
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tap(tester, 'إنشاء شحنة');
-    await tap(tester, 'ملصق جاهز');
-    expect(server.allTo(check), isEmpty);
-    expect(find.text('رقم الملصق'), findsNothing);
-    expect(find.text('لأي متجر هذا الملصق؟'), findsOneWidget);
-    await tap(tester, 'المنصور');
+    await press(tester, 'طلب جديد');
+    await openLabel(tester);
+    // كل ملصق مطبوع لمتجر بعينه
+    expect(find.text('اختر المتجر أولاً'), findsOneWidget);
+    expect(find.text('تحقّق من الملصق'), findsNothing);
+    await press(tester, 'المنصور');
+    await press(tester, 'عندي ملصق مطبوع من قبل');
     expect(find.byTooltip('إصدار ملصقات فارغة'), findsOneWidget);
     expect(find.text('اطبع دفعة جديدة'), findsOneWidget);
     await input(tester, label);
     expect(server.lastTo(check), {'number': label, 'storeId': 2});
     expect(find.text('الكرادة'), findsNothing);
-    expect(find.text('ملصق جاهز · $label · المنصور'), findsOneWidget);
+    expect(find.text('ملصق جاهز $label، المنصور'), findsOneWidget);
     expect(server.allTo('POST /shipments'), isEmpty);
   });
 
@@ -217,17 +215,16 @@ void main() {
     await tester.runAsync(loadFonts);
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
-    await tap(tester, 'إنشاء شحنة');
-    await tap(tester, 'الكرادة');
-    await tester.tap(find.byTooltip('ملصق جاهز'));
-    await tester.pumpAndSettle();
+    await press(tester, 'طلب جديد');
+    await press(tester, 'الكرادة');
+    await openLabel(tester);
     expect(server.allTo('GET /blank-labels'), isEmpty);
-    await tap(tester, 'دفعاتي السابقة');
+    await press(tester, 'دفعاتي السابقة');
     expect(server.queries['GET /blank-labels'], {'storeId': '1'});
     expect(server.allTo('POST /blank-labels'), isEmpty);
   });
 
-  testWidgets('فقد متجر الملصق أثناء الإدخال لا ينقل الشحنة إلى المتجر المتبقي', (tester) async {
+  testWidgets('فقد متجر الملصق أثناء الإدخال لا ينقل الطلب إلى المتجر المتبقي', (tester) async {
     var changed = false;
     final server = clerk(save: (_) => shipmentFile(number: label));
     server.answers['GET /me'] = (_) {
@@ -244,18 +241,18 @@ void main() {
     };
     await open(tester, server);
     await input(tester, label);
-    await typeOnPad(tester, '0770');
+    await writeIn(tester, 'هاتف الزبون', '0770');
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(TypingPad)),
+      tester.element(find.byType(NewShipmentScreen)),
       listen: false,
     );
     changed = true;
     container.invalidate(meProvider);
     await tester.pumpAndSettle();
-    expect(find.text('تغيّر موقع التجهيز'), findsOneWidget);
-    expect(find.byType(TypingPad), findsNothing);
-    await tap(tester, 'اترك المسودة وابدأ من جديد');
-    expect(tester.widget<TypingPad>(find.byType(TypingPad)).field.text, isEmpty);
+    expect(find.text('تغيّر المتجر'), findsOneWidget);
+    expect(find.text('هاتف الزبون'), findsNothing);
+    await press(tester, 'اترك ما كتبته وابدأ من جديد');
+    expect(writtenIn(tester, 'هاتف الزبون'), isEmpty);
     expect(find.text('المنصور'), findsOneWidget);
     expect(find.byTooltip('إزالة الملصق'), findsNothing);
     expect(server.allTo('POST /shipments'), isEmpty);

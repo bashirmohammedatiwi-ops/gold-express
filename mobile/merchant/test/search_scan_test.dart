@@ -30,18 +30,19 @@ void main() {
     await tester.pumpWidget(server.app);
     await tester.pumpAndSettle();
     if (find.byType(OrdersScreen).evaluate().isEmpty) {
-      await tap(tester, find.text('شحناتي').last);
+      await tap(tester, find.text('الطلبات').last);
     }
     expect(find.byType(OrdersScreen), findsOneWidget);
   }
 
-  testWidgets('من شحناتي يعود صاحب الحساب إلى الرئيسية ويفتح الإنشاء بعرض 320', (tester) async {
+  testWidgets('من الطلبات يعود صاحب الحساب إلى الرئيسية ويفتح الإنشاء بعرض 320', (tester) async {
     await open(tester, FakeServer({'GET /me': (_) => me()}), large: true);
-    expect(find.byTooltip('امسح شحنة'), findsOneWidget);
-    await tap(tester, find.byTooltip('رجوع'));
+    expect(find.byTooltip('امسح ملصقاً'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
-    await tap(tester, find.text('شحناتي').last);
-    await tap(tester, find.widgetWithText(AppButton, 'شحنة جديدة'));
+    await tap(tester, find.text('الطلبات').last);
+    await tap(tester, find.byType(BarDiamond));
     expect(find.byType(NewShipmentScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -49,7 +50,6 @@ void main() {
   testWidgets('يبحث بالهاتف المنسوخ ويطابق التنزيل ويحافظ على شرطة الوصل', (tester) async {
     final server = FakeServer({'GET /me': (_) => me()});
     await open(tester, server);
-    await tap(tester, find.byTooltip('ابحث'));
     await tester.enterText(find.byType(TextField), '\u200E+٩٦٤ ٧٧٠ ٥٥٥ ٠١٢١');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     expect(server.queries['GET /shipments'], containsPair('q', '07705550121'));
@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     expect(server.queries['GET /shipments'], containsPair('q', 'AB-123'));
     await tap(tester, find.byTooltip('امسح البحث'));
-    expect(find.byType(DownloadAction), findsNothing);
+    expect(server.queries['GET /shipments'], isNot(contains('q')));
     expect(find.text('نتائج البحث: 1'), findsNothing);
   });
 
@@ -78,10 +78,10 @@ void main() {
       'GET /shipments/260000001': (_) => shipmentFile(),
     });
     await open(tester, server);
-    expect(find.text('شحنة جديدة'), findsNothing);
+    expect(find.text('طلب جديد'), findsNothing);
     expect(find.byType(DownloadAction), findsNothing);
-    await tap(tester, find.byTooltip('امسح شحنة'));
-    expect(find.text('جرد الوصولات'), findsNothing);
+    await tap(tester, find.byTooltip('امسح ملصقاً'));
+    expect(find.text('طابق أوراق الوصولات'), findsNothing);
     expect(find.text('جهّز ما يأخذه المندوب'), findsNothing);
     server.label = 'BOX-12';
     await tap(tester, find.text('أمام الكاميرا'));
@@ -90,7 +90,7 @@ void main() {
     expect(find.text('الطرد 2 من 3'), findsOneWidget);
     expect(find.text('قابل للكسر'), findsOneWidget);
     expect(find.text('انسخ الرقم'), findsOneWidget);
-    await tap(tester, find.text('امسح غيرها'));
+    await tap(tester, find.text('امسح غيره'));
     expect(find.text('أمام الكاميرا'), findsOneWidget);
     expect(find.text('انسخ الرقم'), findsNothing);
   });

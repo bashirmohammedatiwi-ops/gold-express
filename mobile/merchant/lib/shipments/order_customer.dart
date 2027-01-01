@@ -54,7 +54,7 @@ class OrderCustomer extends StatelessWidget {
             if (customerText != null)
               Expanded(
                 child: AppButton(
-                  'أرسل له التتبع',
+                  'أرسل التتبع',
                   icon: LucideIcons.share2,
                   kind: ButtonKind.plain,
                   onPressed: () =>

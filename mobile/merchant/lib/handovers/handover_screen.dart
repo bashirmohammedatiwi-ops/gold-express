@@ -328,7 +328,7 @@ class _Items extends StatelessWidget {
     for (final item in items)
       LineRow(
         title: item.recipientName ?? item.number,
-        detail: item.flaw == null ? null : [item.flaw!.label, ?item.note].join('، '),
+        detail: item.flaw == null ? null : [inOrderWords(item.flaw!.label), ?item.note].join('، '),
         note: [item.number, ?item.areaName].join('، '),
         mark: Dot(item.flaw == null ? Tone.good : Tone.bad),
         aside: Text(

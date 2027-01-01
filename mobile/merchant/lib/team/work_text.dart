@@ -47,7 +47,7 @@ class _Sentence extends StatelessWidget {
           Expanded(child: Text(title, style: Texts.strong)),
         ],
       ),
-      Text('$text.'),
+      Text('${inOrderWords(text)}.'),
     ],
   );
 }

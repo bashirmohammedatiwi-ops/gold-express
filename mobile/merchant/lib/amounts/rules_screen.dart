@@ -35,7 +35,7 @@ class RulesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppScreen(
-    title: 'قواعد متجري',
+    title: 'قواعد متجرك',
     subtitle: 'كل جواب يُحفظ وحده',
     onBack: () => context.go('/more'),
     children: [
