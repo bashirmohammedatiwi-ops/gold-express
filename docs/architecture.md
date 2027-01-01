@@ -258,6 +258,7 @@ flowchart LR
 - **العقود مولّدة.** `pnpm contracts:dart` يقرأ مخططات Zod في `packages/shared` ويكتب `mobile/kit/lib/src/contracts.g.dart`. الشاشة الجديدة تضيف ما تحتاجه في `packages/shared/scripts/dart/contracts.ts`. وإذا تغير عقد ولم يُولّد، يفشل اختبار في `packages/shared`.
 - **النسخة المنشورة محمية.** ما تعتمد عليه مثبت في `mobile/release/contract.jsonl`، و`test/app-contract.test.ts` يرفض تغييراً يكسرها. القواعد في `docs/decisions.md`، والتثبيت مع كل نشر في `docs/deployment.md`.
 - **`Api`** مدخل واحد لكل الطلبات: يحفظ الجلسة، ويحوّل كل خطأ إلى `ApiFailure` بجملة تُعرض، ويخرج الشخص إذا انتهت جلسته.
+- **تطبيق التاجر يُفتح بلا إنترنت مما في هاتفه.** `merchant/lib/store/phone_store.dart` يحفظ الحساب والمناطق والبضاعة والأجور وآخر أعداد، لعضو واحد، ولا مال ولا زبائن. `meProvider` يعرض ما فيه ويسأل السيرفر حتى يجيب، و`serverAnsweredProvider` يقول هل أجاب. قراءة جديدة لها نسخة في الهاتف تمر بـ`listOrKept`.
 - **`Gate`** يقرر أول الشاشة: دخول، أو اختيار مكان العمل، أو العمل. ما تحته يقرأ `nowProvider` ولا يسأل هل دخل أحد.
 - **`Submitting`** لكل شاشة ترسل: زر واحد يعمل مرة، والخطأ عند حقله أو فوق الزر.
 - قراءة يغيّرها غيرك تستعمل `ref.refreshWhileShown()`.
