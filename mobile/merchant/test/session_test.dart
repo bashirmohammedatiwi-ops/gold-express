@@ -1,4 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
+import 'package:dahab_kit/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,6 +104,23 @@ void main() {
     expect(server.lastTo('POST /invites/accept'), {'memberId': 7});
     expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('موظفوك'), findsNothing);
+  });
+
+  testWidgets('هاتف قصير ولوحة المفاتيح مفتوحة: الرقم وكلمة السر وزر الدخول معاً', (tester) async {
+    await tester.runAsync(loadFonts);
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FakeServer({'GET /me': (_) => _signedOut}).app);
+    await tester.pumpAndSettle();
+    await tester.tap(field('رقم الموبايل'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    final enter = tester.getRect(find.widgetWithText(AppButton, 'دخول'));
+    expect(enter.bottom, lessThanOrEqualTo(640 - 260));
+    expect(tester.getRect(field('رقم الموبايل')).top, greaterThan(0));
+    expect(tester.getRect(field('كلمة السر')).bottom, lessThan(enter.top));
   });
 
   testWidgets('من أُوقف وهو داخل يعود إلى شاشة الدخول', (tester) async {
