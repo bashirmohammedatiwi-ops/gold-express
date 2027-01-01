@@ -249,8 +249,8 @@ function Board({
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
-      {isNow && !filters.branchId && <HomeShortcuts />}
       {decides && <Decisions key={JSON.stringify(filters)} data={data} filters={filters} />}
+      {isNow && !filters.branchId && <HomeShortcuts />}
       <div className={clsx("grid gap-4.5", seesCash && "xl:grid-cols-2")}>
         {seesCash && <CashPanel branchId={filters.branchId} />}
         <DayTable data={data} isToday={isToday} />
@@ -270,9 +270,12 @@ function Board({
 function Decisions({ data, filters }: { data: Overview; filters: HomeFilters }) {
   const health = newHealth();
   const decisions = useDecisions(health, data, filters);
+  const me = useMe();
+  // المدقق يراها ليراجعها، ويقرر فيها غيره
+  const reviews = onlyReads({ permissions: me.permissions.filter((one) => one !== "audit.read") });
   return (
     <Panel>
-      <PanelTitle>تحتاج قرارك</PanelTitle>
+      <PanelTitle>{reviews ? "تنتظر قرار أصحابها" : "تحتاج قرارك"}</PanelTitle>
       <DecisionHealth health={health} />
       {(decisions.length > 0 || !incomplete(health)) && <DecisionWork items={decisions} />}
     </Panel>
