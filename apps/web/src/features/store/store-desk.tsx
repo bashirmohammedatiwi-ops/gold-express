@@ -23,6 +23,7 @@ import { StoreColumn } from "./store-column";
 import { ALL_WORK, matchingWork, WorkFilter, type WorkView } from "./work-filter";
 import {
   detailOf,
+  hasWork,
   isIncoming,
   isMorning,
   isReady,
@@ -216,7 +217,7 @@ function Totals({ items, inStore }: { items: StoreWorkItem[]; inStore: number })
   const late = items.filter(({ isLate }) => isLate).length;
   return (
     <CountedHeadline
-      count={items.filter(({ waiting, done }) => waiting + done > 0).length}
+      count={items.filter(hasWork).length}
       noun="job"
       rest="بانتظار المخزن"
       figures={[

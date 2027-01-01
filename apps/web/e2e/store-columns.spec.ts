@@ -83,6 +83,28 @@ test("عمل طويل يعرض الجهتين على دفعات مستقلة و�
   expect(reads).toBe(1);
 });
 
+test("عدد الأعمال واحد في رأس الشاشة وفي التصفية، وخروج المندوبين بضغطة", async ({ page }) => {
+  const courier: StoreWorkItem = {
+    ...intake,
+    kind: "go_out",
+    subject: "حسين التجريبي",
+    subjectId: "0190a000-0000-7000-8000-000000000001",
+    waiting: 9,
+  };
+  await page.route("**/api/store-work?*", (route) =>
+    route.fulfill({ json: [intake, ...returns.slice(0, 4), courier] }),
+  );
+  await page.goto("/store");
+  await expect(page.getByText("أعمال بانتظار المخزن")).toBeVisible();
+  const filters = page.getByRole("group", { name: "تصفية أعمال المسح" });
+  // «أدخل ما وصل من التجار» سطر ثابت، ولا شيء ينتظر فيه
+  await expect(filters.getByRole("button", { name: /^الكل/ })).toHaveText("الكل5");
+  await filters.getByRole("button", { name: /^خروج المندوبين/ }).click();
+  const outgoing = page.getByRole("list", { name: "أعمال الخارج" });
+  await expect(outgoing.getByRole("listitem")).toHaveCount(1);
+  await expect(outgoing).toContainText("خرّج حسين التجريبي");
+});
+
 test.describe("قراءة الإدارة", () => {
   test.use({ storageState: ADMIN.session, viewport: { width: 1440, height: 900 } });
   test("توسيع قائمة الفرع لا يتيح المسح وينقل التركيز إلى السطر الجديد", async ({ page }) => {
