@@ -34,6 +34,20 @@ class MoreScreen extends ConsumerWidget {
               ),
         ]),
         _Group('حسابك', [
+          if (now.can(MemberPower.shipmentsCreate) && !now.isActivating)
+            LineRow(
+              title: 'بضاعتي',
+              note: 'تحفظها بثمنها، وتختارها في الطلب',
+              mark: const DiamondIcon(LucideIcons.tag),
+              onTap: () => context.go('/more/goods'),
+            ),
+          if (owns)
+            LineRow(
+              title: 'متاجري',
+              note: 'اسم كل متجر وعنوانه',
+              mark: const DiamondIcon(LucideIcons.store),
+              onTap: () => context.go('/more/stores'),
+            ),
           if (now.can(MemberPower.teamManage))
             LineRow(
               title: 'موظفوك',

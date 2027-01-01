@@ -17,6 +17,7 @@ import 'amount_card.dart';
 import 'blank_label_step.dart';
 import 'customer_card.dart';
 import 'details_card.dart';
+import 'goods_card.dart';
 import 'kept_card.dart';
 import 'paste_step.dart';
 import 'saved_step.dart';
@@ -432,6 +433,7 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
             ),
           ),
         CustomerCard(_form, errorOf: _errorOf, spot: spot, recent: _recent, onChanged: _redraw),
+        GoodsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         DetailsCard(
           _form,

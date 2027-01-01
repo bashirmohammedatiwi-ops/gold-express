@@ -6,6 +6,7 @@ import '../handovers/handover_data.dart';
 import '../new_shipment/amount_card.dart';
 import '../new_shipment/customer_card.dart';
 import '../new_shipment/details_card.dart';
+import '../new_shipment/goods_card.dart';
 import 'form_fields.dart';
 import 'form_spots.dart';
 import 'order_screen.dart';
@@ -104,6 +105,7 @@ class _EditState extends ConsumerState<_Edit> with Submitting, FormSpots {
       ],
       children: [
         CustomerCard(_form, errorOf: _errorOf, spot: spot, looksUp: false, onChanged: _redraw),
+        GoodsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         AmountCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
         DetailsCard(_form, errorOf: _errorOf, spot: spot, onChanged: _redraw),
       ],

@@ -79,15 +79,17 @@ class DetailFields extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      spot(
-        'description',
-        AppField(
-          'البضاعة',
-          controller: form.description,
-          error: errorOf('description'),
-          hint: 'مثل: قميص أزرق',
+      // ما اختاره من بضاعته يُكتب على الملصق، فلا وصف ثانٍ
+      if (form.goods.isEmpty)
+        spot(
+          'description',
+          AppField(
+            'البضاعة',
+            controller: form.description,
+            error: errorOf('description'),
+            hint: 'مثل: قميص أزرق',
+          ),
         ),
-      ),
       spot(
         'pieces',
         AppField(

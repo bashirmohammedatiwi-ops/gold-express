@@ -122,6 +122,9 @@ class Api {
 
   Future<Json> put(String path, Object body) async => _object(await _send('PUT', path, body: body));
 
+  Future<List<Json>> putList(String path, Object body) async =>
+      _list(await _send('PUT', path, body: body));
+
   Future<Json> delete(String path) async => _object(await _send('DELETE', path));
 
   Future<DownloadedFile> download(String path, Map<String, Object?> query) async {

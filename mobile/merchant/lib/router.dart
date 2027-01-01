@@ -53,6 +53,8 @@ import 'shipments/moves_screen.dart';
 import 'shipments/order_screen.dart';
 import 'shipments/orders_screen.dart';
 import 'shipments/prepare_screen.dart';
+import 'shop/goods_screen.dart';
+import 'shop/stores_screen.dart';
 import 'tabs.dart';
 import 'team/add_member_screen.dart';
 import 'team/member_screen.dart';
@@ -166,7 +168,22 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
       accountOnly: state.uri.queryParameters['store'] == 'account',
     ),
   ),
-  Section.more => GoRoute(path: section.path, builder: (context, state) => const MoreScreen()),
+  Section.more => GoRoute(
+    path: section.path,
+    builder: (context, state) => const MoreScreen(),
+    routes: [
+      GoRoute(
+        path: 'goods',
+        parentNavigatorKey: over,
+        builder: (context, state) => const GoodsScreen(),
+      ),
+      GoRoute(
+        path: 'stores',
+        parentNavigatorKey: over,
+        builder: (context, state) => const StoresScreen(),
+      ),
+    ],
+  ),
   Section.add => GoRoute(
     path: section.path,
     builder: (context, state) => const NewShipmentScreen(),

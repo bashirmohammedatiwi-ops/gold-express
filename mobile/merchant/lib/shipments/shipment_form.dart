@@ -1,6 +1,8 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shop/shop_data.dart';
+
 /// ما يُكتب عن شحنة، للجديدة وللتعديل. يقول ما ينقصه قبل الإرسال، والسيرفر يفحصه بنفسه أيضاً
 class ShipmentForm {
   ShipmentForm({this._storeId, required this.allowOpen});
@@ -10,6 +12,7 @@ class ShipmentForm {
       allowOpen = shipment.allowOpen {
     fragile = shipment.fragile;
     parcelSize = shipment.parcelSize;
+    goods = shipment.goods;
     phone.text = shipment.recipientPhone;
     name.text = shipment.recipientName ?? '';
     area = areas.where((one) => one.id == shipment.areaId).firstOrNull;
@@ -31,6 +34,10 @@ class ShipmentForm {
     fragile = fields['fragile'] as bool? ?? false;
     if (fields['parcelSize'] case final String size) parcelSize = ParcelSize.of(size);
     channelId = fields['channelId'] as int?;
+    goods = [
+      for (final line in fields['goods'] as List<dynamic>? ?? const [])
+        OwnShipmentGood.fromJson({'name': 'بضاعة', ...line as Map<String, dynamic>}),
+    ];
     phone.text = fields['recipientPhone'] as String;
     name.text = fields['recipientName'] as String;
     area = areas.where((one) => one.id == fields['areaId']).firstOrNull;
@@ -39,7 +46,7 @@ class ShipmentForm {
     _total = fields['codAmount'] as int?;
     value.text = amountOf('declaredValue');
     pieces.text = '${fields['pieces']}';
-    description.text = fields['description'] as String;
+    description.text = fields['description'] as String? ?? '';
     notes.text = fields['notes'] as String;
     reference.text = fields['reference'] as String;
   }
@@ -57,6 +64,9 @@ class ShipmentForm {
   final notes = TextEditingController();
   final reference = TextEditingController();
   int? _storeId;
+
+  /// من بضاعته المحفوظة. معها يكتب السيرفر وصف الطرد منها، فلا تُكتب بيده
+  List<OwnShipmentGood> goods = const [];
 
   /// الزبون دفع للتاجر من قبل، فلا نأخذ منه شيئاً
   bool isPrepaid = false;
@@ -117,11 +127,28 @@ class ShipmentForm {
       amount.text = formatNumber(template.codAmount);
     }
     value.clear();
+    goods = const [];
     description.text = template.description ?? '';
     pieces.text = template.pieces.toString();
     parcelSize = template.parcelSize;
     fragile = template.fragile;
     channelId = template.channelId;
+  }
+
+  /// يغيّر البضاعة، ومجموعها يملأ المبلغ ما لم يكتب التاجر غيره. ومن لا يرى الأجرة يكتب
+  /// المبلغ كله، والمجموع بلا توصيل، فلا نكتبه له
+  void changeGoods(List<OwnShipmentGood> next, List<OwnGood> known, {required bool fillsAmount}) {
+    final before = goodsSum(goods, known) ?? 0;
+    final after = goodsSum(next, known) ?? 0;
+    goods = next;
+    if (!fillsAmount || isPrepaid) return;
+    final written = _typed ?? 0;
+    final isEmpty = written == 0;
+    // حُفظ من قبل مجموعاً ومعه أجرته
+    final isWithFee = !addsFee && before > 0 && fee != null && written == before + fee!;
+    if (!isEmpty && !isWithFee && written != before) return;
+    amount.text = after == 0 ? '' : formatNumber(after);
+    if (isEmpty || isWithFee) addsFee = true;
   }
 
   bool allowOpen;
@@ -262,7 +289,10 @@ class ShipmentForm {
     'codAmount': codAmount,
     'declaredValue': _declaredValue,
     'pieces': int.parse(pieces.text),
-    'description': description.text,
+    'description': goods.isEmpty ? description.text : null,
+    'goods': [
+      for (final line in goods) {'goodId': line.goodId, 'count': line.count},
+    ],
     'notes': notes.text,
     'allowOpen': allowOpen,
   };

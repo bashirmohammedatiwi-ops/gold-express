@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../session/me.dart';
 import '../session/place_screen.dart';
 import '../session/sign_out.dart';
+import '../shop/phone_messages.dart';
 import '../tabs.dart';
 import '../team/work_text.dart';
 
@@ -67,6 +68,7 @@ class AccountScreen extends ConsumerWidget {
               ),
             ),
         ]),
+        if (now.can(MemberPower.accountOwn)) const PhoneMessages(),
         if (now.isActivating)
           const Notice(
             'سحب المال وموظفوك وقواعد متجرك تُفتح بعد أن نتصل بك ونوافق.',
