@@ -38,6 +38,21 @@ void main() {
   };
   final paused = payout(over: {'ownerBy': '2026-12-28T15:00:00Z', 'mayConfirm': true});
 
+  testWidgets('إلغاء طلب المبلغ يُسأل عنه قبل أن يضيع دوره', (tester) async {
+    final server = FakeServer({
+      'GET /me': (_) => accountant(),
+      'GET /money': (_) => money(over: {'open': payout()}),
+      'POST /payouts/2042/cancel': (_) => payout(status: 'cancelled'),
+    });
+    await open(tester, server);
+    await tap(tester, 'ألغِ طلب المبلغ');
+    await tap(tester, 'لا');
+    expect(server.allTo('POST /payouts/2042/cancel'), isEmpty);
+    await tap(tester, 'ألغِ طلب المبلغ');
+    await tap(tester, 'نعم، ألغه');
+    expect(server.allTo('POST /payouts/2042/cancel'), hasLength(1));
+  });
+
   testWidgets('المحاسب يبدأ من المال، ويطلبه كله بسحبة', (tester) async {
     Json? asked;
     final server = FakeServer({
