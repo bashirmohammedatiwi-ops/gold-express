@@ -87,8 +87,7 @@ export function whereIs(order: Order): string {
     return order.courierName ? `خرج به ${order.courierName} إلى الزبون` : "خرج إلى الزبون";
   }
   const day = pastDay(order.statusChangedAt);
-  // «وصل» كلمة مكانه في كل شاشاته، لا «سُلّم»
-  return title === "سُلّم" ? `وصل ${day}` : `${title.replace("سُلّم", "وصل")}، ${day}`;
+  return title === "سُلّم" ? `وصل ${day}` : `${arrivedWord(title)}، ${day}`;
 }
 
 const MONTHS_WITHOUT_YEAR = 10 * 30 * 86_400_000;
@@ -136,3 +135,6 @@ const STEP_AT: Partial<Record<OwnStep, string>> = {
 };
 export const nextHref = ({ next, number }: Pick<OwnShipmentSummary, "next" | "number">): string =>
   (next && STEP_AT[next.step]) ?? `/orders/${number}`;
+
+/** «وصل» كلمة مكانه في كل شاشاته، لا «سُلّم» */
+export const arrivedWord = (title: string) => title.replace("سُلّم", "وصل");

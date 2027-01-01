@@ -81,11 +81,13 @@ String _sentence({
       if (title.startsWith('لم يُسلَّم')) return title;
       return courier == null ? 'خرج إلى الزبون' : 'خرج به $courier إلى الزبون';
     case OwnPlace.arrived || OwnPlace.back || OwnPlace.ended || OwnPlace.unknown:
-      // «وصل» كلمة مكانه في كل شاشاته، لا «سُلّم»
       final day = formatDate(changedAt);
-      return title == 'سُلّم' ? 'وصل $day' : '${title.replaceAll('سُلّم', 'وصل')}، $day';
+      return title == 'سُلّم' ? 'وصل $day' : '${arrivedWord(title)}، $day';
   }
 }
+
+/// «وصل» كلمة مكانه في كل شاشاته، لا «سُلّم»
+String arrivedWord(String title) => title.replaceAll('سُلّم', 'وصل');
 
 /// متى يصير «الصافي لك» له. رقم أخضر وحده يُقرأ كأنه صار في يده.
 /// نفس جمل بوابته هنا وفي [chargeOfReturn]: apps/web/src/features/portal/orders/where.ts

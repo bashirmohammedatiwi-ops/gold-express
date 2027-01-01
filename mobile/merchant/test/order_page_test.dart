@@ -28,6 +28,31 @@ void main() {
   Json packer() => me(job: 'packing', powers: const []);
   Json next(String step) => {'step': step, 'text': step};
 
+  testWidgets('بقية الطرود تقول «وصل» كما تقولها كل شاشة، لا «سُلّم»', (tester) async {
+    Json other(int no, String title) => {
+      'number': '26000000$no',
+      'no': no,
+      'status': 'delivered',
+      'title': title,
+      'codAmount': 10000,
+      'fee': 0,
+    };
+    await open(
+      tester,
+      FakeServer({
+        'GET /me': (_) => owner(),
+        'GET /shipments/260000001': (_) => shipmentFile(
+          over: {
+            'parcel': {'order': '260000001', 'no': 1, 'of': 3},
+            'siblings': [other(2, 'سُلّم'), other(3, 'سُلّم جزئياً')],
+          },
+        ),
+      }),
+    );
+    expect(find.text('وصل، 10,000'), findsOneWidget);
+    expect(find.text('وصل جزئياً، 10,000'), findsOneWidget);
+  });
+
   for (final (place, stop, said) in [
     ('yours', 0, 'عندك، لم يُرسل بعد'),
     ('company', 1, 'عند الشركة'),

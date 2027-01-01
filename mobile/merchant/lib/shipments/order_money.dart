@@ -87,7 +87,7 @@ class OrderTogether extends StatelessWidget {
             for (final one in siblings)
               LineRow(
                 title: 'الطرد ${one.no}',
-                note: '${inOrderWords(one.title)}، ${priceText(one.codAmount)}',
+                note: '${inOrderWords(arrivedWord(one.title))}، ${priceText(one.codAmount)}',
                 mark: const DiamondIcon(LucideIcons.package),
                 onTap: () => context.push('/orders/${one.number}'),
               ),

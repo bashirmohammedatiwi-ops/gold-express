@@ -84,7 +84,10 @@ export function OrderTable({
             {order.areaName && `، ${order.areaName}`}
           </td>
           <td data-beside className="font-semibold whitespace-nowrap tabular-nums">
-            {order.codAmount === 0 ? "مدفوع" : formatMoney(order.codAmount)}
+            {order.codAmount > 0
+              ? formatMoney(order.codAmount)
+              : // باقي التسليم الجزئي يرجع وحده بلا مبلغ، فلا يُقرأ كأن ماله وصل
+                order.place !== "back" && order.place !== "ended" && "مدفوع"}
           </td>
           {hasSteps && (
             <td className="empty:hidden md:empty:table-cell">

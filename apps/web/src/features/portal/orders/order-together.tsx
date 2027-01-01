@@ -4,6 +4,7 @@ import { inOrderWords, type OwnShipment, orderNumbers } from "@dahab/shared";
 import { OrderParcels } from "@/features/shipments/order-parcels";
 import { formatMoney } from "@/lib/format";
 import { PrintLabels } from "./print-labels";
+import { arrivedWord } from "./where";
 
 type Siblings = Pick<OwnShipment, "number" | "parcel" | "siblings">;
 
@@ -28,7 +29,10 @@ export function OrderTogether({ order }: { order: OwnShipment }) {
     <OrderParcels
       shipment={{
         parcel: order.parcel,
-        siblings: order.siblings.map((one) => ({ ...one, title: inOrderWords(one.title) })),
+        siblings: order.siblings.map((one) => ({
+          ...one,
+          title: inOrderWords(arrivedWord(one.title)),
+        })),
       }}
       href={(number) => `/orders/${number}`}
       total={`عنها كلها: ${formatMoney(paid)} من الزبون${fee === null ? "" : `، وأجرة التوصيل ${formatMoney(fee)}`}`}
