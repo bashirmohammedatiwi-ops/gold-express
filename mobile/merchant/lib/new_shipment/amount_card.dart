@@ -95,7 +95,15 @@ class _Net extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = quoteProvider((storeId: form.storeId, areaId: area.id));
     return switch (ref.watch(provider)) {
-      AsyncData(value: final fee) => _lines(fee),
+      AsyncData(value: (:final fee, since: null)) => _lines(fee),
+      AsyncData(value: (:final fee, :final since?)) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          _lines(fee),
+          _Hint('الأجرة كما عرفناها $since. نحسبها من جديد حين يصلنا الطلب.'),
+        ],
+      ),
       AsyncError(:final error) => Notice(
         error is ApiFailure ? error.message : 'تعذّر حساب الأجرة.',
         tone: Tone.warn,

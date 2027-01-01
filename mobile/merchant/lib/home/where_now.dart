@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../session/me.dart';
 import '../shipments/shipment_data.dart';
 import '../shipments/where.dart';
+import '../store/phone_store.dart';
 
 /// يفتح «الطلبات» على قسم منها
 void openOrders(
@@ -23,30 +25,81 @@ class WhereNow extends ConsumerWidget {
   const WhereNow({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Loaded(
-    ref.watch(countsProvider),
-    onRetry: () => ref.invalidate(countsProvider),
-    builder: (counts) {
-      RoadStop stop(OrderSlice slice, int count, [String? name]) => RoadStop(
-        slice.place.icon,
-        name ?? slice.label,
-        count: count,
-        onTap: () => openOrders(context, ref, slice.view, slice: slice),
-      );
-      return AppCard(
-        padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counts = ref.watch(countsProvider);
+    final last = counts.hasValue ? null : ref.watch(lastCountsProvider).value;
+    if (last != null) {
+      return _LastKnown(last, isComing: !counts.hasError && ref.watch(openedFromProvider) == null);
+    }
+    return Loaded(
+      counts,
+      onRetry: () => ref.invalidate(countsProvider),
+      builder: (counts) => AppCard(
+        padding: _padding,
         children: [
-          Road([
-            stop(OrderSlice.yours, counts.yours),
-            stop(OrderSlice.company, counts.company),
-            stop(OrderSlice.courier, counts.courier),
-            stop(OrderSlice.today, counts.deliveredToday, 'وصل اليوم'),
-          ], calls: counts.yours > 0),
+          _road(counts, onOpen: (slice) => openOrders(context, ref, slice.view, slice: slice)),
           if (counts.returning > 0) _Returning(counts.returning),
         ],
-      );
-    },
+      ),
+    );
+  }
+
+  static const _padding = EdgeInsets.fromLTRB(8, 16, 8, 12);
+}
+
+/// [readAt] يوم الأعداد إذا كانت من الهاتف، فما وصل أمس لا يُقرأ على أنه وصل اليوم
+Road _road(OwnShipmentCounts counts, {DateTime? readAt, void Function(OrderSlice slice)? onOpen}) {
+  RoadStop stop(OrderSlice slice, int count, [String? name]) => RoadStop(
+    slice.place.icon,
+    name ?? slice.label,
+    count: count,
+    onTap: onOpen == null ? null : () => onOpen(slice),
   );
+  final day = readAt == null ? 'اليوم' : formatDate(readAt.toIso8601String());
+  return Road([
+    stop(OrderSlice.yours, counts.yours),
+    stop(OrderSlice.company, counts.company),
+    stop(OrderSlice.courier, counts.courier),
+    stop(OrderSlice.today, counts.deliveredToday, 'وصل $day'),
+  ], calls: onOpen != null && counts.yours > 0);
+}
+
+/// آخر ما وصل هذا الهاتف، إلى أن يصل الجديد. لا يفتح شيئاً، فقائمته ليست في الهاتف
+class _LastKnown extends StatelessWidget {
+  const _LastKnown(this.last, {required this.isComing});
+  final Kept<OwnShipmentCounts> last;
+
+  /// الجديد في الطريق، فلا ننبّه إلى انقطاع لم يحدث
+  final bool isComing;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = last.content;
+    final muted = Texts.body.copyWith(color: context.palette.muted);
+    return AppCard(
+      padding: WhereNow._padding,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: isComing
+              ? Text('أعداد ${last.since}، ونحدّثها الآن…', style: muted)
+              : Notice('أعداد قديمة، من ${last.since}', tone: Tone.warn),
+        ),
+        _road(counts, readAt: last.readAt),
+        if (counts.returning > 0 || counts.unprinted > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              [
+                if (counts.unprinted > 0) 'بلا ملصق: ${formatNumber(counts.unprinted)}',
+                if (counts.returning > 0) 'راجعة إليك: ${formatNumber(counts.returning)}',
+              ].join('، '),
+              style: muted,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _Returning extends ConsumerWidget {

@@ -31,9 +31,11 @@ class _PlacesState extends ConsumerState<Places> with Submitting {
     final isDone = await submit(
       () => ref.read(apiProvider).post('/merchant-app/$path', {'memberId': memberId}),
     );
-    if (!isDone || !mounted) return;
-    ref.invalidate(meProvider);
-    widget.onChosen?.call();
+    // ضاع الجواب: قد يكون السيرفر بدّله، فما في الهاتف عن مكانه السابق لا يُعتمد عليه
+    final mayHaveMoved = isDone || failure?.status == 0;
+    if (!mayHaveMoved || !mounted) return;
+    await ref.read(meProvider.notifier).again();
+    if (isDone && mounted) widget.onChosen?.call();
   }
 
   @override

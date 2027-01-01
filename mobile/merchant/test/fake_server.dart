@@ -458,6 +458,7 @@ final Map<String, Answer> firstReads = {
   'GET /shipment-counts': (_) => shipmentCounts(),
   'GET /areas': (_) => areas,
   'GET /goods': (_) => <Json>[],
+  'GET /fees': (_) => {'storeId': null, 'groups': <Json>[]},
   'GET /phone-messages': (_) => {'isStopped': null},
   'GET /amounts': (_) => <Json>[],
   'GET /handover-work': (_) => handoverWork(),

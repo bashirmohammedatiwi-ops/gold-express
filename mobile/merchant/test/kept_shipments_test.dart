@@ -1,3 +1,4 @@
+import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -28,12 +29,17 @@ KeptShipment shipment(String id) => KeptShipment(
   shipment: {'requestId': id, 'recipientName': id},
 );
 
+class _NoOne extends Me {
+  @override
+  Future<MemberMe?> build() async => null;
+}
+
 void main() {
   for (final gap in [0, 5, 15, 40]) {
     test('حُفظت واحدة وحُذفت التي وصلت بعدها بـ$gap: لا تضيع الجديدة', () async {
       FlutterSecureStoragePlatform.instance = SlowStorage();
       ProviderContainer phone() =>
-          ProviderContainer(overrides: [meProvider.overrideWith((_) async => null)]);
+          ProviderContainer(overrides: [meProvider.overrideWith(_NoOne.new)]);
       final first = phone()..listen(keptShipmentsProvider, (_, _) {});
       final kept = first.read(keptShipmentsProvider.notifier);
       await kept.keep(shipment('وصلت'));

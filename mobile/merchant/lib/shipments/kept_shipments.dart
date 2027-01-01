@@ -134,6 +134,14 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
   Future<void> keep(KeptShipment kept) => _write((all) => [..._without(all, kept.requestId), kept]);
   Future<void> drop(String requestId) => _write((all) => _without(all, requestId).toList());
 
+  /// هل يُرسل الآن ما يكتبه [memberId]؟ فُتح تطبيقه من الهاتف، فنتأكد أولاً أنه ما زال هو
+  Future<bool> mayPost(int memberId) async {
+    if (ref.read(serverAnsweredProvider)) return true;
+    await ref.read(meProvider.notifier).confirm();
+    return ref.read(serverAnsweredProvider) &&
+        ref.read(meProvider).value?.current?.memberId == memberId;
+  }
+
   /// ترسل ما ينتظر بترتيب كتابته. ترجع true إذا وصل شيء منها
   Future<bool> send() async {
     if (_isSending) return false;
@@ -161,6 +169,7 @@ class KeptShipments extends AsyncNotifier<List<KeptShipment>> {
 
   Future<_Sent> _send(KeptShipment one) async {
     final me = ref.read(meProvider);
+    if (!ref.read(serverAnsweredProvider)) return _Sent.noConnection;
     // لم نعرف بعد من دخل. ومن يدخل الآن ما زال الجواب القديم «لا أحد» ظاهراً حتى يصل الجديد
     if (me.isLoading || !me.hasValue) return _Sent.noConnection;
     if (me.value?.current?.memberId != one.memberId) return _toOwner(one, null);

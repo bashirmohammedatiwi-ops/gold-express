@@ -58,7 +58,7 @@ void main() {
         read: whenOnline(firstReads[read]!),
       'GET /shipments/260000001': whenOnline((_) => shipmentFile()),
     });
-    const stale = 'تعذّر التحديث. ما تراه قد يكون قديماً.';
+    final stale = find.textContaining('تعذّر التحديث. ما تراه ');
     for (final open in [
       () => tester.tap(find.text('الطلبات').last),
       () => tester.tap(find.text('مريم حسن')),
@@ -68,15 +68,15 @@ void main() {
       isOffline = false;
       await open();
       await tester.pumpAndSettle();
-      expect(find.text(stale), findsNothing);
+      expect(stale, findsNothing);
       isOffline = true;
       await tester.pump(const Duration(minutes: 1, seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.text(stale), findsOneWidget);
+      expect(stale, findsOneWidget);
       isOffline = false;
       await tester.tap(find.text('حاول مرة ثانية'));
       await tester.pumpAndSettle();
-      expect(find.text(stale), findsNothing);
+      expect(stale, findsNothing);
       if (find.byTooltip('رجوع').evaluate().isNotEmpty) {
         await tester.tap(find.byTooltip('رجوع'));
         await tester.pumpAndSettle();

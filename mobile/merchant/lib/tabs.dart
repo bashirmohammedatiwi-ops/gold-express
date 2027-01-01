@@ -7,8 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'handovers/handover_data.dart';
 import 'help/help_data.dart';
+import 'home/needs.dart';
 import 'session/me.dart';
 import 'shipments/known_customers.dart';
+import 'shipments/shipment_data.dart';
+import 'shop/shop_data.dart';
 
 /// الشاشات الأولى بترتيبها في الموجّه. كل موظف يرى ما في عمله منها
 enum Section {
@@ -66,7 +69,18 @@ class Tabs extends ConsumerWidget {
     final now = ref.watch(nowProvider);
     // تُقرأ قبل أن ينقطع الإنترنت، لا حين يُحتاج إليها
     final mayAdd = Section.add.isFor(now);
-    if (mayAdd) ref.listen(knownCustomersProvider, (_, _) {});
+    if (mayAdd) {
+      ref
+        ..listen(knownCustomersProvider, (_, _) {})
+        ..listen(areasProvider, (_, _) {})
+        ..listen(ownGoodsProvider, (_, _) {});
+      if (now.can(MemberPower.feeRead)) ref.listen(keptFeesProvider, (_, _) {});
+    }
+    // ما تعذر جلبه قبل أن يجيب السيرفر يُجلب الآن، لا بعد دقيقة
+    ref.listen(serverAnsweredProvider, (_, _) {
+      refreshReadyShipments(ref);
+      refreshNeeds(ref);
+    });
     final opened = Section.values[shell.currentIndex];
     final first = Section.firstFor(now);
     final sections = [

@@ -12,6 +12,7 @@ import '../shipments/kept_shipments.dart';
 import '../shipments/known_customers.dart';
 import '../shipments/shipment_data.dart';
 import '../shipments/shipment_form.dart';
+import '../store/no_internet_yet.dart';
 import '../tabs.dart';
 import 'amount_card.dart';
 import 'blank_label_step.dart';
@@ -257,11 +258,14 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
   /// حين يدخل. وقد تُغلق هذه الشاشة قبل الرد، فنعرف كاتبه ورقم إرساله من قبل الإرسال
   Future<OwnShipment?> _send(Map<String, Object?> shipment) async {
     final kept = ref.read(keptShipmentsProvider.notifier);
+    final api = ref.read(apiProvider);
     final written = KeptShipment.by(widget.now, shipment);
+    if (!await kept.mayPost(written.memberId)) {
+      await kept.keep(written);
+      return null;
+    }
     try {
-      final saved = OwnShipment.fromJson(
-        await ref.read(apiProvider).post('/merchant-app/shipments', shipment),
-      );
+      final saved = OwnShipment.fromJson(await api.post('/merchant-app/shipments', shipment));
       await kept.drop(written.requestId);
       return saved;
     } on ApiFailure catch (failure) {
@@ -419,6 +423,10 @@ class _NewShipmentState extends ConsumerState<_NewShipment> with Submitting, For
         ),
       ],
       children: [
+        NoInternetYet(
+          text: (since) =>
+              'لا إنترنت الآن. المناطق والبضاعة كما كانت $since. يُحفظ طلبك هنا ويُرسل وحده.',
+        ),
         if (label != null)
           spot(
             'labelNumber',

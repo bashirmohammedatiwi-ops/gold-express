@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../session/me.dart';
+import '../store/no_internet_yet.dart';
 import 'shop_data.dart';
 
 /// ما يبيعه. يحفظه مرة، ثم يختاره وهو يكتب الطلب فيُجمع ثمنه
@@ -55,6 +56,7 @@ class _GoodsScreenState extends ConsumerState<GoodsScreen> {
         ),
       ],
       children: [
+        NoInternetYet(text: (since) => 'لا إنترنت الآن. هذه بضاعتك كما كانت $since.'),
         Loaded(
           found,
           onRetry: () => ref.invalidate(ownGoodsProvider),
