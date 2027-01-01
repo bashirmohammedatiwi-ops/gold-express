@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../printing/print_screen.dart';
 import '../session/me.dart';
+import '../shipments/kept_line.dart';
 import '../shipments/shipment_data.dart';
 import '../tabs.dart';
 import 'hand_orders.dart';
@@ -214,6 +215,7 @@ class _HandScreenState extends ConsumerState<HandScreen> with Submitting {
               onPressed: () => ref.invalidate(handoverWorkProvider),
             ),
           ),
+        const KeptLine(),
         Loaded(
           work,
           onRetry: () => ref.invalidate(handoverWorkProvider),

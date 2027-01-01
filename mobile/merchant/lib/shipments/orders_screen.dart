@@ -8,6 +8,7 @@ import '../tabs.dart';
 import '../handovers/handover_data.dart';
 import '../handovers/tasks.dart';
 import 'copied_phone.dart';
+import 'kept_line.dart';
 import 'order_filters.dart';
 import 'order_row.dart';
 import 'order_sections.dart';
@@ -71,7 +72,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         if (isSearching) ...[
           _SearchCount(filter, scope),
           OrderFilters(scope),
-        ] else
+        ] else ...[
+          if (slice == OrderSlice.yours) const KeptLine(),
           OrderSections(
             section: (view: view, slice: slice),
             counts: scope.province == null && scope.storeId == null
@@ -80,6 +82,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             scope: scope,
             prepares: mayPrepare(now, slice),
           ),
+        ],
       ],
     );
   }

@@ -326,6 +326,36 @@ void main() {
       expect(find.textContaining('تنتظر الإنترنت'), findsNothing);
     });
 
+    testWidgets('ما بقي في الهاتف يُقال حيث يبحث عن طلباته، ويفتحه من هناك', (tester) async {
+      answers['GET /me'] = (_) => me();
+      final server = FakeServer(answers);
+      await open(tester, server);
+      await tester.tap(find.bySemanticsLabel('طلب جديد'));
+      await tester.pumpAndSettle();
+      await pasteMessage(tester, 'رسالة');
+      await press(tester, 'الكرادة');
+      await press(tester, 'احفظ الطلب');
+      await press(tester, 'لاحقاً');
+      expect(find.text('أين طلباتك الآن'), findsOneWidget);
+      expect(find.text('في هاتفك ولم تُرسل بعد: 1'), findsOneWidget);
+      await press(tester, 'الطلبات');
+      expect(find.text('في هاتفك ولم تُرسل بعد: 1'), findsOneWidget);
+      await press(tester, 'للمندوب');
+      expect(find.text('في هاتفك ولم تُرسل بعد: 1'), findsOneWidget);
+      send = (_) => const Refusal(409, 'no_price', 'لا نوصل', {'areaId': 'لا نوصل إليها بعد'});
+      await wait(tester);
+      await press(tester, 'لم تُقبل: 1');
+      expect(find.text('لم تُقبل: لا نوصل إليها بعد'), findsOneWidget);
+    });
+
+    testWidgets('فتح التطبيق بلا إنترنت: يعرف أن ما كتبه محفوظ', (tester) async {
+      await saveOffline(tester);
+      await tester.pumpWidget(const SizedBox());
+      answers['GET /me'] = noConnection;
+      await open(tester, FakeServer(answers));
+      expect(find.textContaining('طلبات لم تُرسل بعد: 1'), findsOneWidget);
+    });
+
     testWidgets('أُغلق التطبيق قبل أن تصل: يرسلها عندما يُفتح', (tester) async {
       await saveOffline(tester);
       await tester.pumpWidget(const SizedBox());
