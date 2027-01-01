@@ -63,7 +63,7 @@ Needs needsOf(WidgetRef ref) {
   final orders = read(ordersProvider(neededOrders));
   final asked = {for (final ask in asks) ask.number};
   final hidden = ref.watch(walletHiddenProvider);
-  // لا يتسرب مبلغ من سطر «وبعده» أو من شاشة «تحتاجك»، ولا نُسقط مهمة عاجلة.
+  // لا يتسرب مبلغ من الرئيسية أو من شاشة ما يحتاجه، ولا نُسقط مهمة عاجلة.
   Need privateNeed(String label, Need task) => hidden
       ? Need(
           label,

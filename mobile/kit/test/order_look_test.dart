@@ -1,6 +1,5 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ما يقرأه التاجر بنظرة: أين الطلب، وما خطوته، وكيف جاء مبلغه
