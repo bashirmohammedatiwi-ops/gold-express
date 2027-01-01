@@ -20,7 +20,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/client.ts";
-import { cases } from "../../db/schema/index.ts";
+import { cases, shipments } from "../../db/schema/index.ts";
 import type { Actor, RequestMeta } from "../../lib/actor.ts";
 import { writeAudit } from "../../lib/audit.ts";
 import { forbidden, invalidField, notFound } from "../../lib/errors.ts";
@@ -32,6 +32,7 @@ import { settleAbsent } from "../cash/absence.ts";
 import { relieve } from "../charges/charge-debt.ts";
 import { holdCourier } from "../courier-days/duty.ts";
 import type { OperationsService } from "../shipments/operations.service.ts";
+import { waitForOrder } from "../shipments/order-parcels.ts";
 import { holdShipment } from "../shipments/shipment-row.ts";
 import {
   addEvent,
@@ -184,13 +185,21 @@ export class CashDecisionsService {
 async function lockForDecision(tx: Tx, actor: Actor, id: number): Promise<CaseRow> {
   const here = and(eq(cases.id, id), inBranches(actor, cases.branchId));
   const [seen] = await tx
-    .select({ kind: cases.kind, heldById: cases.heldById, shipmentId: cases.shipmentId })
+    .select({
+      ...{ kind: cases.kind, heldById: cases.heldById, shipmentId: cases.shipmentId },
+      number: shipments.number,
+    })
     .from(cases)
+    .leftJoin(shipments, eq(shipments.id, cases.shipmentId))
     .where(here);
   if (!seen) throw notFound("القضية");
   // من يغلقها بعمله يقفل المندوب أو الشحنة قبلها، فالترتيب نفسه هنا
   if (seen.kind === "courier_absent" && seen.heldById) await holdCourier(tx, seen.heldById);
-  if (seen.kind === "carrier_partial" && seen.shipmentId) await holdShipment(tx, seen.shipmentId);
+  if (seen.kind === "carrier_partial" && seen.shipmentId) {
+    // قد يسلّمها القرار، فيأخذ أجرة الطلب من طرد آخر
+    if (seen.number) await waitForOrder(tx, seen.number);
+    await holdShipment(tx, seen.shipmentId);
+  }
   const row = await lockCase(tx, id);
   if (row.closedAt && row.outcome !== "unclaimed") throw caseClosed();
   return row;

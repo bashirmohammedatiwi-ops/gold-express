@@ -30,7 +30,7 @@ import { type AuditEvent, writeAudit } from "../../lib/audit.ts";
 import { type CarrierUser, tellsHere } from "../../lib/carrier-user.ts";
 import { AppError, forbidden } from "../../lib/errors.ts";
 import type { FileStore } from "../../lib/file-store.ts";
-import { carrierOf, lockParcel, saveCarrier } from "../carriers/carrier-file.ts";
+import { carrierOf, lockParcel, saveCarrier, waitForOrderOf } from "../carriers/carrier-file.ts";
 import type { NewsReader } from "../carriers/carrier-news.ts";
 import { assertRoom, keepPhoto, photoHash } from "../photos/photo-files.ts";
 import {
@@ -148,6 +148,7 @@ export class PortalWork {
     assertTells(user);
     return this.#db.asCarrier(user, async (tx) => {
       const { id } = await parcelRow(tx, number);
+      await waitForOrderOf(tx, id);
       await lockParcel(tx, id);
       const externalId = `portal:${requestId}`;
       const before = await saidBefore(tx, user, externalId);

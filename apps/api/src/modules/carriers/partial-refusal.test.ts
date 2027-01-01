@@ -180,6 +180,32 @@ describe("رفض، ففُتحت قضية بيننا وبين الشركة", () =
     expect((await file()).steps).not.toContain("close");
   });
 
+  test("يُقرر الفرق ويُغيَّر عنوان الطرد الذي عليه أجرة الطلب في اللحظة نفسها: ينجح الاثنان", async () => {
+    await b.owner.query("update carriers set debt_ceiling = 100000000 where merchant_id = $1", [
+      id,
+    ]);
+    for (let round = 0; round < 8; round++) {
+      const first = await b.stored({
+        ...{ codAmount: 50_000, pieces: 3 },
+        moreParcels: [{ codAmount: 60_000, declaredValue: null, pieces: 1, description: "طرد" }],
+      });
+      const bearer = (await b.get(first)).siblings[0]?.number ?? "";
+      number = first;
+      await giveTo(b, id, number);
+      expect((await tell("partial", { amount: 30_000 })).statusCode).toBe(200);
+      const caseId = await refused();
+      const both = await Promise.all([
+        decide(b.cookies.admin, caseId, "carrier_bears"),
+        b.call(b.cookies.admin, "POST", `/api/shipments/${bearer}/changes`, {
+          ...{ requestId: randomUUID(), asker: "customer", kind: "address", value: "مقابل السوق" },
+          reason: null,
+        }),
+      ]);
+      expect(both.filter((one) => one.statusCode >= 300).map((one) => one.body)).toEqual([]);
+      expect(await b.get(number)).toMatchObject({ status: "delivered", fee: 5000 });
+    }
+  });
+
   test("عليها: 50,000 كلها، وللتاجر حقه كاملاً، ولا يرجع إليه شيء", async () => {
     const caseId = await refused();
     const change = await moved(async () => {

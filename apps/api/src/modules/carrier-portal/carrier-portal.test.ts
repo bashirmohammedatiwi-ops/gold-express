@@ -1,5 +1,6 @@
 /** شركة بلا نظام تعمل من بوابتها: ترى شحناتها وحدها، وتقول ما حدث، ويختفي الزبون حين تنتهي */
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   addDays,
   type CarrierFile,
@@ -167,6 +168,34 @@ describe("شحناتها", () => {
       [ours.id],
     );
     expect(rows[0].n).toBe(0);
+  });
+
+  test("تقول خبرها ويغيّر موظفنا العنوان في اللحظة نفسها: لا يُطلب من أحد أن يعيد", async () => {
+    await b.owner.query("update carriers set debt_ceiling = 100000000 where merchant_id = $1", [
+      ours.id,
+    ]);
+    for (let round = 0; round < 24; round++) {
+      const number = await held();
+      const news = round % 2 ? { saying: "failed", reason: "no_answer" } : {};
+      const [heard, change] = await Promise.all([
+        say(number, news),
+        // تغيير يبدأ في كل مرة من لحظة أخرى في كتابة الخبر
+        sleep(round % 12).then(() =>
+          b.call(b.cookies.admin, "POST", `/api/shipments/${number}/changes`, {
+            ...{
+              requestId: randomUUID(),
+              asker: "customer",
+              kind: "address",
+              value: "مقابل السوق",
+            },
+            reason: null,
+          }),
+        ),
+      ]);
+      expect(heard.statusCode, heard.body).toBe(200);
+      // بعد تسليمها لا يُغيَّر عنوانها، وهذا جواب لا تعطل
+      expect(change.statusCode, change.body).toBeLessThan(500);
+    }
   });
 
   test("أخذ الزبون قسماً بلا موافقة التاجر: تعرف أننا نسأله، ثم تُسجل", async () => {
