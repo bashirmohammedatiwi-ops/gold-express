@@ -1,5 +1,17 @@
 /** ما ينتظره التجار من الفرع: مندوب لم يصل، أو كشف خرج به ولم يعد جوابه */
-import { and, asc, eq, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { elevated, type Tx } from "../../db/client.ts";
 import {
   handovers,
@@ -17,24 +29,25 @@ import { counted, type Finding, hoursAgo, SHOWN, TOTAL } from "./finding.ts";
 /** راجع مع مندوب منذ يوم بلا جواب قد يكون ضاع بينهما */
 const COUNT_HOURS = 24;
 
-export const latePickups = (tx: Tx, branchId: number): Promise<Finding> =>
+const pickupsWhere = (tx: Tx, branchId: number, where: SQL | undefined): Promise<Finding> =>
   elevated(tx, async () =>
     counted(
       await tx
         .select({ id: sql<string>`${pickups.id}::text`, label: merchants.name, total: TOTAL })
         .from(pickups)
         .innerJoin(merchants, eq(merchants.id, pickups.merchantId))
-        .where(
-          and(
-            eq(pickups.branchId, branchId),
-            isNull(pickups.endedAt),
-            lt(pickups.dueAt, new Date()),
-          ),
-        )
+        .where(and(eq(pickups.branchId, branchId), isNull(pickups.endedAt), where))
         .orderBy(asc(pickups.dueAt))
         .limit(SHOWN),
     ),
   );
+
+export const latePickups = (tx: Tx, branchId: number): Promise<Finding> =>
+  pickupsWhere(tx, branchId, lt(pickups.dueAt, new Date()));
+
+/** لا يعرف أحد بالطلب قبل أن يُسند. ننبه عليه قبل أن يفوت موعده، وما فات يعدّه latePickups وحده */
+export const openPickups = (tx: Tx, branchId: number): Promise<Finding> =>
+  pickupsWhere(tx, branchId, and(isNull(pickups.courierId), gte(pickups.dueAt, new Date())));
 
 /** المندوب واقف عند التاجر، ولا يأخذها قبل أن يوافق المدير */
 export const valueChecks = (tx: Tx, branchId: number): Promise<Finding> =>

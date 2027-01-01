@@ -151,6 +151,12 @@ const LOOKS: Record<BranchAlertKind, AlertLook> = {
     action: "أسندها",
     href: (branchId) => `/pickups?view=late&branchId=${branchId}`,
   },
+  open_pickups: {
+    icon: PackageOpen,
+    tone: "warn",
+    action: "أسندها",
+    href: (branchId) => `/pickups?branchId=${branchId}`,
+  },
   late_counts: {
     icon: ClipboardList,
     tone: "bad",
