@@ -33,8 +33,9 @@ test.describe("الإدارة", () => {
     await expect(page.getByText(/بيوم حدوثهما، يوم \d/)).toBeVisible();
     await page.getByLabel("الأيام").selectOption("أيام أختارها");
     await page.getByLabel("من يوم").fill("2026-12-01");
-    await expect(page).toHaveURL(/from=2026-12-01/);
-    await expect(page.getByText(/من 1 إلى \d+ كانون الأول 2026/)).toBeVisible();
+    await page.getByLabel("إلى يوم").fill("2026-12-20");
+    await expect(page).toHaveURL(/from=2026-12-01&to=2026-12-20/);
+    await expect(page.getByText(/من 1 إلى 20 كانون الأول 2026/)).toBeVisible();
     await page.getByLabel("المكان").selectOption({ label: "فرع النجف" });
     await expect(page).toHaveURL(/branchId=7/);
     await expect(page.getByRole("row")).toHaveCount(2);
