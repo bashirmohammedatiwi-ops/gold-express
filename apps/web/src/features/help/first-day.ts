@@ -41,7 +41,9 @@ export const STAFF_FIRST_DAY: Partial<Record<string, FirstDay>> = {
     { text: "راجع نقد كل فرع، وما لم يورَّد منه.", href: "/money" },
   ],
   branch_manager: [
-    { text: "ابدأ بمراجعة أعمال فرعك التي تحتاج إلى متابعة اليوم." },
+    {
+      text: "فرع جديد؟ أكمل «ابدأ فرعك» هنا أولاً، وزر كل سطر يفتح مكانه. وبعده ما يحتاج متابعتك اليوم.",
+    },
     { requires: "users.write", text: "أضف موظفيك ومندوبيك، ولكل واحد دوره.", href: "/users" },
     {
       requires: "couriers.supervise",

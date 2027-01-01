@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BRANCH_NEED_CODES,
   BRANCH_NEEDS,
   type BranchNeed,
   type BranchOpened,
@@ -53,6 +54,10 @@ const personOf = (fields: Record<string, string>, part: string) => {
 
 /** يُضاف من صفحة الفرع، فلا يظهر هنا كأنه يُكتب في هذا النموذج */
 const AFTER: readonly BranchNeed[] = ["store", "cashier", "prices"];
+/** ما يُكتب في النموذج، ومعه اللازم بعده. نصائح ما بعد البداية في صفحة الفرع */
+const SHOWN = BRANCH_NEED_CODES.filter(
+  (need) => !BRANCH_NEEDS[need].isAdvice || ["routes", "phone", "emergency"].includes(need),
+);
 
 /** فرع جديد كاملاً: بياناته وأول موظفيه ومساراته ومناطقه وأرقامه. تُحفظ معاً أو لا يُحفظ شيء */
 export function OpenBranch() {
@@ -256,6 +261,7 @@ function Needs({
       <PanelTitle>قبل أن يبدأ الفرع</PanelTitle>
       <p className="px-5 text-sm text-muted">تُكمل الناقص الآن أو من صفحة الفرع بعد الحفظ.</p>
       <NeedList
+        needs={SHOWN}
         isDone={(need) => done[need] ?? false}
         detailOf={(need) =>
           AFTER.includes(need) ? `بعد الحفظ. ${BRANCH_NEEDS[need].why}` : undefined

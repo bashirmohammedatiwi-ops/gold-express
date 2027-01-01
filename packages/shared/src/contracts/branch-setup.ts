@@ -46,5 +46,11 @@ export const branchNeedsSchema = z.object({
   areas: z.number().int(),
   /** من هذه وتلك ما لا سعر له */
   unpriced: z.number().int(),
+  /** مناطقه الآن بلا مندوب يأخذها */
+  uncovered: z.number().int(),
+  /** مندوبون بلا عمولة ولا راتب، لا عندهم ولا من أرقام الفرع والشركة */
+  unpaid: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** لما ينقص وليس من عمل القارئ: أدوار من يكمله الآن. فارغة إذا لا أحد بعد */
+  doers: z.partialRecord(z.enum(BRANCH_NEED_CODES), z.array(z.string())),
 });
 export type BranchNeeds = z.infer<typeof branchNeedsSchema>;
