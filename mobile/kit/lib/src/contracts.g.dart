@@ -2120,6 +2120,26 @@ class OwnArea {
   final Governorate governorate;
 }
 
+class OwnFeesGroup {
+  const OwnFeesGroup({required this.fee, required this.areaIds});
+  factory OwnFeesGroup.fromJson(Map<String, dynamic> json) => OwnFeesGroup(
+    fee: (json['fee'] as num).toInt(),
+    areaIds: [for (final one in json['areaIds'] as List<dynamic>) (one as num).toInt()],
+  );
+  final int fee;
+  final List<int> areaIds;
+}
+
+class OwnFees {
+  const OwnFees({required this.storeId, required this.groups});
+  factory OwnFees.fromJson(Map<String, dynamic> json) => OwnFees(
+    storeId: json['storeId'] == null ? null : (json['storeId'] as num).toInt(),
+    groups: [for (final one in json['groups'] as List<dynamic>) OwnFeesGroup.fromJson(one as Map<String, dynamic>)],
+  );
+  final int? storeId;
+  final List<OwnFeesGroup> groups;
+}
+
 class OwnPrices {
   const OwnPrices({required this.storeId, required this.storeName, required this.branchName, required this.agreedUntil, required this.governorates});
   factory OwnPrices.fromJson(Map<String, dynamic> json) => OwnPrices(

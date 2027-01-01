@@ -37,6 +37,12 @@ export const ownPricesSchema = z.object({
   governorates: z.array(ownGovernoratePriceSchema),
 });
 export type OwnPrices = z.infer<typeof ownPricesSchema>;
+/** أجرة كل منطقة من متجر واحد، يحملها الهاتف ليحسب الصافي وهو بلا إنترنت. مجموعة بالأجرة، فآلاف المناطق بضعة أسعار */
+export const ownFeesSchema = z.object({
+  storeId: id.nullable(),
+  groups: z.array(z.object({ fee: count, areaIds: z.array(id) })),
+});
+export type OwnFees = z.infer<typeof ownFeesSchema>;
 
 // ─── الزبائن ───
 
