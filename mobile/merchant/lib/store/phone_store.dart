@@ -5,8 +5,9 @@ import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// ما يبقى في الهاتف ليكتب طلباً وهو بلا إنترنت. لا مال فيه ولا زبائن ولا أرقام طلبات
-enum KeptList { areas, goods, fees, counts }
+/// ما يبقى في الهاتف ليكتب طلباً وهو بلا إنترنت. لا مال فيه ولا زبائن.
+/// ومعه أرقام إرسال الشكاوى التي لم نعرف هل وصلت، بلا كلامها
+enum KeptList { areas, goods, fees, counts, complaints }
 
 /// شيء محفوظ، ومتى وصل من السيرفر
 class Kept<T> {

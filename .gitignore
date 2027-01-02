@@ -10,3 +10,4 @@ test-results
 .auth
 playwright-report
 .DS_Store
+mobile/release/built

@@ -76,11 +76,12 @@ dart format --set-exit-if-changed . && flutter analyze
 pnpm --filter @dahab/mobile-e2e test:e2e    # التطبيقان أمام السيرفر الحقيقي
 ```
 
-وعلى هاتف أندرويد موصول أو محاكٍ، أمام نسخة تدريب على المنفذ 4100 كما في `.github/workflows/phones.yml`. يحتاج JDK 21:
+وعلى هاتف أندرويد موصول أو محاكٍ، أمام نسخة تدريب على المنفذ 4100 وسيرفر حقيقي فارغ على 4200 كما في `.github/workflows/phones.yml`. يحتاج JDK 21:
 
 ```bash
-mobile/release/build.sh 1 training
-mobile/e2e/android/run.sh    # يمسح بيانات نسخة التدريب من التطبيقين أولاً
+mobile/release/build.sh 1 training && mobile/release/build.sh 1
+ADMIN_PHONE=07700000101 ADMIN_FILE=/tmp/admin.txt SERVER_LOG=/tmp/real-server.log mobile/e2e/android/real-server.sh
+ADMIN_PHONE=07700000101 ADMIN_FILE=/tmp/admin.txt mobile/e2e/android/run.sh    # يمسح بيانات التطبيقات الأربعة أولاً
 ```
 
 بعد تغيير جداول قاعدة المندوب: `cd mobile/courier && dart run build_runner build`.

@@ -31,6 +31,17 @@ void main() {
     expect(await provided.read(apiProvider).address, 'https://10.0.0.1:8445');
   });
 
+  test('ملف لم يكتمل بلا عنوان: يقول ذلك لصاحبه، ولا يقول إن الإنترنت مقطوع', () async {
+    final assets = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    // ما قُرئ في اختبار قبله يبقى في الذاكرة
+    rootBundle.evict(addressFile);
+    assets.setMockMessageHandler('flutter/assets', (_) async => null);
+    addTearDown(() => assets.setMockMessageHandler('flutter/assets', null));
+    final provided = ProviderContainer();
+    addTearDown(provided.dispose);
+    await expectLater(provided.read(apiProvider).get('/health'), throwsA(ApiFailure.unsigned));
+  });
+
   test('يحفظ الجلسة ويرسلها، وتبقى بعد إغلاق التطبيق، ويمسحها الخروج', () async {
     final sent = <String?>[];
     Future<http.Response> server(http.Request request) async {

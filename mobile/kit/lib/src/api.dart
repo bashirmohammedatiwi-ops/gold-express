@@ -21,6 +21,13 @@ class ApiFailure implements Exception {
 
   static const offline = ApiFailure(0, 'offline', 'تعذر الاتصال. تأكد من الإنترنت وحاول مرة ثانية');
 
+  /// ملف بُني ولم يمر على sign.sh، فلا عنوان سيرفر فيه
+  static const unsigned = ApiFailure(
+    0,
+    'unsigned',
+    'هذا الملف غير مكتمل ولا يعرف عنوان السيرفر. اطلب ملف التنصيب من فرعك',
+  );
+
   final int status;
   final String code;
   final String message;
@@ -216,7 +223,9 @@ const addressFile = 'server-address.txt';
 
 FutureOr<String> _readAddress() => kIsWeb || _address.isNotEmpty
     ? _address
-    : rootBundle.loadString(addressFile).then((address) => address.trim());
+    : rootBundle
+          .loadString(addressFile)
+          .then((address) => address.trim(), onError: (_) => throw ApiFailure.unsigned);
 
 /// يزيد كلما قال السيرفر إن الجلسة انتهت، فيسأل التطبيق من جديد من الداخل
 class SignedOut extends Notifier<int> {

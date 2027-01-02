@@ -135,6 +135,40 @@ void main() {
     expect(ids, hasLength(1));
   });
 
+  testWidgets('شكوى ضاع جوابها ثم أُغلق التطبيق: تُعاد برقمها نفسه، والتي بعدها برقم جديد', (
+    tester,
+  ) async {
+    var tries = 0;
+    final server = FakeServer({
+      'GET /me': (_) => service(),
+      'GET /shipments/260000001': (_) => pickedUp(),
+      'POST /tickets': (_) => ++tries == 1
+          ? throw http.ClientException('no network')
+          : {'isNew': true, 'ticket': ticket()},
+      'GET /tickets/31': (_) => ticket(),
+    });
+    Future<void> complain() async {
+      await open(tester, server);
+      await tap(tester, 'الطلبات');
+      await tap(tester, 'مريم حسن');
+      await tap(tester, 'عندي مشكلة في هذا الطلب');
+      await tap(tester, 'شكوى على شخص');
+      await write(tester, 'تأخر ولم يرد');
+      await tap(tester, 'أرسل الشكوى');
+      // أندرويد أغلقه، فلا يبقى إلا ما كُتب في الهاتف
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
+
+    for (var i = 0; i < 3; i++) {
+      await complain();
+    }
+    final ids = [for (final sent in server.allTo('POST /tickets')) sent['requestId']];
+    expect(ids, hasLength(3));
+    expect(ids[1], ids[0]);
+    expect(ids[2], isNot(ids[0]));
+  });
+
   testWidgets('قال السيرفر إن الأولى وصلت وهذه غيرها: التي بعدها برقم جديد', (tester) async {
     var tries = 0;
     final server = FakeServer({
