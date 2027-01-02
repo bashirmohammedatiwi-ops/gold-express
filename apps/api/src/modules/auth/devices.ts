@@ -10,10 +10,13 @@ export const DEVICE_DAYS = 365;
 
 /** هاتف يتناوب عليه أكثر من واحد يحفظ رمزاً لكل منهم، آخرهم أولاً */
 const MOST_ON_ONE_PHONE = 5;
-export const tokensOf = (cookie: string | undefined): string[] =>
-  cookie ? cookie.split(".").slice(0, MOST_ON_ONE_PHONE) : [];
-export const withToken = (cookie: string | undefined, token: string): string =>
-  [token, ...tokensOf(cookie)].slice(0, MOST_ON_ONE_PHONE).join(".");
+export const tokensOf = (cookie: string | undefined, most = MOST_ON_ONE_PHONE): string[] =>
+  cookie ? cookie.split(".").slice(0, most) : [];
+export const withToken = (
+  cookie: string | undefined,
+  token: string,
+  most = MOST_ON_ONE_PHONE,
+): string => [token, ...tokensOf(cookie, most)].slice(0, most).join(".");
 
 export async function findDevice(tx: Tx, userId: string, tokens: string[]): Promise<string | null> {
   const [row] = await tx

@@ -175,20 +175,23 @@ test("يبدّل كلمته وهو داخل: تخرج أجهزته الأخرى�
   expect(rows.map(({ action }) => action)).toEqual(["team.password_set", "team.device_approved"]);
 });
 
-test("هاتف واحد يدخل منه تاجران بالدور: يرجع الأول بكلمته وحدها", async () => {
+test("هاتف واحد يدخل منه ستة تجار بالدور: يرجع كل منهم بكلمته وحدها", async () => {
   const shared = await opens();
-  const first = phone;
-  phone = `0${next++}`;
-  const other = await w.must<{ id: number }>(w.cookies.admin, "POST", "/api/merchants", {
-    ...{ name: "عطور البصرة", phone, branchId: w.basra.id },
-    ...{ address: null, goodsType: null, allowOpen: false },
-  });
-  shop = other.id;
-  const { temporaryPassword } = await start();
-  await shared.must("POST", "auth/logout");
-  const his = { password: temporaryPassword, newPassword: PASSWORD };
-  expect((await login(shared, his)).json()).toMatchObject({ needsApproval: false });
-  for (const back of [first, phone, first]) {
+  const owners = [phone];
+  for (let at = 2; at <= 6; at += 1) {
+    phone = `0${next++}`;
+    const other = await w.must<{ id: number }>(w.cookies.admin, "POST", "/api/merchants", {
+      ...{ name: `متجر البصرة ${at}`, phone, branchId: w.basra.id },
+      ...{ address: null, goodsType: null, allowOpen: false },
+    });
+    shop = other.id;
+    const { temporaryPassword } = await start();
+    await shared.must("POST", "auth/logout");
+    const first = { password: temporaryPassword, newPassword: PASSWORD };
+    expect((await login(shared, first)).json()).toMatchObject({ needsApproval: false });
+    owners.push(phone);
+  }
+  for (const back of [...owners, ...owners]) {
     await shared.must("POST", "auth/logout");
     const again = await shared.call("POST", "auth/login", { phone: back, password: PASSWORD });
     expect(again.json(), back).toMatchObject({ needsApproval: false });

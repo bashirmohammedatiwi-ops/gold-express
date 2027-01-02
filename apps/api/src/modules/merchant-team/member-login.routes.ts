@@ -28,6 +28,11 @@ import type { MemberLogin } from "./member-login.ts";
 import { MEMBER_SESSION_DAYS } from "./member-sessions.ts";
 import type { NewDevices } from "./new-devices.ts";
 
+/**
+ * من يجرّب النظام يدخل بتجار كثيرين من هاتف واحد. الطلب المنتظر يأخذ مكاناً أيضاً، فإذا ضاق العدد
+ * أخرج واحدٌ الآخرَ حتى ينتظروا كلهم
+ */
+const MERCHANTS_ON_ONE_PHONE = 20;
 const limited = { rateLimit: { max: 300, timeWindow: "1 minute" } };
 
 export function memberLoginRoutes(
@@ -49,7 +54,7 @@ export function memberLoginRoutes(
     device: string | null | undefined,
   ) => {
     if (!device) return;
-    const tokens = withToken(cookies[DEVICE_COOKIE], device);
+    const tokens = withToken(cookies[DEVICE_COOKIE], device, MERCHANTS_ON_ONE_PHONE);
     reply.setCookie(DEVICE_COOKIE, tokens, { ...options, maxAge: DEVICE_DAYS * 86_400 });
   };
   const signIn = (
@@ -86,7 +91,7 @@ export function memberLoginRoutes(
     "/api/merchant-app/auth/login",
     { config: limited, schema: { body: memberLoginBody, response: { 200: memberLoginSchema } } },
     async (request, reply) => {
-      const known = tokensOf(request.cookies[DEVICE_COOKIE]);
+      const known = tokensOf(request.cookies[DEVICE_COOKIE], MERCHANTS_ON_ONE_PHONE);
       const signedIn = await login.login(request.body, known, metaOf(request));
       if (signedIn.token === null) {
         keepDevice(request, reply, signedIn.device);
