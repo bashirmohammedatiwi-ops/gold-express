@@ -9,6 +9,7 @@ import { hashPassword, verifyPassword } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { clearAttempts, MAX_FAILURES, reserveAttempt, tooMany } from "../auth/throttle.ts";
 import { forgetDevices, type MemberAuth } from "./member-sessions.ts";
+import { logOf } from "./person-log.ts";
 import { onNewDevice, type SignedIn } from "./sign-in.ts";
 
 export async function changeOwnPassword(
@@ -38,6 +39,7 @@ export async function changeOwnPassword(
       .returning({ id: merchantPeople.id });
     if (changed.length === 0) throw new AppError(409, "changed_since", "تبدلت كلمة سرك قبل لحظة");
     await forgetDevices(tx, personId);
+    await logOf(tx, personId, "team.password_set", meta);
     return onNewDevice(tx, { id: personId, phone }, meta);
   });
 }

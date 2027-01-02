@@ -24,9 +24,9 @@ const OPEN =
 const PROVES_ITSELF = "POST /api/merchant-app/late-shipments";
 export const isOpen = (operation: Operation) =>
   OPEN.test(nameOf(operation)) || nameOf(operation) === PROVES_ITSELF;
-/** لكل من دخل ولو بلا صلاحية: حسابه، ومكان عمله، وتنبيهاته، وملفات نزّلها، وإجراء يخصه هو، وأسماء الأسباب */
+/** لكل من دخل ولو بلا صلاحية: حسابه وكلمة سره وأجهزته، ومكان عمله، وتنبيهاته، وملفات نزّلها، وإجراء يخصه هو، وأسماء الأسباب */
 const FOR_ANYONE =
-  /^(\w+ \/api\/carrier-app\/(me$|home$|parcels)|GET \/api\/reasons$|\w+ \/api\/(auth\/|merchant-app\/((me|place|invites\/accept|push-device)$|notices)|export-files|my-charges$|charges\/\{|exports\/charge$))/;
+  /^(\w+ \/api\/carrier-app\/(me$|home$|parcels)|GET \/api\/reasons$|\w+ \/api\/(auth\/|merchant-app\/((me|place|own-password|invites\/accept|push-device)$|new-devices|notices)|export-files|my-charges$|charges\/\{|exports\/charge$))/;
 export const isForAnyone = (operation: Operation) => FOR_ANYONE.test(nameOf(operation));
 export const isFile = ({ path }: Operation) => path.startsWith("/api/exports/");
 export const isLeaving = ({ path }: Operation) => /\/log-?out$/.test(path);

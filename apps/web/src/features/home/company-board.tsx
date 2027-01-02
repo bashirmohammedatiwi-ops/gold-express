@@ -31,6 +31,7 @@ import {
 } from "./decision-health";
 import { DecisionWork } from "./decision-work";
 import { useDecisions } from "./decisions";
+import { FirstBranch } from "./first-branch";
 import { HomeShortcuts } from "./home-shortcuts";
 import { NeedyBranches } from "./needy-branches";
 import { RegionFigures } from "./region-figures";
@@ -249,6 +250,7 @@ function Board({
   return (
     <>
       {partial && <Notice tone="neutral">{partial}.</Notice>}
+      {isNow && !filters.branchId && <FirstBranch regions={data.regions} />}
       {decides && <Decisions key={JSON.stringify(filters)} data={data} filters={filters} />}
       {isNow && !filters.branchId && <HomeShortcuts />}
       <div className={clsx("grid gap-4.5", seesCash && "xl:grid-cols-2")}>

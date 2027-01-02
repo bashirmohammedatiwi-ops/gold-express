@@ -33,7 +33,12 @@ export default defineConfig({
     { name: "sign-in", testMatch: /e2e\/sign-in\.spec\.ts$/ },
     {
       name: "screens",
-      testIgnore: ["sign-in.spec.ts", "without-messages/**", /e2e\/(carrier-)?portal\//],
+      testIgnore: [
+        "sign-in.spec.ts",
+        "without-messages/**",
+        "without-codes/**",
+        /e2e\/(carrier-)?portal\//,
+      ],
       dependencies: ["sign-in"],
     },
     {

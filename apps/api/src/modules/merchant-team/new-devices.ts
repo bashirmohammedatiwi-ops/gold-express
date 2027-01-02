@@ -8,6 +8,7 @@ import { newToken, sha256 } from "../../lib/crypto.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
 import type { Person } from "./app-codes.ts";
 import { claimAccounts } from "./joining.ts";
+import { logOf } from "./person-log.ts";
 import { onDevice, onNewDevice, ownsAccount, type SignedIn } from "./sign-in.ts";
 
 /** من يعرف الكلمة ويجرب كثيراً لا يملأ شاشة صاحبها */
@@ -142,7 +143,7 @@ export class NewDevices {
     });
   }
 
-  decide(personId: string, id: string, approve: boolean): Promise<void> {
+  decide(personId: string, id: string, approve: boolean, meta: RequestMeta): Promise<void> {
     return this.#db.asSystem(async (tx) => {
       const decided = await tx
         .update(merchantDevices)
@@ -150,6 +151,7 @@ export class NewDevices {
         .where(and(isHis(personId), IS_WAITING, eq(merchantDevices.id, id)))
         .returning({ id: merchantDevices.id });
       if (decided.length === 0) throw notFound("الجهاز");
+      await logOf(tx, personId, approve ? "team.device_approved" : "team.device_refused", meta);
     });
   }
 }

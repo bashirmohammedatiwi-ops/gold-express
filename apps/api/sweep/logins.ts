@@ -3,6 +3,7 @@ import { MERCHANT_HEADER } from "@dahab/shared";
 import type { InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   encryptSecret,
+  hashPassword,
   newToken,
   newTotpSecret,
   sha256,
@@ -88,6 +89,8 @@ export async function hire(
 }
 
 const totpSecret = newTotpSecret();
+/** كلمة سر لا يكتبها أحد هنا. حقيقية الشكل، فمسار يقارنها يرفضها ولا ينكسر */
+const passwordHash = await hashPassword(newToken());
 /** رمز الخطوة الثانية الآن. مفتاح واحد لكل أصحاب الحسابات هنا */
 export const codeNow = (): string => totpCode(totpSecret, totpStep());
 
@@ -95,9 +98,9 @@ export async function member(name: string, memberId: string): Promise<Visitor> {
   const token = newToken();
   const personId = await one(
     `insert into merchant_people (phone, password_hash, totp_secret, totp_confirmed_at)
-     select phone, 'x', $2, now() from merchant_members where id = $1
+     select phone, $3, $2, now() from merchant_members where id = $1
      on conflict (phone) do update set totp_secret = $2, totp_confirmed_at = now() returning id`,
-    [memberId, encryptSecret(totpSecret, KEY)],
+    [memberId, encryptSecret(totpSecret, KEY), passwordHash],
   );
   await owner.query(
     `update merchant_members set person_id = $1, joined_at = coalesce(joined_at, now()),

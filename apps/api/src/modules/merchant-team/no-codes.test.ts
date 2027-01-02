@@ -169,4 +169,8 @@ test("يبدّل كلمته وهو داخل: تخرج أجهزته الأخرى�
   expect((await his.call("GET", "me")).statusCode).toBe(200);
   expect((await laptop.call("GET", "me")).statusCode).toBe(401);
   expect((await login(app.device())).statusCode).toBe(401);
+  const { rows } = await w.owner.query<{ action: string }>(
+    "select action from audit_log where action like 'team.%' order by id desc limit 2",
+  );
+  expect(rows.map(({ action }) => action)).toEqual(["team.password_set", "team.device_approved"]);
 });

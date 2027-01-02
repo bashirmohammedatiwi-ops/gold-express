@@ -62,13 +62,17 @@ sed -i -e 's/^BESIDE=.*/BESIDE=8090/' \
 
 ## 4. أوصل nginx
 
-ملفنا وحده. لا تلمس ملف تطبيق آخر. إذا كان لنسخة التدريب ملف يسمع على هذه المنافذ فخذ منه سطري الشهادة، ثم أخرجه من مجلد nginx:
+ملفنا وحده. لا تلمس ملف تطبيق آخر. إذا كان لنسخة التدريب ملف يسمع على هذه المنافذ فخذ منه سطري الشهادة، وانظر ما فيه غيرها:
 
 ```bash
 grep -lE "listen +(8443|8444|8445)" /etc/nginx/conf.d/* /etc/nginx/sites-enabled/* 2>/dev/null
 grep -hE "ssl_certificate" THE_FILE                      # انسخ السطرين
-mv THE_FILE /root/dahab-training.nginx.before
+grep -nE "listen|server_name|proxy_pass|acme" THE_FILE   # كل ما فيه لنسخة التدريب وحدها؟
 ```
+
+- **فيه موقع لتطبيق آخر:** لا تحرك الملف. احذف منه `server` نسخة التدريب وحده، بعد أن تنسخ الملف إلى `/root/dahab-training.nginx.before`.
+- **كله لنا:** أخرجه بـ`mv THE_FILE /root/dahab-training.nginx.before`.
+- **فيه `server` على المنفذ 80 وفيه `acme-challenge`:** هذا يجدد شهادة الرقم، وبدونه تنتهي بعد ستة أيام بلا إنذار وتقف العناوين كلها. انسخه كما هو إلى آخر `dahab.conf` الذي بعد هذا. وإذا كان سطر `acme-challenge` في ملف تطبيق آخر فاتركه مكانه.
 
 ثم `/etc/nginx/conf.d/dahab.conf`:
 
@@ -103,6 +107,11 @@ nginx -t && systemctl reload nginx                       # reload لا restart: 
 ```bash
 systemctl list-timers | grep -iE "dahab|certbot"
 openssl s_client -connect 127.0.0.1:8443 </dev/null 2>/dev/null | openssl x509 -noout -enddate
+# طريق التجديد ما زال مفتوحاً: يرجع ok. والمجلد هو الذي في سطر acme-challenge
+mkdir -p /var/www/dahab-training/.well-known/acme-challenge
+echo ok >/var/www/dahab-training/.well-known/acme-challenge/dahab-check
+curl --silent http://203.0.113.5/.well-known/acme-challenge/dahab-check
+rm /var/www/dahab-training/.well-known/acme-challenge/dahab-check
 ```
 
 إذا لم تكن للرقم شهادة بعد، فطريقتها في [دليل التدريب](../training/README.md#بلا-نطاق).
@@ -143,7 +152,7 @@ state >/root/dahab-others.after; diff /root/dahab-others.before /root/dahab-othe
 ```bash
 cd /root/dahab/deploy/production && ./production.sh stop
 mv /etc/nginx/conf.d/dahab.conf /root/dahab.nginx.before
-mv /root/dahab-training.nginx.before /etc/nginx/conf.d/dahab-training.conf    # إذا كان لها ملف
+mv /root/dahab-training.nginx.before THE_FILE            # مكانه الأول، ومعه طريق تجديد الشهادة
 docker ps --all --quiet --filter label=com.docker.compose.project=dahab-training | xargs --no-run-if-empty docker start
 nginx -t && systemctl reload nginx
 ```

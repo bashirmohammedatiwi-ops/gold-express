@@ -166,6 +166,8 @@ export const AUDIT_ACTIONS = {
   "merchant.list_rejected": "رفض ربط تاجر بقائمة أسعار",
   "team.joined": "بدأ العمل في فريق التاجر",
   "team.password_set": "اختار كلمة سر لتطبيق التاجر",
+  "team.device_approved": "وافق على جهاز جديد دخل حسابه",
+  "team.device_refused": "رفض جهازاً جديداً حاول دخول حسابه",
   "team.added": "دعا موظفاً إلى فريق التاجر",
   "team.password_given": "أعطى كلمة مؤقتة لموظف في فريق التاجر",
   "team.invited_again": "أعاد دعوة موظف إلى فريق التاجر",

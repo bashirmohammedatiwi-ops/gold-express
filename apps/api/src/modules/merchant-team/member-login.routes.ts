@@ -107,7 +107,12 @@ export function memberLoginRoutes(
     },
     async (request) => {
       const { params, body } = request;
-      await devices.decide(memberAuthOf(request).personId, params.id, body.approve);
+      await devices.decide(
+        memberAuthOf(request).personId,
+        params.id,
+        body.approve,
+        metaOf(request),
+      );
       return done;
     },
   );

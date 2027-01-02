@@ -45,7 +45,7 @@
 
 | الشاشة                                             | مكانها في التطبيق                                                 | مساراتها                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| الدخول، ونسيت كلمتي، وتفعيل الحساب                 | `/login`، `/forgot`، `/activation`                                | `GET merchant-app/auth`، `POST merchant-app/auth/login`، `POST merchant-app/auth/code`، `POST merchant-app/auth/password`، `GET merchant-app/activation`، `POST merchant-app/auth/logout`، `POST merchant-app/own-password`، `GET merchant-app/new-devices`، `POST merchant-app/new-devices/:id/decision`                                                                                 |
+| الدخول، ونسيت كلمتي، وتفعيل الحساب                 | `/login`، `/forgot`، `/activation`                                | `GET merchant-app/auth`، `POST merchant-app/auth/login`، `POST merchant-app/auth/code`، `POST merchant-app/auth/password`، `GET merchant-app/activation`، `POST merchant-app/auth/logout`، `POST merchant-app/own-password`، `GET merchant-app/new-devices`، `POST merchant-app/new-devices/{}/decision`                                                                                  |
 | اختيار مكان العمل، وقبول دعوة فريق                 | `/place`                                                          | `GET merchant-app/me`، `POST merchant-app/place`، `POST merchant-app/invites/accept`                                                                                                                                                                                                                                                                                                      |
 | الرئيسية: أين الطلبات، ثم ما يحتاجني               | `/home`، `needs`                                                  | `GET merchant-app/shipment-counts`، `GET merchant-app/handover-work`، `GET merchant-app/money`، `GET merchant-app/amounts`، `POST merchant-app/amounts/{}/answer`، `GET merchant-app/late-shipments`، `POST merchant-app/late-shipments/{}/create`، `POST merchant-app/late-shipments/{}/delete`                                                                                          |
 | طلب جديد في شاشة واحدة، وما بعد حفظه               | `/new`                                                            | `GET merchant-app/areas`، `POST merchant-app/quote`، `GET merchant-app/fees`، `GET merchant-app/goods`، `GET merchant-app/presets`، `POST merchant-app/shipments`، `POST merchant-app/late-shipments`، `POST merchant-app/message-reading`، `GET merchant-app/customers`، `POST merchant-app/customer-lookups`، `POST merchant-app/customer-lookups/{}/acceptance`                        |
@@ -432,6 +432,14 @@
 | `GET merchant-app/stores`    | اثنان يفتحان الاسم نفسه معاً: واحد ينجح                 |
 | `POST merchant-app/stores`   | اثنان يفتحان الاسم نفسه معاً: واحد ينجح                 |
 | `PUT merchant-app/stores/{}` | اسم لا يتكرر، ومتجر مفتوح واحد على الأقل، والموقوف يعود |
+
+### `src/modules/merchant-team/no-codes.test.ts`
+
+| المسار                                      | الاختبار                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `GET merchant-app/new-devices`              | الجهاز الثاني لا يدخل بالكلمة وحدها، ويدخل بعد «نعم، أنا» من الأول |
+| `POST merchant-app/new-devices/{}/decision` | الجهاز المرفوض لا يدخل ولو أعاد، وجهازه الأول يبقى                 |
+| `POST merchant-app/own-password`            | يبدّل كلمته وهو داخل: تخرج أجهزته الأخرى، ويبقى هو                 |
 
 ### `src/modules/merchant-team/merchant-team.test.ts`
 
