@@ -86,7 +86,7 @@ export class MemberLogin {
   /** إذا لم يدخل بعد، فالجواب ما بقي عليه */
   async login(
     { phone, password, code, newPassword }: z.output<typeof memberLoginBody>,
-    deviceToken: string | undefined,
+    deviceTokens: string[],
     meta: RequestMeta,
   ): Promise<SignedIn | LoginStep> {
     const keys = loginKeys(`merchant:${phone}`, meta.ip);
@@ -95,7 +95,7 @@ export class MemberLogin {
         .select()
         .from(merchantPeople)
         .where(eq(merchantPeople.phone, phone));
-      const known = person ? await findMemberDevice(tx, person.id, deviceToken) : null;
+      const known = person ? await findMemberDevice(tx, person.id, deviceTokens) : null;
       const key = known ? `login:device:${known}` : keys.address;
       if (!known) await reserveAcrossAddresses(tx, keys.phone);
       return { person, known, key, failures: await reserveAttempt(tx, key) };
@@ -120,7 +120,7 @@ export class MemberLogin {
       return appStep(this.#db, this.#codes, person, { known, code }, meta);
     }
     if (this.#codes instanceof PasswordCodes) {
-      const step = await passwordStep(this.#db, person, { known, token: deviceToken }, meta);
+      const step = await passwordStep(this.#db, person, { known, tokens: deviceTokens }, meta);
       if (!("waits" in step)) return step;
       return { ...stepOf(this.#codes, { needsApproval: true }), device: step.device };
     }

@@ -158,16 +158,15 @@ export async function enter(tx: Tx, sessionId: string, memberId: number): Promis
 export async function findMemberDevice(
   tx: Tx,
   personId: string,
-  token: string | undefined,
+  tokens: string[],
 ): Promise<string | null> {
-  if (!token) return null;
   const [row] = await tx
     .update(merchantDevices)
     .set({ lastUsedAt: new Date() })
     .where(
       and(
         eq(merchantDevices.personId, personId),
-        eq(merchantDevices.tokenHash, sha256(token)),
+        inArray(merchantDevices.tokenHash, tokens.map(sha256)),
         isNull(merchantDevices.pending),
       ),
     )

@@ -174,3 +174,25 @@ test("يبدّل كلمته وهو داخل: تخرج أجهزته الأخرى�
   );
   expect(rows.map(({ action }) => action)).toEqual(["team.password_set", "team.device_approved"]);
 });
+
+test("هاتف واحد يدخل منه تاجران بالدور: يرجع الأول بكلمته وحدها", async () => {
+  const shared = await opens();
+  const first = phone;
+  phone = `0${next++}`;
+  const other = await w.must<{ id: number }>(w.cookies.admin, "POST", "/api/merchants", {
+    ...{ name: "عطور البصرة", phone, branchId: w.basra.id },
+    ...{ address: null, goodsType: null, allowOpen: false },
+  });
+  shop = other.id;
+  const { temporaryPassword } = await start();
+  await shared.must("POST", "auth/logout");
+  const his = { password: temporaryPassword, newPassword: PASSWORD };
+  expect((await login(shared, his)).json()).toMatchObject({ needsApproval: false });
+  for (const back of [first, phone, first]) {
+    await shared.must("POST", "auth/logout");
+    const again = await shared.call("POST", "auth/login", { phone: back, password: PASSWORD });
+    expect(again.json(), back).toMatchObject({ needsApproval: false });
+  }
+  // وجهاز لم يدخل منه أحد يبقى ينتظر
+  expect(await stateOf(app.device())).toMatchObject({ needsApproval: true });
+});

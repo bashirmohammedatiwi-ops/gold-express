@@ -28,7 +28,9 @@ const isQuestion = ({ id, words }: Shown): boolean =>
   /:id\/permission_deny(_and_dont_ask_again)?_button$/.test(id) || /^next$/i.test(words);
 /** شاشة أندرويد الأولى تتأخر على جهاز مشغول، فتغطي نافذتها تطبيقنا. وتوقف تطبيقنا نفسه يبقى خطأ */
 const LAUNCHER_IS_LATE = /^(Quickstep|Pixel Launcher|System UI) isn't responding$/;
-/** الالتقاط ثم القبول في كاميرا أندرويد */
+/** أسماء ما في كاميرا أندرويد */
+const IN_CAMERA = /^com\.android\.camera2:id\//;
+/** الالتقاط ثم القبول فيها */
 const SHUTTER = /:id\/shutter_button$/;
 const KEEP_PHOTO = /:id\/done_button$/;
 
@@ -176,14 +178,20 @@ export class AndroidPhone {
     shell("am", "force-stop", "com.android.camera2");
   }
 
-  /** لا تلتقط قبل أن تجهز، فيُعاد الضغط حتى تُعرض الصورة للقبول */
+  /**
+   * لا تلتقط قبل أن تجهز، فيُعاد الضغط حتى ترجع الصورة إلى تطبيقنا وتُغلق الكاميرا. الزران في مكان
+   * واحد، فضغطة التقاط متأخرة قد تقع على القبول، ولا يُرى زره.
+   */
   async takesPhoto(): Promise<void> {
+    let hasPressed = false;
     await expect(async () => {
       const shown = this.#read();
       const next =
         shown.find(({ id }) => KEEP_PHOTO.test(id)) ?? shown.find(({ id }) => SHUTTER.test(id));
       if (next) this.#press(next);
-      expect(next?.id ?? "").toMatch(KEEP_PHOTO);
+      hasPressed ||= next !== undefined;
+      const isOpen = shown.length === 0 || shown.some(({ id }) => IN_CAMERA.test(id));
+      expect(hasPressed && !isOpen, `the camera is still open: ${wordsOf(shown)}`).toBe(true);
     }).toPass({ timeout: 60_000, intervals: [3000] });
   }
 

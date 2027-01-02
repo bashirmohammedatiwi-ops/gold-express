@@ -1,6 +1,6 @@
 /** الرموز مطفأة: جهاز جديد على حساب صاحبه ينتظر «نعم، أنا» من جهاز دخل منه قبل ذلك */
 import { describeDevice, type NewDevice } from "@dahab/shared";
-import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { type Db, onlyRow, type Tx } from "../../db/client.ts";
 import { merchantActivations, merchantDevices, merchantMembers } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
@@ -23,7 +23,7 @@ const IS_WAITING = eq(merchantDevices.pending, "waiting");
 export function passwordStep(
   db: Db,
   person: Person,
-  { known, token }: { known: string | null; token: string | undefined },
+  { known, tokens }: { known: string | null; tokens: string[] },
   meta: RequestMeta,
 ): Promise<SignedIn | { waits: true; device: string | null }> {
   return db.asSystem(async (tx) => {
@@ -40,7 +40,7 @@ export function passwordStep(
     if (!(await isOwnerAlready(tx, person))) {
       throw new AppError(409, "activation_needed", "احضر إلى فرعك ومعك هويتك لتفعيل حسابك");
     }
-    return { waits: true, device: await ask(tx, person.id, token, meta) };
+    return { waits: true, device: await ask(tx, person.id, tokens, meta) };
   });
 }
 
@@ -74,7 +74,7 @@ export const isOwnerAlready = async (tx: Tx, { id }: Pick<Person, "id">): Promis
 async function ask(
   tx: Tx,
   personId: string,
-  token: string | undefined,
+  tokens: string[],
   { userAgent }: RequestMeta,
 ): Promise<string | null> {
   await tx
@@ -86,12 +86,11 @@ async function ask(
         lt(merchantDevices.lastUsedAt, sql`now() - make_interval(hours => ${WAITS_HOURS})`),
       ),
     );
-  const [before] = token
-    ? await tx
-        .select({ pending: merchantDevices.pending })
-        .from(merchantDevices)
-        .where(and(isHis(personId), eq(merchantDevices.tokenHash, sha256(token))))
-    : [];
+  const [before] = await tx
+    .select({ pending: merchantDevices.pending })
+    .from(merchantDevices)
+    .where(and(isHis(personId), inArray(merchantDevices.tokenHash, tokens.map(sha256))))
+    .orderBy(desc(merchantDevices.lastUsedAt));
   if (before?.pending === "refused") {
     throw new AppError(
       403,
