@@ -48,7 +48,7 @@ class _MemberFile extends ConsumerStatefulWidget {
 
 class _MemberFileState extends ConsumerState<_MemberFile> with Submitting {
   TeamMember get _member => widget.member;
-  bool get _isGiven => widget.team.codeFrom == CodeSource.app;
+  bool get _isGiven => widget.team.codeFrom != CodeSource.message;
   String get _first => firstName(_member.fullName);
 
   /// عمله كما هو الآن، وما يتغير منه يوضع فوقه

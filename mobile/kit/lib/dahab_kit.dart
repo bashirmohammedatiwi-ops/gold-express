@@ -54,3 +54,4 @@ export 'src/ui/trail.dart';
 export 'src/ui/welcome.dart';
 export 'src/ui/yes_no_row.dart';
 export 'src/up_to_date.dart';
+export 'src/while_shown.dart';

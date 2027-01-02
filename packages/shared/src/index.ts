@@ -143,6 +143,7 @@ export * from "./default-roles.ts";
 export * from "./delivery-figures.ts";
 export * from "./delivery-place.ts";
 export * from "./delivery-proof.ts";
+export * from "./device-name.ts";
 export * from "./early-pay.ts";
 export * from "./follow-ups.ts";
 export * from "./format.ts";

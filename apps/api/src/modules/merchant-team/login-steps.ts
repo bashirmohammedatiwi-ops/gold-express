@@ -1,21 +1,20 @@
 /** ما بين كلمة السر الصحيحة والدخول: كلمة بدل المؤقتة، وتطبيق المصادقة لصاحب الحساب */
 import type { MemberLogin } from "@dahab/shared";
 import { and, eq, isNull } from "drizzle-orm";
-import type { Db, Tx } from "../../db/client.ts";
-import { merchantActivations, merchantMembers, merchantPeople } from "../../db/schema/index.ts";
+import type { Db } from "../../db/client.ts";
+import { merchantActivations, merchantPeople } from "../../db/schema/index.ts";
 import type { RequestMeta } from "../../lib/actor.ts";
 import { hashPassword } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import type { AppCodes, Person } from "./app-codes.ts";
 import { claimAccounts } from "./joining.ts";
-import { addMemberDevice, forgetDevices, openMemberSession } from "./member-sessions.ts";
+import { forgetDevices } from "./member-sessions.ts";
+import { isOwnerAlready } from "./new-devices.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
+import { onDevice, onNewDevice, ownsAccount, type SignedIn } from "./sign-in.ts";
 
-export interface SignedIn {
-  token: string;
-  device: string | null;
-}
-export type LoginStep = { token: null; answer: MemberLogin };
+/** device رمز يُحفظ في جهاز ينتظر الموافقة، فيُعرف حين يعيد الدخول */
+export type LoginStep = { token: null; answer: MemberLogin; device?: string | null };
 
 export const stepOf = ({ from }: PhoneCodes, left: Partial<MemberLogin> = {}): LoginStep => ({
   token: null,
@@ -24,23 +23,11 @@ export const stepOf = ({ from }: PhoneCodes, left: Partial<MemberLogin> = {}): L
     needsPassword: false,
     linksApp: false,
     setup: null,
+    needsApproval: false,
     codeFrom: from,
     ...left,
   },
 });
-
-export const onDevice = async (tx: Tx, person: Person, device: string): Promise<SignedIn> => ({
-  token: await openMemberSession(tx, person, device),
-  device: null,
-});
-export async function onNewDevice(
-  tx: Tx,
-  person: Pick<Person, "id" | "phone">,
-  meta: RequestMeta,
-): Promise<SignedIn> {
-  const device = await addMemberDevice(tx, person.id, meta);
-  return { token: await openMemberSession(tx, person, device.id), device: device.token };
-}
 
 /** عرفها غيره، فلا يدخل بها أحد مرتين */
 export async function replaceTemporary(
@@ -95,7 +82,9 @@ export async function appStep(
       eq(merchantActivations.phone, phone),
       isNull(merchantActivations.decidedAt),
     );
-    if ((await tx.$count(merchantActivations, isActivating)) === 0) {
+    // دخل والرموز مطفأة، ثم شُغّلت: يربط تطبيقه من جهازه المعروف بلا حضور
+    const isJustLinking = known !== null && (await isOwnerAlready(tx, person));
+    if (!isJustLinking && (await tx.$count(merchantActivations, isActivating)) === 0) {
       throw new AppError(409, "activation_needed", "احضر إلى فرعك ومعك هويتك لتفعيل حسابك");
     }
     if (code === undefined) return stepOf(codes, { setup: await codes.startSetup(tx, person) });
@@ -109,13 +98,3 @@ export async function appStep(
 /** بعد أن يبدّل كلمته المؤقتة يربط تطبيقه */
 export const linksApp = (db: Db, codes: PhoneCodes, phone: string): Promise<boolean> =>
   codes.from === "app" ? db.asSystem((tx) => ownsAccount(tx, phone)) : Promise.resolve(false);
-
-const ownsAccount = async (tx: Tx, phone: string): Promise<boolean> =>
-  (await tx.$count(
-    merchantMembers,
-    and(
-      eq(merchantMembers.phone, phone),
-      eq(merchantMembers.job, "owner"),
-      isNull(merchantMembers.stoppedAt),
-    ),
-  )) > 0;

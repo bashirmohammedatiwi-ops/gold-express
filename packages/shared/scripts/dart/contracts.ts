@@ -138,6 +138,7 @@ import {
   meSchema,
   messageReadingSchema,
   namedStopSchema,
+  newDeviceSchema,
   newKeySchema,
   noticeListSchema,
   noticeSchema,
@@ -309,6 +310,7 @@ import { type DartEnum, writeDart } from "./writer.ts";
 const MODELS: Record<string, z.ZodType> = {
   ErrorBody: errorSchema,
   MemberLogin: memberLoginSchema,
+  NewDevice: newDeviceSchema,
   CodeFrom: codeFromSchema,
   OwnerCodeSent: ownerCodeSchema,
   OwnDevice: ownDeviceSchema,

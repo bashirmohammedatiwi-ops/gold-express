@@ -1,6 +1,7 @@
 "use client";
 
 import { inOrderWords, type OwnShipment } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   AmountField,
@@ -19,7 +20,7 @@ import { formatMoney } from "@/lib/format";
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
 import { OwnerCodeField, useOwnerCode } from "../owner-code";
-import { useCan } from "../queries";
+import { codeSourceQuery, useCan } from "../queries";
 import { CHANGE_NAMES, type Changeable, optionFor } from "./changes";
 import { MoneyLines, MoneyWarning } from "./money-lines";
 
@@ -95,6 +96,7 @@ function OtherDialog({
     kind === "address" ? order.address : kind === "note" ? (order.notes ?? "") : "",
   );
   const needsCode = option?.way === "owner_code";
+  const isByPassword = useQuery(codeSourceQuery).data?.from === "password";
   const code = useOwnerCode(`/shipments/${order.number}/change-code`);
   const save = useSave((sent: { code?: string; toStaff?: boolean }) =>
     send(`/shipments/${order.number}/changes`, {
@@ -130,12 +132,20 @@ function OtherDialog({
             disabled={value.trim() === "" || save.isPending}
             onClick={() => save.mutate({ toStaff: true }, { onSuccess: onClose })}
           >
-            لا يصلني الرمز، ليقرر موظف عندكم
+            {isByPassword ? "ليقرر موظف عندكم" : "لا يصلني الرمز، ليقرر موظف عندكم"}
           </Button>
         )}
         <FormActions
           save={{ error: save.error, isPending: save.isPending || code.isPending }}
-          label={isAsking ? "أؤكده برمز" : option?.way === "staff" ? "اطلب التغيير" : "غيّره"}
+          label={
+            isAsking
+              ? isByPassword
+                ? "أؤكده بكلمة السر"
+                : "أؤكده برمز"
+              : option?.way === "staff"
+                ? "اطلب التغيير"
+                : "غيّره"
+          }
           onCancel={onClose}
         />
       </form>

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../help/help_data.dart';
+import '../session/me.dart';
 import '../shipments/shipment_data.dart';
 import '../team/owner_code.dart';
 import 'assistant_data.dart';
@@ -22,6 +23,7 @@ class ChangeCard extends ConsumerStatefulWidget {
 
 class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
   bool get _needsCode => widget.change.way == ChangeWay.ownerCode;
+  bool get _isByPassword => ref.watch(codeSourceProvider).value == CodeSource.password;
 
   Future<void> _confirm({bool toStaff = false}) async {
     final AssistantChange(:id, :kind, :number) = widget.change;
@@ -90,7 +92,7 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
       children: [
         Expanded(
           child: AppButton(
-            _needsCode ? 'أكد برمز' : 'أكد',
+            _needsCode && !_isByPassword ? 'أكد برمز' : 'أكد',
             kind: widget.isMain ? ButtonKind.gold : ButtonKind.brand,
             isBusy: isBusy,
             onPressed: _confirm,
@@ -103,7 +105,7 @@ class _ChangeCardState extends ConsumerState<ChangeCard> with Submitting {
     ),
     if (_needsCode)
       AppButton(
-        'بلا رمز، حوّله لموظف',
+        _isByPassword ? 'حوّله لموظف' : 'بلا رمز، حوّله لموظف',
         kind: ButtonKind.quiet,
         onPressed: isBusy ? null : () => _confirm(toStaff: true),
       ),

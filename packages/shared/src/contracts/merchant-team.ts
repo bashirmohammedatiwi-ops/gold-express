@@ -7,10 +7,18 @@ import { mfaSetupSchema, passwordSchema } from "./auth.ts";
 import { amount, id, idText, phoneSchema, text } from "./fields.ts";
 import { CODE_SOURCES } from "./merchant-activation.ts";
 
+const NOT_SIX = "الرمز 6 أرقام";
+const plain = (value: string): string => toLatinDigits(value).replace(/[\s-]/g, "");
 export const phoneCode = z
   .string()
-  .transform((value) => toLatinDigits(value).replace(/[\s-]/g, ""))
-  .refine((value) => /^\d{6}$/.test(value), "الرمز 6 أرقام");
+  .transform(plain)
+  .refine((value) => /^\d{6}$/.test(value), NOT_SIX);
+/** ما يؤكد به صاحب الحساب تغييراً: رمزه، أو كلمة سره والرموز مطفأة. لا يُمس، فالكلمة قد تكون أرقاماً وشرطات */
+export const ownerProof = z.string().min(1, "أكد أنك أنت").max(128);
+export function sixDigits(typed: string): string {
+  const digits = plain(typed);
+  return /^\d{6}$/.test(digits) ? digits : "";
+}
 
 export const memberCodeBody = z.object({ phone: phoneSchema });
 /** أول دخول، ونسيان كلمة السر: من يثبت هاتفه يختار كلمة جديدة */
@@ -38,8 +46,13 @@ export const memberLoginSchema = z.object({
   linksApp: z.boolean(),
   /** يربط به تطبيق المصادقة، ثم يكتب أول رمز منه */
   setup: mfaSetupSchema.nullable(),
+  /** الجهاز جديد والرموز مطفأة: يوافق عليه من جهازه الأول، ثم يُعاد الدخول نفسه */
+  needsApproval: z.boolean(),
 });
 export type MemberLogin = z.infer<typeof memberLoginSchema>;
+/** جهاز ينتظر صاحب الحساب. name مثل «Chrome على Windows» */
+export const newDeviceSchema = z.object({ id: z.uuid(), name: z.string(), askedAt: z.string() });
+export type NewDevice = z.infer<typeof newDeviceSchema>;
 export const memberChoiceBody = z.object({ memberId: id });
 
 export const memberStoreSchema = z.object({ id, name: z.string() });
@@ -96,7 +109,7 @@ const work = {
   discountPerDay: amount.optional(),
 };
 /** رمز جديد على هاتف صاحب الحساب، لما لا يكفي له هاتف مفتوح */
-const ownerCode = phoneCode.optional();
+const ownerCode = ownerProof.optional();
 /** رقم جديد لصاحب الحساب: رمز وصل الجديد، ورمز وصل رقمه الآن */
 export const newOwnerPhoneBody = z.object({
   phone: phoneSchema,

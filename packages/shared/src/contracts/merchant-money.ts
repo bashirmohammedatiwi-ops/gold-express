@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { DUE_KINDS } from "../money.ts";
 import { amount, id, idText, instant, text } from "./fields.ts";
-import { phoneCode } from "./merchant-team.ts";
+import { ownerProof } from "./merchant-team.ts";
 import {
   DUE_KIND_LABELS,
   DUE_PLACES,
@@ -167,6 +167,6 @@ export const payoutDestinationBody = z
       .array(text(120, 5))
       .min(1, "اكتب اسم من يستلم كما في هويته")
       .max(MOST_RECEIVERS, `أكثر ما يُسجل ${MOST_RECEIVERS} أسماء`),
-    code: phoneCode,
+    code: ownerProof,
   })
   .strict();

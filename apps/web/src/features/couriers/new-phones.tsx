@@ -1,6 +1,6 @@
 "use client";
 
-import { can, type DeviceRequest, type UserWithPassword } from "@dahab/shared";
+import { can, type DeviceRequest, describeDevice, type UserWithPassword } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +8,7 @@ import { PasswordDialog } from "@/components/password-dialog";
 import { Button, FormError, Panel, PanelTitle } from "@/components/ui";
 import { Lines } from "@/components/ui/work";
 import { api } from "@/lib/api";
-import { describeDevice, formatMoment } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 import { useMe, useSave } from "@/lib/queries";
 import { deviceRequestsQuery } from "@/lib/work-queries";
 

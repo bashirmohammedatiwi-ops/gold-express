@@ -64,9 +64,15 @@ interface WorldOptions {
   modules?: readonly Module[];
   /** off: لا تصل الهواتف رسائل، فالرمز من تطبيق المصادقة */
   messages?: "print" | "off";
+  /** off: تطبيقا الهاتف بلا أي رمز */
+  signInCodes?: "on" | "off";
 }
 /** شركة صغيرة: إقليمان وثلاثة فروع، ومستخدم لكل دور نحتاجه */
-export async function createWorld({ modules, messages = "print" }: WorldOptions = {}) {
+export async function createWorld({
+  modules,
+  messages = "print",
+  signInCodes = "on",
+}: WorldOptions = {}) {
   const filesDir = join(tmpdir(), "dahab-test-files");
   const photosDir = join(tmpdir(), "dahab-test-photos");
   const config = {
@@ -90,6 +96,7 @@ export async function createWorld({ modules, messages = "print" }: WorldOptions 
     PHOTOS_DIR: photosDir,
     BUCKET_REGION: "auto",
     MESSAGES: messages,
+    SIGN_IN_CODES: signInCodes,
     PUSH: "off" as const,
     BACKGROUND: true,
     ASSISTANT: "rehearsal" as const,

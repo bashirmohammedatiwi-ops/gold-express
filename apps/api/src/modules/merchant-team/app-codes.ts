@@ -3,13 +3,14 @@
  * سره عند صاحبه منذ حضر إلى الفرع، ولا يراه موظفنا.
  */
 import type { MfaSetup } from "@dahab/shared";
-import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { type Db, elevated, type Tx } from "../../db/client.ts";
-import { merchantMembers, merchantPeople, merchants } from "../../db/schema/index.ts";
+import { merchantPeople } from "../../db/schema/index.ts";
 import { decryptSecret, encryptSecret, matchTotp, newTotpSecret } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
 import { forgiveAttempt } from "../auth/throttle.ts";
 import { type CodePurpose, countTry, wrongKey } from "./code-limits.ts";
+import { assertNotInPerson, codeIn, isWaitingForUs } from "./code-rules.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 
 type Keys = readonly [Buffer, ...Buffer[]];
@@ -19,13 +20,6 @@ export type Person = typeof merchantPeople.$inferSelect;
 const SAME_SECRET_MS = 15 * 60_000;
 
 const WRONG = "الرمز غير صحيح أو استُعمل. انتظر الرمز التالي في التطبيق واكتبه";
-/** ما لا يثبته تطبيق المصادقة: كلمة منسية، ورقم جديد، ومبلغ يسمعه في مكالمة وليس مكتوباً مع الرمز */
-const IN_PERSON: Partial<Record<CodePurpose, string>> = {
-  password: "الكلمة المؤقتة يعطيها صاحب الحساب لموظفه، والفرع لصاحب الحساب",
-  amount_change: "الرسائل مغلقة. قل له أن يوافق من تطبيقه، ولا تطلب منه رمزاً",
-  new_phone: "يُنقل الحساب إلى رقم آخر بحضورك في الفرع ومعك هويتك",
-  carrier_password: "الرسائل مغلقة. اطلب كلمة مؤقتة من مدير شركتك أو من ذهب اكسبرس",
-};
 
 export class AppCodes implements PhoneCodes {
   readonly from = "app";
@@ -39,14 +33,14 @@ export class AppCodes implements PhoneCodes {
 
   /** لا شيء يُرسل: الرمز أمام صاحبه الآن */
   async reserve(_phone: string, purpose: CodePurpose): Promise<void> {
-    const refusal = IN_PERSON[purpose];
-    if (refusal) throw new AppError(409, "in_person", refusal);
+    assertNotInPerson(purpose);
   }
   async send(): Promise<void> {}
   async sendIfKnown(): Promise<void> {}
 
-  async assertRight(phone: string, purpose: CodePurpose, code: string): Promise<void> {
-    await this.reserve(phone, purpose);
+  async assertRight(phone: string, purpose: CodePurpose, typed: string): Promise<void> {
+    assertNotInPerson(purpose);
+    const code = codeIn(typed);
     const { assertAllowed, person, isHeld } = await this.#db.asSystem(async (tx) => ({
       assertAllowed: await countTry(tx, phone, purpose),
       person: await personAt(tx, phone),
@@ -61,7 +55,8 @@ export class AppCodes implements PhoneCodes {
   }
 
   /** الشرط في الكتابة نفسها، فلا يمر رمز واحد من طلبين معاً */
-  spend(tx: Tx, phone: string, _purpose: CodePurpose, code: string): Promise<void> {
+  spend(tx: Tx, phone: string, _purpose: CodePurpose, typed: string): Promise<void> {
+    const code = codeIn(typed);
     return elevated(tx, async () => {
       const person = await personAt(tx, phone);
       const step = person && this.#stepOf(person, code);
@@ -133,20 +128,3 @@ async function personAt(tx: Tx, phone: string): Promise<Person | undefined> {
     .for("update");
   return person;
 }
-
-/** أي حساب يملكه هذا الرقم ولم توافق عليه الإدارة */
-const isWaitingForUs = async (tx: Tx, phone: string): Promise<boolean> => {
-  const [held] = await tx
-    .select({ id: merchants.id })
-    .from(merchantMembers)
-    .innerJoin(merchants, eq(merchants.id, merchantMembers.merchantId))
-    .where(
-      and(
-        eq(merchantMembers.phone, phone),
-        eq(merchantMembers.job, "owner"),
-        isNotNull(merchants.ownerHeldAt),
-      ),
-    )
-    .limit(1);
-  return held !== undefined;
-};

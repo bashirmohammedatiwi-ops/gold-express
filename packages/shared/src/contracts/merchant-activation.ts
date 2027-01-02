@@ -5,8 +5,8 @@ import { id, instant, phoneSchema, text } from "./fields.ts";
 import { PAYOUT_METHODS } from "./payouts.ts";
 import { photoSchema } from "./photos.ts";
 
-/** من أين يأتي الرمز: رسالة إلى الهاتف، أو تطبيق المصادقة فيه */
-export const CODE_SOURCES = ["message", "app"] as const;
+/** بماذا يؤكد صاحب الحساب: رمز برسالة، أو من تطبيق المصادقة، أو كلمة سره والرموز مطفأة */
+export const CODE_SOURCES = ["message", "app", "password"] as const;
 export type CodeSource = (typeof CODE_SOURCES)[number];
 export const codeFromSchema = z.object({ from: z.enum(CODE_SOURCES) });
 /** رمز صاحب الحساب يطلبه غيره. آخر رقمين من هاتفه */
@@ -56,6 +56,8 @@ export type Activation = z.infer<typeof activationSchema>;
 /** isNeeded: الرسائل مغلقة، فلا يدخل صاحب الحساب إلا بعد تفعيل */
 export const activationPageSchema = z.object({
   isNeeded: z.boolean(),
+  /** يربط فيه تطبيق المصادقة. false والرموز مطفأة: تكفيه كلمته */
+  linksApp: z.boolean(),
   latest: activationSchema.nullable(),
 });
 export type ActivationPage = z.infer<typeof activationPageSchema>;

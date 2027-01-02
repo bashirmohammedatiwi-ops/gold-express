@@ -15,13 +15,20 @@ import { activationAt, logActivation } from "./activation-view.ts";
 
 const turns = new Turns(10, "طباعة كثيرة الآن. حاول بعد دقيقة");
 
-const TERMS = [
+const termsFor = (linksApp: boolean) => [
   "حضرت إلى الفرع ومعي هويتي، واخترت كلمة السر بنفسي على هاتفي ولم أعطها لأحد.",
-  "ربطت تطبيق المصادقة بهاتفي. رمزه موافقة مني على تغيير حسابي ومالي، فلا أقرؤه لأحد.",
+  linksApp
+    ? "ربطت تطبيق المصادقة بهاتفي. رمزه موافقة مني على تغيير حسابي ومالي، فلا أقرؤه لأحد."
+    : "كلمة السر موافقة مني على تغيير حسابي ومالي. ولا أوافق من هاتفي على جهاز لم أدخل منه أنا.",
   "تتصل بي الإدارة العامة على الرقم المسجل في عقدي قبل أن يعمل الحساب كاملاً.",
 ];
 
-export async function sendActivationPaper(reply: FastifyReply, db: Db, actor: Actor, id: number) {
+export async function sendActivationPaper(
+  reply: FastifyReply,
+  db: Db,
+  actor: Actor,
+  { id, linksApp }: { id: number; linksApp: boolean },
+) {
   const { merchantName, branchName, phone, contractPhone, startedAt } = await db.asActor(
     actor,
     (tx) => activationAt(tx, actor, id),
@@ -35,7 +42,7 @@ export async function sendActivationPaper(reply: FastifyReply, db: Db, actor: Ac
       ...(contractPhone === phone ? [] : [["الرقم المسجل في عقده", contractPhone]]),
       ["اليوم", formatDate(startedAt)],
     ],
-    terms: TERMS,
+    terms: termsFor(linksApp),
   };
   const template = new URL("./activation-paper.typ", import.meta.url).href;
   const bytes = await turns.take(() =>
@@ -94,7 +101,7 @@ async function assertNewPhoto(tx: Tx, hash: string): Promise<void> {
 function assertWaitsForPaper({ state }: { state: string }): void {
   if (state === "set_up") return;
   if (state === "started") {
-    throw new AppError(409, "not_set_up", "لم يربط التاجر تطبيق المصادقة بعد");
+    throw new AppError(409, "not_set_up", "لم يدخل التاجر بكلمته المؤقتة بعد");
   }
   if (state === "sent") throw new AppError(409, "already_sent", "الورقة عند الإدارة العامة");
   throw notFound("التفعيل");

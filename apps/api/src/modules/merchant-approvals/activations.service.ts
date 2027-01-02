@@ -33,9 +33,12 @@ export class Activations {
   /** الرسائل مغلقة. وهي تعمل يفعّل التاجر حسابه وحده برمز على هاتفه */
   readonly #isNeeded: boolean;
 
-  constructor(db: Db, isNeeded: boolean) {
+  readonly #linksApp: boolean;
+
+  constructor(db: Db, { isNeeded, linksApp }: { isNeeded: boolean; linksApp: boolean }) {
     this.#db = db;
     this.#isNeeded = isNeeded;
+    this.#linksApp = linksApp;
   }
 
   page(actor: Actor, merchantId: number): Promise<ActivationPage> {
@@ -46,7 +49,7 @@ export class Activations {
         order: [desc(merchantActivations.id)],
         limit: 1,
       });
-      return { isNeeded: this.#isNeeded, latest: latest ?? null };
+      return { isNeeded: this.#isNeeded, linksApp: this.#linksApp, latest: latest ?? null };
     });
   }
 

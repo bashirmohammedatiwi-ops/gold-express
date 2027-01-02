@@ -1,6 +1,6 @@
 "use client";
 
-import { AUDIT_ACTIONS } from "@dahab/shared";
+import { AUDIT_ACTIONS, describeDevice } from "@dahab/shared";
 import { useQuery } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
@@ -20,7 +20,7 @@ import { ChangePasswordForm } from "@/features/session/change-password-form";
 import { MfaSetup } from "@/features/session/mfa-setup";
 import { SignOutButton } from "@/features/session/sign-out-button";
 import { api } from "@/lib/api";
-import { describeDevice, formatMoment } from "@/lib/format";
+import { formatMoment } from "@/lib/format";
 import { securityQuery, sessionsQuery, useMe, useSave } from "@/lib/queries";
 
 export default function AccountPage() {

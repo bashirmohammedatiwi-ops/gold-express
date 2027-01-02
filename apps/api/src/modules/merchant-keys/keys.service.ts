@@ -169,7 +169,7 @@ export class KeysService {
   /** الحقيقي يقرأ كل زبائن التاجر من أي مكان ولا تنهيه نهاية جلسة، فلا ينشئه هاتف مفتوح وحده */
   async #checkCode(member: Member, mode: KeyMode, code: string | undefined): Promise<void> {
     if (mode === "test") return;
-    if (this.#codes.from === "app") throw needsMessages("يُفتح المفتاح الحقيقي");
+    if (this.#codes.from !== "message") throw needsMessages("يُفتح المفتاح الحقيقي");
     if (code === undefined) {
       throw new AppError(409, "code_needed", "المفتاح الحقيقي يحتاج رمزاً يصل هاتفك الآن");
     }

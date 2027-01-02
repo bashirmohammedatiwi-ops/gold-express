@@ -8,7 +8,7 @@ import {
   PARTNER_PAY_WAYS,
 } from "../partners.ts";
 import { amount, id, idText, instant, optionalText, text } from "./fields.ts";
-import { phoneCode } from "./merchant-team.ts";
+import { ownerProof } from "./merchant-team.ts";
 import { merchantCreateBody } from "./merchants.ts";
 import { apiPlace } from "./public-api.ts";
 
@@ -43,7 +43,7 @@ export const apiMerchantsSchema = z.object({
 });
 
 /** الموافقة تفتح له كل شحنات الحساب وكشوفه، فيؤكدها رمز وصل هاتف صاحبه */
-export const partnerAnswerBody = z.object({ agree: z.boolean(), code: phoneCode.optional() });
+export const partnerAnswerBody = z.object({ agree: z.boolean(), code: ownerProof.optional() });
 
 /** إعداد الشريك. تغيير pays لمن يفتح حساباتهم بعده */
 export const partnerBody = z.object({

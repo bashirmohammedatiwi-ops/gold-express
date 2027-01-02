@@ -25,7 +25,7 @@ import {
   signedInFully,
 } from "../../http/guards.ts";
 import { done, type Module, ok } from "../../http/module.ts";
-import { messagesReach } from "../../lib/messages.ts";
+import { codesByMessage } from "../../lib/messages.ts";
 import { AccountService } from "./account.service.ts";
 import { DEVICE_DAYS, tokensOf, withToken } from "./devices.ts";
 import { LoginService } from "./login.service.ts";
@@ -40,7 +40,7 @@ export const authModule: Module = {
   register(app, { db, sessions, config }) {
     const login = new LoginService(db, {
       keys: config.SECRETS_KEYS,
-      managersApprove: !messagesReach(config),
+      managersApprove: !codesByMessage(config),
     });
     const account = new AccountService(db, config.SECRETS_KEYS);
     const work = new WorkService(db);

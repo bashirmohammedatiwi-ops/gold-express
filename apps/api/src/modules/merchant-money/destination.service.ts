@@ -37,7 +37,7 @@ export class DestinationService {
       await this.#codes.spend(tx, member.phone, "owner_action", code);
       const isSame = method === before.method && names.join() === before.receivers.join();
       if (isSame && !before.waiting) return before;
-      const waits = this.#codes.from === "app";
+      const waits = this.#codes.from !== "message";
       const payoutsHeldUntil = heldFromNow();
       await elevated(tx, async () => {
         if (before.waiting) await withdraw(tx, merchantId);

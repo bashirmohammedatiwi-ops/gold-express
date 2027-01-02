@@ -21,7 +21,7 @@ export function NewPhone() {
   const [isOpen, setOpen] = useState(false);
   const from = useQuery(codeSourceQuery).data?.from;
   // بلا رسائل لا نعرف أن الرقم الجديد بيده، فيُنقل أمام موظف
-  if (from === "app") {
+  if (from === "app" || from === "password") {
     return <p className="text-muted">يُنقل إلى رقم آخر في فرعك، ومعك هويتك.</p>;
   }
   return (

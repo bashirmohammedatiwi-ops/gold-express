@@ -132,9 +132,14 @@ export const merchantDevices = pgTable(
       .references(() => merchantPeople.id),
     tokenHash: text("token_hash").notNull().unique(),
     userAgent: text("user_agent"),
+    /** null: يُدخل منه. غير ذلك جهاز عرف الكلمة والرموز مطفأة، وينتظر صاحب الحساب أو رفضه */
+    pending: text("pending", { enum: ["waiting", "refused"] }),
     lastUsedAt: instant("last_used_at").notNull().defaultNow(),
   },
-  (t) => [index("merchant_devices_person_idx").on(t.personId)],
+  (t) => [
+    index("merchant_devices_person_idx").on(t.personId),
+    check("merchant_devices_pending", sql`${t.pending} in ('waiting', 'refused')`),
+  ],
 );
 
 export const merchantSessions = pgTable(

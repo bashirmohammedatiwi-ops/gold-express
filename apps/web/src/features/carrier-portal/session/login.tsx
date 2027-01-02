@@ -60,7 +60,7 @@ function shownFor(
 ): { title: string; text: ReactNode; body: ReactNode } {
   const { step, left, phone } = flow;
   if (step === "forgot") {
-    return from === "app"
+    return from !== "message" && from !== undefined
       ? { title: "تدخل بكلمة مؤقتة", text: "تأخذها ممن أضافك.", body: <AskThem /> }
       : {
           title: "اختر كلمة سر",

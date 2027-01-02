@@ -1,14 +1,19 @@
 /** دخول تطبيق التاجر واختيار مكان العمل */
 import {
+  changePasswordBody,
   codeFromSchema,
+  deviceDecisionBody,
   memberChoiceBody,
   memberCodeBody,
   memberLoginBody,
   memberLoginSchema,
   memberMeSchema,
   memberPasswordBody,
+  newDeviceSchema,
+  uuidParam,
 } from "@dahab/shared";
 import type { FastifyReply } from "fastify";
+import { z } from "zod";
 import type { Config } from "../../config.ts";
 import { metaOf } from "../../http/guards.ts";
 import {
@@ -21,10 +26,15 @@ import { type App, done, ok } from "../../http/module.ts";
 import { DEVICE_DAYS } from "../auth/devices.ts";
 import type { MemberLogin } from "./member-login.ts";
 import { MEMBER_SESSION_DAYS } from "./member-sessions.ts";
+import type { NewDevices } from "./new-devices.ts";
 
 const limited = { rateLimit: { max: 300, timeWindow: "1 minute" } };
 
-export function memberLoginRoutes(app: App, login: MemberLogin, config: Config): void {
+export function memberLoginRoutes(
+  app: App,
+  { login, devices }: { login: MemberLogin; devices: NewDevices },
+  config: Config,
+): void {
   const { memberSessions } = app;
   const options = {
     path: "/",
@@ -32,13 +42,16 @@ export function memberLoginRoutes(app: App, login: MemberLogin, config: Config):
     sameSite: "strict",
     secure: config.NODE_ENV === "production",
   } as const;
+  const keepDevice = (reply: FastifyReply, device: string | null | undefined) => {
+    if (!device) return;
+    reply.setCookie(DEVICE_COOKIE, device, { ...options, maxAge: DEVICE_DAYS * 86_400 });
+  };
   const signIn = (
     reply: FastifyReply,
     { token, device }: { token: string; device: string | null },
   ) => {
     reply.setCookie(MEMBER_COOKIE, token, { ...options, maxAge: MEMBER_SESSION_DAYS * 86_400 });
-    if (device)
-      reply.setCookie(DEVICE_COOKIE, device, { ...options, maxAge: DEVICE_DAYS * 86_400 });
+    keepDevice(reply, device);
   };
 
   app.get(
@@ -68,7 +81,10 @@ export function memberLoginRoutes(app: App, login: MemberLogin, config: Config):
     async (request, reply) => {
       const known = request.cookies[DEVICE_COOKIE];
       const signedIn = await login.login(request.body, known, metaOf(request));
-      if (signedIn.token === null) return signedIn.answer;
+      if (signedIn.token === null) {
+        keepDevice(reply, signedIn.device);
+        return signedIn.answer;
+      }
       signIn(reply, signedIn);
       return login.done;
     },
@@ -77,6 +93,34 @@ export function memberLoginRoutes(app: App, login: MemberLogin, config: Config):
     "/api/merchant-app/me",
     { onRequest: memberSignedIn, schema: { response: { 200: memberMeSchema } } },
     async (request) => memberSessions.me(memberAuthOf(request)),
+  );
+  app.get(
+    "/api/merchant-app/new-devices",
+    { onRequest: memberSignedIn, schema: { response: { 200: z.array(newDeviceSchema) } } },
+    async (request) => devices.waiting(memberAuthOf(request).personId),
+  );
+  app.post(
+    "/api/merchant-app/new-devices/:id/decision",
+    {
+      onRequest: memberSignedIn,
+      schema: { params: uuidParam, body: deviceDecisionBody, response: { 200: ok } },
+    },
+    async (request) => {
+      const { params, body } = request;
+      await devices.decide(memberAuthOf(request).personId, params.id, body.approve);
+      return done;
+    },
+  );
+  app.post(
+    "/api/merchant-app/own-password",
+    { onRequest: memberSignedIn, schema: { body: changePasswordBody, response: { 200: ok } } },
+    async (request, reply) => {
+      signIn(
+        reply,
+        await login.changePassword(memberAuthOf(request), request.body, metaOf(request)),
+      );
+      return done;
+    },
   );
   app.post(
     "/api/merchant-app/place",

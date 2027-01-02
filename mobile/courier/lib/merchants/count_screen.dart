@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../day/while_shown.dart';
 import 'aside_rows.dart';
 import 'count.dart';
 import 'count_parts.dart';

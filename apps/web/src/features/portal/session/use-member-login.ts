@@ -3,7 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
 
-export type Step = "enter" | "forgot" | "password" | "link" | "linked" | "code" | "lost-app";
+export type Step =
+  "enter" | "forgot" | "password" | "link" | "linked" | "code" | "approval" | "lost-app";
 
 /** لكل بوابة دخولها، والخطوات نفسها */
 export type LoginDoor = "merchant-app" | "carrier-app";
@@ -40,6 +41,7 @@ export function useMemberLogin(onIn: () => void, door: LoginDoor = "merchant-app
       if (now.needsPassword) return setStep("password");
       if (now.setup) return setStep("link");
       if (now.needsCode) return setStep("code");
+      if (now.needsApproval) return setStep("approval");
       // دخل. من ربط تطبيقه الآن يعرف ما بقي عليه قبل أن يغادر الفرع
       return step === "link" ? setStep("linked") : onIn();
     },

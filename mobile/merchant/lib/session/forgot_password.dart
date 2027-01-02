@@ -13,7 +13,9 @@ class ForgotPassword extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final from = ref.watch(codeSourceProvider);
-    if (from.value == CodeSource.app) return _InPerson(onBack: onBack);
+    if (from.value == CodeSource.app || from.value == CodeSource.password) {
+      return _InPerson(onBack: onBack);
+    }
     if (from.hasValue) return _ByMessage(phone: phone, onBack: onBack);
     return AppScreen(
       title: 'كلمة السر',

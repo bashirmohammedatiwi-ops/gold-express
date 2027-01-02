@@ -9,7 +9,7 @@ import {
   mayOpen,
 } from "../merchant-keys.ts";
 import { id, instant, text } from "./fields.ts";
-import { memberStoreSchema, phoneCode } from "./merchant-team.ts";
+import { memberStoreSchema, ownerProof } from "./merchant-team.ts";
 
 /** عنوان سيرفر واحد، أو مجموعة عناوين مثل 203.0.113.0/24 */
 const address = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()], "عنوان السيرفر غير صحيح");
@@ -25,7 +25,7 @@ export const keyCreateBody = z
     /** فارغة: يعمل من أي سيرفر */
     addresses: z.array(address).max(MOST_KEY_ADDRESSES),
     /** وصل هاتف صاحب الحساب. للحقيقي وحده */
-    code: phoneCode.optional(),
+    code: ownerProof.optional(),
   })
   .superRefine(({ mode, work, powers, storeIds }, ctx) => {
     if (mode === "test" && work === "accounts") {
@@ -40,7 +40,7 @@ export const keyCreateBody = z
   });
 /** isExposed: عرفه غيره، فينتهي القديم الآن. وبدونه يعمل القديم يوماً حتى يُوضع الجديد مكانه */
 const isExposed = z.boolean().default(false);
-export const keyReplaceBody = z.object({ code: phoneCode.optional(), isExposed });
+export const keyReplaceBody = z.object({ code: ownerProof.optional(), isExposed });
 export const signingReplaceBody = z.object({ isExposed });
 
 export const WEBHOOK_STATES = {

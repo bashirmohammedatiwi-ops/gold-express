@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../home/new_devices.dart';
 import '../tabs.dart';
 import 'me.dart';
 
@@ -43,6 +44,7 @@ class ActivationHome extends ConsumerWidget {
         ),
       ],
       children: [
+        ...newDevicesOf(ref),
         const _Waiting(),
         Loaded(
           activation,

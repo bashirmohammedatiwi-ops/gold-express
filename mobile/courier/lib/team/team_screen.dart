@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../day/day_figures.dart';
 import '../day/day_sync.dart';
-import '../day/while_shown.dart';
 import '../day/work_day.dart';
 import '../reach.dart';
 import '../store/kept_lists.dart';

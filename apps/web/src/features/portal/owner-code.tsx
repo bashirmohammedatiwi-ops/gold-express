@@ -21,22 +21,38 @@ export const OwnerCodeField = ({
 }: {
   sent: CodeSent;
   error: string | undefined;
-}) => (
-  <TextField
-    label={
-      from === "app"
-        ? "الرمز من تطبيق المصادقة"
-        : tail
-          ? `الرمز الذي وصل هاتف صاحب الحساب، وآخره ${tail}`
-          : "الرمز الذي وصل هاتفك الآن"
-    }
-    name="code"
-    inputMode="numeric"
-    autoComplete="one-time-code"
-    dir="ltr"
-    required
-    autoFocus
-    maxLength={6}
-    error={error}
-  />
-);
+}) => {
+  if (from === "password") {
+    return (
+      <TextField
+        label="أكد بكلمة سرك"
+        name="code"
+        type="password"
+        autoComplete="current-password"
+        dir="ltr"
+        required
+        autoFocus
+        error={error}
+      />
+    );
+  }
+  return (
+    <TextField
+      label={
+        from === "app"
+          ? "الرمز من تطبيق المصادقة"
+          : tail
+            ? `الرمز الذي وصل هاتف صاحب الحساب، وآخره ${tail}`
+            : "الرمز الذي وصل هاتفك الآن"
+      }
+      name="code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      dir="ltr"
+      required
+      autoFocus
+      maxLength={6}
+      error={error}
+    />
+  );
+};

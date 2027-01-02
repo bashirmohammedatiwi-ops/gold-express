@@ -528,6 +528,7 @@ Json login({
   String codeFrom = 'message',
   bool needsPassword = false,
   bool linksApp = false,
+  bool needsApproval = false,
   Json? setup,
 }) => {
   'needsCode': needsCode,
@@ -535,6 +536,7 @@ Json login({
   'needsPassword': needsPassword,
   'linksApp': linksApp,
   'setup': setup,
+  'needsApproval': needsApproval,
 };
 
 Json team(List<Json> members, {String codeFrom = 'message'}) => {

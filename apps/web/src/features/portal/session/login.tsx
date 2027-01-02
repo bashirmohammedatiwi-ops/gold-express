@@ -9,6 +9,7 @@ import { Button } from "@/components/ui";
 import { EntryFrame } from "@/features/session/entry-frame";
 import { RequestError } from "@/lib/api";
 import { codeSourceQuery, memberMeQuery } from "../queries";
+import { ApprovalStep, NoOldDeviceStep } from "./approval";
 import { ByMessage } from "./by-message";
 import { MOTTO } from "./motto";
 import {
@@ -58,7 +59,7 @@ export function MemberLoginScreen() {
     <EntryFrame title={title} text={text} motto={MOTTO}>
       {body}
       {flow.step !== "enter" && flow.step !== "linked" && (
-        <Back onBack={() => flow.go(flow.step === "lost-app" ? "code" : "enter")} />
+        <Back onBack={() => flow.go(flow.step === "lost-app" ? beforeLost(flow) : "enter")} />
       )}
     </EntryFrame>
   );
@@ -67,7 +68,7 @@ export function MemberLoginScreen() {
 function shownFor(flow: MemberLoginFlow, from: CodeSource | undefined, enter: () => void): Shown {
   const { step, left, phone } = flow;
   if (step === "forgot") {
-    return from === "app"
+    return from !== "message" && from !== undefined
       ? {
           title: "تدخل بكلمة مؤقتة",
           text: "تأخذها ممن يعرفك.",
@@ -83,7 +84,7 @@ function shownFor(flow: MemberLoginFlow, from: CodeSource | undefined, enter: ()
     return {
       title: "نفعّله من جديد في الفرع",
       text: "لا يدخل حسابك إلا أنت، فنراك أولاً.",
-      body: <LostAppStep />,
+      body: flow.left?.needsApproval ? <NoOldDeviceStep /> : <LostAppStep />,
     };
   }
   if (step === "linked") {
@@ -102,6 +103,9 @@ function shownFor(flow: MemberLoginFlow, from: CodeSource | undefined, enter: ()
       };
 }
 
+/** من أين قال إن هاتفه ضاع */
+const beforeLost = ({ left }: MemberLoginFlow) => (left?.needsApproval ? "approval" : "code");
+
 function afterPassword(flow: MemberLoginFlow, left: MemberLogin): Shown {
   if (flow.step === "link" && left.setup) {
     return {
@@ -115,6 +119,13 @@ function afterPassword(flow: MemberLoginFlow, left: MemberLogin): Shown {
       title: "اختر كلمة سر لك",
       text: "الكلمة التي أُعطيت لك مؤقتة.",
       body: <NewPasswordStep flow={flow} left={left} />,
+    };
+  }
+  if (flow.step === "approval") {
+    return {
+      title: "وافق من جهازك الأول",
+      text: "هذا الجهاز جديد على حسابك، فلا يدخل قبل أن تقول إنه أنت.",
+      body: <ApprovalStep flow={flow} />,
     };
   }
   return {

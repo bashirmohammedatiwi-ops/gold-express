@@ -24,6 +24,7 @@ export function benchConfig(database: string, key: Buffer, folder: string): Conf
     PHOTOS_DIR: folder,
     BUCKET_REGION: "auto",
     MESSAGES: "off",
+    SIGN_IN_CODES: "on",
     PUSH: "off" as const,
     BACKGROUND: false,
     ASSISTANT: "off" as const,

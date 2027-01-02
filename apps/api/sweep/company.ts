@@ -65,6 +65,7 @@ const config: Config = {
   PHOTOS_DIR: FILES,
   BUCKET_REGION: "auto",
   MESSAGES: "off",
+  SIGN_IN_CODES: "on",
   PUSH: "off",
   BACKGROUND: false,
   ASSISTANT: "off",

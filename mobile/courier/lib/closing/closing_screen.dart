@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../day/day_sync.dart';
-import '../day/while_shown.dart';
 import '../day/work_day.dart';
 import 'cash_step.dart';
 import 'parcels_step.dart';

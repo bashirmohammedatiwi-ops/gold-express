@@ -25,7 +25,7 @@ import {
   text,
 } from "./fields.ts";
 import { PARCEL_SIZES } from "./merchant-presets.ts";
-import { phoneCode } from "./merchant-team.ts";
+import { ownerProof } from "./merchant-team.ts";
 import { ownSiblingSchema, parcelPlaceSchema } from "./order-parcels.ts";
 import { DUE_PLACES } from "./payouts.ts";
 import { parcelPhotoIds, photoSchema } from "./photos.ts";
@@ -200,7 +200,7 @@ const wanted = z.object({
   requestId: z.uuid(),
   reason: optionalText(400),
   /** وصل هاتف صاحب الحساب. لما لا يُنفذ بغيره */
-  code: phoneCode.optional(),
+  code: ownerProof.optional(),
   /** لا يصله الرمز، فيقرر موظف */
   toStaff: z.boolean().default(false),
 });

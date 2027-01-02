@@ -8,11 +8,13 @@ import { phoneCodes } from "../../db/schema/index.ts";
 import type { App } from "../../http/module.ts";
 import { fingerprint } from "../../lib/crypto.ts";
 import { AppError, invalidField } from "../../lib/errors.ts";
-import { createMessages, type Messages, messagesReach } from "../../lib/messages.ts";
+import { codesByMessage, createMessages, type Messages } from "../../lib/messages.ts";
 import { Signs } from "../../lib/signs.ts";
 import { forgiveAttempt } from "../auth/throttle.ts";
 import { AppCodes } from "./app-codes.ts";
 import { type CodePurpose, countCode, countTry, wrongKey } from "./code-limits.ts";
+import { codeIn } from "./code-rules.ts";
+import { PasswordCodes } from "./password-codes.ts";
 
 const LIFE_MINUTES = 10;
 const MOST_TRIES = 5;
@@ -106,7 +108,8 @@ export class MessageCodes implements PhoneCodes {
   }
 
   /** يُحسب قبل فحصه وفي معاملة وحده، فلا تنفع المحاولات المتوازية ولا يمحوها رفض الطلب */
-  async assertRight(phone: string, purpose: CodePurpose, code: string, about = ""): Promise<void> {
+  async assertRight(phone: string, purpose: CodePurpose, typed: string, about = ""): Promise<void> {
+    const code = codeIn(typed);
     const { assertAllowed, row } = await this.#db.asSystem(async (tx) => {
       const assertAllowed = await countTry(tx, phone, purpose);
       const [row] = await tx
@@ -127,9 +130,10 @@ export class MessageCodes implements PhoneCodes {
     tx: Tx,
     phone: string,
     purpose: CodePurpose,
-    code: string,
+    typed: string,
     about = "",
   ): Promise<void> {
+    const code = codeIn(typed);
     const spent = await elevated(tx, () =>
       tx
         .delete(phoneCodes)
@@ -146,12 +150,14 @@ export class MessageCodes implements PhoneCodes {
 }
 
 /** لكل قسم يطلب رمزاً. الحدود في القاعدة، فتُعدّ معاً */
-export const phoneCodesFor = (app: Pick<App, "log">, db: Db, config: Config): PhoneCodes =>
-  messagesReach(config)
-    ? new MessageCodes(db, createMessages(config, new Signs(db)), config.SECRETS_KEYS[0], (error) =>
-        app.log.error(error, "message not sent"),
-      )
-    : new AppCodes(db, config.SECRETS_KEYS);
+export function phoneCodesFor(app: Pick<App, "log">, db: Db, config: Config): PhoneCodes {
+  if (config.SIGN_IN_CODES === "off") return new PasswordCodes(db);
+  if (!codesByMessage(config)) return new AppCodes(db, config.SECRETS_KEYS);
+  const messages = createMessages(config, new Signs(db));
+  return new MessageCodes(db, messages, config.SECRETS_KEYS[0], (error) =>
+    app.log.error(error, "message not sent"),
+  );
+}
 
 const isFor = (phone: string, purpose: CodePurpose) =>
   and(

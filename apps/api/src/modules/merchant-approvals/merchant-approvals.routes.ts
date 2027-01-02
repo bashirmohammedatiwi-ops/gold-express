@@ -18,7 +18,7 @@ import { allowMember, memberOf } from "../../http/member-guard.ts";
 import { type App, done, type Module, ok } from "../../http/module.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { invalidField } from "../../lib/errors.ts";
-import { messagesReach } from "../../lib/messages.ts";
+import { codesByMessage } from "../../lib/messages.ts";
 import { ActivationPapers, sendActivationPaper } from "./activation-paper.ts";
 import { readActivations, WAITS_FOR_OFFICE } from "./activation-view.ts";
 import { Activations } from "./activations.service.ts";
@@ -32,8 +32,9 @@ const MOST_SHOWN = 200;
 export const merchantApprovalsModule: Module = {
   name: "merchant-approvals",
   register(app, { db, config, photos, exporter }) {
-    activationRoutes(app, new Activations(db, !messagesReach(config)));
-    paperRoutes(app, db, new ActivationPapers(db, photos));
+    const linksApp = config.SIGN_IN_CODES === "on";
+    activationRoutes(app, new Activations(db, { isNeeded: !codesByMessage(config), linksApp }));
+    paperRoutes(app, db, new ActivationPapers(db, photos), linksApp);
     merchantApprovalExports(app, exporter, (actor, limit) => waiting(db, actor, limit));
 
     app.get(
@@ -115,11 +116,12 @@ function activationRoutes(app: App, activations: Activations): void {
   );
 }
 
-function paperRoutes(app: App, db: Db, papers: ActivationPapers): void {
+function paperRoutes(app: App, db: Db, papers: ActivationPapers, linksApp: boolean): void {
   app.get(
     "/api/activations/:id/paper",
     { onRequest: allow("merchants.write"), schema: { params: idParam } },
-    async (request, reply) => sendActivationPaper(reply, db, actorOf(request), request.params.id),
+    async (request, reply) =>
+      sendActivationPaper(reply, db, actorOf(request), { id: request.params.id, linksApp }),
   );
   app.post(
     "/api/activations/:id/paper",

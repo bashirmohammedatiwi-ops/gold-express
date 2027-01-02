@@ -7,6 +7,7 @@ import { Notice, Panel, PanelTitle } from "@/components/ui";
 import { memberMeQuery, useCan, useMember } from "../queries";
 import { Places } from "../session/places";
 import { PortalPage } from "../shell/page";
+import { NewPassword } from "./new-password";
 import { NewPhone } from "./new-phone";
 import { OrderRules } from "./order-rules";
 import { PhoneMessages } from "./phone-messages";
@@ -26,7 +27,16 @@ export function AccountPage() {
         </Notice>
       )}
       <Panel>
-        <PanelTitle aside={isOpen && <NewPhone />}>{me.fullName}</PanelTitle>
+        <PanelTitle
+          aside={
+            <>
+              <NewPassword />
+              {isOpen && <NewPhone />}
+            </>
+          }
+        >
+          {me.fullName}
+        </PanelTitle>
         <Facts
           items={[
             ["هاتفك", <bdi key="phone">{data?.phone}</bdi>],

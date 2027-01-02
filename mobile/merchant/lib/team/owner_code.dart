@@ -33,7 +33,7 @@ Future<bool> confirmWithCode(
   if (!context.mounted) return false;
   final isSaved = await showSheet<bool>(
     context,
-    title: shipment == null ? 'أكد أنك أنت' : 'رمز صاحب الحساب',
+    title: shipment == null || sent.from == CodeSource.password ? 'أكد أنك أنت' : 'رمز صاحب الحساب',
     child: _CodeForm(why: why, from: sent.from, isMine: shipment == null, save: save),
   );
   return isSaved ?? false;
@@ -73,17 +73,31 @@ class _CodeFormState extends State<_CodeForm> with Submitting {
   }
 
   bool get _isFromApp => widget.from == CodeSource.app;
+  bool get _isPassword => widget.from == CodeSource.password;
+
+  String get _how => switch (widget.from) {
+    CodeSource.password => 'اكتب كلمة سرك.',
+    CodeSource.app => 'اكتب الرمز من تطبيق المصادقة.',
+    _ => 'اكتب الرمز الذي وصل ${widget.isMine ? 'هاتفك' : 'هاتف صاحب الحساب'} الآن.',
+  };
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
-      Text(
-        '${widget.why}. '
-        '${_isFromApp ? 'اكتب الرمز من تطبيق المصادقة.' : 'اكتب الرمز الذي وصل ${widget.isMine ? 'هاتفك' : 'هاتف صاحب الحساب'} الآن.'}',
-      ),
-      CodeField('رمز التأكيد', controller: _code, onFull: _confirm, error: errorOf('code')),
+      Text('${widget.why}. $_how'),
+      if (_isPassword)
+        AppField(
+          'كلمة السر',
+          controller: _code,
+          kind: FieldKind.password,
+          autofocus: true,
+          error: errorOf('code'),
+          onSubmitted: _confirm,
+        )
+      else
+        CodeField('رمز التأكيد', controller: _code, onFull: _confirm, error: errorOf('code')),
       if (_isFromApp)
         Text(
           'استعملت هذا الرمز قبل قليل؟ انتظر الذي بعده، فكل رمز لمرة واحدة.',

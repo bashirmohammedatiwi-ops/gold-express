@@ -170,7 +170,7 @@ function MemberRow({
           {isWaiting && team.codeFrom === "message" && (
             <MenuButton onPick={() => step.mutate("invite")}>أعد الدعوة</MenuButton>
           )}
-          {team.codeFrom === "app" && (
+          {team.codeFrom !== "message" && (
             <MenuButton
               onPick={() =>
                 password.mutate(undefined, {

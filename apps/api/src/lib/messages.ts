@@ -24,6 +24,10 @@ const shown: Messages = { assertOn: () => undefined, send: trainingInbox.send };
 export const messagesReach = ({ MESSAGES, TRAINING }: Pick<Config, "MESSAGES" | "TRAINING">) =>
   TRAINING || MESSAGES !== "off";
 
+/** رمز الدخول يصل برسالة. غير ذلك يُفعَّل التاجر بحضوره، ويوافق المدير على هاتف المندوب */
+export const codesByMessage = (config: Pick<Config, "MESSAGES" | "TRAINING" | "SIGN_IN_CODES">) =>
+  config.SIGN_IN_CODES === "on" && messagesReach(config);
+
 const refuse = () => {
   throw new AppError(503, "messages_off", "إرسال الرموز غير مفعّل بعد. تواصل معنا");
 };

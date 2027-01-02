@@ -1,5 +1,5 @@
 /** دخول تطبيق التاجر: كلمة سر، ورمز للجهاز الجديد ولاختيار الكلمة */
-import type { memberLoginBody } from "@dahab/shared";
+import type { changePasswordBody, memberLoginBody } from "@dahab/shared";
 import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
@@ -18,20 +18,15 @@ import {
 } from "../auth/throttle.ts";
 import { AppCodes } from "./app-codes.ts";
 import { claimAccounts, join } from "./joining.ts";
-import {
-  appStep,
-  type LoginStep,
-  linksApp,
-  onDevice,
-  onNewDevice,
-  replaceTemporary,
-  type SignedIn,
-  stepOf,
-} from "./login-steps.ts";
+import { appStep, type LoginStep, linksApp, replaceTemporary, stepOf } from "./login-steps.ts";
 import { enter, findMemberDevice, forgetDevices, type MemberAuth } from "./member-sessions.ts";
+import { passwordStep } from "./new-devices.ts";
+import { changeOwnPassword } from "./own-password.ts";
 import { releaseProven } from "./owner-hold.ts";
+import { PasswordCodes } from "./password-codes.ts";
 import type { PhoneCodes } from "./phone-codes.ts";
 import { IS_INVITED, IS_WORKING } from "./places.ts";
+import { onDevice, onNewDevice, type SignedIn } from "./sign-in.ts";
 import { assertTemporaryWorks } from "./temporary-password.ts";
 
 export class MemberLogin {
@@ -124,6 +119,11 @@ export class MemberLogin {
     if (this.#codes instanceof AppCodes) {
       return appStep(this.#db, this.#codes, person, { known, code }, meta);
     }
+    if (this.#codes instanceof PasswordCodes) {
+      const step = await passwordStep(this.#db, person, { known, token: deviceToken }, meta);
+      if (!("waits" in step)) return step;
+      return { ...stepOf(this.#codes, { needsApproval: true }), device: step.device };
+    }
     if (known) return this.#db.asSystem((tx) => onDevice(tx, person, known));
     if (code === undefined) {
       await this.#codes.reserve(phone, "device", meta.ip);
@@ -141,10 +141,18 @@ export class MemberLogin {
     });
   }
 
+  changePassword(
+    auth: MemberAuth,
+    body: z.output<typeof changePasswordBody>,
+    meta: RequestMeta,
+  ): Promise<SignedIn> {
+    return changeOwnPassword(this.#db, auth, body, meta);
+  }
+
   /** يقبل دعوة وصلت هاتفه الذي أثبته. والرسائل مغلقة، الموظف كلمته من صاحب هذه الدعوة نفسه */
   accept(auth: MemberAuth, memberId: number, meta: RequestMeta): Promise<void> {
     return this.#db.asSystem(async (tx) => {
-      const isStaff = this.#codes.from === "app" ? ne(merchantMembers.job, "owner") : undefined;
+      const isStaff = this.#codes.from !== "message" ? ne(merchantMembers.job, "owner") : undefined;
       if (this.#codes.from === "message") await assertProven(tx, auth.personId);
       const isMine = and(
         eq(merchantMembers.id, memberId),

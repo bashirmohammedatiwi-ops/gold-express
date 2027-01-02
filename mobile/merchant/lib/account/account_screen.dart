@@ -19,9 +19,10 @@ class AccountScreen extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
     if (me == null) return const SizedBox.shrink();
     final now = ref.watch(nowProvider);
-    final isFromApp = ref.watch(codeSourceProvider).value == CodeSource.app;
+    final from = ref.watch(codeSourceProvider).value;
+    final isAtBranch = from == CodeSource.app || from == CodeSource.password;
     final hasOtherPlaces = me.places.length + me.invites.length > 1;
-    final movesPhone = now.can(MemberPower.accountOwn) && !isFromApp;
+    final movesPhone = now.can(MemberPower.accountOwn) && !isAtBranch;
     return AppScreen(
       title: now.fullName,
       subtitle: now.job == MemberJob.owner
@@ -35,11 +36,17 @@ class AccountScreen extends ConsumerWidget {
             title: formatPhone(me.phone),
             note: movesPhone
                 ? 'انقل حسابك إلى رقم آخر'
-                : now.job == MemberJob.owner && isFromApp
+                : now.job == MemberJob.owner && isAtBranch
                 ? 'يُنقل إلى رقم آخر في فرعك، ومعك هويتك'
                 : null,
             mark: const DiamondIcon(LucideIcons.smartphone),
             onTap: movesPhone ? () => context.go('/account/phone') : null,
+          ),
+          LineRow(
+            title: 'غيّر كلمة السر',
+            note: 'وتخرج من أجهزتك الأخرى',
+            mark: const DiamondIcon(LucideIcons.keyRound),
+            onTap: () => context.go('/account/password'),
           ),
           if (now.job != MemberJob.owner)
             LineRow(

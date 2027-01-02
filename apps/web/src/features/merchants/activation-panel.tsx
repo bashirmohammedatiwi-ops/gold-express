@@ -39,8 +39,8 @@ const TONES: Record<Activation["state"], Tone> = {
 };
 /** ما بقي، بكلمات من يقف التاجر أمامه */
 const NEXT: Record<Activation["state"], string> = {
-  started: "يفتح التاجر التطبيق بكلمته المؤقتة، ويختار كلمة جديدة، ويربط تطبيق المصادقة على هاتفه.",
-  set_up: "ربط هاتفه. اطبع الورقة ووقّعها معه بعد أن ترى هويته، ثم صوّرها.",
+  started: "يفتح التاجر التطبيق بكلمته المؤقتة، ويختار كلمة جديدة.",
+  set_up: "دخل من هاتفه. اطبع الورقة ووقّعها معه بعد أن ترى هويته، ثم صوّرها.",
   sent: "تتصل به الإدارة العامة على رقم عقده. حتى توافق يسجل الشحنات، ولا يخرج ماله.",
   approved: "حسابه يعمل كاملاً. إذا نسي كلمته أو ضاع هاتفه يحضر ويُعاد التفعيل، ويقف ماله معه.",
   refused: "لا يدخل بالكلمة المؤقتة، ولا يخرج ماله حتى تفعيل جديد.",
@@ -73,7 +73,10 @@ function Activating({ merchant, page }: { merchant: MerchantFile; page: Activati
         دخوله إلى التطبيق
       </PanelTitle>
       <div className="grid gap-4 p-5">
-        <p>{latest ? NEXT[latest.state] : NOT_YET}</p>
+        <p>
+          {latest ? NEXT[latest.state] : NOT_YET}
+          {latest?.state === "started" && page.linksApp && " ثم يربط تطبيق المصادقة على هاتفه."}
+        </p>
         {latest && <Story activation={latest} />}
         {mayWrite && (
           <div className="flex flex-wrap gap-2.5">
@@ -122,7 +125,7 @@ function Activating({ merchant, page }: { merchant: MerchantFile; page: Activati
           name={merchant.name}
           phone={given.activation.phone}
           password={given.temporaryPassword}
-          afterwards="ثم يربط تطبيق المصادقة"
+          afterwards={page.linksApp ? "ثم يربط تطبيق المصادقة" : "ثم يدخل مباشرة"}
           onClose={() => setGiven(undefined)}
         />
       )}

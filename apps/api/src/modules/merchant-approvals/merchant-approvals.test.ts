@@ -109,7 +109,7 @@ describe("تفعيل حساب صاحب التاجر", () => {
   test("لا يدخل قبل التفعيل، وبعده يسجل الشحنات فقط حتى توافق الإدارة", async () => {
     const page = () =>
       w.must<ActivationPage>(w.cookies.manager, "GET", `/api/merchants/${shop}/activation`);
-    expect(await page()).toEqual({ isNeeded: true, latest: null });
+    expect(await page()).toEqual({ isNeeded: true, linksApp: true, latest: null });
     const asked = await app.device().call("POST", "auth/code", { phone });
     expect(asked.json()).toMatchObject({ code: "in_person" });
 

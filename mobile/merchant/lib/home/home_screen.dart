@@ -17,6 +17,7 @@ import '../store/no_internet_yet.dart';
 import '../team/work_text.dart';
 import 'needs.dart';
 import 'next_card.dart';
+import 'new_devices.dart';
 import 'where_now.dart';
 
 /// رئيسية صاحب الحساب ومدير المتجر: أين طلباته، ثم ما يعمله الآن، ثم ما ينتظر جوابه، ثم ماله
@@ -53,6 +54,7 @@ class HomeScreen extends ConsumerWidget {
       children: [
         if (!now.isMerchantActive)
           const Notice('حسابك متوقف الآن، فلا تُقبل طلبات جديدة.', tone: Tone.bad),
+        ...newDevicesOf(ref),
         ?staleNotice(
           ref.watch(countsProvider),
           since: ref.watch(lastCountsProvider).value?.since,

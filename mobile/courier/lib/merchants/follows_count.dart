@@ -1,7 +1,6 @@
 import 'package:dahab_kit/dahab_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../day/while_shown.dart';
 import 'count.dart';
 
 /// شاشة عن كشف ينتظر جواب غيره: يؤكد التاجر، أو يوافق المدير، وهو واقف أمامهم

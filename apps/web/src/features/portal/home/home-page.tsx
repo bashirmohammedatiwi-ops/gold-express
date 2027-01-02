@@ -29,6 +29,7 @@ import { PortalPage } from "../shell/page";
 import { handoverWorkQuery } from "../shell/waiting";
 import { ActivationSteps } from "./activation";
 import { useNeeds } from "./needs";
+import { NewDevices } from "./new-devices";
 import { OrderShortcuts } from "./order-shortcuts";
 
 /** جوابان في نظرة: ما الذي ينتظرني، وأين طلباتي. والمال بجانبهما */
@@ -58,6 +59,7 @@ export function HomePage() {
       {seesOrders && <OrderShortcuts unprinted={counts?.unprinted} handsOver={handsOver} />}
       <div className="grid items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="grid min-w-0 gap-4.5">
+          <NewDevices />
           {me.isHeld && <ActivationSteps />}
           <Needs isIdle={counts?.running === 0} />
           {me.isPartner && <OwnShops />}

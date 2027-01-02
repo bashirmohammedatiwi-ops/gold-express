@@ -1,6 +1,7 @@
 "use client";
 
 import { MOST_RECEIVERS, type OwnMoney, PAYOUT_METHODS, type PayoutMethod } from "@dahab/shared";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { RadioCards } from "@/components/radio-cards";
 import {
@@ -17,7 +18,7 @@ import {
 import { useSave } from "@/lib/queries";
 import { send } from "../api";
 import { OwnerCodeField, useOwnerCode } from "../owner-code";
-import { useCan } from "../queries";
+import { codeSourceQuery, useCan } from "../queries";
 import { wayText } from "./withdrawal";
 
 const PLACES = Array.from({ length: MOST_RECEIVERS }, (_, index) => `receiver${index}`);
@@ -63,6 +64,7 @@ export function Receivers({ money }: { money: OwnMoney }) {
 
 function ReceiversDialog({ money, onClose }: { money: OwnMoney; onClose: () => void }) {
   const [method, setMethod] = useState<PayoutMethod>(money.destination.method);
+  const isByPassword = useQuery(codeSourceQuery).data?.from === "password";
   const code = useOwnerCode();
   const save = useSave((body: object) => send("/payout-destination", body, "PUT"));
   const errors = fieldErrors(save.error);
@@ -103,13 +105,14 @@ function ReceiversDialog({ money, onClose }: { money: OwnMoney; onClose: () => v
           />
         ))}
         <Notice tone="warn">
-          لحمايتك نطلب رمزاً من هاتفك، ثم لا يخرج مال حتى نتأكد أن التغيير منك.
+          {isByPassword ? "لحمايتك نطلب كلمة سرك" : "لحمايتك نطلب رمزاً من هاتفك"}، ثم لا يخرج مال
+          حتى نتأكد أن التغيير منك.
         </Notice>
         {code.data && <OwnerCodeField sent={code.data} error={errors.code} />}
         <FormError error={code.error} />
         <FormActions
           save={{ error: save.error, isPending: save.isPending || code.isPending }}
-          label={code.data ? "احفظ" : "أرسل لي الرمز"}
+          label={code.data ? "احفظ" : isByPassword ? "التالي" : "أرسل لي الرمز"}
           onCancel={onClose}
         />
       </form>

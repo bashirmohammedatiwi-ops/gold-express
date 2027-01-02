@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'account/account_screen.dart';
+import 'account/new_password_screen.dart';
 import 'account/new_phone_screen.dart';
 import 'amounts/rules_screen.dart';
 import 'business/business_list.dart';
@@ -338,6 +339,11 @@ GoRoute _firstOf(Section section, {required GlobalKey<NavigatorState> over}) => 
     path: section.path,
     builder: (context, state) => const AccountScreen(),
     routes: [
+      GoRoute(
+        path: 'password',
+        parentNavigatorKey: over,
+        builder: (context, state) => const NewPasswordScreen(),
+      ),
       GoRoute(
         path: 'phone',
         parentNavigatorKey: over,

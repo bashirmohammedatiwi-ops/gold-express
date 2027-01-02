@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../session/me.dart';
 import '../shipments/order_screen.dart';
 import '../shipments/shipment_data.dart';
 import '../shipments/shipment_form.dart';
@@ -61,6 +62,9 @@ class _ChangeState extends ConsumerState<_Change> with Submitting, AskingChange 
   OwnerCodeSent? _sent;
 
   bool get _needsCode => widget.option.way == ChangeWay.ownerCode;
+  bool get _isByPassword => ref.watch(codeSourceProvider).value == CodeSource.password;
+  bool get _isProofWritten =>
+      _sent?.from == CodeSource.password ? _code.text.isNotEmpty : _code.text.length == 6;
   bool get _isPhone => const {ChangeKind.phone, ChangeKind.phone2}.contains(widget.option.kind);
   bool get _isWritten => switch (widget.option.kind) {
     ChangeKind.date => _day != null,
@@ -116,11 +120,13 @@ class _ChangeState extends ConsumerState<_Change> with Submitting, AskingChange 
         if (widget.option.why case final why?) Notice(inOrderWords(why), tone: Tone.warn),
         if (_sent case OwnerCodeSent(:final from, :final tail))
           AppField(
-            from == CodeSource.app
-                ? 'الرمز من تطبيق المصادقة'
-                : 'الرمز الذي وصل هاتف صاحب الحساب، وآخره $tail',
+            switch (from) {
+              CodeSource.password => 'أكد بكلمة سرك',
+              CodeSource.app => 'الرمز من تطبيق المصادقة',
+              _ => 'الرمز الذي وصل هاتف صاحب الحساب، وآخره $tail',
+            },
             controller: _code,
-            kind: FieldKind.code,
+            kind: from == CodeSource.password ? FieldKind.password : FieldKind.code,
             error: errorOf('code'),
           ),
         ?failureNotice,
@@ -131,7 +137,7 @@ class _ChangeState extends ConsumerState<_Change> with Submitting, AskingChange 
   List<Widget> _buttons() => [
     if (_needsCode && _sent == null)
       AppButton(
-        'أؤكده برمز',
+        _isByPassword ? 'أؤكده بكلمة السر' : 'أؤكده برمز',
         kind: ButtonKind.gold,
         isBusy: isBusy,
         onPressed: _isWritten ? _sendCode : null,
@@ -141,11 +147,11 @@ class _ChangeState extends ConsumerState<_Change> with Submitting, AskingChange 
         widget.option.way == ChangeWay.staff ? 'اطلب التغيير' : 'أكد التغيير',
         kind: ButtonKind.gold,
         isBusy: isBusy,
-        onPressed: _isWritten && (!_needsCode || _code.text.length == 6) ? _save : null,
+        onPressed: _isWritten && (!_needsCode || _isProofWritten) ? _save : null,
       ),
     if (_needsCode)
       AppButton(
-        'بلا رمز، حوّله لموظف',
+        _isByPassword ? 'حوّله لموظف' : 'بلا رمز، حوّله لموظف',
         kind: ButtonKind.plain,
         onPressed: _isWritten && !isBusy ? () => _save(toStaff: true) : null,
       ),

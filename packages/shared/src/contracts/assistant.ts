@@ -9,7 +9,7 @@ import { ASKED_KINDS, type AskedKind, CHANGE_WAYS } from "../changes.ts";
 import { OWN_TONES } from "../merchant-shipment.ts";
 import { TICKET_PRIORITY_CODES, TICKET_TOPIC_CODES } from "../tickets.ts";
 import { id, instant, optionalText, text } from "./fields.ts";
-import { phoneCode } from "./merchant-team.ts";
+import { ownerProof } from "./merchant-team.ts";
 import { ticketStepExpectations } from "./tickets.ts";
 
 const askedKind = z.enum(ASKED_KINDS as [AskedKind, ...AskedKind[]]);
@@ -85,7 +85,7 @@ export const assistantMessageBody = z
 export type AssistantMessageBody = z.infer<typeof assistantMessageBody>;
 
 export const assistantConfirmBody = z
-  .object({ code: phoneCode.optional(), toStaff: z.boolean().default(false) })
+  .object({ code: ownerProof.optional(), toStaff: z.boolean().default(false) })
   .strict();
 export type AssistantConfirmBody = z.output<typeof assistantConfirmBody>;
 

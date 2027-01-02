@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shipments/kept_line.dart';
 import 'activation_steps.dart';
+import 'approval_step.dart';
 import 'code_step.dart';
 import 'forgot_password.dart';
 import 'lost_app.dart';
 import 'me.dart';
 
-enum _Step { enter, forgot, password, link, linkCode, linked, code, lostApp }
+enum _Step { enter, forgot, password, link, linkCode, linked, code, approval, lostApp }
 
 /// الدخول خطوة بعد خطوة. السيرفر يقول ما بقي: كلمة بدل المؤقتة، أو ربط تطبيق المصادقة، أو رمز
 class LoginScreen extends ConsumerStatefulWidget {
@@ -57,6 +58,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (left.needsPassword) return _next(left, _Step.password);
     if (left.setup != null) return _next(left, _Step.link);
     if (left.needsCode) return _next(left, _Step.code);
+    if (left.needsApproval) return _next(left, _Step.approval);
     // دخل. من ربط تطبيقه الآن يعرف ما بقي عليه قبل أن يغادر الفرع
     _step == _Step.linkCode ? _go(_Step.linked) : ref.invalidate(meProvider);
   }
@@ -68,7 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _back() => switch (_step) {
     _Step.linkCode => _go(_Step.link),
-    _Step.lostApp => _go(_Step.code),
+    _Step.lostApp => _go(_left!.needsApproval ? _Step.approval : _Step.code),
     _ => _restart(),
   };
 
@@ -101,7 +103,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       _Step.linked => LinkedStep(onDone: () => ref.invalidate(meProvider)),
       _Step.code => _codeStep(),
-      _Step.lostApp => LostApp(onBack: _back),
+      _Step.approval => ApprovalStep(onAsk: _send, onLost: () => _go(_Step.lostApp), onBack: _back),
+      _Step.lostApp => LostApp(onBack: _back, linksApp: !_left!.needsApproval),
     },
   );
 

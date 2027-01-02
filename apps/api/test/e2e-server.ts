@@ -18,6 +18,7 @@ Object.assign(process.env, {
   PORT: String(4100 + slot),
   // off: الرمز من تطبيق المصادقة، كما نبدأ قبل اختيار مزود الرسائل
   MESSAGES: process.env.MESSAGES ?? "print",
+  SIGN_IN_CODES: process.env.SIGN_IN_CODES ?? "on",
   ASSISTANT: "rehearsal",
 });
 await import("../src/cli/seed.ts");

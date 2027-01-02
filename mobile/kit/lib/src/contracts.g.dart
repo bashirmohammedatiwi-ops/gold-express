@@ -1052,6 +1052,7 @@ enum AmountKind {
 enum CodeSource {
   message('message'),
   app('app'),
+  password('password'),
   unknown('');
   const CodeSource(this.code);
   final String code;
@@ -1107,19 +1108,33 @@ class MemberLoginSetup {
 }
 
 class MemberLogin {
-  const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.linksApp, required this.setup});
+  const MemberLogin({required this.needsCode, required this.codeFrom, required this.needsPassword, required this.linksApp, required this.setup, required this.needsApproval});
   factory MemberLogin.fromJson(Map<String, dynamic> json) => MemberLogin(
     needsCode: json['needsCode'] as bool,
     codeFrom: CodeSource.of(json['codeFrom'] as String),
     needsPassword: json['needsPassword'] as bool,
     linksApp: json['linksApp'] as bool,
     setup: json['setup'] == null ? null : MemberLoginSetup.fromJson(json['setup'] as Map<String, dynamic>),
+    needsApproval: json['needsApproval'] as bool,
   );
   final bool needsCode;
   final CodeSource codeFrom;
   final bool needsPassword;
   final bool linksApp;
   final MemberLoginSetup? setup;
+  final bool needsApproval;
+}
+
+class NewDevice {
+  const NewDevice({required this.id, required this.name, required this.askedAt});
+  factory NewDevice.fromJson(Map<String, dynamic> json) => NewDevice(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    askedAt: json['askedAt'] as String,
+  );
+  final String id;
+  final String name;
+  final String askedAt;
 }
 
 class CodeFrom {

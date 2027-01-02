@@ -25,6 +25,7 @@ import { stopIdleMembers } from "./idle.ts";
 import { memberLoginRoutes } from "./member-login.routes.ts";
 import { MemberLogin } from "./member-login.ts";
 import { merchantTeamExports, ownTeamExports } from "./merchant-team.exports.ts";
+import { NewDevices } from "./new-devices.ts";
 import { openCodesFor, stopForOwner, teamOfMerchant } from "./our-side.ts";
 import { OwnerPhone } from "./owner-phone.ts";
 import { decideClash, listClashes } from "./phone-clash.ts";
@@ -37,7 +38,11 @@ export const merchantTeamModule: Module = {
   name: "merchant-team",
   register(app, { db, config, events, background, exporter, memberExporter }) {
     const codes = phoneCodesFor(app, db, config);
-    memberLoginRoutes(app, new MemberLogin(db, codes), config);
+    memberLoginRoutes(
+      app,
+      { login: new MemberLogin(db, codes), devices: new NewDevices(db) },
+      config,
+    );
     const team = new TeamService(db, codes, events);
     background.add({ name: "idle_members", everyMs: HOUR, run: () => stopIdleMembers(db, events) });
     teamRoutes(app, team);

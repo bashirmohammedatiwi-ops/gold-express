@@ -1,7 +1,7 @@
 /** جلسات تطبيق التاجر وأجهزته. تُقرأ مع كل طلب، فيسري الإيقاف وتغيير العمل فوراً */
 
 import { MEMBER_DEVICES, type MemberMe, workSentences } from "@dahab/shared";
-import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { type Db, elevated, onlyRow, type Tx } from "../../db/client.ts";
 import {
   merchantDevices,
@@ -165,7 +165,11 @@ export async function findMemberDevice(
     .update(merchantDevices)
     .set({ lastUsedAt: new Date() })
     .where(
-      and(eq(merchantDevices.personId, personId), eq(merchantDevices.tokenHash, sha256(token))),
+      and(
+        eq(merchantDevices.personId, personId),
+        eq(merchantDevices.tokenHash, sha256(token)),
+        isNull(merchantDevices.pending),
+      ),
     )
     .returning({ id: merchantDevices.id });
   return row?.id ?? null;
@@ -183,7 +187,7 @@ export async function addMemberDevice(tx: Tx, personId: string, { userAgent }: R
   const extra = await tx
     .select({ id: merchantDevices.id })
     .from(merchantDevices)
-    .where(eq(merchantDevices.personId, personId))
+    .where(and(eq(merchantDevices.personId, personId), isNull(merchantDevices.pending)))
     .orderBy(desc(merchantDevices.lastUsedAt), desc(merchantDevices.id))
     .offset(MEMBER_DEVICES);
   if (extra.length > 0) {

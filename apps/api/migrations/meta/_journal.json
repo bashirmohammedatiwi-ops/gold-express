@@ -1058,6 +1058,13 @@
       "when": 1798774440122,
       "tag": "0159_ready_label_stays",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1798849324006,
+      "tag": "0160_device_waits_for_owner",
+      "breakpoints": true
     }
   ]
 }

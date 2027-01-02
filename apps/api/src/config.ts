@@ -60,6 +60,8 @@ const schema = z.object({
   /** من يوصل رموزنا إلى الهواتف. print للتجربة فقط: تُطبع في سجل السيرفر */
   MESSAGES: z.enum(["off", "print", "otpiq"]).default("off"),
   MESSAGES_KEY: z.string().min(1).optional(),
+  /** off: تطبيقا الهاتف بلا رمز من رسالة ولا من تطبيق المصادقة. كلمة السر تؤكد، والجهاز الجديد يوافق عليه صاحبه أو مديره */
+  SIGN_IN_CODES: z.enum(["on", "off"]).default("on"),
   /** اسم المرسل المسجل عند شركات الهاتف */
   MESSAGES_SENDER: z.string().min(1).max(11).optional(),
   /** التنبيه على هاتف التاجر والمندوب والتطبيق مغلق. مطفأ حتى يُفتح حساب Firebase */

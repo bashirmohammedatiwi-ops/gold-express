@@ -111,7 +111,8 @@ class _EditorState extends ConsumerState<_Editor> with Submitting {
 
   @override
   Widget build(BuildContext context) {
-    final isCalled = ref.watch(codeSourceProvider).value == CodeSource.app;
+    final from = ref.watch(codeSourceProvider).value;
+    final isCalled = from == CodeSource.app || from == CodeSource.password;
     return AppScreen(
       title: _title,
       onBack: () => _leave(context),

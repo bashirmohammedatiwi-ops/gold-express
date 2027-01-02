@@ -55,6 +55,7 @@ export class CarrierLogin {
   answer(left: Partial<MemberLogin> = {}): MemberLogin {
     return {
       ...{ needsCode: false, needsPassword: false, linksApp: false, setup: null },
+      needsApproval: false,
       ...{ codeFrom: this.#codes.from, ...left },
     };
   }
@@ -112,7 +113,7 @@ export class CarrierLogin {
         device: null,
       }));
     }
-    if (this.#codes.from === "app") return this.#db.asSystem((tx) => onNewDevice(tx, user.id));
+    if (this.#codes.from !== "message") return this.#db.asSystem((tx) => onNewDevice(tx, user.id));
     if (code === undefined) {
       await this.#codes.reserve(phone, "carrier_device", meta.ip);
       await this.#codes.send(phone, "carrier_device");
